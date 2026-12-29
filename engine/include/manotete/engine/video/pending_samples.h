@@ -1,57 +1,52 @@
-#ifndef MANOTETE_ENGINE_VIDEO_PENDING_SAMPLES_H
-#define MANOTETE_ENGINE_VIDEO_PENDING_SAMPLES_H
+#ifndef MANO_ENGINE_VIDEO_PENDING_SAMPLES_H
+#define MANO_ENGINE_VIDEO_PENDING_SAMPLES_H
 
-#include <cstddef>
-#include <cstdint>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(__ANDROID__)
 
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaMuxer.h>
 
-namespace manotete::engine::video {
-/// One encoded packet held back until the muxer has every track it will get.
-struct pending_sample {
-    bool video = false;
-    std::int64_t presentation_time = 0;
-    std::uint32_t flags = 0;
-    std::vector<std::uint8_t> bytes;
-};
+/// Holds encoded packets until the muxer knows every track it will receive,
+/// because MediaCodec hands out output before the second track has appeared.
+/// The handle is opaque; each held packet owns its copied bytes and releases
+/// them when flushed or destroyed.
+typedef struct mano_pending_samples mano_pending_samples_t;
 
 /// The muxer track indexes a sample set belongs to; a track that never
 /// appeared stays negative so its packets are dropped rather than misfiled.
-struct pending_tracks {
-    ssize_t video = -1;
-    ssize_t audio = -1;
-};
+typedef struct mano_pending_tracks {
+    int video;
+    int audio;
+} mano_pending_tracks_t;
 
-/// Encoded packets held back until the muxer has every track it will get.
-class pending_samples {
-  public:
-    /// Sets the maximum number of packet bytes this buffer may hold.
-    void set_limit(std::size_t value);
+/// @return A new empty buffer, or NULL when it cannot be allocated.
+mano_pending_samples_t *mano_pending_samples_create(void);
 
-    /// @return The maximum number of packet bytes this buffer may hold.
-    [[nodiscard]] std::size_t limit() const;
+/// Releases every held packet and the handle; NULL is a no-op.
+void mano_pending_samples_destroy(mano_pending_samples_t *samples);
 
-    /// @return Bytes currently held.
-    [[nodiscard]] std::size_t bytes() const;
+/// Sets the maximum number of packet bytes the buffer may hold.
+void mano_pending_samples_set_limit(mano_pending_samples_t *samples,
+                                    size_t limit);
 
-    /// @return Held packets in write order.
-    [[nodiscard]] const std::vector<pending_sample> &samples() const;
+/// Copies one encoded packet into the buffer.
+/// @return False when the packet would pass the byte limit, the packet is
+/// malformed, or the copy cannot be allocated.
+bool mano_pending_samples_append(mano_pending_samples_t *samples, bool video,
+                                 const AMediaCodecBufferInfo *info,
+                                 const uint8_t *data);
 
-    /// @return False once appending would pass the buffer limit.
-    /// @throws std::bad_alloc when a container or string grows.
-    bool append(bool video, const AMediaCodecBufferInfo &info,
-                const std::uint8_t *data);
+/// Writes the held packets in order to `muxer`, skipping tracks that never
+/// appeared. The buffer is emptied only when every packet was written.
+/// @return False when the muxer rejects one packet.
+bool mano_pending_samples_flush(mano_pending_samples_t *samples,
+                                AMediaMuxer *muxer,
+                                mano_pending_tracks_t tracks);
 
-    /// Writes the held packets in order, skipping tracks that never appeared.
-    bool flush(AMediaMuxer *muxer, const pending_tracks &tracks);
+#endif // defined(__ANDROID__)
 
-  private:
-    std::vector<pending_sample> samples_;
-    std::size_t bytes_ = 0;
-    std::size_t limit_ = 0;
-};
-} // namespace manotete::engine::video
-
-#endif // MANOTETE_ENGINE_VIDEO_PENDING_SAMPLES_H
+#endif // MANO_ENGINE_VIDEO_PENDING_SAMPLES_H

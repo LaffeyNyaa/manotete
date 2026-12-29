@@ -1,192 +1,115 @@
-#ifndef MANOTETE_GAME_UI_SCENE_ADJACENT_PANEL_H
-#define MANOTETE_GAME_UI_SCENE_ADJACENT_PANEL_H
+#ifndef MANO_GAME_UI_SCENE_ADJACENT_PANEL_H
+#define MANO_GAME_UI_SCENE_ADJACENT_PANEL_H
 
-#include <cstddef>
-#include <optional>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/engine/ui/rect.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
+typedef struct mano_game mano_game_t;
+typedef struct mano_map mano_map_t;
+typedef struct mano_map_editor_state mano_map_editor_state_t;
+typedef struct mano_scene mano_scene_t;
+typedef struct mano_scene_state mano_scene_state_t;
 
-/// The adjacent-scene list of the scene editor: the add button and its dialog,
-/// the draggable rows that remove one neighbour, and the commit that writes the
-/// reordered list back.
-struct scene_adjacent_panel {
-    /// Vertical gap between two adjacency rows, shared by the panel and by the
-    /// slot boxes a drag paints.
-    static constexpr float adjacent_gap = 8.0F;
+/// Vertical gap between two adjacency rows, shared by the panel and the drag
+/// slot boxes.
+#define MANO_SCENE_ADJACENT_GAP 8.0F
+#define MANO_SCENE_ADJACENT_HEIGHT 36.0F
+#define MANO_SCENE_ADJACENT_DIALOG_WIDTH 460.0F
+#define MANO_SCENE_ADJACENT_DIALOG_ROW_GAP 8.0F
+#define MANO_SCENE_ADJACENT_DIALOG_FOOTER_GAP 16.0F
+#define MANO_SCENE_ADJACENT_DIALOG_MARGIN 12.0F
 
-    /// Height of one adjacency row, shared by the panel and by the slot boxes a
-    /// drag paints.
-    static constexpr float adjacent_height = 36.0F;
+/// Pure measurements of the adjacent list panel and its control boxes.
+typedef struct mano_scene_adjacent_panel_layout {
+    float add_top;
+    float remove_width;
+    float name_width;
+    float rows_top;
+    mano_rect_t add_box;
+} mano_scene_adjacent_panel_layout_t;
 
-    /// Width of the add-adjacent dialog.
-    static constexpr float dialog_width = 460.0F;
+/// Eased hover and press shares of one adjacency row.
+typedef struct mano_scene_adjacent_face {
+    float name_hover;
+    float name_press;
+    float remove_hover;
+    float remove_press;
+} mano_scene_adjacent_face_t;
 
-    /// Gap between the dialog's dropdown row and its footer.
-    static constexpr float dialog_row_gap = 8.0F;
+/// What one adjacency row reported this frame.
+typedef struct mano_scene_adjacent_row_result {
+    bool pressed;
+    bool removed;
+} mano_scene_adjacent_row_result_t;
 
-    /// Gap above the dialog's footer buttons.
-    static constexpr float dialog_footer_gap = 16.0F;
+/// Column widths of one adjacency row.
+typedef struct mano_scene_adjacent_row_widths {
+    float name;
+    float remove;
+} mano_scene_adjacent_row_widths_t;
 
-    /// The margin the dialog keeps from every edge of the window, so a window
-    /// narrower than the dialog clamps its dropdown instead of pushing the
-    /// footer buttons off screen.
-    static constexpr float dialog_margin = 12.0F;
+/// Adds the scene the dialog picked to the list, saves the map and closes the
+/// dialog.
+void mano_scene_adjacent_confirm_dialog(mano_game_t *game,
+                                        mano_scene_state_t *view);
 
-    /// Pure measurements of the adjacent list panel and its control boxes.
-    struct adjacent_panel_layout {
-        float add_top = 0.0F;
-        float remove_width = 0.0F;
-        float name_width = 0.0F;
-        float rows_top = 0.0F;
-        rect add_box;
-    };
+/// Writes the reordered list back, drops a neighbour the row removed and saves
+/// the map once.
+void mano_scene_adjacent_commit_changes(mano_game_t *game, mano_frame_t *frame,
+                                        mano_scene_state_t *view,
+                                        mano_map_t *map_data,
+                                        const mano_scene_t *item,
+                                        bool has_removed, size_t removed_index);
 
-    /// The eased hover and press shares every face of one adjacency row paints
-    /// with, so a state change interpolates instead of swapping colors.
-    struct adjacent_face {
-        float name_hover = 0.0F;
-        float name_press = 0.0F;
-        float remove_hover = 0.0F;
-        float remove_press = 0.0F;
-    };
+/// Draws the row's name face and its delete button.
+void mano_scene_adjacent_draw_faces(mano_frame_t *frame, mano_rect_t name_box,
+                                    const char *name, size_t name_size,
+                                    mano_rect_t remove_box,
+                                    const mano_scene_adjacent_face_t *face);
 
-    /// What one adjacency row reported this frame.
-    struct adjacent_row_result {
-        bool pressed = false;
-        bool removed = false;
-    };
+/// Draws one adjacency row and reports what the pointer did on it.
+mano_scene_adjacent_row_result_t
+mano_scene_adjacent_draw_row(mano_frame_t *frame, mano_rect_t row_box,
+                             const char *name, size_t name_size, size_t index,
+                             const mano_scene_adjacent_row_widths_t *widths);
 
-    /// The column widths of one adjacency row; bundled because two adjacent
-    /// floats would pass silently in the wrong order.
-    struct adjacent_row_widths {
-        float name = 0.0F;
-        float remove = 0.0F;
-    };
+/// @return The height the empty-list hint needs at `width`.
+float mano_scene_adjacent_empty_rows_height(mano_frame_t *frame, float width);
 
-    /// Adds the scene the dialog picked to the list and closes the dialog.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param view View state read and updated for this frame.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void confirm_adjacent_dialog(core::game &game, scene_state &view);
+/// Follows the dragged row into whichever slot the pointer is over.
+void mano_scene_adjacent_hover_drag_slot(mano_scene_state_t *view,
+                                         const mano_frame_t *frame,
+                                         const mano_rect_t *cells,
+                                         size_t cell_count);
 
-    /// Writes the reordered list back, drops a neighbour the row button removed
-    /// and stores the map once.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    /// @param map_data Mutable map entity whose fields and files are updated.
-    /// @param item Single element of the caller's collection, borrowed for the
-    /// call.
-    /// @param removed_index Zero-based index that the row asked to remove.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void
-    commit_adjacent_changes(core::game &game, frame &frame, scene_state &view,
-                            data::map &map_data, const data::scene &item,
-                            std::optional<std::size_t> removed_index);
+/// Measures the header row, the add button and the row extents below `top`.
+mano_scene_adjacent_panel_layout_t
+mano_scene_adjacent_measure_panel(mano_frame_t *frame, mano_rect_t area,
+                                  float top);
 
-    /// Draws the row's name face and its delete button.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param name_box Rectangle the scene name occupies.
-    /// @param name Borrowed UTF-8 text; must outlive the call.
-    /// @param remove_box Rectangle the delete button occupies.
-    /// @param face Read-only adjacent_face borrowed for the call.
-    static void draw_adjacent_faces(frame &frame, const rect &name_box,
-                                    std::string_view name,
-                                    const rect &remove_box,
-                                    const adjacent_face &face);
+/// Draws the add button and the button that opens its dialog.
+void mano_scene_adjacent_draw_add_controls(
+    mano_frame_t *frame, mano_map_editor_state_t *editor,
+    mano_scene_state_t *view, const mano_map_t *map_data,
+    const mano_scene_adjacent_panel_layout_t *layout);
 
-    /// Draws one adjacency row and reports what the pointer did on it.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param row_box Rectangle the row occupies.
-    /// @param name Borrowed UTF-8 text; must outlive the call.
-    /// @param index Zero-based index into the surrounding list.
-    /// @param widths Read-only adjacent_row_widths borrowed for the call.
-    /// @return What the row reported this frame.
-    static adjacent_row_result
-    draw_adjacent_row(frame &frame, const rect &row_box, std::string_view name,
-                      std::size_t index, const adjacent_row_widths &widths);
+/// Draws the scrolling neighbour rows, reporting the removed index if any.
+bool mano_scene_adjacent_draw_rows(
+    mano_frame_t *frame, mano_scene_state_t *view, const mano_map_t *map_data,
+    const mano_scene_t *item, mano_rect_t area,
+    const mano_scene_adjacent_panel_layout_t *layout, size_t *removed_index);
 
-    /// The height the empty-list hint needs at `width`.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param width Width in logical pixels.
-    /// @return The measured height in logical pixels.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static float empty_rows_height(frame &frame, float width);
+/// Draws the hint shown while the scene has no neighbours.
+void mano_scene_adjacent_draw_empty(mano_frame_t *frame, mano_rect_t area,
+                                    float rows_top);
 
-    /// Follows the dragged row into whichever slot the pointer is over.
-    /// @param view View state read and updated for this frame.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param cells Slot rectangles in logical pixels.
-    static void hover_drag_slot(scene_state &view, const frame &frame,
-                                const std::vector<rect> &cells);
+/// Draws the row being dragged last so it floats above the remaining rows.
+void mano_scene_adjacent_draw_held_row(
+    mano_frame_t *frame, mano_scene_state_t *view, const mano_map_t *map_data,
+    const mano_scene_t *item, mano_rect_t area,
+    const mano_scene_adjacent_panel_layout_t *layout);
 
-    /// Measures the header row, the add button and the row extents of the
-    /// panel below `top`.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param area Screen rectangle in logical pixels.
-    /// @param top Top edge in logical pixels.
-    /// @return The measured panel boxes.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static adjacent_panel_layout measure_panel(frame &frame, const rect &area,
-                                               float top);
-
-    /// The add button and the button that opens its dialog.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param editor Editor state owning the current selection.
-    /// @param view View state read and updated for this frame.
-    /// @param map_data Mutable map entity whose fields and files are updated.
-    /// @param layout The measured panel boxes of this frame.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_add_controls(frame &frame, core::map_editor_state &editor,
-                                  scene_state &view, const data::map &map_data,
-                                  const adjacent_panel_layout &layout);
-
-    /// The scrolling neighbour rows, reporting the row whose delete button was
-    /// pressed.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    /// @param map_data Mutable map entity whose fields and files are updated.
-    /// @param item Single element of the caller's collection, borrowed for the
-    /// call.
-    /// @param area Screen rectangle in logical pixels.
-    /// @param layout The measured panel boxes of this frame.
-    /// @return Zero-based index that the row asked to remove, if any.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static std::optional<std::size_t>
-    draw_rows(frame &frame, scene_state &view, const data::map &map_data,
-              const data::scene &item, const rect &area,
-              const adjacent_panel_layout &layout);
-
-    /// The hint that shows while the scene has no neighbours.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param area Screen rectangle in logical pixels.
-    /// @param rows_top Scalar value in rows top, in the units of the
-    /// surrounding layout.
-    static void draw_empty(frame &frame, const rect &area, float rows_top);
-
-    /// The row being dragged, drawn last so it floats above the remaining rows.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    /// @param map_data Mutable map entity whose fields and files are updated.
-    /// @param item Single element of the caller's collection, borrowed for the
-    /// call.
-    /// @param area Screen rectangle in logical pixels.
-    /// @param layout The measured panel boxes of this frame.
-    static void draw_held_row(frame &frame, scene_state &view,
-                              const data::map &map_data,
-                              const data::scene &item, const rect &area,
-                              const adjacent_panel_layout &layout);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_SCENE_ADJACENT_PANEL_H
+#endif // MANO_GAME_UI_SCENE_ADJACENT_PANEL_H

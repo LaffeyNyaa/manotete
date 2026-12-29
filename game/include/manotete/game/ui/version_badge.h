@@ -1,37 +1,26 @@
-#ifndef MANOTETE_GAME_UI_VERSION_BADGE_H
-#define MANOTETE_GAME_UI_VERSION_BADGE_H
+#ifndef MANO_GAME_UI_VERSION_BADGE_H
+#define MANO_GAME_UI_VERSION_BADGE_H
 
-#include <memory>
-#include <string>
-#include <string_view>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::ui {
 /// The version badge is a product token in every language, so its prefix stays
-/// untranslated; the version itself is fixed for the whole run, so the badge is
-/// formatted once behind the version string it shows.
-class version_badge {
-  public:
-    /// @return The process's badge, shared by every frame that shows it.
-    static version_badge &instance();
+/// untranslated; the badge is formatted once behind the version string it
+/// shows.
+typedef struct mano_version_badge mano_version_badge_t;
 
-    version_badge(const version_badge &) = delete;
-    version_badge &operator=(const version_badge &) = delete;
-    version_badge(version_badge &&) = delete;
-    version_badge &operator=(version_badge &&) = delete;
+/// @return A new badge, or NULL on allocation failure.
+mano_version_badge_t *mano_version_badge_create(void);
 
-    ~version_badge();
+/// Releases `badge`; NULL is a no-op.
+void mano_version_badge_destroy(mano_version_badge_t *badge);
 
-    /// The badge text for `version`, rebuilt only when the version changes.
-    /// @param version Version string the badge shows.
-    /// @return The stored text, owned by the badge.
-    /// @throws std::bad_alloc when the text cannot be allocated.
-    const std::string &text(std::string_view version);
+/// @return The process-wide badge, created on first use.
+mano_version_badge_t *mano_version_badge_instance(void);
 
-  private:
-    version_badge();
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+/// @return The NUL-terminated badge text for `version`, borrowed from `badge`
+/// until the next version changes; NULL on failure.
+const char *mano_version_badge_text(mano_version_badge_t *badge,
+                                    const char *version, size_t version_size);
 
-#endif // MANOTETE_GAME_UI_VERSION_BADGE_H
+#endif // MANO_GAME_UI_VERSION_BADGE_H

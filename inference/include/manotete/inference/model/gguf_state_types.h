@@ -1,16 +1,17 @@
-#ifndef MANOTETE_INFERENCE_MODEL_GGUF_STATE_TYPES_H
-#define MANOTETE_INFERENCE_MODEL_GGUF_STATE_TYPES_H
+#ifndef MANO_INFERENCE_GGUF_STATE_TYPES_H
+#define MANO_INFERENCE_GGUF_STATE_TYPES_H
 
-#include <string>
+#include <stddef.h>
 
 #include "manotete/inference/model/gguf_types.h"
 
-namespace manotete::inference::model {
-/// One metadata key and its parsed value, in file order.
-struct kv_entry {
-    std::string key;
-    gguf_value value;
-};
-} // namespace manotete::inference::model
+/// One metadata key and its parsed value, in file order. The container keeps
+/// a flat array of these and looks a key up by scanning it, because the key
+/// count of a model file is in the low hundreds.
+typedef struct mano_gguf_kv_entry {
+    char *key;
+    size_t key_size;
+    mano_gguf_value_t value;
+} mano_gguf_kv_entry_t;
 
-#endif // MANOTETE_INFERENCE_MODEL_GGUF_STATE_TYPES_H
+#endif // MANO_INFERENCE_GGUF_STATE_TYPES_H

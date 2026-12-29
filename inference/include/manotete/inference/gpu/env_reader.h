@@ -1,27 +1,18 @@
-#ifndef MANOTETE_INFERENCE_GPU_ENV_READER_H
-#define MANOTETE_INFERENCE_GPU_ENV_READER_H
+#ifndef MANO_INFERENCE_GPU_ENV_READER_H
+#define MANO_INFERENCE_GPU_ENV_READER_H
 
-#include <mutex>
-#include <optional>
-#include <string>
-#include <string_view>
-
-namespace manotete::inference::gpu {
 /// Serialises environment lookups inside the inference dll and copies values
 /// before returning them so no pointer into the environment block escapes.
-class env_reader {
-  public:
-    static env_reader &instance();
+typedef struct mano_infer_env_reader mano_infer_env_reader_t;
 
-    /// @param name Environment variable name.
-    /// @return The copied value, or std::nullopt when the variable is absent.
-    /// @throws std::bad_alloc when the name or value cannot be copied.
-    [[nodiscard]] std::optional<std::string> read(std::string_view name);
+/// @return The process-wide reader, created on first use.
+mano_infer_env_reader_t *mano_infer_env_reader_instance(void);
 
-  private:
-    env_reader() = default;
-    std::mutex gate_;
-};
-} // namespace manotete::inference::gpu
+/// @param reader Process-wide reader.
+/// @param name NUL-terminated environment variable name.
+/// @return An owned NUL-terminated value the caller releases with `free`, or
+/// NULL when the variable is absent or cannot be copied.
+char *mano_infer_env_reader_read(mano_infer_env_reader_t *reader,
+                                 const char *name);
 
-#endif // MANOTETE_INFERENCE_GPU_ENV_READER_H
+#endif // MANO_INFERENCE_GPU_ENV_READER_H

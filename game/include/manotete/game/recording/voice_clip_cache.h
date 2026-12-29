@@ -1,35 +1,37 @@
-#ifndef MANOTETE_GAME_RECORDING_VOICE_CLIP_CACHE_H
-#define MANOTETE_GAME_RECORDING_VOICE_CLIP_CACHE_H
+#ifndef MANO_GAME_RECORDING_VOICE_CLIP_CACHE_H
+#define MANO_GAME_RECORDING_VOICE_CLIP_CACHE_H
 
-#include <memory>
-#include <string>
+#include <stddef.h>
 
-namespace manotete::engine::media {
-struct clip;
-} // namespace manotete::engine::media
+#include "manotete/engine/media/clip.h"
 
-namespace manotete::game::recording {
 /// Decoded voice clips by file path, bounded so a replay never holds every
-/// utterance of a long recording in memory.
-class voice_clip_cache {
-  public:
-    voice_clip_cache();
-    ~voice_clip_cache();
+/// utterance of a long recording in memory. The handle is opaque and owns the
+/// cached clips; borrowed clip pointers stay valid until the cache is mutated
+/// or destroyed.
+typedef struct mano_voice_clip_cache mano_voice_clip_cache_t;
 
-    voice_clip_cache(const voice_clip_cache &) = delete;
-    voice_clip_cache &operator=(const voice_clip_cache &) = delete;
-    voice_clip_cache(voice_clip_cache &&) = delete;
-    voice_clip_cache &operator=(voice_clip_cache &&) = delete;
+/// Creates an empty bounded cache.
+/// @return New handle, or NULL when memory runs out; release with
+/// `mano_voice_clip_cache_destroy`.
+mano_voice_clip_cache_t *mano_voice_clip_cache_create(void);
 
-    std::shared_ptr<const engine::media::clip> find(const std::string &path);
+/// Releases the cache and every clip it owns; NULL is a no-op.
+void mano_voice_clip_cache_destroy(mano_voice_clip_cache_t *cache);
 
-    void insert(const std::string &path,
-                std::shared_ptr<const engine::media::clip> clip);
+/// Finds a cached clip by path.
+/// @param path Borrowed path key.
+/// @param path_size Byte count of `path`.
+/// @return Borrowed clip, or NULL when absent.
+const mano_clip_t *mano_voice_clip_cache_find(mano_voice_clip_cache_t *cache,
+                                              const char *path,
+                                              size_t path_size);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::recording
+/// Inserts a clip under `path`, taking ownership of `clip`. Replacing an
+/// existing entry or evicting the oldest entry destroys the displaced clip.
+/// @param clip Owned clip; NULL removes the entry without inserting anything.
+void mano_voice_clip_cache_insert(mano_voice_clip_cache_t *cache,
+                                  const char *path, size_t path_size,
+                                  mano_clip_t *clip);
 
-#endif // MANOTETE_GAME_RECORDING_VOICE_CLIP_CACHE_H
+#endif // MANO_GAME_RECORDING_VOICE_CLIP_CACHE_H

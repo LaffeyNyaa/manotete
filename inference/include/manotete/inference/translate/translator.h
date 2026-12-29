@@ -1,98 +1,60 @@
-#ifndef MANOTETE_INFERENCE_TRANSLATE_TRANSLATOR_H
-#define MANOTETE_INFERENCE_TRANSLATE_TRANSLATOR_H
+#ifndef MANO_INFERENCE_TRANSLATE_TRANSLATOR_H
+#define MANO_INFERENCE_TRANSLATE_TRANSLATOR_H
 
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <memory>
-#include <span>
-#include <string>
-#include <string_view>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/ops/sampler.h"
+#include "manotete/inference/ops/sampler_types.h"
+#include "manotete/inference/status.h"
+#include "manotete/inference/text/tokenizer.h"
+#include "manotete/inference/text_result_types.h"
 #include "manotete/inference/translate/translator_types.h"
 
-namespace manotete::inference {
-namespace gpu {
-class device;
-}
+/// The hunyuan-dense translation model.
+typedef struct mano_translator mano_translator_t;
 
-namespace text {
-class tokenizer;
-}
-} // namespace manotete::inference
+/// @param path NUL-terminated GGUF file path.
+/// @return NULL when loading fails or cancellation is requested.
+mano_translator_t *mano_translator_create(const char *path);
 
-namespace manotete::inference::translate {
-/// The hunyuan-dense translation model; construction throws std::runtime_error
-/// when loading fails.
-class translator {
-  public:
-    /// The path reaches the C open call through the container, so the view
-    /// must be NUL-terminated: only views of whole strings or literals are
-    /// usable.
-    /// @throws std::runtime_error on IO or format errors, std::invalid_argument
-    /// on invalid dimensions, or manotete::inference::cancelled_error.
-    explicit translator(std::string_view path);
+void mano_translator_destroy(mano_translator_t *translator);
 
-    ~translator();
+/// Teacher forces a prompt after the longest KV prefix shared with the previous
+/// prompt, so a repeated instruction block is not run again.
+mano_status_t mano_translator_prefill_prompt(mano_translator_t *translator,
+                                             const uint32_t *tokens,
+                                             size_t token_count);
 
-    translator(const translator &) = delete;
-    translator &operator=(const translator &) = delete;
-    translator(translator &&) = delete;
-    translator &operator=(translator &&) = delete;
+mano_status_t mano_translator_step(mano_translator_t *translator,
+                                   uint32_t token);
 
-    /// Teacher forces a prompt after the longest KV prefix shared with the
-    /// previous prompt, so a repeated instruction block is not run again.
-    /// @throws std::runtime_error when a forward pass fails.
-    void prefill_prompt(std::span<const std::uint32_t> tokens);
+/// @param out_bytes Optional receiver for the weight bytes of the planned
+/// layers.
+/// @return How many layers fit `budget_bytes`.
+size_t mano_translator_gpu_plan_layers(const mano_translator_t *translator,
+                                       size_t budget_bytes, size_t *out_bytes);
 
-    /// @throws std::runtime_error when a forward pass fails.
-    void step(std::uint32_t token);
+size_t mano_translator_gpu_fixed_bytes(const mano_translator_t *translator);
 
-    std::size_t gpu_plan_layers(std::size_t budget_bytes,
-                                std::size_t *out_bytes) const;
+/// Makes layers resident on the device, which must outlive the model.
+/// @param out_layers Receiver for the count that became resident.
+/// @return OK, ERR_CANCELLED, or a device error.
+mano_status_t mano_translator_gpu_attach(mano_translator_t *translator,
+                                         uint32_t requested_layers,
+                                         uint32_t *out_layers);
 
-    [[nodiscard]] std::size_t gpu_fixed_bytes() const;
+void mano_translator_gpu_detach(mano_translator_t *translator);
 
-    /// Makes layers resident on the device, which must outlive the model.
-    /// @throws manotete::inference::cancelled_error or any exception from the
-    /// GPU device.
-    std::uint32_t gpu_attach(gpu::device &device,
-                             std::uint32_t requested_layers);
+/// Replicates the prompt format, sampling chain and postprocessing of the
+/// historical llama.cpp translator so output stays comparable with it.
+/// @param tok Tokenizer whose vocabulary matches the loaded model.
+/// @param request Borrowed request fields.
+/// @param terms Borrowed glossary pairs of `term_count` entries.
+/// @param params Optional sampling parameters; NULL uses the model defaults.
+/// @return OK with a malloc'd NUL-terminated translation, or an error status.
+mano_text_result_t mano_translator_translate(
+    mano_translator_t *translator, mano_text_tokenizer_t *tok,
+    const mano_translation_request_t *request, const mano_term_view_t *terms,
+    size_t term_count, const mano_sampler_params_t *params);
 
-    void gpu_detach();
-
-    /// Replicates the prompt format, sampling chain and postprocessing of the
-    /// historical llama.cpp translator, so output stays comparable with it.
-    /// @throws std::invalid_argument on a tokenizer mismatch,
-    /// std::out_of_range when the prompt exceeds the context, or
-    /// std::runtime_error when the model produces no output.
-    std::string translate(text::tokenizer &tok,
-                          const translation_request &request,
-                          std::span<const term_view> terms,
-                          const ops::sampler_params *params,
-                          const std::function<bool()> &cancelled);
-
-  private:
-    /// @param tok Tokenizer whose vocabulary matches the loaded model.
-    /// @param params Sampling parameters for the generation chain.
-    /// @param limits Model vocabulary and context bounds.
-    /// @param cancelled Optional cancellation predicate.
-    /// @return The translated text with control markers stripped.
-    /// @throws std::invalid_argument on a tokenizer mismatch,
-    /// std::out_of_range when the prompt exceeds the context, or
-    /// std::runtime_error when the model produces no output.
-    std::string run_generation(text::tokenizer &tok,
-                               const translation_request &request,
-                               std::span<const term_view> terms,
-                               const ops::sampler_params &params,
-                               const model_limits &limits,
-                               const std::function<bool()> &cancelled);
-
-    struct impl;
-
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::inference::translate
-
-#endif // MANOTETE_INFERENCE_TRANSLATE_TRANSLATOR_H
+#endif // MANO_INFERENCE_TRANSLATE_TRANSLATOR_H

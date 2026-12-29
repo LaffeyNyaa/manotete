@@ -1,30 +1,14 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_DIALOGUE_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_DIALOGUE_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_DIALOGUE_H
+#define MANO_GAME_UI_SCRIPT_EDIT_DIALOGUE_H
 
-#include <string_view>
+#include <stddef.h>
 
-namespace manotete::game::core {
-class game;
-}
+#include "manotete/engine/ui/types.h"
 
-namespace manotete::game::data {
-struct script_line;
-}
-
-namespace manotete::engine::ui {
-class frame;
-}
-
-namespace manotete::game::ui {
-struct typewriter;
-
-namespace script_edit {
 /// The scroll region of the editor's dialogue box. The stage resets it when the
 /// shown line changes and the dialogue draws it, so the id lives in this header
 /// rather than in two string literals that can drift apart.
-inline constexpr std::string_view dialogue_scroll_name =
-    "script-dialogue-scroll";
-} // namespace script_edit
-} // namespace manotete::game::ui
+#define MANO_SCRIPT_EDIT_DIALOGUE_SCROLL_NAME "script-dialogue-scroll"
+#define MANO_SCRIPT_EDIT_DIALOGUE_SCROLL_SIZE 22U
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_DIALOGUE_H
+#endif // MANO_GAME_UI_SCRIPT_EDIT_DIALOGUE_H

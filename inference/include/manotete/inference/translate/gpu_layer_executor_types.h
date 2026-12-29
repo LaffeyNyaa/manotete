@@ -1,21 +1,19 @@
-#ifndef MANOTETE_INFERENCE_TRANSLATE_GPU_LAYER_EXECUTOR_TYPES_H
-#define MANOTETE_INFERENCE_TRANSLATE_GPU_LAYER_EXECUTOR_TYPES_H
+#ifndef MANO_INFERENCE_TRANSLATE_GPU_LAYER_EXECUTOR_TYPES_H
+#define MANO_INFERENCE_TRANSLATE_GPU_LAYER_EXECUTOR_TYPES_H
 
-#include "manotete/inference/gpu/device.h"
+#include "manotete/inference/gpu/device_types.h"
 
-namespace manotete::inference::translate {
 /// Resident buffers of one token-embedding gather pass.
-struct gather_buffers {
-    gpu::buffer_id token_embd = 0;
-    gpu::buffer_id tokens = 0;
-    gpu::buffer_id out = 0;
-};
+typedef struct mano_gather_buffers {
+    mano_buffer_id_t token_embd;
+    mano_buffer_id_t tokens;
+    mano_buffer_id_t out;
+} mano_gather_buffers_t;
 
 /// Resident buffers of the final normalisation and projection stage.
-struct output_buffers {
-    gpu::buffer_id norm = 0;
-    gpu::buffer_id projection = 0;
-};
-} // namespace manotete::inference::translate
+typedef struct mano_output_buffers {
+    mano_buffer_id_t norm;
+    mano_buffer_id_t projection;
+} mano_output_buffers_t;
 
-#endif // MANOTETE_INFERENCE_TRANSLATE_GPU_LAYER_EXECUTOR_TYPES_H
+#endif // MANO_INFERENCE_TRANSLATE_GPU_LAYER_EXECUTOR_TYPES_H

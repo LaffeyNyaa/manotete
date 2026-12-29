@@ -32,19 +32,13 @@ TOOLCHAINS: dict[str, Toolchain] = {
         "clang",
         multi_config=False,
         generator=["-G", "Ninja"],
-        compilers=[
-            "-DCMAKE_C_COMPILER=clang",
-            "-DCMAKE_CXX_COMPILER=clang++",
-        ],
+        compilers=["-DCMAKE_C_COMPILER=clang"],
     ),
     "gcc": Toolchain(
         "gcc",
         multi_config=False,
         generator=["-G", "Ninja"],
-        compilers=[
-            "-DCMAKE_C_COMPILER=gcc",
-            "-DCMAKE_CXX_COMPILER=g++",
-        ],
+        compilers=["-DCMAKE_C_COMPILER=gcc"],
     ),
     "msvc": Toolchain(
         "msvc",

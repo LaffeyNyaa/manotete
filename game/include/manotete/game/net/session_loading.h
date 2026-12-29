@@ -1,51 +1,30 @@
-#ifndef MANOTETE_GAME_NET_SESSION_LOADING_H
-#define MANOTETE_GAME_NET_SESSION_LOADING_H
+#ifndef MANO_GAME_NET_SESSION_LOADING_H
+#define MANO_GAME_NET_SESSION_LOADING_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/accept_wait.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// @return Localized title key for `reason` on the loading screen.
+const char *mano_session_wait_title(mano_accept_wait_t reason);
 
-/// Single-TU component of a live session.
-class session_loading {
-  public:
-    explicit session_loading(session &owner);
-    ~session_loading();
-    session_loading(const session_loading &) = delete;
-    session_loading &operator=(const session_loading &) = delete;
-    session_loading(session_loading &&) = delete;
-    session_loading &operator=(session_loading &&) = delete;
+/// Formats the detail line of the current wait into `out`.
+void mano_session_wait_detail(const mano_session_t *session, char *out,
+                              size_t capacity);
 
-    void wait_detail(char *detail, std::size_t capacity);
-    [[nodiscard]] bool sync_transfer_active() const;
-    [[nodiscard]] std::string_view sync_asset_label() const;
-    void format_sync_stats(char *detail, std::size_t capacity) const;
-    [[nodiscard]] float load_phase_target(std::uint32_t pending) const;
-    [[nodiscard]] std::string_view load_phase_key(std::uint32_t pending) const;
+/// Formats transfer speed and pending sync statistics into `out`.
+void mano_session_format_sync_stats(const mano_session_t *session, char *out,
+                                    size_t capacity);
 
-    void wait_progress(std::string_view &title, char *detail,
-                       std::size_t capacity);
+/// Updates the loading screen title, detail, progress and error fields.
+void mano_session_update_loading(mano_session_t *session);
 
-    void note_voice_failure();
-    void update_progress();
-    void update_speed(std::uint64_t now);
+/// Updates the displayed transfer speed over a one-second window.
+void mano_session_update_speed(mano_session_t *session, uint64_t now);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+/// Records a non-fatal voice failure in the loading screen's error line.
+void mano_session_note_voice_failure(mano_session_t *session);
 
-#endif // MANOTETE_GAME_NET_SESSION_LOADING_H
+#endif // MANO_GAME_NET_SESSION_LOADING_H

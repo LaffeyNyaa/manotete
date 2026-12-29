@@ -1,11 +1,12 @@
-#ifndef MANOTETE_GAME_UI_ROOM_COUNT_H
-#define MANOTETE_GAME_UI_ROOM_COUNT_H
+#ifndef MANO_GAME_UI_ROOM_COUNT_H
+#define MANO_GAME_UI_ROOM_COUNT_H
 
-#include <string>
+#include <stddef.h>
 
-namespace manotete::game::ui {
-/// The `present/limit` readout the room screens show.
-std::string format_room_count(unsigned present, unsigned limit);
-} // namespace manotete::game::ui
+#include "manotete/engine/core/text_result_types.h"
 
-#endif // MANOTETE_GAME_UI_ROOM_COUNT_H
+/// Formats the `present/limit` readout the room screens show. The caller frees
+/// the returned text.
+mano_text_result_t mano_format_room_count(unsigned present, unsigned limit);
+
+#endif // MANO_GAME_UI_ROOM_COUNT_H

@@ -1,52 +1,48 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_PANELS_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_PANELS_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_PANELS_H
+#define MANO_GAME_UI_SCRIPT_EDIT_PANELS_H
 
-#include <cstddef>
-#include <string_view>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/data/script_types.h"
+#include "manotete/game/ui/script_edit_panel_sync.h"
 
-namespace manotete::game::ui::script_edit {
-using engine::ui::frame;
-using engine::ui::rect;
+typedef struct mano_game mano_game_t;
+typedef struct mano_script_state mano_script_state_t;
 
-inline constexpr std::size_t actor_rows = 4;
+#define MANO_SCRIPT_EDIT_ACTOR_ROWS 4U
+#define MANO_SCRIPT_EDIT_ACTOR_FIELDS 3U
 
-inline constexpr std::size_t actor_fields = 3;
+#define MANO_SCRIPT_EDIT_PANEL_PADDING_X 16.0F
+#define MANO_SCRIPT_EDIT_PANEL_PADDING_Y 14.0F
+#define MANO_SCRIPT_EDIT_SECTION_MARGIN_TOP 10.0F
+#define MANO_SCRIPT_EDIT_SECTION_HEIGHT 26.0F
+#define MANO_SCRIPT_EDIT_SECTION_LINE_HEIGHT 24.0F
+#define MANO_SCRIPT_EDIT_SECTION_GLYPH_OFFSET 3.0F
+#define MANO_SCRIPT_EDIT_SECTION_MARGIN_BOTTOM 8.0F
 
-/// The column padding and section spacing both side columns lay their content
-/// out with, in dp.
-inline constexpr float panel_padding_x = 16.0F;
-
-inline constexpr float panel_padding_y = 14.0F;
-inline constexpr float section_margin_top = 10.0F;
-inline constexpr float section_height = 26.0F;
-inline constexpr float section_line_height = 24.0F;
-inline constexpr float section_glyph_offset = 3.0F;
-inline constexpr float section_margin_bottom = 8.0F;
-
-/// The scroll region the left column registers. The name lives here because a
-/// navigation hook outside the column has to reset the very id the column draws
-/// with, and a drifted copy would silently reset nothing.
-inline constexpr std::string_view left_scroll_name = "script-left-scroll";
-
-/// The scroll region of the voice panel in the right column.
-inline constexpr std::string_view right_scroll_name = "script-right-scroll";
+#define MANO_SCRIPT_EDIT_LEFT_SCROLL_NAME "script-left-scroll"
+#define MANO_SCRIPT_EDIT_RIGHT_SCROLL_NAME "script-right-scroll"
 
 /// The chrome regions of the editor, in dp.
-rect editor_top_bar(const frame &frame);
+mano_rect_t mano_script_edit_editor_top_bar(const mano_frame_t *frame);
 
-rect editor_bars(const frame &frame);
-rect editor_left_column(const frame &frame);
-rect editor_right_column(const frame &frame);
-rect editor_stage(const frame &frame);
+mano_rect_t mano_script_edit_editor_bars(const mano_frame_t *frame);
+mano_rect_t mano_script_edit_editor_left_column(const mano_frame_t *frame);
+mano_rect_t mano_script_edit_editor_right_column(const mano_frame_t *frame);
+mano_rect_t mano_script_edit_editor_stage(const mano_frame_t *frame);
 
-struct script_edit_panels_helpers {
-    static bool close_dropdowns(script_state &state, const bool *keep);
-};
-} // namespace manotete::game::ui::script_edit
+/// Closes every dropdown except `keep`; returns true when any closed.
+bool mano_script_edit_close_dropdowns(mano_script_state_t *state,
+                                      const bool *keep);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_PANELS_H
+/// Returns both side columns to the top of their content.
+void mano_script_edit_reset_column_scroll(mano_script_state_t *state,
+                                          mano_frame_t *frame);
+
+/// Draws the chrome around the stage, fading it in and out with the pointer.
+void mano_script_edit_draw_panels(mano_game_t *game, mano_script_state_t *state,
+                                  mano_frame_t *frame);
+
+#endif // MANO_GAME_UI_SCRIPT_EDIT_PANELS_H

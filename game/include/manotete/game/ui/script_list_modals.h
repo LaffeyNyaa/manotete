@@ -1,22 +1,11 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_LIST_MODALS_H
-#define MANOTETE_GAME_UI_SCRIPT_LIST_MODALS_H
+#ifndef MANO_GAME_UI_SCRIPT_LIST_MODALS_H
+#define MANO_GAME_UI_SCRIPT_LIST_MODALS_H
 
-namespace manotete::game::core {
-class game;
-}
+#include <stdbool.h>
 
-namespace manotete::engine::ui {
-class frame;
-}
+typedef struct mano_script_state mano_script_state_t;
 
-namespace manotete::game::ui {
-struct script_state;
+/// Resets the create dialog's fields and opens it.
+void mano_script_list_modals_request_create(mano_script_state_t *state);
 
-namespace script_list {
-struct script_list_modals_helpers {
-    static void request_create(script_state &state);
-};
-} // namespace script_list
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_SCRIPT_LIST_MODALS_H
+#endif // MANO_GAME_UI_SCRIPT_LIST_MODALS_H

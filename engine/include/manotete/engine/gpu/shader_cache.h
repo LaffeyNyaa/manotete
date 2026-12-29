@@ -1,24 +1,18 @@
-#ifndef MANOTETE_ENGINE_GPU_SHADER_CACHE_H
-#define MANOTETE_ENGINE_GPU_SHADER_CACHE_H
+#ifndef MANO_ENGINE_GPU_SHADER_CACHE_H
+#define MANO_ENGINE_GPU_SHADER_CACHE_H
 
-#include <string>
+#include "manotete/engine/core/text_result_types.h"
 
-namespace manotete::engine::gpu {
-class shader_cache {
-  public:
-    /// @return Cache directory path, or an empty string when no writable
-    /// directory is available.
-    static std::string shader_cache_directory();
+/// Resolves the directory the shader cache is stored in and makes sure it
+/// exists: `cache/shaders` inside the platform preference directory.
+/// @return OK and the directory text, which the caller frees; OK with an empty
+/// text when no writable preference directory is available; ERR_IO when the
+/// platform cannot resolve the preference directory; or ERR_ALLOC.
+mano_text_result_t mano_shader_cache_directory(void);
 
-    /// Removes everything in the shader cache directory and recreates it.
-    static void clear_shader_cache_directory();
-};
+/// Removes everything inside the shader cache directory and recreates it
+/// empty, then logs `logShaderCacheCleared`. Does nothing when no writable
+/// directory is available.
+void mano_shader_cache_clear(void);
 
-inline constexpr auto shader_cache_directory =
-    &shader_cache::shader_cache_directory;
-
-inline constexpr auto clear_shader_cache_directory =
-    &shader_cache::clear_shader_cache_directory;
-} // namespace manotete::engine::gpu
-
-#endif // MANOTETE_ENGINE_GPU_SHADER_CACHE_H
+#endif // MANO_ENGINE_GPU_SHADER_CACHE_H

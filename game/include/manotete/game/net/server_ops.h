@@ -1,73 +1,47 @@
-#ifndef MANOTETE_GAME_NET_SERVER_OPS_H
-#define MANOTETE_GAME_NET_SERVER_OPS_H
+#ifndef MANO_GAME_NET_SERVER_OPS_H
+#define MANO_GAME_NET_SERVER_OPS_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/core/bytes.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/net/boot_digests.h"
-#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/protocol_resource_types.h"
+#include "manotete/game/net/protocol_room_types.h"
 #include "manotete/game/net/server_state.h"
-#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-/// The wire message for one catalog row: its table entry and the resource it
-/// names, whose absence or unreadiness simply reports as unavailable.
-message_catalog_entry catalog_message(const server_catalog_entry &entry,
-                                      const server_resource *resource);
+/// The wire message for one catalog row; its resource marks availability.
+mano_message_catalog_entry_t
+mano_catalog_message(const mano_server_catalog_entry_t *entry,
+                     const mano_server_resource_t *resource);
 
-/// The name a presence is listed under: the character it plays, or its own
-/// nickname before it picked one.
-std::string presence_name(const message_player &info);
+/// @return The name a presence is listed under, caller frees it.
+char *mano_presence_name(const mano_message_player_t *info);
 
-/// @param enabled Whether the room turned the online feature on.
-/// @param online Whether the configured provider is reachable.
-/// @return `1` when both hold, otherwise `0`.
-std::uint8_t online_flag(bool enabled, bool online);
+/// @return 1 when both `enabled` and `online`, otherwise 0.
+uint8_t mano_online_flag(bool enabled, bool online);
 
-/// Whether a snapshot archive rel is one flat ZIP directly under
-/// `room-scripts/snapshots/`; the only place a script upload may live.
-bool script_snapshot_rel_valid(std::string_view rel);
+/// @return True when `rel` is a flat ZIP directly under
+/// `room-scripts/snapshots/`.
+bool mano_script_snapshot_rel_valid(const char *rel, size_t rel_size);
 
-/// Whether the room may take one more member. Every path into the room,
-/// including a computer player's, consults this one rule.
-join_admission admit_member(bool already_joined, std::uint32_t members,
-                            std::uint32_t capacity);
+/// @return Whether the room may take one more member.
+mano_join_admission_t mano_admit_member(bool already_joined, uint32_t members,
+                                        uint32_t capacity);
 
-/// Everyone the room counts against its capacity: peers that entered plus the
-/// computer players, which hold a slot each like a peer does.
-std::uint32_t member_slots(const std::vector<server_peer> &peers,
-                           const std::vector<server_bot> &bots);
+/// @return Everyone counted against room capacity: entered peers plus bots.
+uint32_t mano_member_slots(const mano_server_peer_list_t *peers,
+                           size_t bot_count);
 
-/// Whether reserving one more whole file of `bytes` still fits the room's
-/// buffer budget; the subtraction keeps a `used` near the type's maximum from
-/// wrapping the sum into a false positive.
-bool upload_budget_fits(std::size_t used, std::size_t bytes);
+/// @return Whether reserving `bytes` still fits the partial-upload budget.
+bool mano_upload_budget_fits(size_t used, size_t bytes);
 
-/// Whether `sent` already records `hash` inside the need grace window, so the
-/// client's repeat request does not start the same file a second time.
-bool transfer_recent_match(const server_sent_transfer &sent,
-                           engine::core::const_byte_span hash,
-                           std::uint64_t now);
+/// @return True when `sent` already records `hash` inside the need grace
+/// window.
+bool mano_transfer_recent_match(const mano_server_sent_transfer_t *sent,
+                                const uint8_t hash[MANO_HASH_SIZE],
+                                uint64_t now);
 
-/// Builds the server state a hosting session owns.
-class server_ops {
-  public:
-    /// @param session Hosting session the server state belongs to.
-    /// @param digests Boot-time resource digests the catalog starts from.
-    /// @return The owned server state.
-    /// @throws std::bad_alloc when allocating the server state fails.
-    static std::unique_ptr<server_state> create(session &session,
-                                                const boot_digests &digests);
-};
+/// @return True while `peer` still occupies a slot during disconnect grace.
+bool mano_holds_slot(const mano_server_peer_t *peer);
 
-/// A peer pending its disconnect grace still counts as a room member.
-bool holds_slot(const server_peer &peer);
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SERVER_OPS_H
+#endif // MANO_GAME_NET_SERVER_OPS_H

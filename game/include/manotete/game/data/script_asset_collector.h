@@ -1,27 +1,23 @@
-#ifndef MANOTETE_GAME_DATA_SCRIPT_ASSET_COLLECTOR_H
-#define MANOTETE_GAME_DATA_SCRIPT_ASSET_COLLECTOR_H
+#ifndef MANO_GAME_DATA_SCRIPT_ASSET_COLLECTOR_H
+#define MANO_GAME_DATA_SCRIPT_ASSET_COLLECTOR_H
 
-#include <string>
-#include <vector>
+#include <stddef.h>
 
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/script.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/game/data/script_types.h"
 
-namespace manotete::game::data {
-/// Collects the library files one script document draws from: its scene images,
-/// music, sprites and voices, each once and in first-reference order.
-class script_asset_collector {
-  public:
-    /// @param script Script document being edited or exported.
-    /// @param data Store holding the in-memory library and its documents.
-    /// @return The distinct non-empty asset paths in first-reference order.
-    /// @throws std::bad_alloc when a container or string grows.
-    static std::vector<std::string> collect(const script_document &script,
-                                            const store &data);
+typedef struct mano_store mano_store_t;
 
-  private:
-    struct impl;
-};
-} // namespace manotete::game::data
+/// Collects the library files one script document draws from: its scene
+/// images, music, sprites and voices, each once and in first-reference order.
+/// @param script Script document being edited or exported.
+/// @param data Store holding the in-memory library and its documents.
+/// @param out Receives the distinct non-empty asset paths, replacing its
+/// contents; release with `mano_asset_list_destroy`.
+/// @return OK, ERR_INVALID, or ERR_ALLOC.
+mano_status_t
+mano_script_asset_collector_collect(const mano_script_document_t *script,
+                                    const mano_store_t *data,
+                                    mano_asset_list_t *out);
 
-#endif // MANOTETE_GAME_DATA_SCRIPT_ASSET_COLLECTOR_H
+#endif // MANO_GAME_DATA_SCRIPT_ASSET_COLLECTOR_H

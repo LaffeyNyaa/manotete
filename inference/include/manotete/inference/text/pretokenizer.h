@@ -1,54 +1,23 @@
-#ifndef MANOTETE_INFERENCE_TEXT_PRETOKENIZER_H
-#define MANOTETE_INFERENCE_TEXT_PRETOKENIZER_H
+#ifndef MANO_INFERENCE_TEXT_PRETOKENIZER_H
+#define MANO_INFERENCE_TEXT_PRETOKENIZER_H
 
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <string_view>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/text/chunk_list.h"
+#include "manotete/inference/status.h"
 #include "manotete/inference/text/text_window.h"
 #include "manotete/inference/text/tokenizer_state.h"
 
-namespace manotete::inference::text {
-/// Splits a bounded word into pretokenization windows for the active model.
-class pretokenizer {
-  public:
-    pretokenizer();
-    ~pretokenizer();
+/// Splits one bounded word of `text` into pretokenization windows for `mode`.
+/// @param text Full borrowed UTF-8 text; `word` points into its first
+/// `text_size` bytes.
+/// @param out_spans Receives a `malloc`ed array of `out_count` windows the
+/// caller frees with `free`.
+/// @return OK, ERR_INVALID for a NULL argument or a window outside `text`, or
+/// ERR_ALLOC.
+mano_status_t mano_text_pretokenize(mano_text_pre_t mode, const char *text,
+                                    size_t text_size, mano_text_window_t word,
+                                    mano_text_window_t **out_spans,
+                                    size_t *out_count);
 
-    pretokenizer(const pretokenizer &) = delete;
-    pretokenizer &operator=(const pretokenizer &) = delete;
-    pretokenizer(pretokenizer &&other) noexcept;
-    pretokenizer &operator=(pretokenizer &&other) noexcept;
-
-    static std::vector<text_window> pretokenize(pre mode, std::string_view text,
-                                                const text_window &word);
-
-  private:
-    using match_fn = std::uint64_t (*)(std::span<const std::uint32_t> cpts,
-                                       std::uint64_t end, std::uint64_t pos);
-
-    struct impl;
-    std::unique_ptr<impl> impl_;
-
-    static void pretokenize_qwen2(std::span<const std::uint32_t> cpts,
-                                  chunk_list &chunks);
-
-    static void hy_split_pass(chunk_list &out,
-                              std::span<const std::uint32_t> cpts,
-                              const chunk_list &in, match_fn match);
-
-    static std::uint64_t hy_match_numbers(std::span<const std::uint32_t> cpts,
-                                          std::uint64_t end, std::uint64_t pos);
-
-    static std::uint64_t hy_match_cjk(std::span<const std::uint32_t> cpts,
-                                      std::uint64_t end, std::uint64_t pos);
-
-    static std::uint64_t hy_match_main(std::span<const std::uint32_t> cpts,
-                                       std::uint64_t end, std::uint64_t pos);
-};
-} // namespace manotete::inference::text
-
-#endif // MANOTETE_INFERENCE_TEXT_PRETOKENIZER_H
+#endif // MANO_INFERENCE_TEXT_PRETOKENIZER_H

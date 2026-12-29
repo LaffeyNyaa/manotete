@@ -1,58 +1,70 @@
-#ifndef MANOTETE_ENGINE_VIDEO_ANDROID_MUXER_H
-#define MANOTETE_ENGINE_VIDEO_ANDROID_MUXER_H
+#ifndef MANO_ENGINE_VIDEO_ANDROID_MUXER_H
+#define MANO_ENGINE_VIDEO_ANDROID_MUXER_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(__ANDROID__)
 
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaFormat.h>
 
-namespace manotete::engine::video {
 /// The MP4 muxer and output file behind the Android encoder. The encoder feeds
 /// it encoded packets, while it owns the temporary-file dance a content URI
-/// target needs, so codec handling and file output stay separate.
-class android_muxer {
-  public:
-    android_muxer();
-    ~android_muxer();
+/// target needs, so codec handling and file output stay separate. The handle
+/// is opaque and owns its output stream, muxer and pending packets.
+typedef struct mano_android_muxer mano_android_muxer_t;
 
-    android_muxer(const android_muxer &) = delete;
-    android_muxer &operator=(const android_muxer &) = delete;
-    android_muxer(android_muxer &&) = delete;
-    android_muxer &operator=(android_muxer &&) = delete;
+/// @return A closed muxer, or NULL when it cannot be allocated.
+mano_android_muxer_t *mano_android_muxer_create(void);
 
-    /// Opens the output path or content URI; a failure leaves nothing to
-    /// release and removes any partial file.
-    bool open(const std::string &target);
+/// Releases the muxer and removes any partial file; NULL is a no-op.
+void mano_android_muxer_destroy(mano_android_muxer_t *muxer);
 
-    [[nodiscard]] bool has_track(bool video) const;
+/// Opens the output path or content URI; a failure leaves nothing to release
+/// and removes any partial file.
+/// @param target Filesystem path or `content://` URI, UTF-8 and borrowed for
+/// the call, because the muxer copies it.
+/// @param target_size Byte count of `target`, which need not be NUL-terminated.
+/// @return False when the temporary path cannot be built, the file cannot be
+/// created, or the muxer cannot be constructed.
+bool mano_android_muxer_open(mano_android_muxer_t *muxer, const char *target,
+                             size_t target_size);
 
-    /// Adds the codec's output format as one track and takes ownership of the
-    /// format.
-    bool add_track(bool video, AMediaFormat *format);
+/// @return True once the track was added.
+bool mano_android_muxer_has_track(const mano_android_muxer_t *muxer,
+                                  bool video);
 
-    /// Starts the file once both tracks exist, or once `require_both` is false
-    /// and any track does.
-    bool ensure_started(bool require_both);
+/// Adds the codec's output format as one track and takes ownership of the
+/// format, releasing it on every path.
+/// @return False when the muxer rejects the track.
+bool mano_android_muxer_add_track(mano_android_muxer_t *muxer, bool video,
+                                  AMediaFormat *format);
 
-    [[nodiscard]] bool started() const;
+/// Starts the file once both tracks exist, or once `require_both` is false
+/// and any track does, then flushes every held packet.
+/// @return False when the muxer cannot start or a held packet is rejected.
+bool mano_android_muxer_ensure_started(mano_android_muxer_t *muxer,
+                                       bool require_both);
 
-    /// Writes one encoded packet, holding it until the muxer starts.
-    bool write(bool video, const std::uint8_t *data,
-               const AMediaCodecBufferInfo &info);
+/// @return True once the file has been started.
+bool mano_android_muxer_started(const mano_android_muxer_t *muxer);
 
-    /// Stops and closes the file, publishing a content URI's temporary file to
-    /// its target; false when anything could not be finalized.
-    bool finish();
+/// Writes one encoded packet, holding it until the muxer starts.
+/// @return False when the packet is rejected or the pending limit is reached.
+bool mano_android_muxer_write(mano_android_muxer_t *muxer, bool video,
+                              const uint8_t *data,
+                              const AMediaCodecBufferInfo *info);
 
-    /// Releases the muxer and removes the partial file.
-    void abort();
+/// Stops and closes the file, publishing a content URI's temporary file to
+/// its target.
+/// @return False when anything could not be finalized.
+bool mano_android_muxer_finish(mano_android_muxer_t *muxer);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::video
+/// Releases the muxer and removes the partial file.
+void mano_android_muxer_abort(mano_android_muxer_t *muxer);
 
-#endif // MANOTETE_ENGINE_VIDEO_ANDROID_MUXER_H
+#endif // defined(__ANDROID__)
+
+#endif // MANO_ENGINE_VIDEO_ANDROID_MUXER_H

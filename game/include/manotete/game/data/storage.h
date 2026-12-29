@@ -1,17 +1,16 @@
-#ifndef MANOTETE_GAME_DATA_STORAGE_H
-#define MANOTETE_GAME_DATA_STORAGE_H
+#ifndef MANO_GAME_DATA_STORAGE_H
+#define MANO_GAME_DATA_STORAGE_H
 
-#include "manotete/game/data/model.h"
+typedef struct mano_store mano_store_t;
 
-namespace manotete::game::data {
-class store;
+/// Loads the characters, maps and scripts from the store's user directory.
+/// @param data Store to populate; must not be NULL.
+void mano_storage_io_load_characters(mano_store_t *data);
 
-class storage_io {
-  public:
-    static void load_characters(store &data);
-    static void load_maps(store &data);
-    static void load_scripts(store &data);
-};
-} // namespace manotete::game::data
+/// @param data Store to populate; must not be NULL.
+void mano_storage_io_load_maps(mano_store_t *data);
 
-#endif // MANOTETE_GAME_DATA_STORAGE_H
+/// @param data Store to populate; must not be NULL.
+void mano_storage_io_load_scripts(mano_store_t *data);
+
+#endif // MANO_GAME_DATA_STORAGE_H

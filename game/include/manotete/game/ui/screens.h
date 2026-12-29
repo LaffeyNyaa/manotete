@@ -1,11 +1,11 @@
-#ifndef MANOTETE_GAME_UI_SCREENS_H
-#define MANOTETE_GAME_UI_SCREENS_H
+#ifndef MANO_GAME_UI_SCREENS_H
+#define MANO_GAME_UI_SCREENS_H
 
-#include "manotete/game/core/game.h"
+#include <stdbool.h>
 
-namespace manotete::game::ui {
+typedef struct mano_game mano_game_t;
+
 /// Whether a blocking overlay owns the input, so the screen below takes none.
-bool overlay_blocking(const core::game &game);
-} // namespace manotete::game::ui
+bool mano_overlay_blocking(const mano_game_t *game);
 
-#endif // MANOTETE_GAME_UI_SCREENS_H
+#endif // MANO_GAME_UI_SCREENS_H

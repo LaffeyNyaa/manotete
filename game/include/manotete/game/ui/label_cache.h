@@ -1,45 +1,39 @@
-#ifndef MANOTETE_GAME_UI_LABEL_CACHE_H
-#define MANOTETE_GAME_UI_LABEL_CACHE_H
+#ifndef MANO_GAME_UI_LABEL_CACHE_H
+#define MANO_GAME_UI_LABEL_CACHE_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::ui {
+#include "manotete/engine/core/status.h"
+
 /// Starts a key that folds everything a cached label depends on.
-std::uint64_t label_key_seed();
+uint64_t mano_label_key_seed(void);
 
 /// Folds one unsigned value into a running label key.
-std::uint64_t label_key_value(std::uint64_t key, std::uint64_t value);
+uint64_t mano_label_key_value(uint64_t key, uint64_t value);
 
-/// Folds borrowed text into a running label key.
-std::uint64_t label_key_text(std::uint64_t key, std::string_view text);
+/// Folds `size` bytes at `text` into a running label key.
+uint64_t mano_label_key_text(uint64_t key, const char *text, size_t size);
 
-/// One formatted label remembered between frames: the key folds the counters,
-/// data and language the text depends on, so the text is rebuilt only when the
-/// key changes instead of on every frame a panel stays open.
-class label_cache {
-  public:
-    label_cache();
-    ~label_cache();
-    label_cache(const label_cache &) = delete;
-    label_cache &operator=(const label_cache &) = delete;
-    label_cache(label_cache &&) = delete;
-    label_cache &operator=(label_cache &&) = delete;
+/// One formatted label remembered between frames. The handle owns its text.
+typedef struct mano_label_cache mano_label_cache_t;
 
-    /// Whether the stored text was built for `key`.
-    [[nodiscard]] bool matches(std::uint64_t key) const;
+/// @return An empty cache, or NULL on allocation failure.
+mano_label_cache_t *mano_label_cache_create(void);
 
-    [[nodiscard]] const std::string &text() const;
+/// Releases `cache`; NULL is a no-op.
+void mano_label_cache_destroy(mano_label_cache_t *cache);
 
-    /// Replaces the stored text and records the key it was built for.
-    void store(std::uint64_t key, std::string value);
+/// @return True when the stored text was built for `key`.
+bool mano_label_cache_matches(const mano_label_cache_t *cache, uint64_t key);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+/// @return The borrowed NUL-terminated stored text, or NULL.
+const char *mano_label_cache_text(const mano_label_cache_t *cache);
 
-#endif // MANOTETE_GAME_UI_LABEL_CACHE_H
+/// Replaces the stored text and records `key` it was built for.
+/// @return OK, or ERR_ALLOC when the text cannot be copied.
+mano_status_t mano_label_cache_store(mano_label_cache_t *cache, uint64_t key,
+                                     const char *text, size_t size);
+
+#endif // MANO_GAME_UI_LABEL_CACHE_H

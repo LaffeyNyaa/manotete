@@ -1,33 +1,13 @@
-#ifndef MANOTETE_GAME_EDITOR_PENDING_DELETION_H
-#define MANOTETE_GAME_EDITOR_PENDING_DELETION_H
+#ifndef MANO_GAME_EDITOR_PENDING_DELETION_H
+#define MANO_GAME_EDITOR_PENDING_DELETION_H
 
-#include <string>
+typedef struct mano_game mano_game_t;
 
-#include "manotete/game/editor/editor.h"
+/// Carries out the delete action the editor's confirmation dialog approved:
+/// it drops the textures the removed asset owned, deletes it from the store
+/// and repairs the selection, in that order. Nothing happens when no delete is
+/// pending or the indexed entity has disappeared since the dialog opened.
+/// @param owner Game whose pending delete kind and index are read.
+void mano_pending_deletion_run(mano_game_t *owner);
 
-namespace manotete::game::editor {
-/// Carries out the delete action the editor's confirmation dialog approved: it
-/// drops the textures the removed asset owned, deletes it from the store and
-/// repairs the selection, in that order, so no screen repeats the sequence.
-class pending_deletion {
-  public:
-    /// @param owner Game whose pending delete kind and index are read.
-    explicit pending_deletion(core::game *owner);
-
-    /// Runs the pending deletion; nothing happens when no delete is pending or
-    /// the indexed entity has disappeared since the dialog opened.
-    /// @throws std::bad_alloc when the store, a path or a log line allocates.
-    void run() const;
-
-  private:
-    void drop(const std::string &relative) const;
-    void character() const;
-    void map() const;
-    void expression() const;
-    void scene() const;
-
-    core::game *owner_;
-};
-} // namespace manotete::game::editor
-
-#endif // MANOTETE_GAME_EDITOR_PENDING_DELETION_H
+#endif // MANO_GAME_EDITOR_PENDING_DELETION_H

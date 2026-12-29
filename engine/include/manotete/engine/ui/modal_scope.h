@@ -1,28 +1,28 @@
-#ifndef MANOTETE_ENGINE_UI_MODAL_SCOPE_H
-#define MANOTETE_ENGINE_UI_MODAL_SCOPE_H
+#ifndef MANO_ENGINE_UI_MODAL_SCOPE_H
+#define MANO_ENGINE_UI_MODAL_SCOPE_H
 
-#include <memory>
+#include <stdbool.h>
 
 #include "manotete/engine/ui/frame.h"
 
-namespace manotete::engine::ui {
 /// Opens a modal for the rest of its scope: dims the frame behind it and, while
 /// `block_input` holds, keeps the content drawn underneath from reacting, which
-/// returns when the scope ends.
-class modal_scope {
-  public:
-    modal_scope(frame &target, float opacity, bool block_input);
-    ~modal_scope();
+/// returns when the scope ends. The handle is opaque; create it on entry to the
+/// modal's scope and destroy it on exit.
+typedef struct mano_modal_scope mano_modal_scope_t;
 
-    modal_scope(const modal_scope &) = delete;
-    modal_scope &operator=(const modal_scope &) = delete;
-    modal_scope(modal_scope &&) = delete;
-    modal_scope &operator=(modal_scope &&) = delete;
+/// Opens the scope: paints the modal backdrop over `target` and, when
+/// `block_input` holds, closes the frame's pointer gate until the scope is
+/// destroyed.
+/// @param target Frame the modal covers.
+/// @param opacity Opacity of the backdrop, clamped to [0, 1].
+/// @param block_input True to keep the content underneath from reacting.
+/// @return The scope, or NULL when it cannot be allocated.
+mano_modal_scope_t *mano_modal_scope_create(mano_frame_t *target, float opacity,
+                                            bool block_input);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Closes the scope, restoring the pointer gate when it was blocked; NULL is a
+/// no-op.
+void mano_modal_scope_destroy(mano_modal_scope_t *scope);
 
-#endif // MANOTETE_ENGINE_UI_MODAL_SCOPE_H
+#endif // MANO_ENGINE_UI_MODAL_SCOPE_H

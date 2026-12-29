@@ -1,15 +1,20 @@
-#ifndef MANOTETE_INFERENCE_OPS_QUANT_H
-#define MANOTETE_INFERENCE_OPS_QUANT_H
+#ifndef MANO_INFERENCE_QUANT_H
+#define MANO_INFERENCE_QUANT_H
 
-#include <cstdint>
+#include <stdint.h>
 
-namespace manotete::inference::ops {
 /// Elements per quantization super-block of the K-quant formats.
-inline constexpr int quant_group_size = 256;
+#define MANO_QUANT_GROUP_SIZE 256
 
-float fp16_to_fp32(std::uint16_t value);
+/// Converts a half precision bit pattern to its single precision value.
+/// @param value Half precision bits, in the file's little-endian order.
+/// @return The widened value; a NaN payload stays a NaN.
+float mano_quant_fp16_to_fp32(uint16_t value);
 
-std::uint16_t fp32_to_fp16(float value);
-} // namespace manotete::inference::ops
+/// Converts a single precision value to a half precision bit pattern, rounding
+/// to nearest even and flushing to the format's infinity above its range.
+/// @param value Value to narrow.
+/// @return The half precision bits.
+uint16_t mano_quant_fp32_to_fp16(float value);
 
-#endif // MANOTETE_INFERENCE_OPS_QUANT_H
+#endif // MANO_INFERENCE_QUANT_H

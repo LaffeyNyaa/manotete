@@ -1,26 +1,18 @@
-#ifndef MANOTETE_ENGINE_MEDIA_STATE_GUARD_H
-#define MANOTETE_ENGINE_MEDIA_STATE_GUARD_H
+#ifndef MANO_ENGINE_MEDIA_STATE_GUARD_H
+#define MANO_ENGINE_MEDIA_STATE_GUARD_H
 
 #include <SDL3/SDL.h>
 
-namespace manotete::engine::media {
-/// Holds the audio lock for one scope. The pointer member keeps the mix path
-/// heap-free, and the destructor unlocks so a throwing queue append cannot
-/// strand the device callback; a null mutex skips locking because the device
-/// never opened and no callback can race.
-class state_guard {
-  public:
-    explicit state_guard(SDL_Mutex *mutex);
-    ~state_guard();
+/// Holds one audio lock for the lifetime of the value. A null mutex skips
+/// locking because the device never opened and no callback can race.
+typedef struct mano_state_guard {
+    SDL_Mutex *lock;
+} mano_state_guard_t;
 
-    state_guard(const state_guard &) = delete;
-    state_guard &operator=(const state_guard &) = delete;
-    state_guard(state_guard &&) = delete;
-    state_guard &operator=(state_guard &&) = delete;
+/// Takes `mutex` when it is not NULL.
+mano_state_guard_t mano_state_guard_enter(SDL_Mutex *mutex);
 
-  private:
-    SDL_Mutex *lock_;
-};
-} // namespace manotete::engine::media
+/// Releases the lock taken by `enter`.
+void mano_state_guard_leave(mano_state_guard_t *guard);
 
-#endif // MANOTETE_ENGINE_MEDIA_STATE_GUARD_H
+#endif // MANO_ENGINE_MEDIA_STATE_GUARD_H

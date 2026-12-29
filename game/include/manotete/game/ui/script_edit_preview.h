@@ -1,37 +1,23 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_PREVIEW_H
+#define MANO_GAME_UI_SCRIPT_EDIT_PREVIEW_H
 
-#include <cstddef>
-#include <optional>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_script_state mano_script_state_t;
 
-namespace manotete::game::data {
-struct map;
-struct script_line;
-} // namespace manotete::game::data
-
-namespace manotete::game::ui {
-struct script_state;
-
-namespace script_edit {
 /// Which script position a stage cross-fade starts from. A struct so the scene
 /// and line indices cannot trade places at the call site.
-struct stage_fade_from {
-    std::optional<std::size_t> scene;
-    std::optional<std::size_t> line;
-};
+typedef struct mano_script_edit_stage_fade_from {
+    bool has_scene;
+    size_t scene;
+    bool has_line;
+    size_t line;
+} mano_script_edit_stage_fade_from_t;
 
-struct script_edit_preview_helpers {
-    /// Cross-fades the stage to the next scene while keeping the old frame.
-    static void start_stage_fade(script_state &state,
-                                 const stage_fade_from &from,
-                                 std::string_view background);
-};
-} // namespace script_edit
-} // namespace manotete::game::ui
+/// Cross-fades the stage to the next scene while keeping the old frame.
+void mano_script_edit_preview_start_stage_fade(
+    mano_script_state_t *state, mano_script_edit_stage_fade_from_t from,
+    const char *background, size_t background_size);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_H
+#endif // MANO_GAME_UI_SCRIPT_EDIT_PREVIEW_H

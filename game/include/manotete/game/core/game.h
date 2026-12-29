@@ -1,497 +1,298 @@
-#ifndef MANOTETE_GAME_CORE_GAME_H
-#define MANOTETE_GAME_CORE_GAME_H
+#ifndef MANO_GAME_CORE_GAME_H
+#define MANO_GAME_CORE_GAME_H
 
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/task_pool.h"
+#include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/platform/app.h"
 #include "manotete/engine/ui/context.h"
+#include "manotete/game/assets/cache.h"
 #include "manotete/game/core/dialog_host.h"
+#include "manotete/game/core/game_types.h"
+#include "manotete/game/core/hooks.h"
 #include "manotete/game/core/lobby_form.h"
 #include "manotete/game/core/menu_backdrop.h"
 #include "manotete/game/core/package_flow.h"
 #include "manotete/game/core/recording_flow.h"
 #include "manotete/game/core/screen_router.h"
 #include "manotete/game/core/settings.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/script.h"
-#include "manotete/game/net/protocol.h"
-#include "manotete/game/ui/about.h"
-#include "manotete/game/ui/screen.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/data/store.h"
+#include "manotete/game/play/room_types.h"
 
-namespace manotete::game::assets {
-class cache;
-} // namespace manotete::game::assets
-
-namespace manotete::game::editor {
-struct import_job;
-} // namespace manotete::game::editor
-
-namespace manotete::game::net {
-struct playable_role;
-enum class server_edit : std::uint8_t;
-class server_browser;
-class session;
-} // namespace manotete::game::net
-
-namespace manotete::game::play {
-struct driver;
-class music_arbitrator;
-class music_director;
-class net_driver;
-struct room;
-} // namespace manotete::game::play
-
-namespace manotete::game::ui {
-class editor_host;
-class lobby_host;
-class screen_host;
-class script_editor_host;
-class script_work_host;
-class voice_preview;
-
-struct recording_manager_state;
-
-namespace script_voice {
-struct job_manager;
-} // namespace script_voice
-} // namespace manotete::game::ui
-
-namespace manotete::game::core {
-class game_core;
-enum class delete_kind : std::uint8_t {
-    None = 0,
-    Character,
-    Map,
-    Expression,
-    Scene,
-};
-
-struct character_editor_state {
-    std::size_t character_index = 0;
-    bool expression_modal_open = false;
-    bool expression_is_new = false;
-    std::size_t expression_index = 0;
-    std::array<char, data::name_capacity> expression_name{};
-    std::array<char, data::path_capacity> expression_sprite{};
-
-    /// Framing the modal edits for this one expression; unchecked means the
-    /// sprite draws as a humanoid bust.
-    bool expression_non_humanoid = false;
-
-    bool terms_modal_open = false;
-    std::vector<data::term> terms_snapshot;
-    std::array<char, message_capacity> message{};
-
-    /// The preset modal edits the character's presets in place, so the list it
-    /// opened with is kept for a cancel rollback.
-    bool presets_modal_open = false;
-
-    std::vector<data::preset> presets_snapshot;
-
-    /// The preset voices written while the modal was open, deleted again on
-    /// cancel and when a confirm leaves them unreferenced.
-    std::vector<std::string> presets_created_voices;
-
-    /// The name of the preset the running voice import belongs to, so deleting
-    /// or reordering presets cannot bind the voice to another one.
-    std::string preset_voice_target;
-
-    std::array<char, message_capacity> presets_message{};
-
-    /// The voice configuration dialog edits the character's sample and Fish
-    /// reference in place, so both values are kept for a cancel rollback.
-    bool tone_modal_open = false;
-
-    std::string tone_voice_snapshot;
-    std::string tone_fish_snapshot;
-};
-
-struct map_editor_state {
-    std::size_t map_index = 0;
-
-    /// Storey the canvas displays; empty before a floor is picked.
-    std::optional<float> floor_y;
-
-    float zoom = 1.0F;
-    float zoom_shown = 1.0F;
-    float zoom_anchor_x = 0.0F;
-    float zoom_anchor_y = 0.0F;
-    float pan_x = 40.0F;
-    float pan_y = 40.0F;
-    bool panning = false;
-    float drag_mouse_x = 0.0F;
-    float drag_mouse_y = 0.0F;
-    bool context_menu_open = false;
-    float context_menu_x = 0.0F;
-    float context_menu_y = 0.0F;
-    float context_world_x = 0.0F;
-    float context_world_z = 0.0F;
-
-    /// The scene the context menu opened on; empty for an empty canvas.
-    std::optional<int> context_scene_index;
-
-    bool music_modal_open = false;
-
-    /// The track previewed from the music modal; empty when nothing plays.
-    std::optional<std::size_t> music_preview_index;
-
-    std::size_t scene_index = 0;
-    bool adjacent_add_open = false;
-    std::size_t adjacent_add_index = 0;
-
-    /// The last storey browsed in each map, kept for this run only.
-    std::unordered_map<std::string, float> floor_memory;
-
-    std::array<char, message_capacity> message{};
-};
-
-struct script_editor_state {
-    std::size_t script_index = 0;
-    std::array<char, message_capacity> message{};
-};
-
-/// Index of the storey the map editor opens on: `remembered` when the map still
-/// has that storey, otherwise the first one; empty when the map has no
-/// storey.
-std::optional<std::size_t>
-remembered_floor_index(const std::vector<float> &floors,
-                       std::optional<float> remembered);
-
-/// Builds a safe package file name from an entity name and id.
-/// @param name Display name of the entity.
-/// @param id Folder id of the entity.
-/// @param extension Package file extension.
-/// @return A sanitized file name.
-/// @throws std::bad_alloc when building the name allocates.
-std::string package_export_filename(const std::string &name,
-                                    const std::string &id,
-                                    std::string_view extension);
+// Forward declarations for subsystems owned by other game modules.
+typedef struct mano_store mano_store_t;
+typedef struct mano_script_state mano_script_state_t;
+typedef struct mano_screen_host mano_screen_host_t;
+typedef struct mano_editor_host mano_editor_host_t;
+typedef struct mano_script_editor_host mano_script_editor_host_t;
+typedef struct mano_script_work_host mano_script_work_host_t;
+typedef struct mano_lobby_host mano_lobby_host_t;
+typedef struct mano_settings_state mano_settings_state_t;
+typedef struct mano_join_state mano_join_state_t;
+typedef struct mano_new_game_state mano_new_game_state_t;
+typedef struct mano_role_select_state mano_role_select_state_t;
+typedef struct mano_card_list_page mano_card_list_page_t;
+typedef struct mano_character_state mano_character_state_t;
+typedef struct mano_map_state mano_map_state_t;
+typedef struct mano_scene_state mano_scene_state_t;
+typedef struct mano_play_view mano_play_view_t;
+typedef struct mano_overlay_state mano_overlay_state_t;
+typedef struct mano_recording_manager_state mano_recording_manager_state_t;
+typedef struct mano_about_state mano_about_state_t;
+typedef struct mano_session mano_session_t;
+typedef struct mano_server_browser mano_server_browser_t;
+typedef struct mano_net_driver mano_net_driver_t;
+typedef struct mano_play_music_director mano_play_music_director_t;
+typedef struct mano_play_music_arbitrator mano_play_music_arbitrator_t;
+typedef struct mano_import_job mano_import_job_t;
+typedef struct mano_play_driver mano_play_driver_t;
 
 /// Everything one running game instance owns; all mutations go through its
-/// member functions or those of its composed subcomponents.
-class game {
-  public:
-    struct config {
-        engine::platform::app *app = nullptr;
-        engine::gpu::renderer *gpu = nullptr;
-        engine::ui::context *ui = nullptr;
-        engine::media::audio *audio = nullptr;
-        std::string version;
-    };
+/// own functions or those of its composed subcomponents.
+typedef struct mano_game mano_game_t;
 
-    game();
+/// Creates a bare game instance holding only its own state; no engine service
+/// is started until `mano_game_configure`.
+/// @return The new handle, or NULL on allocation failure.
+mano_game_t *mano_game_create(void);
 
-    ~game();
-    game(const game &) = delete;
-    game &operator=(const game &) = delete;
-    game(game &&) = delete;
-    game &operator=(game &&) = delete;
+/// Shuts down every service and releases the handle. NULL is a no-op.
+void mano_game_destroy(mano_game_t *game);
 
-    /// Wires the window, renderer, UI, audio and version, then loads saved
-    /// state and starts the background services.
-    /// @param source External engine services owned by the app.
-    /// @throws std::runtime_error when no UI context was supplied;
-    ///         std::bad_alloc or std::runtime_error on startup I/O.
-    void configure(const config &source);
+/// Wires the window, renderer, UI, audio and version, then loads saved state
+/// and starts the background services.
+/// @return True on success; false when `source->ui` is NULL or startup I/O
+/// fails.
+bool mano_game_configure(mano_game_t *game, const mano_game_config_t *source);
 
-    void handle_event(const SDL_Event &event);
+void mano_game_handle_event(mano_game_t *game, const SDL_Event *event);
+void mano_game_update(mano_game_t *game, const mano_app_frame_t *window);
+void mano_game_draw(mano_game_t *game, const mano_app_frame_t *frame);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    void update(const engine::platform::frame &window);
+void mano_game_set_screen(mano_game_t *game, mano_screen_t screen);
+mano_screen_t mano_game_current_screen(const mano_game_t *game);
+void mano_game_dispatch_screen(mano_game_t *game);
+void mano_game_update_transition(mano_game_t *game);
+void mano_game_release_pending_assets(mano_game_t *game);
 
-    void draw(const engine::platform::frame &frame);
+void mano_game_stop_music(mano_game_t *game);
+void mano_game_save_settings(mano_game_t *game);
+bool mano_game_load_settings_and_store(mano_game_t *game);
+void mano_game_load_user_data(mano_game_t *game);
 
-    void draw_menu();
-    void draw_settings();
-    void draw_about();
-    void draw_character_list();
-    void draw_character_edit();
-    void draw_map_list();
-    void draw_map_edit();
-    void draw_scene_edit();
-    void draw_script_list();
-    void draw_script_edit();
-    void draw_new();
-    void draw_join();
-    void draw_role_select();
-    void draw_loading();
-    void draw_play();
-    void draw_recording_manager();
-    void draw_overlays();
+bool mano_game_remap_lobby_character(mano_game_t *game, const char *old_id,
+                                     size_t old_id_size, const char *new_id,
+                                     size_t new_id_size);
 
-    void set_screen(screen target);
-    void dispatch_screen();
-    void update_transition();
-    void release_pending_assets();
+void mano_game_apply_title(mano_game_t *game);
+void mano_game_apply_display_mode(mano_game_t *game, int display_mode);
 
-    /// Closes all play layers and stops the history voice they started.
-    /// @return Whether a layer consumed the navigation action.
-    /// @throws std::runtime_error when stopping the history voice fails;
-    ///         std::bad_alloc when clearing layers allocates.
-    bool close_play_layers();
+/// Resolves `relative` against the user data directory.
+/// @return OK and the absolute path, which the caller frees; ERR_INVALID or
+/// ERR_ALLOC on failure.
+mano_text_result_t mano_game_absolute_path(const mano_game_t *game,
+                                           const char *relative);
 
-    /// Releases everything the play screen holds, including its history voice.
-    /// @throws std::runtime_error when stopping the history voice fails;
-    ///         std::bad_alloc on allocation.
-    void reset_play();
+void mano_game_forget_texture(const mano_game_t *game, const char *relative);
 
-    /// Stops the track this game started, leaving a preview that took the
-    /// output over alone.
-    /// @throws std::runtime_error when stopping the audio device fails.
-    void stop_music();
+mano_texture_id_t mano_game_resolve_texture(const mano_game_t *game,
+                                            const char *relative);
 
-    void save_settings();
+void mano_game_show_error(mano_game_t *game, const char *title,
+                          size_t title_size, const char *message,
+                          size_t message_size);
 
-    /// Opens the store and loads the saved options, applying the saved language
-    /// and following character folders the load renamed; true when a saved
-    /// lobby choice followed a renamed folder, so the caller must save
-    /// settings again.
-    /// @return Whether a saved lobby reference followed a folder rename.
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    [[nodiscard]] bool load_settings_and_store();
+void mano_game_clear_departed_screen_dialogs(mano_game_t *game);
 
-    /// Loads settings and store, persisting any rename remap.
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    void load_user_data();
+void mano_game_begin_session_recording(mano_game_t *game);
+void mano_game_end_session_recording(mano_game_t *game);
 
-    /// Redirects the saved lobby character and prepared roles to a character
-    /// whose folder id changed.
-    /// @param old_id Folder id before the rename.
-    /// @param new_id Folder id after the rename.
-    /// @return Whether a saved reference was changed.
-    /// @throws std::bad_alloc when replacing an id allocates.
-    bool remap_lobby_character(std::string_view old_id,
-                               std::string_view new_id);
+void mano_game_start_recording_playback(mano_game_t *game,
+                                        const char *directory);
 
-    void apply_title();
-    void apply_display_mode(int display_mode);
-    [[nodiscard]] std::string absolute_path(const std::string &relative) const;
+void mano_game_stop_recording_playback(mano_game_t *game);
+void mano_game_request_replay_seek(mano_game_t *game, double seconds);
+void mano_game_request_replay_pause_toggle(mano_game_t *game);
+void mano_game_update_recording_flow(mano_game_t *game);
+bool mano_game_play_screen_active(const mano_game_t *game);
+void mano_game_refresh_menu_background(mano_game_t *game);
+void mano_game_update_menu_background(mano_game_t *game);
+void mano_game_stop_menu_background(mano_game_t *game);
+void mano_game_draw_menu_background(mano_game_t *game);
+void mano_game_close_served_room(mano_game_t *game, const char *reason_key);
 
-    void open_dialog(dialog_kind kind, std::string_view filter_key,
-                     std::string_view pattern);
+/// Borrowed room and driver currently feeding the play screen, or NULL when
+/// no live session or playback is active.
+const mano_play_room_t *
+mano_game_active_play_room_const(const mano_game_t *game);
 
-    void open_save_dialog(dialog_kind kind, std::string_view filter_key,
-                          std::string_view pattern,
-                          const std::string &suggested_name = {});
+const mano_play_driver_t *
+mano_game_active_play_driver_const(const mano_game_t *game);
 
-    /// @throws std::bad_alloc or std::runtime_error when queueing or showing
-    /// the error.
-    void show_error(std::string title, std::string message);
+void mano_game_set_active_play(mano_game_t *game, const mano_play_room_t *room,
+                               const mano_play_driver_t *driver);
 
-    void process_dialog_result();
+/// Closes every switchable play layer except modals; returns whether any was
+/// open.
+bool mano_game_close_play_layers(mano_game_t *game);
 
-    void close_package_modal();
-    void confirm_package_overwrite();
-    void start_package_import(const std::string &path, dialog_kind kind);
-    void poll_package_import();
-    void poll_package_export();
-    void export_package(const std::string &path, dialog_kind kind);
+bool mano_game_start_host(mano_game_t *game);
+bool mano_game_start_join(mano_game_t *game);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or package
-    /// I/O.
-    void import_script_package(const std::string &path);
+void mano_game_start_import(mano_game_t *game, mano_dialog_kind_t kind,
+                            const char *path, size_t path_size);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or package
-    /// I/O.
-    void export_script_package(const std::string &path);
+void mano_game_poll_import(mano_game_t *game);
+void mano_game_execute_delete(mano_game_t *game);
 
-    void poll_script_package();
+void mano_game_set_text_field(char *out, size_t capacity, const char *text,
+                              size_t size);
 
-    void enter_character_list();
-    void enter_map_list();
-    [[nodiscard]] data::character *current_character();
-    [[nodiscard]] data::map *current_map();
-    [[nodiscard]] data::scene *current_scene();
+/// @return Index of the floor matching a remembered storey, or 0 when none
+/// matches; false when `floors` is empty (signalled by `found == false`).
+bool mano_game_remembered_floor_index(const float *floors, size_t floor_count,
+                                      bool has_remembered, float remembered,
+                                      size_t *out_index);
 
-    [[nodiscard]] engine::gpu::texture_id
-    resolve_texture(std::string_view relative) const;
+/// Builds a safe package file name from an entity name and id.
+mano_text_result_t mano_game_package_export_filename(const char *name,
+                                                     const char *id,
+                                                     const char *extension);
 
-    void forget_texture(const std::string &relative) const;
-    void execute_delete();
+/// Core subcomponents, borrowed from `game`.
+mano_screen_router_t *mano_game_screens(mano_game_t *game);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or import
-    /// I/O.
-    void start_import(dialog_kind kind, std::string_view path);
+mano_dialog_host_t *mano_game_dialogs(mano_game_t *game);
+mano_package_flow_t *mano_game_packages(mano_game_t *game);
+mano_menu_backdrop_t *mano_game_backdrop(mano_game_t *game);
+mano_recording_flow_t *mano_game_recordings(mano_game_t *game);
+mano_lobby_form_t *mano_game_lobby(mano_game_t *game);
+const mano_game_hooks_t *mano_game_hooks(const mano_game_t *game);
+void mano_game_set_hooks(mano_game_t *game, const mano_game_hooks_t *hooks);
 
-    void poll_import();
+/// Engine services, borrowed from `game`.
+mano_app_t *mano_game_app(const mano_game_t *game);
 
-    [[nodiscard]] std::vector<net::playable_role> playable_roles() const;
-    void enter_room() const;
-    [[nodiscard]] bool claim_role(const net::playable_role &role) const;
-    [[nodiscard]] bool observe_room() const;
-    bool start_host();
-    bool start_join();
-    void lobby_leave();
-    void lobby_enter_new();
-    void lobby_enter_join();
-    void refresh_saved_servers();
-    void stop_server_browser();
-    void poll_server_browser();
-    net::server_edit add_saved_server(std::string_view address);
-    bool remove_saved_server(std::size_t index);
-    void set_server_browser(std::unique_ptr<net::server_browser> value);
-    void clear_departed_screen_dialogs();
+mano_renderer_t *mano_game_gpu(const mano_game_t *game);
+mano_context_t *mano_game_ui(const mano_game_t *game);
+mano_audio_t *mano_game_audio(const mano_game_t *game);
+mano_asset_cache_t *mano_game_assets(const mano_game_t *game);
+mano_store_t *mano_game_data(const mano_game_t *game);
+void mano_game_set_data(mano_game_t *game, mano_store_t *store);
+mano_task_pool_t *mano_game_tasks(const mano_game_t *game);
+mano_task_pool_t *mano_game_online_tasks(const mano_game_t *game);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or recording
-    /// I/O.
-    void begin_session_recording();
+mano_play_music_arbitrator_t *
+mano_game_music_arbitrator(const mano_game_t *game);
 
-    void end_session_recording();
-    void start_recording_playback(const std::string &directory);
-    void stop_recording_playback();
-    void request_replay_seek(double seconds);
-    void request_replay_pause_toggle();
-    void update_recording_flow();
+mano_play_music_director_t *mano_game_music(const mano_game_t *game);
 
-    [[nodiscard]] play::room *active_play_room();
-    [[nodiscard]] play::driver *active_play_driver();
-    void set_active_play(play::room *room, play::driver *driver);
-    [[nodiscard]] bool play_screen_active() const;
+void mano_game_set_music_arbitrator(mano_game_t *game,
+                                    mano_play_music_arbitrator_t *arbitrator);
 
-    void refresh_menu_background();
-    void update_menu_background();
-    void stop_menu_background();
-    void draw_menu_background();
+void mano_game_set_music_director(mano_game_t *game,
+                                  mano_play_music_director_t *director);
 
-    /// Tells every guest why the served room is going away before the session
-    /// is torn down, because only a closed socket would reach them afterwards.
-    /// @param reason_key Localization key of the disconnection reason.
-    void close_served_room(std::string_view reason_key);
+mano_session_t *mano_game_session(const mano_game_t *game);
+void mano_game_set_session(mano_game_t *game, mano_session_t *session);
+mano_server_browser_t *mano_game_server_browser(const mano_game_t *game);
+mano_net_driver_t *mano_game_session_driver(const mano_game_t *game);
+mano_import_job_t *mano_game_import_job(const mano_game_t *game);
+void **mano_game_import_job_slot(mano_game_t *game);
 
-    [[nodiscard]] ui::screen_host &screens_ui();
-    [[nodiscard]] const ui::screen_host &screens_ui() const;
-    [[nodiscard]] ui::editor_host &editors_ui();
-    [[nodiscard]] const ui::editor_host &editors_ui() const;
-    [[nodiscard]] ui::script_editor_host &script_ui();
-    [[nodiscard]] const ui::script_editor_host &script_ui() const;
-    [[nodiscard]] ui::script_work_host &script_work_ui();
-    [[nodiscard]] const ui::script_work_host &script_work_ui() const;
-    [[nodiscard]] ui::lobby_host &lobby_ui();
-    [[nodiscard]] const ui::lobby_host &lobby_ui() const;
+/// UI hosts, borrowed from `game`.
+mano_screen_host_t *mano_game_screens_ui(mano_game_t *game);
 
-    [[nodiscard]] screen_router &screens();
-    [[nodiscard]] const screen_router &screens() const;
-    [[nodiscard]] dialog_host &dialogs();
-    [[nodiscard]] const dialog_host &dialogs() const;
-    [[nodiscard]] package_flow &packages();
-    [[nodiscard]] const package_flow &packages() const;
-    [[nodiscard]] menu_backdrop &backdrop();
-    [[nodiscard]] const menu_backdrop &backdrop() const;
-    [[nodiscard]] recording_flow &recordings();
-    [[nodiscard]] const recording_flow &recordings() const;
-    [[nodiscard]] lobby_form &lobby();
-    [[nodiscard]] const lobby_form &lobby() const;
+mano_editor_host_t *mano_game_editors_ui(mano_game_t *game);
+mano_script_editor_host_t *mano_game_script_ui(mano_game_t *game);
+mano_script_work_host_t *mano_game_script_work_ui(mano_game_t *game);
+mano_lobby_host_t *mano_game_lobby_ui(mano_game_t *game);
+void mano_game_set_screens_ui(mano_game_t *game, mano_screen_host_t *host);
+void mano_game_set_editors_ui(mano_game_t *game, mano_editor_host_t *host);
 
-    [[nodiscard]] engine::platform::app *app() const;
-    [[nodiscard]] engine::gpu::renderer *gpu() const;
-    [[nodiscard]] engine::ui::context *ui() const;
-    [[nodiscard]] engine::media::audio *audio() const;
-    [[nodiscard]] assets::cache *assets() const;
-    [[nodiscard]] data::store *data() const;
-    [[nodiscard]] play::music_arbitrator *music_arbitrator() const;
-    [[nodiscard]] play::music_director *music() const;
-    [[nodiscard]] net::session *session() const;
-    void set_session(std::unique_ptr<net::session> value);
-    [[nodiscard]] net::server_browser *server_browser() const;
-    [[nodiscard]] play::net_driver *session_driver() const;
-    [[nodiscard]] std::unique_ptr<play::net_driver> &session_driver_slot();
-    void set_session_driver(std::unique_ptr<play::net_driver> value);
-    [[nodiscard]] engine::core::task_pool *tasks() const;
-    [[nodiscard]] engine::core::task_pool *online_tasks() const;
-    [[nodiscard]] editor::import_job *import_job() const;
-    void set_import_job(std::unique_ptr<editor::import_job> value);
+void mano_game_set_script_ui(mano_game_t *game,
+                             mano_script_editor_host_t *host);
 
-    /// Transfers the active import job to the caller, leaving the slot empty.
-    /// @return The active job, or null while none is running.
-    [[nodiscard]] std::unique_ptr<editor::import_job> take_import_job();
+void mano_game_set_script_work_ui(mano_game_t *game,
+                                  mano_script_work_host_t *host);
 
-    [[nodiscard]] ui::voice_preview *preset_voice_preview() const;
+void mano_game_set_lobby_ui(mano_game_t *game, mano_lobby_host_t *host);
 
-    [[nodiscard]] std::shared_ptr<ui::script_voice::job_manager>
-    script_voice_jobs() const;
+/// UI view states and their ownership slots.
+mano_settings_state_t **mano_game_settings_view_slot(mano_game_t *game);
 
-    void
-    set_script_voice_jobs(std::shared_ptr<ui::script_voice::job_manager> value);
+mano_join_state_t **mano_game_join_view_slot(mano_game_t *game);
+mano_new_game_state_t **mano_game_new_view_slot(mano_game_t *game);
+mano_role_select_state_t **mano_game_role_view_slot(mano_game_t *game);
+mano_card_list_page_t **mano_game_editor_view_slot(mano_game_t *game);
+mano_character_state_t **mano_game_character_view_slot(mano_game_t *game);
+mano_map_state_t **mano_game_map_view_slot(mano_game_t *game);
+mano_scene_state_t **mano_game_scene_view_slot(mano_game_t *game);
+mano_script_state_t **mano_game_script_view_slot(mano_game_t *game);
+mano_play_view_t **mano_game_play_view_slot(mano_game_t *game);
+mano_overlay_state_t **mano_game_overlays_slot(mano_game_t *game);
 
-    [[nodiscard]] std::unique_ptr<ui::settings_state> &settings_view_slot();
-    [[nodiscard]] std::unique_ptr<ui::join_state> &join_view_slot();
-    [[nodiscard]] std::unique_ptr<ui::new_game_state> &new_view_slot();
-    [[nodiscard]] std::unique_ptr<ui::role_select_state> &role_view_slot();
-    [[nodiscard]] std::unique_ptr<ui::card_list_state> &editor_view_slot();
-    [[nodiscard]] std::unique_ptr<ui::character_state> &character_view_slot();
-    [[nodiscard]] std::unique_ptr<ui::map_state> &map_view_slot();
-    [[nodiscard]] std::unique_ptr<ui::scene_state> &scene_view_slot();
-    [[nodiscard]] std::unique_ptr<ui::play_view> &play_view_slot();
+mano_recording_manager_state_t **
+mano_game_recording_view_slot(mano_game_t *game);
 
-    [[nodiscard]] std::unique_ptr<ui::recording_manager_state> &
-    recording_view_slot();
+mano_settings_state_t *mano_game_settings_view(const mano_game_t *game);
+mano_join_state_t *mano_game_join_view(const mano_game_t *game);
+mano_new_game_state_t *mano_game_new_view(const mano_game_t *game);
+mano_role_select_state_t *mano_game_role_view(const mano_game_t *game);
+mano_card_list_page_t *mano_game_editor_view(const mano_game_t *game);
+mano_character_state_t *mano_game_character_view(const mano_game_t *game);
+mano_map_state_t *mano_game_map_view(const mano_game_t *game);
+mano_scene_state_t *mano_game_scene_view(const mano_game_t *game);
+mano_script_state_t *mano_game_script_view(const mano_game_t *game);
+void mano_game_set_script_view(mano_game_t *game, mano_script_state_t *view);
+mano_play_view_t *mano_game_play_view(const mano_game_t *game);
+void mano_game_set_play_view(mano_game_t *game, mano_play_view_t *view);
+mano_overlay_state_t *mano_game_overlays(const mano_game_t *game);
 
-    [[nodiscard]] ui::settings_state *settings_view() const;
-    [[nodiscard]] ui::join_state *join_view() const;
-    [[nodiscard]] ui::new_game_state *new_view() const;
-    [[nodiscard]] ui::role_select_state *role_view() const;
-    [[nodiscard]] ui::card_list_state *editor_view() const;
-    [[nodiscard]] ui::character_state *character_view() const;
-    [[nodiscard]] ui::map_state *map_view() const;
-    [[nodiscard]] ui::scene_state *scene_view() const;
-    [[nodiscard]] ui::script_state *script_view() const;
-    [[nodiscard]] ui::play_view *play_view() const;
-    void set_play_view(std::unique_ptr<ui::play_view> value);
-    [[nodiscard]] ui::overlay_state *overlays() const;
-    [[nodiscard]] std::unique_ptr<ui::overlay_state> &overlays_slot();
-    [[nodiscard]] ui::recording_manager_state *recording_view() const;
-    [[nodiscard]] std::unique_ptr<ui::script_state> &script_view_slot();
-    void set_script_view(std::unique_ptr<ui::script_state> value);
+mano_recording_manager_state_t *
+mano_game_recording_view(const mano_game_t *game);
 
-    [[nodiscard]] struct settings &settings();
-    [[nodiscard]] const struct settings &settings() const;
-    [[nodiscard]] const std::string &settings_path() const;
-    [[nodiscard]] const std::string &version() const;
-    [[nodiscard]] ui::about_state &about();
-    [[nodiscard]] character_editor_state &character_editor();
-    [[nodiscard]] map_editor_state &map_editor();
-    [[nodiscard]] script_editor_state &script_editor();
-    [[nodiscard]] const script_editor_state &script_editor() const;
-    [[nodiscard]] std::array<char, net::name_capacity> &nickname_buffer();
+/// Mutable editor state and per-game transient fields.
+mano_character_editor_state_t *mano_game_character_editor(mano_game_t *game);
 
-    [[nodiscard]] std::unordered_map<engine::ui::widget_id, std::string> &
-    field_texts();
+mano_map_editor_state_t *mano_game_map_editor(mano_game_t *game);
+mano_script_editor_state_t *mano_game_script_editor(mano_game_t *game);
 
-    [[nodiscard]] std::size_t &delete_index();
-    [[nodiscard]] delete_kind &delete_type();
-    [[nodiscard]] bool &delete_confirm_open();
-    [[nodiscard]] bool delete_confirm_open() const;
-    [[nodiscard]] float &return_menu_confirm_alpha();
-    [[nodiscard]] bool &return_menu_confirm_open();
-    [[nodiscard]] float &import_phase();
-    [[nodiscard]] bool &language_changed();
-    [[nodiscard]] bool &translation_available();
-    [[nodiscard]] bool translation_available() const;
-    [[nodiscard]] bool &fullscreen();
-    [[nodiscard]] std::uint64_t &fps_window_start_ns();
-    [[nodiscard]] std::uint64_t &last_frame_ns();
-    [[nodiscard]] float &fps();
-    [[nodiscard]] std::uint32_t &fps_frame_count();
-    [[nodiscard]] engine::gpu::texture_id &github_icon();
+const mano_script_editor_state_t *
+mano_game_script_editor_const(const mano_game_t *game);
 
-  private:
-    std::unique_ptr<game_core> impl_;
-};
-} // namespace manotete::game::core
+mano_settings_t *mano_game_settings(mano_game_t *game);
+const mano_settings_t *mano_game_settings_const(const mano_game_t *game);
+const char *mano_game_settings_path(const mano_game_t *game);
+const char *mano_game_version(const mano_game_t *game);
+mano_about_state_t *mano_game_about(mano_game_t *game);
+mano_character_t *mano_game_current_character(mano_game_t *game);
+mano_map_t *mano_game_current_map(mano_game_t *game);
+mano_scene_t *mano_game_current_scene(mano_game_t *game);
+char *mano_game_nickname_buffer(mano_game_t *game);
 
-#endif // MANOTETE_GAME_CORE_GAME_H
+size_t *mano_game_delete_index(mano_game_t *game);
+mano_delete_kind_t *mano_game_delete_type(mano_game_t *game);
+bool *mano_game_delete_confirm_open(mano_game_t *game);
+float *mano_game_return_menu_confirm_alpha(mano_game_t *game);
+bool *mano_game_return_menu_confirm_open(mano_game_t *game);
+float *mano_game_import_phase(mano_game_t *game);
+bool *mano_game_language_changed(mano_game_t *game);
+bool *mano_game_translation_available(mano_game_t *game);
+bool *mano_game_fullscreen(mano_game_t *game);
+uint64_t *mano_game_fps_window_start_ns(mano_game_t *game);
+uint64_t *mano_game_last_frame_ns(mano_game_t *game);
+float *mano_game_fps(mano_game_t *game);
+uint32_t *mano_game_fps_frame_count(mano_game_t *game);
+mano_texture_id_t *mano_game_github_icon(mano_game_t *game);
+
+#endif // MANO_GAME_CORE_GAME_H

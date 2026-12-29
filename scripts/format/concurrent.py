@@ -266,7 +266,7 @@ def _run_stages_parallel(
                 targets.clang,
                 root,
                 0,
-                lambda _path: [format.model._BlankPassStep("cpp")],
+                lambda _path: [format.model._BlankPassStep("c")],
             )
         )
 
@@ -276,7 +276,7 @@ def _run_stages_parallel(
                 outcomes=[],
                 batches=[],
                 direct_post=[
-                    (path, [format.model._BlankPassStep("cpp")], (1, 1, 0, index, 0))
+                    (path, [format.model._BlankPassStep("c")], (1, 1, 0, index, 0))
                     for index, path in enumerate(targets.shader)
                 ],
             )

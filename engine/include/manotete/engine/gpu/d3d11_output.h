@@ -1,101 +1,129 @@
-#ifndef MANOTETE_ENGINE_GPU_D3D11_OUTPUT_H
-#define MANOTETE_ENGINE_GPU_D3D11_OUTPUT_H
+#ifndef MANO_ENGINE_GPU_D3D11_OUTPUT_H
+#define MANO_ENGINE_GPU_D3D11_OUTPUT_H
 
-#include <cstdint>
-#include <memory>
-#include <vector>
+#if defined(_WIN32)
+
+#include <stdbool.h>
+#include <stdint.h>
 
 #include <SDL3/SDL.h>
 
-#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/engine/gpu/renderer_types.h"
 
 // The COM interfaces are forward-declared for their pointer types; their
 // lifetime is held by AddRef/Release, never by a polymorphic delete.
-// NOLINTBEGIN(cppcoreguidelines-virtual-class-destructor) -- COM ABI
-struct ID3D11Device;
-struct ID3D11DeviceContext;
-struct ID3D11DepthStencilView;
-struct ID3D11RenderTargetView;
-// NOLINTEND(cppcoreguidelines-virtual-class-destructor)
+typedef struct ID3D11DepthStencilView ID3D11DepthStencilView;
+typedef struct ID3D11Device ID3D11Device;
+typedef struct ID3D11DeviceContext ID3D11DeviceContext;
+typedef struct ID3D11RenderTargetView ID3D11RenderTargetView;
 
-namespace manotete::engine::gpu {
 /// The Direct3D device, the swap chain and the framebuffers of the D3D11
 /// backend, together with the device identity the shader cache is keyed on.
-class d3d11_output {
-  public:
-    d3d11_output();
-    ~d3d11_output();
-    d3d11_output(const d3d11_output &) = delete;
-    d3d11_output &operator=(const d3d11_output &) = delete;
-    d3d11_output(d3d11_output &&) = delete;
-    d3d11_output &operator=(d3d11_output &&) = delete;
+/// The handle is opaque; it owns every COM object it creates and releases them
+/// when destroyed.
+typedef struct mano_d3d11_output mano_d3d11_output_t;
 
-    bool create(SDL_Window *window, bool vsync);
+/// Allocates an output that has not created a device yet.
+/// @return The new handle, or NULL when it cannot be allocated.
+mano_d3d11_output_t *mano_d3d11_output_create(void);
 
-    /// Resizes the swap chain and recreates the framebuffers when the window
-    /// size changed; false when this frame cannot be drawn.
-    bool prepare_frame(pixel_size surface);
+/// Unbinds and releases the framebuffers and the device, then releases the
+/// handle; NULL is a no-op.
+void mano_d3d11_output_destroy(mano_d3d11_output_t *output);
 
-    /// Clears the framebuffers for a new frame, or the capture target while a
-    /// capture frame is bound.
-    void clear_frame(const pixel_size &size);
+/// Creates the device, the swap chain for `window` and the framebuffers.
+/// @param output Output handle.
+/// @param window SDL window whose native handle receives the swap chain.
+/// @param vsync Whether a present waits for vertical sync.
+/// @return True when the device and the first framebuffers exist.
+bool mano_d3d11_output_initialize(mano_d3d11_output_t *output,
+                                  SDL_Window *window, bool vsync);
 
-    void present();
+/// Resizes the swap chain and recreates the framebuffers when the window size
+/// changed.
+/// @return False when this frame cannot be drawn.
+bool mano_d3d11_output_prepare_frame(mano_d3d11_output_t *output,
+                                     mano_pixel_size_t surface);
 
-    /// Allocates the offscreen RGBA8 target frames bracketed by
-    /// `capture_frame_begin` draw into instead of the swap chain; false when
-    /// the size is out of range or the target cannot be created.
-    bool capture_begin(pixel_size surface);
+/// Clears the framebuffers for a new frame, or the capture target while a
+/// capture frame is bound.
+void mano_d3d11_output_clear_frame(mano_d3d11_output_t *output,
+                                   mano_pixel_size_t size);
 
-    /// Marks the frames drawn next as offscreen capture frames, so the render
-    /// target and depth views resolve to the capture surface; false when no
-    /// capture target exists.
-    bool capture_frame_begin();
+/// Presents the back buffer to the window.
+void mano_d3d11_output_present(mano_d3d11_output_t *output);
 
-    /// Closes the offscreen frame opened by `capture_frame_begin`; cheap and
-    /// safe to call repeatedly.
-    void capture_frame_end();
+/// Allocates the offscreen RGBA8 target frames bracketed by
+/// `capture_frame_begin` draw into instead of the swap chain.
+/// @return False when the size is out of range or the target cannot be
+/// created.
+bool mano_d3d11_output_capture_begin(mano_d3d11_output_t *output,
+                                     mano_pixel_size_t surface);
 
-    /// Reads the capture target back as tightly packed top-left RGBA8 rows;
-    /// false before a frame has been drawn into the target.
-    /// @throws std::bad_alloc when a container or string grows.
-    bool capture_read(std::vector<std::uint8_t> &pixels, pixel_size &surface);
+/// Marks the frames drawn next as offscreen capture frames, so the render
+/// target and depth views resolve to the capture surface.
+/// @return False when no capture target exists.
+bool mano_d3d11_output_capture_frame_begin(mano_d3d11_output_t *output);
 
-    /// Releases the capture target; safe when inactive.
-    void capture_end();
+/// Closes the offscreen frame opened by `capture_frame_begin`; cheap and safe
+/// to call repeatedly.
+void mano_d3d11_output_capture_frame_end(mano_d3d11_output_t *output);
 
-    /// The device and immediate context, valid from a successful create() until
-    /// release_device(); neither is owned here.
-    [[nodiscard]] ID3D11Device *device() const;
+/// Reads the capture target back as tightly packed top-left RGBA8 rows.
+/// @param output Output handle.
+/// @param surface Receives the captured pixel size on success; unchanged on
+/// failure.
+/// @return OK and the pixels, which the caller releases with `free`;
+/// ERR_INVALID for a NULL output or out parameter, ERR_STATE before a frame
+/// has been drawn into the target or the readback cannot be mapped, or
+/// ERR_ALLOC. NULL/0 accompanies every failure.
+mano_bytes_result_t mano_d3d11_output_capture_read(mano_d3d11_output_t *output,
+                                                   mano_pixel_size_t *surface);
 
-    [[nodiscard]] ID3D11DeviceContext *context() const;
+/// Releases the capture target; safe when inactive.
+void mano_d3d11_output_capture_end(mano_d3d11_output_t *output);
 
-    /// The framebuffers of the current frame: the capture target while a
-    /// capture frame is bound, otherwise the swap chain back buffer. Both are
-    /// null while the swap chain is being resized and when that failed.
-    [[nodiscard]] ID3D11RenderTargetView *render_target() const;
+/// @return The device, valid from a successful `initialize` until
+/// `release_device`; borrowed, or NULL for a NULL handle.
+ID3D11Device *mano_d3d11_output_device(const mano_d3d11_output_t *output);
 
-    [[nodiscard]] ID3D11DepthStencilView *depth_stencil_view() const;
+/// @return The immediate context paired with the device; borrowed.
+ID3D11DeviceContext *
+mano_d3d11_output_context(const mano_d3d11_output_t *output);
 
-    /// Pixel size of the current render target: the capture target while a
-    /// capture frame is bound, otherwise the swap chain back buffer.
-    void target_size(pixel_size &size) const;
+/// @return The framebuffer of the current frame: the capture target while a
+/// capture frame is bound, otherwise the swap chain back buffer. NULL while
+/// the swap chain is being resized and when that failed.
+ID3D11RenderTargetView *
+mano_d3d11_output_render_target(const mano_d3d11_output_t *output);
 
-    /// Loads the shader cache from disk; false when none is usable.
-    bool cache_load();
+/// @return The depth view matching the render target of the current frame;
+/// NULL while that framebuffer does not exist.
+ID3D11DepthStencilView *
+mano_d3d11_output_depth_stencil_view(const mano_d3d11_output_t *output);
 
-    void cache_store();
+/// @return The pixel size of the current render target: the capture target
+/// while a capture frame is bound, otherwise the swap chain back buffer.
+mano_pixel_size_t
+mano_d3d11_output_target_size(const mano_d3d11_output_t *output);
 
-    /// Drops every pipeline binding to the framebuffers and releases them,
-    /// including the capture target.
-    void unbind_frame();
+/// Loads the shader cache metadata from disk and compares its fingerprint with
+/// the current device and shaders.
+/// @return False when no cache directory, no metadata file, or a stale
+/// fingerprint makes the cache unusable.
+bool mano_d3d11_output_cache_load(mano_d3d11_output_t *output);
 
-    void release_device();
+/// Writes the shader cache metadata with the current fingerprint.
+void mano_d3d11_output_cache_store(mano_d3d11_output_t *output);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::gpu
+/// Drops every pipeline binding to the framebuffers and releases them,
+/// including the capture target.
+void mano_d3d11_output_unbind_frame(mano_d3d11_output_t *output);
 
-#endif // MANOTETE_ENGINE_GPU_D3D11_OUTPUT_H
+/// Releases the device, context and swap chain; safe to call repeatedly.
+void mano_d3d11_output_release_device(mano_d3d11_output_t *output);
+
+#endif // defined(_WIN32)
+
+#endif // MANO_ENGINE_GPU_D3D11_OUTPUT_H

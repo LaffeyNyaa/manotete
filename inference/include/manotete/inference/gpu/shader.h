@@ -1,25 +1,27 @@
-#ifndef MANOTETE_INFERENCE_GPU_SHADER_H
-#define MANOTETE_INFERENCE_GPU_SHADER_H
+#ifndef MANO_INFERENCE_GPU_SHADER_H
+#define MANO_INFERENCE_GPU_SHADER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::inference::gpu {
-/// One embedded compute shader: name is the file stem, data and size its
-/// platform payload.
-struct shader {
-    std::string_view name;
+/// One embedded compute shader: `name` is the source file stem, `data` and
+/// `size` its platform payload. The name and the bytes are borrowed from the
+/// static table the embedding step generated, so they live for the process.
+typedef struct mano_gpu_shader {
+    const char *name;
+    size_t name_size;
     const void *data;
-    std::uint32_t size;
-};
+    uint32_t size;
+} mano_gpu_shader_t;
 
-std::size_t shader_count();
+/// @return How many shaders the module embedded.
+size_t mano_shader_count(void);
 
-/// @return Embedded shader at `index`, or nullptr past the end.
-const shader *shader_at(std::size_t index);
+/// @return The embedded shader at `index`, or NULL past the end.
+const mano_gpu_shader_t *mano_shader_at(size_t index);
 
-const shader *find_shader(std::string_view name);
-} // namespace manotete::inference::gpu
+/// Looks a shader up by its source file stem.
+/// @return The shader, or NULL when no embedded payload bears that name.
+const mano_gpu_shader_t *mano_shader_find(const char *name, size_t name_size);
 
-#endif // MANOTETE_INFERENCE_GPU_SHADER_H
+#endif // MANO_INFERENCE_GPU_SHADER_H

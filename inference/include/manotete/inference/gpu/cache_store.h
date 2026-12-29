@@ -1,40 +1,34 @@
-#ifndef MANOTETE_INFERENCE_GPU_CACHE_STORE_H
-#define MANOTETE_INFERENCE_GPU_CACHE_STORE_H
+#ifndef MANO_INFERENCE_GPU_CACHE_STORE_H
+#define MANO_INFERENCE_GPU_CACHE_STORE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::inference::gpu {
-/// File-system backing store for compiled kernel binaries and its metadata.
-class cache_store {
-  public:
-    /// @return User cache directory for shader binaries, or empty when it
-    /// cannot be resolved.
-    [[nodiscard]] static std::string directory();
+/// @return An owned NUL-terminated user cache directory for shader binaries,
+/// or NULL when it cannot be resolved.
+char *mano_infer_cache_store_directory(void);
 
-    /// @param path Directory to create, including its parents.
-    /// @return True when the directory exists afterwards.
-    static bool make_directory(std::string_view path);
+/// @param path NUL-terminated directory to create, including its parents.
+/// @return True when the directory exists afterwards.
+bool mano_infer_cache_store_make_directory(const char *path);
 
-    /// @param path File to read.
-    /// @param out_data Receives the file bytes; cleared on failure.
-    /// @return True when the whole file was read.
-    /// @throws std::bad_alloc when a container or string grows.
-    static bool read(std::string_view path,
-                     std::vector<std::uint8_t> &out_data);
+/// Reads a whole file into an owned byte block.
+/// @param path NUL-terminated file to read.
+/// @param out_data Receives a `malloc`ed block the caller releases with `free`;
+/// NULL on failure.
+/// @param out_size Receives the byte count, zero on failure.
+/// @return True when the whole file was read.
+bool mano_infer_cache_store_read(const char *path, uint8_t **out_data,
+                                 size_t *out_size);
 
-    /// Writes the bytes beside the target and renames them over it, so a crash
-    /// mid-write leaves the old file intact instead of a truncated one.
-    /// @param path Target file path.
-    /// @param data Bytes to write.
-    /// @param size Number of bytes to write.
-    /// @return True when the replacement succeeded.
-    static bool write(std::string_view path, const void *data,
-                      std::size_t size);
-};
-} // namespace manotete::inference::gpu
+/// Writes the bytes beside the target and renames them over it, so a crash
+/// mid-write leaves the old file intact instead of a truncated one.
+/// @param path NUL-terminated target file path.
+/// @param data Bytes to write; may be NULL when `size` is zero.
+/// @param size Number of bytes to write.
+/// @return True when the replacement succeeded.
+bool mano_infer_cache_store_write(const char *path, const void *data,
+                                  size_t size);
 
-#endif // MANOTETE_INFERENCE_GPU_CACHE_STORE_H
+#endif // MANO_INFERENCE_GPU_CACHE_STORE_H

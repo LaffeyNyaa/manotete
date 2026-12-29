@@ -1,49 +1,66 @@
-#ifndef MANOTETE_ENGINE_UI_TEXT_FIELD_WIDGET_H
-#define MANOTETE_ENGINE_UI_TEXT_FIELD_WIDGET_H
+#ifndef MANO_ENGINE_UI_TEXT_FIELD_WIDGET_H
+#define MANO_ENGINE_UI_TEXT_FIELD_WIDGET_H
 
-#include <cstddef>
-#include <memory>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/engine/ui/widget_base.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/text_buffer_types.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::engine::ui {
-/// Single-line text editing, caret blink and the shared text-field frame.
-class text_field_widget : public widget_base {
-  public:
-    text_field_widget(frame &target, surface_painter &painter);
-    ~text_field_widget() override;
+/// Single-line text editing, caret blink and the shared text-field frame. The
+/// handle is opaque and belongs to the frame that owns it.
+typedef struct mano_text_field_widget mano_text_field_widget_t;
 
-    text_field_widget(const text_field_widget &) = delete;
-    text_field_widget &operator=(const text_field_widget &) = delete;
-    text_field_widget(text_field_widget &&) = delete;
-    text_field_widget &operator=(text_field_widget &&) = delete;
+/// The per-frame input and painting state; owned by the UI context.
+typedef struct mano_frame mano_frame_t;
 
-    /// Draws a single-line text field and edits the text in place; with
-    /// `password` set it paints bullets instead of the glyphs it holds,
-    /// `opacity` fades the field with the panel around it, and `charset`
-    /// filters the characters typed or pasted into it.
-    /// @throws std::bad_alloc when a container grows.
-    text_input_result text_input(widget_id id, const rect &box,
-                                 std::string &text, std::size_t max_length = 0,
-                                 bool password = false, float opacity = 1.0F,
-                                 text_charset charset = text_charset::Any);
+/// The shared drawing primitives of a frame; owned by the frame.
+typedef struct mano_surface_painter mano_surface_painter_t;
 
-    /// Paints a text field's frame: the focus animation, the filled box and the
-    /// stroke; `enabled` selects the disabled border and `alpha` fades the
-    /// field with the panel around it.
-    void text_field_frame(const rect &box, widget_state &state, bool focused,
-                          bool enabled, float alpha);
+/// Creates the text field widget bound to `frame` and `painter`, which must
+/// outlive it.
+/// @return The new widget, or NULL when it cannot be allocated.
+mano_text_field_widget_t *
+mano_text_field_widget_create(mano_frame_t *frame,
+                              mano_surface_painter_t *painter);
 
-    /// Publishes the focused field's box and caret, so the interface lifts the
-    /// caret clear of the on-screen keyboard.
-    void publish_text_focus(widget_id id, const rect &box,
-                            const rect &caret_box);
+/// Releases `widget`; NULL is a no-op.
+void mano_text_field_widget_destroy(mano_text_field_widget_t *widget);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Draws a single-line text field and edits the text in place; with `password`
+/// set it paints bullets instead of the glyphs it holds, `opacity` fades the
+/// field with the panel around it, and `charset` filters the characters typed
+/// or pasted into it. The caller keeps ownership of the `malloc`ed,
+/// NUL-terminated block `text` points at; the field grows it with `realloc`
+/// when a typed character needs room and leaves it untouched when a growth
+/// fails.
+/// @param id Stable widget id of this field for the life of its screen.
+/// @param box Box the field fills.
+/// @param text Caller-owned text block and its size and capacity, kept
+/// NUL-terminated after every edit.
+/// @param max_length Longest text accepted in bytes, or zero for no limit.
+/// @param password True to mask the text with bullets.
+/// @param opacity Fades the field with the panel around it.
+/// @param charset Characters new input may insert.
+/// @return What the field consumed this frame.
+mano_text_input_result_t mano_text_field_widget_text_input(
+    mano_text_field_widget_t *widget, mano_widget_id_t id, mano_rect_t box,
+    mano_text_buffer_t *text, size_t max_length, bool password, float opacity,
+    mano_text_charset_t charset);
 
-#endif // MANOTETE_ENGINE_UI_TEXT_FIELD_WIDGET_H
+/// Paints a text field's frame: the focus animation, the filled box and the
+/// stroke; `enabled` selects the disabled border and `alpha` fades the field
+/// with the panel around it.
+void mano_text_field_widget_frame(mano_text_field_widget_t *widget,
+                                  mano_rect_t box, mano_widget_state_t *state,
+                                  bool focused, bool enabled, float alpha);
+
+/// Publishes the focused field's box and caret, so the interface lifts the
+/// caret clear of the on-screen keyboard.
+void mano_text_field_widget_publish_focus(mano_text_field_widget_t *widget,
+                                          mano_widget_id_t id, mano_rect_t box,
+                                          mano_rect_t caret_box);
+
+#endif // MANO_ENGINE_UI_TEXT_FIELD_WIDGET_H

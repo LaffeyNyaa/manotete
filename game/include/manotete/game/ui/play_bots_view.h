@@ -1,45 +1,47 @@
-#ifndef MANOTETE_GAME_UI_PLAY_BOTS_VIEW_H
-#define MANOTETE_GAME_UI_PLAY_BOTS_VIEW_H
-#include <unordered_map>
+#ifndef MANO_GAME_UI_PLAY_BOTS_VIEW_H
+#define MANO_GAME_UI_PLAY_BOTS_VIEW_H
 
-#include "manotete/game/ui/play_shared.h"
-#include "manotete/game/ui/play_view.h"
+#include <stdbool.h>
+#include <stdint.h>
 
-namespace manotete::game::ui {
-class play_bots_view {
-  public:
-    play_bots_view();
-    ~play_bots_view();
-    play_bots_view(const play_bots_view &) = delete;
-    play_bots_view &operator=(const play_bots_view &) = delete;
-    play_bots_view(play_bots_view &&) = delete;
-    play_bots_view &operator=(play_bots_view &&) = delete;
+#include "manotete/game/net/session_context.h"
+#include "manotete/game/ui/play_view_types.h"
 
-    void advance_entry_ages(float dt);
+typedef struct mano_play_room_driver mano_play_room_driver_t;
 
-    void merge_bot_lines(net::session &session_data, std::uint32_t player_id,
-                         bool ready);
+/// Advances the appear ages of every conversation row still animating.
+void mano_play_bots_view_advance_entry_ages(mano_play_bots_view_state_t *view,
+                                            float dt);
 
-    void prune_bot_views(net::session &session_data, bool ready);
-    net::bot_info *select_bot(net::session &session_data);
-    void load_newest_page(play::room_driver *driver, net::bot_info *bot);
+/// Copies the session's bot conversation lines into the per-bot pane.
+void mano_play_bots_view_merge_bot_lines(mano_play_bots_view_state_t *view,
+                                         const mano_session_context_t *context,
+                                         uint32_t player_id, bool ready);
 
-    std::unordered_map<std::uint32_t, bot_window_view> &bots_views();
+/// Drops conversation panes for bots that are no longer in the room.
+void mano_play_bots_view_prune_bot_views(mano_play_bots_view_state_t *view,
+                                         const mano_session_context_t *context,
+                                         bool ready);
 
-    [[nodiscard]] const std::unordered_map<std::uint32_t, bot_window_view> &
-    bots_views() const;
+/// @return The selected bot, or NULL when the room has none.
+mano_bot_info_t *
+mano_play_bots_view_select_bot(mano_play_bots_view_state_t *view,
+                               const mano_session_context_t *context);
 
-    std::uint32_t &bots_selected();
-    [[nodiscard]] const std::uint32_t &bots_selected() const;
-    net::bot_add_reason &bots_denial();
-    [[nodiscard]] const net::bot_add_reason &bots_denial() const;
-    bool &bots_add_pending();
-    [[nodiscard]] const bool &bots_add_pending() const;
+/// Requests the newest history page of `bot` when nothing has arrived yet.
+void mano_play_bots_view_load_newest_page(mano_play_bots_view_state_t *view,
+                                          const mano_play_room_driver_t *driver,
+                                          mano_bot_info_t *bot);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+/// Borrows the conversation pane of `player_id`, creating it on first use.
+mano_bot_window_view_t *
+mano_play_bots_view_at(mano_play_bots_view_state_t *view, uint32_t player_id);
 
-#endif // MANOTETE_GAME_UI_PLAY_BOTS_VIEW_H
+/// Finds a conversation pane by id; returns NULL when absent.
+mano_bot_window_view_t *
+mano_play_bots_view_find(mano_play_bots_view_state_t *view, uint32_t player_id);
+
+/// Releases every conversation pane's owned blocks.
+void mano_play_bots_view_state_release(mano_play_bots_view_state_t *view);
+
+#endif // MANO_GAME_UI_PLAY_BOTS_VIEW_H

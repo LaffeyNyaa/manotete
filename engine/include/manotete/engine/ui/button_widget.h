@@ -1,43 +1,64 @@
-#ifndef MANOTETE_ENGINE_UI_BUTTON_WIDGET_H
-#define MANOTETE_ENGINE_UI_BUTTON_WIDGET_H
+#ifndef MANO_ENGINE_UI_BUTTON_WIDGET_H
+#define MANO_ENGINE_UI_BUTTON_WIDGET_H
 
-#include <memory>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/button_widget_types.h"
-#include "manotete/engine/ui/widget_base.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::engine::ui {
 /// Buttons, checkboxes and sliders share one press animation and one face
-/// colour ladder.
-class button_widget : public widget_base {
-  public:
-    button_widget(frame &target, surface_painter &painter);
-    ~button_widget() override;
+/// colour ladder. The handle is opaque and belongs to the frame that owns it.
+typedef struct mano_button_widget mano_button_widget_t;
 
-    button_widget(const button_widget &) = delete;
-    button_widget &operator=(const button_widget &) = delete;
-    button_widget(button_widget &&) = delete;
-    button_widget &operator=(button_widget &&) = delete;
+/// The per-frame input and painting state; owned by the UI context.
+typedef struct mano_frame mano_frame_t;
 
-    /// Draws a button and reports whether the player activated it this frame.
-    /// @throws std::bad_alloc when a container grows.
-    bool button(widget_id id, const rect &box, std::string_view label,
-                const button_style &style = {});
+/// The shared drawing primitives of a frame; owned by the frame.
+typedef struct mano_surface_painter mano_surface_painter_t;
 
-    /// Draws a checkbox square in a 24x24 dp box and returns the new value;
-    /// `opacity` fades it with the panel around it.
-    bool checkbox(widget_id id, const rect &box, bool checked,
-                  bool enabled = true, float opacity = 1.0F);
+/// Creates the button widget bound to `frame` and `painter`, which must outlive
+/// it.
+/// @param frame Frame whose widget states and input it reads and writes.
+/// @param painter Shared drawing primitives it paints with.
+/// @return The new widget, or NULL when it cannot be allocated.
+mano_button_widget_t *
+mano_button_widget_create(mano_frame_t *frame, mano_surface_painter_t *painter);
 
-    /// Draws a slider over the given value and writes the dragged value back.
-    bool slider(widget_id id, const rect &box, float &value,
-                const slider_range &range);
+/// Releases `widget`; NULL is a no-op.
+void mano_button_widget_destroy(mano_button_widget_t *widget);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Draws a button and reports whether the player activated it this frame.
+/// @param widget Widget painting the button.
+/// @param id Stable widget id of this button for the life of its screen.
+/// @param box Box the button fills.
+/// @param label Label text, centered in the box; a NULL `label` draws none.
+/// @param label_size Byte length of `label`.
+/// @param style Look of the button; NULL selects the neutral default.
+/// @return True on the frame the press completes inside `box`.
+bool mano_button_widget_button(mano_button_widget_t *widget,
+                               mano_widget_id_t id, mano_rect_t box,
+                               const char *label, size_t label_size,
+                               const mano_button_style_t *style);
 
-#endif // MANOTETE_ENGINE_UI_BUTTON_WIDGET_H
+/// Draws a checkbox square and returns the value it settles on, toggling when
+/// the player presses it.
+/// @param checked Current value; the press flips it.
+/// @param enabled False paints it dimmed and stops its hover and press.
+/// @param opacity Opacity of the whole checkbox, clamped to [0, 1].
+/// @return The checkbox value after this frame's input.
+bool mano_button_widget_checkbox(mano_button_widget_t *widget,
+                                 mano_widget_id_t id, mano_rect_t box,
+                                 bool checked, bool enabled, float opacity);
+
+/// Draws a slider over the given value and writes the dragged value back.
+/// @param value Slider value before input, and the dragged value after.
+/// @param range Value range the thumb maps onto.
+/// @return True when the drag moved `value` this frame.
+bool mano_button_widget_slider(mano_button_widget_t *widget,
+                               mano_widget_id_t id, mano_rect_t box,
+                               float *value, mano_slider_range_t range);
+
+#endif // MANO_ENGINE_UI_BUTTON_WIDGET_H

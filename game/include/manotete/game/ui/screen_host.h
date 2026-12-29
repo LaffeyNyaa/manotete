@@ -1,132 +1,97 @@
-#ifndef MANOTETE_GAME_UI_SCREEN_HOST_H
-#define MANOTETE_GAME_UI_SCREEN_HOST_H
+#ifndef MANO_GAME_UI_SCREEN_HOST_H
+#define MANO_GAME_UI_SCREEN_HOST_H
 
-#include <deque>
-#include <memory>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/core/game.h"
-#include "manotete/game/ui/about.h"
-#include "manotete/game/ui/asset_path.h"
-#include "manotete/game/ui/cards.h"
-#include "manotete/game/ui/error_report.h"
-#include "manotete/game/ui/export_result.h"
-#include "manotete/game/ui/form.h"
-#include "manotete/game/ui/screen.h"
-#include "manotete/game/ui/screen_assets.h"
-#include "manotete/game/ui/screens.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/core/screen_router_types.h"
+#include "manotete/game/core/text_list_types.h"
+#include "manotete/game/ui/screen_types.h"
 
-namespace manotete::game::ui {
-/// UI behaviour for this screen domain, driven through its game owner.
-class screen_host {
-  public:
-    explicit screen_host(core::game &owner);
+typedef struct mano_game mano_game_t;
+typedef struct mano_screen_host mano_screen_host_t;
 
-    ~screen_host();
-    screen_host(const screen_host &) = delete;
-    screen_host &operator=(const screen_host &) = delete;
-    screen_host(screen_host &&) = delete;
-    screen_host &operator=(screen_host &&) = delete;
+/// Creates the screen host bound to `owner`; release with
+/// `mano_screen_host_destroy`.
+mano_screen_host_t *mano_screen_host_create(mano_game_t *owner);
 
-    [[nodiscard]] core::game &owner() const;
+/// Releases `host` and every path list it owns; NULL is a no-op.
+void mano_screen_host_destroy(mano_screen_host_t *host);
 
-    /// Commits the name field once it loses focus or its edit is submitted; the
-    /// rename moves the folder and follows into every reference, or changes
-    /// nothing, puts the stored name back and reports why in the error dialog.
-    /// Returns whether a rename was applied.
-    [[nodiscard]] bool commit_rename_field(const rename_commit &commit) const;
+/// @return The game the host draws for.
+mano_game_t *mano_screen_host_owner(const mano_screen_host_t *host);
 
-    [[nodiscard]] std::string delete_confirm_text() const;
+/// @return The mutable list of paths that must be in VRAM before the pending
+/// screen fades in; the host owns its storage.
+mano_text_list_t *mano_screen_host_transition_assets(mano_screen_host_t *host);
 
-    /// Draws the embedded license list on the left and the selected component's
-    /// license on the right, both scrolling on their own.
-    void draw_about() const;
+/// @return The cache key of a stored asset path: an absolute path passes
+/// through unchanged, a relative one joins the user directory. The caller
+/// frees the returned text.
+mano_text_result_t
+mano_screen_host_screen_asset_path(const mano_screen_host_t *host,
+                                   const char *path, size_t path_size);
 
-    void draw_character_list() const;
+/// Resolves an asset path stored relative to the user directory into the
+/// absolute cache key; the returned text is borrowed from the host and stays
+/// valid until the next resolve or the host is destroyed.
+const char *mano_screen_host_resolve_asset_path(const mano_screen_host_t *host,
+                                                const char *relative,
+                                                size_t relative_size);
 
-    void draw_map_list() const;
+/// The texture of an asset path relative to the game data root; its texture
+/// is empty until the worker finished decoding it.
+mano_image_t mano_screen_host_load_image(const mano_screen_host_t *host,
+                                         const char *relative,
+                                         size_t relative_size);
 
-    void draw_menu() const;
+/// Requests the screen's textures and reports when all have settled.
+bool mano_screen_host_screen_assets_ready(const mano_screen_host_t *host,
+                                          mano_screen_t target);
 
-    /// Draws the frame rate readout and the dialogs that sit above every
-    /// screen, including the import progress and the shared error dialog.
-    void draw_overlays() const;
+/// The same check for a list that persists between frames: `paths` and
+/// `revision` cache the screen's texture paths until a package import changes
+/// the data.
+bool mano_screen_host_screen_assets_ready_cached(const mano_screen_host_t *host,
+                                                 mano_screen_t target,
+                                                 mano_text_list_t *paths,
+                                                 size_t *revision);
 
-    void draw_settings() const;
+/// Requests these stored paths and reports when all have settled.
+bool mano_screen_host_paths_ready(const mano_screen_host_t *host,
+                                  const mano_text_list_t *paths);
 
-    /// The texture of an asset path relative to the game data root; its texture
-    /// is empty until the worker finished decoding it.
-    [[nodiscard]] image load_image(std::string_view relative) const;
+/// Releases cached textures for the screen left behind and resets its view.
+void mano_screen_host_release_screen_assets(const mano_screen_host_t *host,
+                                            mano_screen_t from);
 
-    /// Drains the filesystem failures the engine recorded this frame into the
-    /// shared error dialog, with the same admission rules as `show_error`: the
-    /// visible dialog drops them, one still fading out lets them wait behind
-    /// it. Every failure was already logged where it happened.
-    void pump_file_failures() const;
+/// Draws the main menu's button columns and repository link.
+void mano_screen_host_draw_menu(const mano_screen_host_t *host);
 
-    void release_screen_assets(core::screen from) const;
+/// Draws the About page's license list and document pane.
+void mano_screen_host_draw_about(const mano_screen_host_t *host);
 
-    /// Shows the localized reason a rename was rejected in the shared error
-    /// dialog under the localized `title_key`.
-    void report_name_error(std::string_view title_key, std::string_view reason,
-                           std::string_view name) const;
+/// Shows the shared error dialog under the admission rules: a visible dialog
+/// keeps its text, one fading out queues the message, and anything beyond the
+/// capacity is dropped.
+void mano_screen_host_show_error(const mano_screen_host_t *host,
+                                 const char *title, size_t title_size,
+                                 const char *message, size_t message_size);
 
-    /// Reports the finished export job in the editor: a success message
-    /// carrying the saved path, or the shared error dialog naming the localized
-    /// reason while the technical detail and path go to the log. The caller
-    /// runs it once the progress dialog has faded out, so the result never
-    /// appears under it.
-    void report_result() const;
+/// Draws the settings screen. Implemented by game-ui-misc.
+void mano_screen_host_draw_settings(const mano_screen_host_t *host);
 
-    /// Resolves an asset path stored relative to the user directory into the
-    /// absolute cache key, memoised because a screen asks for the same paths
-    /// every frame and the join only moves when the store switches its user
-    /// directory.
-    [[nodiscard]] const std::string &
-    resolve_asset_path(std::string_view relative) const;
+/// Draws the shared blocking overlays and error dialogs. Implemented by
+/// game-ui-misc.
+void mano_screen_host_draw_overlays(const mano_screen_host_t *host);
 
-    /// The cache key of a stored asset path: an absolute path passes through
-    /// unchanged, a relative one joins the user directory.
-    [[nodiscard]] std::string_view
-    screen_asset_path(const std::string &path) const;
+/// Pumps deferred file-failure reports into the shared error dialog.
+/// Implemented by game-ui-misc.
+void mano_screen_host_pump_file_failures(const mano_screen_host_t *host);
 
-    /// Requests the screen's textures and reports when all have settled.
-    [[nodiscard]] bool screen_assets_ready(core::screen target) const;
+/// Reports the current import/export result through the shared dialog.
+/// Implemented by game-ui-misc.
+void mano_screen_host_report_result(const mano_screen_host_t *host);
 
-    /// The same check for a list that persists between frames: `paths` and
-    /// `revision` cache the screen's texture paths until a package import
-    /// changes the data, so a large list is not rebuilt on every frame while it
-    /// loads.
-    [[nodiscard]] bool screen_assets_ready(core::screen target,
-                                           std::vector<std::string> &paths,
-                                           std::size_t &revision) const;
-
-    /// Requests these stored paths and reports when all have settled; a path
-    /// may already be a cache key, so a screen that keeps its list between
-    /// frames does not resolve it again every frame.
-    [[nodiscard]] bool
-    screen_paths_ready(const std::vector<std::string> &paths) const;
-
-    /// Shows the shared error dialog. A dialog still on screen keeps the text
-    /// the player has not read yet and the new message is dropped; one that is
-    /// only fading out queues the message, which opens once the panel has fully
-    /// closed, because rewriting a visible panel hides the failure it was
-    /// reporting.
-    /// @throws std::bad_alloc or std::runtime_error when queueing the error
-    /// allocates or opens a dialog.
-    void show_error(std::string title, std::string message) const;
-
-  private:
-    static void draw_about_license_list(core::game &game,
-                                        engine::ui::frame &frame,
-                                        const engine::ui::rect &left_inner);
-
-    static void draw_about_document(core::game &game, engine::ui::frame &frame,
-                                    const engine::ui::rect &right_inner);
-
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_SCREEN_HOST_H
+#endif // MANO_GAME_UI_SCREEN_HOST_H

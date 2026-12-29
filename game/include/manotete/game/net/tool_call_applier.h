@@ -1,47 +1,17 @@
-#ifndef MANOTETE_GAME_NET_TOOL_CALL_APPLIER_H
-#define MANOTETE_GAME_NET_TOOL_CALL_APPLIER_H
+#ifndef MANO_GAME_NET_TOOL_CALL_APPLIER_H
+#define MANO_GAME_NET_TOOL_CALL_APPLIER_H
 
-#include <cstdint>
-#include <memory>
-#include <vector>
+#include <stdint.h>
 
-#include "manotete/engine/online/chat.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/net/bot_brain.h"
+#include "manotete/engine/online/chat_types.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/net/bot_brain_types.h"
 
-namespace manotete::game::net {
 /// Turns the tool calls of one reply into room actions against the scene the
-/// bot stood in when it replied, so no call can move it somewhere the room
-/// would refuse. Scene names resolve the way a peer's move does, an unparsable
-/// argument or an unknown tool becomes a failure result instead of an
-/// exception, and the character's own preset list decides which preset a call
-/// may name.
-class tool_call_applier {
-  public:
-    /// @param map_data Borrowed map the scene names resolve against; must
-    /// outlive the applier.
-    /// @param scene The scene the bot stood in when it replied.
-    /// @param repertoire Borrowed pre-authored lines of the bot's character;
-    /// must outlive the applier.
-    tool_call_applier(const data::map &map_data, std::int32_t scene,
-                      const bot_repertoire &repertoire);
+/// bot stood in when it replied. An unparsable argument or unknown tool becomes
+/// a failure result instead of aborting the reply.
+mano_bot_action_t mano_tool_call_apply(const mano_chat_tool_call_list_t *calls,
+                                       const mano_map_t *map, int32_t scene,
+                                       const mano_bot_repertoire_t *repertoire);
 
-    ~tool_call_applier();
-    tool_call_applier(const tool_call_applier &) = delete;
-    tool_call_applier &operator=(const tool_call_applier &) = delete;
-    tool_call_applier(tool_call_applier &&) = delete;
-    tool_call_applier &operator=(tool_call_applier &&) = delete;
-
-    /// What all of `calls` ask the room to do, with one feedback text per call
-    /// in call order.
-    /// @throws std::bad_alloc when recording the tool results allocates.
-    [[nodiscard]] bot_action
-    apply(const std::vector<engine::online::chat_tool_call> &calls) const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_TOOL_CALL_APPLIER_H
+#endif // MANO_GAME_NET_TOOL_CALL_APPLIER_H

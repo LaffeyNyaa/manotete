@@ -1,70 +1,66 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_WORK_HOST_H
-#define MANOTETE_GAME_UI_SCRIPT_WORK_HOST_H
+#ifndef MANO_GAME_UI_SCRIPT_WORK_HOST_H
+#define MANO_GAME_UI_SCRIPT_WORK_HOST_H
 
-#include <deque>
-#include <memory>
-#include <vector>
+#include <stdbool.h>
 
-#include "manotete/game/core/game.h"
-#include "manotete/game/ui/script_export.h"
+#include "manotete/engine/ui/frame.h"
 #include "manotete/game/ui/script_voice.h"
-#include "manotete/game/ui/script_voice_panel.h"
 
-namespace manotete::game::ui {
-/// UI behaviour for this screen domain, driven through its game owner.
-class script_work_host {
-  public:
-    explicit script_work_host(core::game &owner);
+typedef struct mano_game mano_game_t;
+typedef struct mano_script_state mano_script_state_t;
+typedef struct mano_script_work_host mano_script_work_host_t;
+typedef struct mano_script_voice_job_manager mano_script_voice_job_manager_t;
 
-    ~script_work_host();
-    script_work_host(const script_work_host &) = delete;
-    script_work_host &operator=(const script_work_host &) = delete;
-    script_work_host(script_work_host &&) = delete;
-    script_work_host &operator=(script_work_host &&) = delete;
+/// Creates the script work host bound to `owner`; release with
+/// `mano_script_work_host_destroy`.
+mano_script_work_host_t *mano_script_work_host_create(mano_game_t *owner);
 
-    [[nodiscard]] core::game &owner() const;
+/// Releases `host`; NULL is a no-op.
+void mano_script_work_host_destroy(mano_script_work_host_t *host);
 
-    /// Cancels pending work, used when leaving the editor.
-    void cancel() const;
+mano_game_t *mano_script_work_host_owner(const mano_script_work_host_t *host);
 
-    /// Starts fading the settings dialog out. While the overwrite prompt is
-    /// open this only dismisses that prompt, so one Escape never discards the
-    /// whole dialog and the answer the player was about to give.
-    void close_settings() const;
+/// Cancels pending work, used when leaving the editor.
+void mano_script_work_host_cancel(const mano_script_work_host_t *host);
 
-    void draw_progress() const;
+/// Starts fading the settings dialog out, or dismisses the overwrite prompt.
+void mano_script_work_host_close_settings(const mano_script_work_host_t *host);
 
-    /// Draws the voice panel of the script editor's right column: the two
-    /// online API rows and the generation actions, faded by `alpha` with the
-    /// chrome.
-    void draw_right_column(frame &frame, script_state &state,
-                           float alpha) const;
+void mano_script_work_host_draw_progress(const mano_script_work_host_t *host);
 
-    void draw_settings() const;
+/// Draws the voice panel of the script editor's right column.
+void mano_script_work_host_draw_right_column(
+    const mano_script_work_host_t *host, mano_frame_t *frame,
+    mano_script_state_t *state, float alpha);
 
-    /// Generates and stores the voice of one line; runs asynchronously.
-    void generate(const script_voice::script_line_target &target) const;
+void mano_script_work_host_draw_settings(const mano_script_work_host_t *host);
 
-    /// Generates every line that can produce a voice: no stored voice yet, a
-    /// speaker with a voice sample, and non-blank text.
-    void generate_all() const;
+/// Generates and stores the voice of one line; runs asynchronously.
+void mano_script_work_host_generate(const mano_script_work_host_t *host,
+                                    mano_script_voice_line_target_t target);
 
-    /// Opens the export settings dialog with the editor's defaults.
-    void open_settings() const;
+/// Generates every line that can produce a voice.
+void mano_script_work_host_generate_all(const mano_script_work_host_t *host);
 
-    /// Removes the stored voice file of one line.
-    void remove(const script_voice::script_line_target &target) const;
+/// Opens the export settings dialog with the editor's defaults.
+void mano_script_work_host_open_settings(const mano_script_work_host_t *host);
 
-    /// Advances the running export job and reports its result in the editor.
-    void script_export_update() const;
+/// Removes the stored voice file of one line.
+void mano_script_work_host_remove(const mano_script_work_host_t *host,
+                                  mano_script_voice_line_target_t target);
 
-    /// Polls background jobs and updates the editor status.
-    void script_voice_update() const;
+/// Advances the running export job and reports its result in the editor.
+void mano_script_work_host_export_update(const mano_script_work_host_t *host);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+/// @return The batch state owned by the host, or NULL when none was created.
+mano_script_voice_job_manager_t *
+mano_script_work_host_find_voice_jobs(const mano_script_work_host_t *host);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_WORK_HOST_H
+/// @return The batch state owned by the host, created on first use.
+mano_script_voice_job_manager_t *
+mano_script_work_host_voice_jobs(mano_script_work_host_t *host);
+
+/// Polls background jobs and updates the editor status.
+void mano_script_work_host_voice_update(const mano_script_work_host_t *host);
+
+#endif // MANO_GAME_UI_SCRIPT_WORK_HOST_H

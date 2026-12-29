@@ -1,62 +1,71 @@
-#ifndef MANOTETE_GAME_UI_ONLINE_API_DIALOG_TYPES_H
-#define MANOTETE_GAME_UI_ONLINE_API_DIALOG_TYPES_H
+#ifndef MANO_GAME_UI_ONLINE_API_DIALOG_TYPES_H
+#define MANO_GAME_UI_ONLINE_API_DIALOG_TYPES_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::ui {
-struct online_voice_job {
-    std::string api_key;
-    std::string voice_id;
-    bool delete_operation = false;
-    bool delete_all_operation = false;
-    bool wanted = false;
-};
+#include "manotete/game/core/text_list_types.h"
 
-enum class online_config_dialog : std::uint8_t { Tts, Mt, Bots };
+/// Which online configuration modal is shown.
+typedef enum mano_online_config_dialog {
+    MANO_ONLINE_CONFIG_DIALOG_TTS = 0,
+    MANO_ONLINE_CONFIG_DIALOG_MT,
+    MANO_ONLINE_CONFIG_DIALOG_BOTS
+} mano_online_config_dialog_t;
 
-struct online_config_modal {
-    bool open = false;
-    bool closing = false;
-    float fade = 0.0F;
-    bool provider_open = false;
-    int provider_index = 0;
-    bool model_open = false;
-    int model_index = 0;
-    std::string key;
-    bool focus_request = false;
-};
+/// One queued online voice deletion job; `api_key` and `voice_id` are
+/// `malloc`ed and owned by the job.
+typedef struct mano_online_voice_job {
+    char *api_key;
+    char *voice_id;
+    bool delete_operation;
+    bool delete_all_operation;
+    bool wanted;
+} mano_online_voice_job_t;
 
-struct online_voices_modal {
-    bool open = false;
-    bool closing = false;
-    float fade = 0.0F;
-    bool confirm_open = false;
-    float confirm_fade = 0.0F;
-    std::string api_key;
-    std::vector<std::string> ids;
-    std::vector<std::unique_ptr<online_voice_job>> jobs;
-    std::uint64_t session = 0;
-};
+typedef struct mano_online_voice_job_list {
+    mano_online_voice_job_t *items;
+    size_t count;
+    size_t capacity;
+} mano_online_voice_job_list_t;
 
-/// Per-screen state of the shared online API dialogs. Both the new-game screen
-/// and the script editor own one copy, so one implementation draws both.
-struct online_api_state {
-    online_config_modal tts;
-    online_config_modal mt;
+/// One online provider configuration dialog.
+typedef struct mano_online_config_modal {
+    bool open;
+    bool closing;
+    float fade;
+    bool provider_open;
+    int provider_index;
+    bool model_open;
+    int model_index;
+    char *key;
+    bool focus_request;
+} mano_online_config_modal_t;
 
-    /// The computer players' chat model window; the new-game screen owns it,
-    /// so the script editor never opens it.
-    online_config_modal bots;
+/// The cloned voice list and its confirmation dialog.
+typedef struct mano_online_voices_modal {
+    bool open;
+    bool closing;
+    float fade;
+    bool confirm_open;
+    float confirm_fade;
+    char *api_key;
+    mano_text_list_t ids;
+    mano_online_voice_job_list_t jobs;
+    uint64_t session;
+} mano_online_voices_modal_t;
 
-    online_voices_modal voices;
-    std::string label_language;
-    std::vector<std::string> tts_provider_labels;
-    std::vector<std::string> mt_provider_labels;
-    std::vector<std::string> bots_provider_labels;
-};
-} // namespace manotete::game::ui
+/// Per-screen state of the shared online API dialogs.
+typedef struct mano_online_api_state {
+    mano_online_config_modal_t tts;
+    mano_online_config_modal_t mt;
+    mano_online_config_modal_t bots;
+    mano_online_voices_modal_t voices;
+    char *label_language;
+    mano_text_list_t tts_provider_labels;
+    mano_text_list_t mt_provider_labels;
+    mano_text_list_t bots_provider_labels;
+} mano_online_api_state_t;
 
-#endif // MANOTETE_GAME_UI_ONLINE_API_DIALOG_TYPES_H
+#endif // MANO_GAME_UI_ONLINE_API_DIALOG_TYPES_H

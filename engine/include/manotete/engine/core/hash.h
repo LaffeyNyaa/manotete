@@ -1,29 +1,20 @@
-#ifndef MANOTETE_ENGINE_CORE_HASH_H
-#define MANOTETE_ENGINE_CORE_HASH_H
+#ifndef MANO_ENGINE_CORE_HASH_H
+#define MANO_ENGINE_CORE_HASH_H
 
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::engine::core {
-inline constexpr std::uint64_t fnv1a_offset = 14695981039346656037ULL;
-inline constexpr std::uint64_t fnv1a_prime = 1099511628211ULL;
+#define MANO_HASH_FNV1A_OFFSET 14695981039346656037ULL
+#define MANO_HASH_FNV1A_PRIME 1099511628211ULL
 
-/// A running FNV-1a value threaded through several buffers. Bundled into a
-/// struct so a byte count and a running hash, both 64-bit, can never land in
-/// each other's slot at a call site.
-struct fnv_seed {
-    std::uint64_t value = fnv1a_offset;
-};
+/// @param seed Previous running state so several buffers chain into one hash.
+/// @return Running 64-bit FNV-1a hash of `size` bytes at `data`.
+uint64_t mano_hash_fnv1a_bytes(const void *data, size_t size, uint64_t seed);
 
-/// Kept apart from `fnv1a` because a raw byte range is not text: a pointer and
-/// a count must never bind to the view's seed slot.
-/// @param seed Previous running state for chaining several buffers.
-/// @return Running 64-bit FNV-1a hash.
-std::uint64_t fnv1a_bytes(const void *data, std::size_t size,
-                          fnv_seed seed = {});
+/// @return 64-bit FNV-1a hash of the C string `text`.
+uint64_t mano_hash_fnv1a(const char *text);
 
-std::uint64_t fnv1a(std::string_view text, std::uint64_t offset = fnv1a_offset);
-} // namespace manotete::engine::core
+/// @return 64-bit FNV-1a hash of `size` bytes at `text`.
+uint64_t mano_hash_fnv1a_string(const char *text, size_t size);
 
-#endif // MANOTETE_ENGINE_CORE_HASH_H
+#endif // MANO_ENGINE_CORE_HASH_H

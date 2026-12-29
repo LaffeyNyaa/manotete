@@ -1,178 +1,67 @@
-#ifndef MANOTETE_ENGINE_GPU_GL_API_H
-#define MANOTETE_ENGINE_GPU_GL_API_H
+#ifndef MANO_ENGINE_GPU_GL_API_H
+#define MANO_ENGINE_GPU_GL_API_H
 
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+#if !defined(_WIN32)
 
-namespace manotete::engine::gpu::gl {
+#include <stdint.h>
+
+#include "manotete/engine/gpu/gl_api_types.h"
+
 /// Constants and entry points of the OpenGL backend, shared by desktop GL and
 /// GLES.
-inline constexpr std::uint32_t false_value = 0U;
+#define MANO_GL_FALSE_VALUE 0U
 
-inline constexpr std::uint32_t true_value = 1U;
-inline constexpr std::uint32_t no_error = 0U;
-inline constexpr std::uint32_t triangles = 0x0004U;
-inline constexpr std::uint32_t blend = 0x0BE2U;
-inline constexpr std::uint32_t one = 1U;
-inline constexpr std::uint32_t one_minus_src_alpha = 0x0303U;
-inline constexpr std::uint32_t color_buffer_bit = 0x00004000U;
-inline constexpr std::uint32_t unsigned_byte = 0x1401U;
-inline constexpr std::uint32_t unsigned_int = 0x1405U;
-inline constexpr std::uint32_t float_type = 0x1406U;
-inline constexpr std::uint32_t red = 0x1903U;
-inline constexpr std::uint32_t rgba = 0x1908U;
-inline constexpr std::uint32_t rgba8 = 0x8058U;
-inline constexpr std::uint32_t r8 = 0x8229U;
-inline constexpr std::uint32_t texture_2d = 0x0DE1U;
-inline constexpr std::uint32_t texture0 = 0x84C0U;
-inline constexpr std::uint32_t texture1 = 0x84C1U;
-inline constexpr std::uint32_t texture_mag_filter = 0x2800U;
-inline constexpr std::uint32_t texture_min_filter = 0x2801U;
-inline constexpr std::uint32_t texture_wrap_s = 0x2802U;
-inline constexpr std::uint32_t texture_wrap_t = 0x2803U;
-inline constexpr std::uint32_t linear = 0x2601U;
-inline constexpr std::uint32_t clamp_to_edge = 0x812FU;
-inline constexpr std::uint32_t array_buffer = 0x8892U;
-inline constexpr std::uint32_t element_array_buffer = 0x8893U;
-inline constexpr std::uint32_t uniform_buffer = 0x8A11U;
-inline constexpr std::uint32_t stream_draw = 0x88E0U;
-inline constexpr std::uint32_t vertex_shader = 0x8B31U;
-inline constexpr std::uint32_t fragment_shader = 0x8B30U;
-inline constexpr std::uint32_t compile_status = 0x8B81U;
-inline constexpr std::uint32_t link_status = 0x8B82U;
-inline constexpr std::uint32_t program_binary_length = 0x8741U;
-inline constexpr std::uint32_t num_program_binary_formats = 0x87FEU;
-inline constexpr std::uint32_t unpack_alignment = 0x0CF5U;
-inline constexpr std::uint32_t unpack_row_length = 0x0CF2U;
-inline constexpr std::uint32_t pack_alignment = 0x0D05U;
-inline constexpr std::uint32_t max_texture_size = 0x0D33U;
-inline constexpr std::uint32_t version = 0x1F02U;
-inline constexpr std::uint32_t renderer_name = 0x1F01U;
-inline constexpr std::uint32_t framebuffer = 0x8D40U;
-inline constexpr std::uint32_t color_attachment0 = 0x8CE0U;
-inline constexpr std::uint32_t framebuffer_complete = 0x8CD5U;
-
-/// One entry per GL function the renderer needs, resolved for the current
-/// context.
-struct functions {
-    void (*clear)(std::uint32_t mask);
-    void (*clear_color)(float red, float green, float blue, float alpha);
-    void (*viewport)(int x, int y, int width, int height);
-    void (*enable)(std::uint32_t capability);
-
-    void (*blend_func)(std::uint32_t source, std::uint32_t destination);
-    void (*gen_buffers)(int count, std::uint32_t *buffers);
-    void (*delete_buffers)(int count, const std::uint32_t *buffers);
-    void (*bind_buffer)(std::uint32_t target, std::uint32_t buffer);
-
-    void (*bind_buffer_base)(std::uint32_t target, std::uint32_t index,
-                             std::uint32_t buffer);
-
-    void (*buffer_data)(std::uint32_t target, std::ptrdiff_t size,
-                        const void *data, std::uint32_t usage);
-
-    void (*gen_vertex_arrays)(int count, std::uint32_t *arrays);
-    void (*bind_vertex_array)(std::uint32_t array);
-    void (*delete_vertex_arrays)(int count, const std::uint32_t *arrays);
-    void (*gen_textures)(int count, std::uint32_t *textures);
-    void (*delete_textures)(int count, const std::uint32_t *textures);
-    void (*bind_texture)(std::uint32_t target, std::uint32_t texture);
-
-    void (*tex_parameter_i)(std::uint32_t target, std::uint32_t name,
-                            int value);
-
-    void (*tex_image_2d)(std::uint32_t target, int level, int internal_format,
-                         int width, int height, int border,
-                         std::uint32_t format, std::uint32_t type,
-                         const void *pixels);
-
-    void (*tex_sub_image_2d)(std::uint32_t target, int level, int x, int y,
-                             int width, int height, std::uint32_t format,
-                             std::uint32_t type, const void *pixels);
-
-    void (*active_texture)(std::uint32_t unit);
-    void (*pixel_store_i)(std::uint32_t name, int value);
-    void (*gen_framebuffers)(int count, std::uint32_t *framebuffers);
-    void (*delete_framebuffers)(int count, const std::uint32_t *framebuffers);
-    void (*bind_framebuffer)(std::uint32_t target, std::uint32_t framebuffer);
-
-    void (*framebuffer_texture_2d)(std::uint32_t target,
-                                   std::uint32_t attachment,
-                                   std::uint32_t texture_target,
-                                   std::uint32_t texture, int level);
-
-    std::uint32_t (*check_framebuffer_status)(std::uint32_t target);
-
-    void (*read_pixels)(int x, int y, int width, int height,
-                        std::uint32_t format, std::uint32_t type, void *pixels);
-
-    std::uint32_t (*create_shader)(std::uint32_t type);
-
-    void (*shader_source)(std::uint32_t shader, int count,
-                          const char *const *source, const int *length);
-
-    void (*compile_shader)(std::uint32_t shader);
-
-    void (*get_shader_iv)(std::uint32_t shader, std::uint32_t name,
-                          int *parameters);
-
-    void (*get_shader_info_log)(std::uint32_t shader, int max_length,
-                                int *length, char *log);
-
-    void (*delete_shader)(std::uint32_t shader);
-    std::uint32_t (*create_program)();
-    void (*attach_shader)(std::uint32_t program, std::uint32_t shader);
-    void (*link_program)(std::uint32_t program);
-
-    void (*get_program_iv)(std::uint32_t program, std::uint32_t name,
-                           int *parameters);
-
-    void (*get_program_info_log)(std::uint32_t program, int max_length,
-                                 int *length, char *log);
-
-    void (*delete_program)(std::uint32_t program);
-    void (*use_program)(std::uint32_t program);
-
-    std::uint32_t (*get_uniform_block_index)(std::uint32_t program,
-                                             const char *name);
-
-    void (*uniform_block_binding)(std::uint32_t program, std::uint32_t index,
-                                  std::uint32_t binding);
-
-    void (*get_program_binary)(std::uint32_t program, int max_length,
-                               int *length, std::uint32_t *binary_format,
-                               void *binary);
-
-    void (*program_binary)(std::uint32_t program, std::uint32_t binary_format,
-                           const void *binary, int length);
-
-    void (*vertex_attrib_pointer)(std::uint32_t index, int size,
-                                  std::uint32_t type, unsigned char normalized,
-                                  int stride, const void *pointer);
-
-    void (*enable_vertex_attrib_array)(std::uint32_t index);
-
-    void (*draw_elements)(std::uint32_t mode, int count, std::uint32_t type,
-                          const void *indices);
-
-    std::uint32_t (*get_error)();
-    void (*get_integerv)(std::uint32_t name, int *parameters);
-    const char *(*get_string)(std::uint32_t name);
-};
-
-/// The two shader sources a program is built from, bundled so a swapped vertex
-/// and fragment pair can never compile into a silently broken program.
-struct shader_sources {
-    std::string_view vertex;
-    std::string_view fragment;
-};
+#define MANO_GL_TRUE_VALUE 1U
+#define MANO_GL_NO_ERROR 0U
+#define MANO_GL_TRIANGLES 0x0004U
+#define MANO_GL_BLEND 0x0BE2U
+#define MANO_GL_ONE 1U
+#define MANO_GL_ONE_MINUS_SRC_ALPHA 0x0303U
+#define MANO_GL_COLOR_BUFFER_BIT 0x00004000U
+#define MANO_GL_UNSIGNED_BYTE 0x1401U
+#define MANO_GL_UNSIGNED_INT 0x1405U
+#define MANO_GL_FLOAT_TYPE 0x1406U
+#define MANO_GL_RED 0x1903U
+#define MANO_GL_RGBA 0x1908U
+#define MANO_GL_RGBA8 0x8058U
+#define MANO_GL_R8 0x8229U
+#define MANO_GL_TEXTURE_2D 0x0DE1U
+#define MANO_GL_TEXTURE0 0x84C0U
+#define MANO_GL_TEXTURE1 0x84C1U
+#define MANO_GL_TEXTURE_MAG_FILTER 0x2800U
+#define MANO_GL_TEXTURE_MIN_FILTER 0x2801U
+#define MANO_GL_TEXTURE_WRAP_S 0x2802U
+#define MANO_GL_TEXTURE_WRAP_T 0x2803U
+#define MANO_GL_LINEAR 0x2601U
+#define MANO_GL_CLAMP_TO_EDGE 0x812FU
+#define MANO_GL_ARRAY_BUFFER 0x8892U
+#define MANO_GL_ELEMENT_ARRAY_BUFFER 0x8893U
+#define MANO_GL_UNIFORM_BUFFER 0x8A11U
+#define MANO_GL_STREAM_DRAW 0x88E0U
+#define MANO_GL_VERTEX_SHADER 0x8B31U
+#define MANO_GL_FRAGMENT_SHADER 0x8B30U
+#define MANO_GL_COMPILE_STATUS 0x8B81U
+#define MANO_GL_LINK_STATUS 0x8B82U
+#define MANO_GL_PROGRAM_BINARY_LENGTH 0x8741U
+#define MANO_GL_NUM_PROGRAM_BINARY_FORMATS 0x87FEU
+#define MANO_GL_UNPACK_ALIGNMENT 0x0CF5U
+#define MANO_GL_UNPACK_ROW_LENGTH 0x0CF2U
+#define MANO_GL_PACK_ALIGNMENT 0x0D05U
+#define MANO_GL_MAX_TEXTURE_SIZE 0x0D33U
+#define MANO_GL_VERSION 0x1F02U
+#define MANO_GL_RENDERER_NAME 0x1F01U
+#define MANO_GL_FRAMEBUFFER 0x8D40U
+#define MANO_GL_COLOR_ATTACHMENT0 0x8CE0U
+#define MANO_GL_FRAMEBUFFER_COMPLETE 0x8CD5U
 
 /// Compiles and links the given sources into a program; attribute locations and
 /// uniform block bindings come from the generated GLSL source.
+/// @param api Entry points of the current context.
+/// @param sources Vertex and fragment source pair to build.
 /// @return Program handle, or 0 on compile or link failure.
-std::uint32_t program_create(const functions &api,
-                             const shader_sources &sources);
-} // namespace manotete::engine::gpu::gl
+uint32_t mano_gl_program_create(const mano_gl_api_t *api,
+                                mano_gl_shader_sources_t sources);
 
-#endif // MANOTETE_ENGINE_GPU_GL_API_H
+#endif // defined(!_WIN32)
+
+#endif // MANO_ENGINE_GPU_GL_API_H

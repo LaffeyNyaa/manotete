@@ -1,23 +1,16 @@
-#ifndef MANOTETE_ENGINE_VIDEO_VIDEO_BITRATE_H
-#define MANOTETE_ENGINE_VIDEO_VIDEO_BITRATE_H
+#ifndef MANO_ENGINE_VIDEO_VIDEO_BITRATE_H
+#define MANO_ENGINE_VIDEO_VIDEO_BITRATE_H
 
-#include <cstdint>
+#include <stdint.h>
 
-namespace manotete::engine::video {
-inline constexpr std::int64_t min_video_bitrate = 2'000'000;
-inline constexpr std::int64_t max_video_bitrate = 40'000'000;
+#include "manotete/engine/video/video_bitrate_types.h"
 
-/// The pixel dimensions and frame rate of one export, bundled because three
-/// adjacent ints let the frame rate land in a dimension slot.
-struct video_profile {
-    int width = 0;
-    int height = 0;
-    int frame_rate = 0;
-};
+enum { MANO_MIN_BITRATE = 2000000, MANO_MAX_BITRATE = 40000000 };
 
 /// Target H.264 bitrate: a tenth of the raw pixel rate, kept inside the range
 /// the platform encoders accept at every offered export resolution.
-std::uint32_t video_bitrate(const video_profile &profile);
-} // namespace manotete::engine::video
+/// @param profile Pixel dimensions and frame rate of the export.
+/// @return Bits per second the encoder configures.
+uint32_t mano_bitrate(mano_profile_t profile);
 
-#endif // MANOTETE_ENGINE_VIDEO_VIDEO_BITRATE_H
+#endif // MANO_ENGINE_VIDEO_VIDEO_BITRATE_H

@@ -1,7 +1,7 @@
 if(CMAKE_ARGC LESS 8)
     message(
         FATAL_ERROR
-            "usage: cmake -P cmake/EmbedLocales.cmake <output.h> <output.cpp> <namespace> <default-code> <source>..."
+            "usage: cmake -P cmake/EmbedLocales.cmake <output.h> <output.c> <namespace> <default-code> <source>..."
     )
 endif()
 
@@ -23,7 +23,7 @@ endforeach()
 
 get_filename_component(module_directory "${CMAKE_CURRENT_LIST_FILE}" DIRECTORY)
 include("${module_directory}/EmbedPython.cmake")
-manotete_find_embed_python(python_executable)
+mano_find_embed_python(python_executable)
 
 execute_process(
     COMMAND

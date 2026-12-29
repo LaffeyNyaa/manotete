@@ -1,92 +1,72 @@
-#ifndef MANOTETE_GAME_UI_STATE_JOIN_H
-#define MANOTETE_GAME_UI_STATE_JOIN_H
+#ifndef MANO_GAME_UI_STATE_JOIN_H
+#define MANO_GAME_UI_STATE_JOIN_H
 
-#include <cstddef>
-#include <optional>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
+#include "manotete/engine/ui/text_buffer_types.h"
 #include "manotete/game/ui/fade.h"
-#include "manotete/game/ui/online_api_dialog.h"
+#include "manotete/game/ui/online_api_dialog_types.h"
 
-namespace manotete::game::ui {
-struct join_state {
-    int variant = 0;
+/// Assigns a NUL-terminated copy of `value` of `size` bytes to `text`, growing
+/// its buffer with `realloc` as needed; a failed allocation leaves `text`
+/// untouched.
+void mano_text_buffer_assign(mano_text_buffer_t *text, const char *value,
+                             size_t size);
 
-    /// Fades the window across variant swaps, so the connecting and preview
-    /// panels swap without popping; it runs out first when the shown variant
-    /// no longer matches the session's.
-    struct fade fade{.current = 0.0F, .target = 0.0F, .speed = 5.0F};
+/// State of the join screen and its saved-server dialogs.
+typedef struct mano_join_state {
+    int variant;
+    mano_fade_t fade;
+    size_t selected;
+    bool refreshed;
+    bool leave_pending;
+    float click_timer;
+    bool has_click_index;
+    size_t click_index;
+    mano_fade_t add_modal;
+    mano_text_buffer_t add_address;
+    char *add_error;
+    bool add_focus;
+    mano_fade_t delete_modal;
+    size_t delete_index;
+    char *delete_text;
+} mano_join_state_t;
 
-    /// The saved server the list has selected, by settings index.
-    std::size_t selected = 0;
+/// State of the new-game screen and its online configuration dialogs.
+typedef struct mano_new_game_state {
+    mano_online_api_state_t online;
+    bool synced;
+    mano_text_buffer_t room_text;
+    mano_text_buffer_t password_text;
+    mano_text_buffer_t capacity_text;
+    mano_text_buffer_t port_text;
+    bool maps_ready;
+    mano_fade_t maps_fade;
+    bool role_add_open;
+    int role_add_index;
+    bool role_add_dropdown_open;
+    mano_fade_t role_list_modal;
+    mano_fade_t role_add_modal;
+    bool role_list_cancelled;
+    bool floor_open;
+} mano_new_game_state_t;
 
-    /// The saved servers were probed since the list was shown, so reopening the
-    /// screen starts a fresh round instead of showing stale results.
-    bool refreshed = false;
+typedef struct mano_role_grid_cache mano_role_grid_cache_t;
 
-    /// The preview cancel or failure back button starts leaving; the session is
-    /// released and the list fades back once the view reaches zero.
-    bool leave_pending = false;
+/// State of the role picker shown after reaching a room.
+typedef struct mano_role_select_state {
+    float scroll;
+    mano_role_grid_cache_t *cache;
+} mano_role_select_state_t;
 
-    /// Seconds left in the double-click window of a server row, and the row it
-    /// belongs to.
-    float click_timer = 0.0F;
+/// Releases the cache held by `state`; NULL is a no-op.
+void mano_role_select_state_destroy(mano_role_select_state_t *state);
 
-    std::optional<std::size_t> click_index;
+void mano_join_state_init(mano_join_state_t *state);
+void mano_join_state_destroy(mano_join_state_t *state);
 
-    /// The add-server dialog: address field, validation line and focus flag.
-    struct fade add_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-    std::string add_address;
-    std::string add_error;
-    bool add_focus = false;
+void mano_new_game_state_init(mano_new_game_state_t *state);
+void mano_new_game_state_destroy(mano_new_game_state_t *state);
 
-    /// The delete confirmation dialog; its text is latched when opened so it
-    /// keeps the same row through the fade out.
-    struct fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-    std::size_t delete_index = 0;
-    std::string delete_text;
-};
-
-struct new_game_state {
-    online_api_state online;
-
-    /// The host form has been filled from the stored lobby options.
-    bool synced = false;
-
-    std::string room_text;
-
-    std::string password_text;
-    std::string capacity_text;
-    std::string port_text;
-
-    /// The map thumbnails of this visit have finished loading.
-    bool maps_ready = false;
-
-    /// Fades the map cards in once their thumbnails are in VRAM.
-    fade maps_fade{.current = 0.0F, .target = 0.0F, .speed = 7.0F};
-
-    bool role_add_open = false;
-    int role_add_index = 0;
-    bool role_add_dropdown_open = false;
-
-    /// The role list and its add dialog fade in and out as a whole, so the
-    /// window stays drawn with its controls fading until the fade reaches
-    /// zero instead of popping away.
-    fade role_list_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-
-    fade role_add_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-
-    /// A cancelled role list rolls its edits back only after the fade, so the
-    /// rows do not change visibly while the window fades out.
-    bool role_list_cancelled = false;
-
-    bool floor_open = false;
-};
-
-/// The role picker shown after a player has reached a room.
-struct role_select_state {
-    float scroll = 0.0F;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_STATE_JOIN_H
+#endif // MANO_GAME_UI_STATE_JOIN_H

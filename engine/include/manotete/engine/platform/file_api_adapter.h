@@ -1,88 +1,87 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_FILE_API_ADAPTER_H
-#define MANOTETE_ENGINE_PLATFORM_FILE_API_ADAPTER_H
+#ifndef MANO_ENGINE_PLATFORM_FILE_API_ADAPTER_H
+#define MANO_ENGINE_PLATFORM_FILE_API_ADAPTER_H
 
-#include <cstddef>
-#include <memory>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/file_io_types.h"
 
-namespace manotete::engine::platform::file {
-/// The one seam every file operation crosses into the SDL file API: it owns the
-/// handle, keeps the C strings that API accepts, and turns a failure into the
-/// game's queued dialog entry or a warning line.
-class file_api_adapter {
-  public:
-    /// Closes one SDL handle, so a stream needs no explicit cleanup path.
-    struct io_stream_close {
-        void operator()(SDL_IOStream *stream) const;
-    };
+/// Visits one directory entry by name; returning false stops the scan.
+typedef bool (*mano_file_api_entry_visitor_t)(const char *name,
+                                              size_t name_size,
+                                              bool is_directory, void *user);
 
-    /// An SDL file handle that closes on every exit path.
-    using stream_ptr = std::unique_ptr<SDL_IOStream, io_stream_close>;
+/// Opens `path` for binary reading as an SDL stream. The path is UTF-8 on
+/// every platform.
+/// @return The stream, or NULL with `errno` describing the failure; the caller
+/// closes it with `mano_file_api_close`.
+SDL_IOStream *mano_file_api_open_input(const char *path, size_t path_size);
 
-    /// The two equal-length slices one SDL case comparison consumes; bundled so
-    /// a caller can never hand the bounded tail and the limit swapped.
-    struct case_fold_pair {
-        std::string_view tail;
-        std::string_view extension;
-    };
+/// Opens `path` for binary writing, truncating it; the parent directory must
+/// exist.
+/// @return The stream, or NULL with `errno` describing the failure.
+SDL_IOStream *mano_file_api_open_output(const char *path, size_t path_size);
 
-    /// Android's ContentResolver only accepts modes without the stdio "b"
-    /// suffix, and SDL_LoadFile/SDL_SaveFile always append it.
-#ifdef SDL_PLATFORM_ANDROID
-    static constexpr std::string_view input_mode = "r";
-    static constexpr std::string_view output_mode = "w";
-#else
-    static constexpr std::string_view input_mode = "rb";
-    static constexpr std::string_view output_mode = "wb";
-#endif
+/// Closes `stream`, flushing it; NULL is a no-op.
+/// @return True when the stream closed and flushed cleanly.
+bool mano_file_api_close(SDL_IOStream *stream);
 
-    /// @return SDL's last error text, or empty when it recorded none.
-    static std::string last_error();
+/// Moves `stream` to the absolute byte `offset`.
+/// @return False when the offset exceeds the platform range or the move fails.
+bool mano_file_api_seek(SDL_IOStream *stream, uint64_t offset);
 
-    /// Files one failed operation for the game's shared error dialog.
-    /// @throws std::bad_alloc when the queue or a string grows.
-    static void report_failure(file_operation operation, std::string_view path,
-                               const std::string &detail);
+/// Inspects `path`, following a final symbolic link as every reader does.
+/// @param out Receives the kind and, for a file, its size and modification
+/// time in seconds since the Unix epoch; a missing path yields
+/// `MANO_FILE_KIND_MISSING`.
+/// @return OK, or ERR_INVALID for a NULL `out`.
+mano_status_t mano_file_api_info(const char *path, size_t path_size,
+                                 mano_file_info_t *out);
 
-    /// SDL's C string API pins the parameters to bare const char*, so the views
-    /// crossing this seam are literal-backed and already null-terminated.
-    static const char *c_string(std::string_view text);
+/// Creates or truncates `path` and writes all of `data`; a Windows junction or
+/// other reparse point at `path` is refused so a write never follows a link out
+/// of the directory the game chose.
+/// @return OK, ERR_INVALID for a link target, or ERR_IO with `errno` set.
+mano_status_t mano_file_api_write(const char *path, size_t path_size,
+                                  const uint8_t *data, size_t data_size);
 
-    /// Opens `path` through SDL in `mode`.
-    /// @throws std::bad_alloc when the handle cannot be allocated.
-    static stream_ptr open_stream(std::string_view path, std::string_view mode);
+/// Removes the file or the empty directory at `path`.
+/// @return OK, ERR_NOT_FOUND when nothing is there, or ERR_IO with `errno` set.
+mano_status_t mano_file_api_remove(const char *path, size_t path_size);
 
-    /// Writes the payload without filing a failure, because `write_atomic`
-    /// reports the target path while `write` reports the path it was given.
-    /// @throws std::bad_alloc when a string grows.
-    static bool write_bytes(const std::string &path, const void *data,
-                            std::size_t size, std::string &detail);
+/// Creates the single directory `path`; a missing parent is reported, not
+/// created.
+/// @return OK, ERR_STATE when the directory already exists, or ERR_IO with
+/// `errno` set.
+mano_status_t mano_file_api_make_directory(const char *path, size_t path_size);
 
-    /// `remove` with the failure either filed for the dialog or logged as a
-    /// warning, which is the only difference between the two public forms.
-    /// @throws std::bad_alloc when a string grows.
-    static bool remove_checked(const std::string &path, bool report);
+/// Renames `source` to `destination`, replacing an existing file there.
+/// @return OK or ERR_IO with `errno` set.
+mano_status_t mano_file_api_rename(const char *source, size_t source_size,
+                                   const char *destination,
+                                   size_t destination_size);
 
-    /// The writing counterpart of `remove_checked`.
-    /// @throws std::bad_alloc when a string grows.
-    static bool write_checked(const std::string &path, const void *data,
-                              std::size_t size, bool report);
+/// @return True when `path` itself is a Windows junction or other reparse
+/// point, which a write would otherwise follow; outside Windows a symbolic
+/// link cannot be told from its target through SDL, so the write is attempted
+/// and its own failure is reported.
+bool mano_file_api_is_link(const char *path, size_t path_size);
 
-    /// @return True when both slices match without case.
-    static bool equals_ignore_case(const case_fold_pair &input);
+/// Enumerates the entries directly inside `directory`, skipping `.` and `..`.
+/// @param visitor Called once per entry until it returns false.
+/// @return OK, ERR_NOT_FOUND when the directory cannot be opened, or ERR_IO
+/// with `errno` set.
+mano_status_t mano_file_api_enumerate(const char *directory,
+                                      size_t directory_size,
+                                      mano_file_api_entry_visitor_t visitor,
+                                      void *user);
 
-  private:
-    /// @return True when `path` itself is a symbolic link, or a Windows
-    /// junction or other reparse point, which SDL's file API would follow out
-    /// of the directory the game meant to write into.
-    /// @throws std::bad_alloc when a path allocates.
-    static bool target_is_link(const std::string &path);
-};
-} // namespace manotete::engine::platform::file
+/// @return True when both byte ranges match without ASCII case.
+bool mano_file_api_equals_ignore_case(const char *left, size_t left_size,
+                                      const char *right, size_t right_size);
 
-#endif // MANOTETE_ENGINE_PLATFORM_FILE_API_ADAPTER_H
+#endif // MANO_ENGINE_PLATFORM_FILE_API_ADAPTER_H

@@ -1,30 +1,17 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_FLOW_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_FLOW_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_PREVIEW_FLOW_H
+#define MANO_GAME_UI_SCRIPT_EDIT_PREVIEW_FLOW_H
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_game mano_game_t;
+typedef struct mano_script_state mano_script_state_t;
 
-namespace manotete::game::ui {
-struct script_state;
+/// Starts closing the preview behind the black mask instead of dropping it at
+/// once, so the editor never flashes the previewed stage.
+void mano_script_edit_preview_begin_closing(mano_game_t *game,
+                                            mano_script_state_t *state);
 
-/// Ends a script preview the same way both callers need it: the mask closes
-/// over the still-playing stage before anything is dropped, and the content
-/// only leaves once the frame is fully black.
-class script_edit_preview_flow {
-  public:
-    /// Starts closing the preview behind the black mask instead of dropping it
-    /// at once, so the editor never flashes the previewed stage.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param state Mutable state updated during the call.
-    static void begin_preview_closing(core::game &game, script_state &state);
+/// Drops everything the preview put on the stage, so the editor shows its own
+/// content again.
+void mano_script_edit_preview_finish_content(mano_game_t *game,
+                                             mano_script_state_t *state);
 
-    /// Drops everything the preview put on the stage, so the editor shows its
-    /// own content again.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param state Mutable state updated during the call.
-    static void finish_preview_content(core::game &game, script_state &state);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_FLOW_H
+#endif // MANO_GAME_UI_SCRIPT_EDIT_PREVIEW_FLOW_H

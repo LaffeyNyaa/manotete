@@ -1,89 +1,67 @@
-#ifndef MANOTETE_GAME_CORE_MENU_BACKDROP_H
-#define MANOTETE_GAME_CORE_MENU_BACKDROP_H
+#ifndef MANO_GAME_CORE_MENU_BACKDROP_H
+#define MANO_GAME_CORE_MENU_BACKDROP_H
 
-#include <cstddef>
-#include <memory>
-#include <random>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::ui {
-class menu_background;
-} // namespace manotete::game::ui
-
-namespace manotete::game::core {
-class game;
+#include "manotete/game/core/hooks.h"
+#include "manotete/game/core/screen_router.h"
+#include "manotete/game/core/text_list_types.h"
 
 /// Owns the rotating menu recording backdrop and its random source.
-class menu_backdrop {
-  public:
-    explicit menu_backdrop(game &owner);
+typedef struct mano_menu_backdrop mano_menu_backdrop_t;
 
-    ~menu_backdrop();
-    menu_backdrop(const menu_backdrop &) = delete;
-    menu_backdrop &operator=(const menu_backdrop &) = delete;
-    menu_backdrop(menu_backdrop &&) = delete;
-    menu_backdrop &operator=(menu_backdrop &&) = delete;
+/// Creates a backdrop driven by `hooks` and the screen `router`, with its own
+/// per-instance generator.
+mano_menu_backdrop_t *mano_menu_backdrop_create(const mano_game_hooks_t *hooks,
+                                                mano_screen_router_t *router);
 
-    /// Starts the random recording that fills the main menu background, if any
-    /// recording is playable, and queues the short-recording cleanup. Runs its
-    /// listing and loading on worker threads; returning from a normal screen
-    /// keeps the recording already playing.
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    void refresh();
+/// Releases the rotation, backdrops and handle. NULL is a no-op.
+void mano_menu_backdrop_destroy(mano_menu_backdrop_t *backdrop);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    /// Advances the backdrop on every screen: audio, playback and scene
-    /// switches keep running until a play screen stops it.
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    void update();
+/// Starts the random recording that fills the main menu background, if any
+/// recording is playable, and queues the short-recording cleanup.
+void mano_menu_backdrop_refresh(mano_menu_backdrop_t *backdrop);
 
-    /// Releases the backdrop and its audio when loading or a playable room
-    /// takes over.
-    /// @throws std::bad_alloc when cached resources are rebuilt.
-    void stop();
+/// Advances the backdrop on every screen: audio, playback and scene switches
+/// keep running until a play screen stops it. `delta` is the frame duration in
+/// seconds used to approach the menu cover.
+void mano_menu_backdrop_update(mano_menu_backdrop_t *backdrop, float delta);
 
-    /// Draws the main menu background behind the menu controls.
-    /// @throws std::bad_alloc when drawing allocates.
-    void draw();
+/// Releases the backdrop and its audio when loading or a playable room takes
+/// over.
+void mano_menu_backdrop_stop(mano_menu_backdrop_t *backdrop);
 
-    /// Reconciles the rotation with the recordings the library lists: gone
-    /// directories leave the bag and a backdrop whose recording vanished stops
-    /// its playback, voices and music at once.
-    /// @throws std::bad_alloc when pruning the rotation allocates.
-    void sync_library();
+/// Draws the main menu background behind the menu controls.
+void mano_menu_backdrop_draw(mano_menu_backdrop_t *backdrop);
 
-    /// Runs the sweep and rescan deferred while the session recording was
-    /// finalizing.
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    void update_cleanup();
+/// Reconciles the rotation with the recordings the library lists: gone
+/// directories leave the bag and a backdrop whose recording vanished stops.
+void mano_menu_backdrop_sync_library(mano_menu_backdrop_t *backdrop);
 
-    /// Releases both backdrops before the worker pools are joined.
-    /// @throws std::bad_alloc or std::runtime_error when backdrop teardown
-    ///         stops audio.
-    void shutdown();
+/// Runs the sweep and rescan deferred while the session recording was
+/// finalizing.
+void mano_menu_backdrop_update_cleanup(mano_menu_backdrop_t *backdrop);
 
-    /// Picks one index from the rotation bag using this instance's generator,
-    /// never a process-wide static.
-    /// @param count Number of candidates, greater than zero.
-    /// @return An index in [0, count).
-    std::size_t pick_random(std::size_t count);
+/// Releases both backdrops before the worker pools are joined.
+void mano_menu_backdrop_shutdown(mano_menu_backdrop_t *backdrop);
 
-    [[nodiscard]] bool started() const;
-    void set_started(bool value);
-    [[nodiscard]] bool cleanup_pending() const;
-    void set_cleanup_pending(bool value);
-    [[nodiscard]] const std::string &directory() const;
-    [[nodiscard]] ui::menu_background *current();
-    [[nodiscard]] ui::menu_background *next();
-    [[nodiscard]] std::unique_ptr<ui::menu_background> &next_slot();
-    [[nodiscard]] std::vector<std::string> &queue();
-    [[nodiscard]] std::vector<std::string> &failed();
+/// Picks one index in [0, count) from this instance's generator.
+size_t mano_menu_backdrop_pick_random(mano_menu_backdrop_t *backdrop,
+                                      size_t count);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::core
+bool mano_menu_backdrop_started(const mano_menu_backdrop_t *backdrop);
+void mano_menu_backdrop_set_started(mano_menu_backdrop_t *backdrop, bool value);
+bool mano_menu_backdrop_cleanup_pending(const mano_menu_backdrop_t *backdrop);
 
-#endif // MANOTETE_GAME_CORE_MENU_BACKDROP_H
+void mano_menu_backdrop_set_cleanup_pending(mano_menu_backdrop_t *backdrop,
+                                            bool value);
+
+const char *mano_menu_backdrop_directory(const mano_menu_backdrop_t *backdrop);
+
+void *mano_menu_backdrop_current(const mano_menu_backdrop_t *backdrop);
+void *mano_menu_backdrop_next(const mano_menu_backdrop_t *backdrop);
+mano_text_list_t *mano_menu_backdrop_queue(mano_menu_backdrop_t *backdrop);
+mano_text_list_t *mano_menu_backdrop_failed(mano_menu_backdrop_t *backdrop);
+
+#endif // MANO_GAME_CORE_MENU_BACKDROP_H

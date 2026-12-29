@@ -1,50 +1,78 @@
-#ifndef MANOTETE_ENGINE_UI_KEYBOARD_INPUT_H
-#define MANOTETE_ENGINE_UI_KEYBOARD_INPUT_H
+#ifndef MANO_ENGINE_UI_KEYBOARD_INPUT_H
+#define MANO_ENGINE_UI_KEYBOARD_INPUT_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/engine/ui/keyboard_input_types.h"
 #include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::engine::ui {
-/// Per-frame keyboard events and input-method text.
-class keyboard_input {
-  public:
-    keyboard_input();
-    ~keyboard_input();
-    keyboard_input(const keyboard_input &) = delete;
-    keyboard_input &operator=(const keyboard_input &) = delete;
-    keyboard_input(keyboard_input &&) = delete;
-    keyboard_input &operator=(keyboard_input &&) = delete;
+/// Per-frame keyboard events and input-method text. The handle is opaque and
+/// owned by `mano_frame_t`.
+typedef struct mano_keyboard_input mano_keyboard_input_t;
 
-    /// Swaps in the buffers queued since the previous frame, keeping the
-    /// allocations from the last frame that typed.
-    void swap(keyboard_values &values);
+/// @return An empty input object, or NULL when it cannot be allocated.
+mano_keyboard_input_t *mano_keyboard_input_create(void);
 
-    /// @return True for the first non-repeated press of `keycode`.
-    bool consume_key(std::uint32_t keycode);
+/// Releases `input` and the buffers it holds; NULL is a no-op.
+void mano_keyboard_input_destroy(mano_keyboard_input_t *input);
 
-    /// Whether this frame's key events should restart the caret blink: a
-    /// repeated key or a bare modifier press does not count as typing.
-    [[nodiscard]] bool caret_restart() const;
+/// Swaps in the buffers queued since the previous frame, keeping the
+/// allocations from the last frame that typed: the blocks `input` held move
+/// into `values`, which the caller empties for the next frame.
+/// @param input Input object to fill.
+/// @param values Queued values; receives the previous frame's emptied blocks.
+void mano_keyboard_input_swap(mano_keyboard_input_t *input,
+                              mano_keyboard_values_t *values);
 
-    void set_keys(const std::vector<key_event> &values);
-    void set_text_input(const std::string &value);
-    void set_composition(const std::string &value);
-    void clear_text_input();
-    void clear_keys();
+/// @return True for the first non-repeated press of `keycode`, which is then
+/// removed so a later caller cannot consume it again.
+bool mano_keyboard_input_consume_key(mano_keyboard_input_t *input,
+                                     uint32_t keycode);
 
-    [[nodiscard]] const std::vector<key_event> &keys() const;
-    [[nodiscard]] const std::string &text_input() const;
-    [[nodiscard]] const std::string &composition() const;
+/// Whether this frame's key events should restart the caret blink: a repeated
+/// key or a bare modifier press does not count as typing.
+bool mano_keyboard_input_caret_restart(const mano_keyboard_input_t *input);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Replaces the queued key presses with a copy of `items`.
+void mano_keyboard_input_set_keys(mano_keyboard_input_t *input,
+                                  const mano_key_event_t *items, size_t count);
 
-#endif // MANOTETE_ENGINE_UI_KEYBOARD_INPUT_H
+/// Replaces the committed text with a copy of `text`.
+void mano_keyboard_input_set_text_input(mano_keyboard_input_t *input,
+                                        const char *text, size_t size);
+
+/// Replaces the provisional composition with a copy of `text`.
+void mano_keyboard_input_set_composition(mano_keyboard_input_t *input,
+                                         const char *text, size_t size);
+
+/// Drops the committed text after a field has consumed it.
+void mano_keyboard_input_clear_text_input(mano_keyboard_input_t *input);
+
+/// Drops every queued key press.
+void mano_keyboard_input_clear_keys(mano_keyboard_input_t *input);
+
+/// @param input Input object to read; NULL yields NULL and zero.
+/// @param count Receives the number of queued key presses.
+/// @return The queued key presses, borrowed until the next frame swap.
+const mano_key_event_t *
+mano_keyboard_input_keys(const mano_keyboard_input_t *input, size_t *count);
+
+/// @param input Input object to read; NULL yields NULL and zero.
+/// @param size Receives the byte length of the committed text.
+/// @return The committed text, borrowed and NUL-terminated; never NULL.
+const char *mano_keyboard_input_text_input(const mano_keyboard_input_t *input,
+                                           size_t *size);
+
+/// @param input Input object to read; NULL yields NULL and zero.
+/// @param size Receives the byte length of the provisional composition.
+/// @return The provisional composition, borrowed and NUL-terminated; never
+/// NULL.
+const char *mano_keyboard_input_composition(const mano_keyboard_input_t *input,
+                                            size_t *size);
+
+/// Frees the three blocks `values` owns and zeroes it; NULL is a no-op.
+void mano_keyboard_values_release(mano_keyboard_values_t *values);
+
+#endif // MANO_ENGINE_UI_KEYBOARD_INPUT_H

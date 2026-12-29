@@ -1,43 +1,37 @@
-#ifndef MANOTETE_GAME_UI_MODAL_METRICS_H
-#define MANOTETE_GAME_UI_MODAL_METRICS_H
+#ifndef MANO_GAME_UI_MODAL_METRICS_H
+#define MANO_GAME_UI_MODAL_METRICS_H
 
-namespace manotete::game::ui {
-/// The smallest band a centered modal keeps between its panel and every edge
-/// of the window, so a dialog that outgrows it clamps to the
-/// screen instead of being cut off by it.
-inline constexpr float modal_margin = 16.0F;
+#include <stdbool.h>
 
-/// The measurements a centered modal's list and footer depend on; bundled so
-/// adjacent heights cannot trade places at a call site.
-struct modal_layout_input {
-    float viewport_height = 0.0F;
-    float margin = 0.0F;
+/// Smallest band a centered modal keeps between its panel and every window
+/// edge, so an oversized dialog clamps to the screen instead of being cut off.
+#define MANO_MODAL_MARGIN 16.0F
 
-    /// Height outside the panel's content area: title, padding and stroke.
-    float dialog_overhead = 0.0F;
-
-    /// Content-space height outside the list: header, notice, gaps and footer.
-    float fixed_body = 0.0F;
-
-    float rows_height = 0.0F;
-    float header_height = 0.0F;
-    float footer_gap = 0.0F;
-    float content_y = 0.0F;
-    bool clamp_to_viewport = true;
-};
+/// Measurements a centered modal's list and footer depend on.
+typedef struct mano_modal_layout_input {
+    float viewport_height;
+    float margin;
+    float dialog_overhead;
+    float fixed_body;
+    float rows_height;
+    float header_height;
+    float footer_gap;
+    float content_y;
+    bool clamp_to_viewport;
+} mano_modal_layout_input_t;
 
 /// Derived panel height, list box top and height, and footer top in the same
 /// coordinate space as `content_y`.
-struct modal_list_layout {
-    float height = 0.0F;
-    float list_height = 0.0F;
-    float list_y = 0.0F;
-    float footer_top = 0.0F;
-};
+typedef struct mano_modal_list_layout {
+    float height;
+    float list_height;
+    float list_y;
+    float footer_top;
+} mano_modal_list_layout_t;
 
 /// Computes the panel height, clamped list height and footer edge shared by
 /// the scrollable and fixed-body modals.
-modal_list_layout list_layout(const modal_layout_input &input);
-} // namespace manotete::game::ui
+mano_modal_list_layout_t
+mano_modal_list_layout(mano_modal_layout_input_t input);
 
-#endif // MANOTETE_GAME_UI_MODAL_METRICS_H
+#endif // MANO_GAME_UI_MODAL_METRICS_H

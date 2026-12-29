@@ -112,61 +112,60 @@ def compress(raw: bytes) -> bytes:
     return blob
 
 
-def build_header(namespace: str, keys, default_language: str) -> str:
+def key_symbol(prefix: str, key: str) -> str:
+    return f"{prefix}_key_{key}"
+
+
+def build_header(prefix: str, keys, default_language: str) -> str:
     constants = "\n".join(
-        f"inline constexpr std::string_view {key} = {c_string(key)};" for key in keys
+        f"extern const char {key_symbol(prefix, key)}[];" for key in keys
     )
 
     return (
-        "#ifndef LOCALES_EMBEDDED_H\n"
-        "#define LOCALES_EMBEDDED_H\n"
+        "#ifndef MANO_LOCALES_EMBEDDED_H\n"
+        "#define MANO_LOCALES_EMBEDDED_H\n"
         "\n"
-        "#include <cstddef>\n"
-        "#include <cstdint>\n"
-        "#include <string_view>\n"
+        "#include <stddef.h>\n"
+        "#include <stdint.h>\n"
         "\n"
-        f"namespace {namespace} {{\n"
+        "/// One language block of the embedded locale table: its NUL-terminated\n"
+        "/// code, the NUL-terminated catalog key of its selector label and the\n"
+        "/// byte offset of its texts inside the inflated blob.\n"
+        "typedef struct mano_i18n_embedded_language_entry {\n"
+        "    const char *code;\n"
+        "    const char *name_key;\n"
+        "    uint32_t texts_offset;\n"
+        "} mano_i18n_embedded_language_entry_t;\n"
         "\n"
-        "namespace key {\n"
+        "// The embedded locale data: every language's texts as one raw DEFLATE\n"
+        f"// blob. {default_language} is the default language; its file defines\n"
+        "// the key order and count. Each language block holds the texts of\n"
+        "// the keys in that order, each terminated by one NUL byte.\n"
+        "\n"
         f"{constants}\n"
-        "} // namespace key\n"
         "\n"
-        "/**\n"
-        " * The embedded locale data: every language's texts as one raw DEFLATE\n"
-        f" * blob. `{default_language}` is the default language; its file defines\n"
-        " * the key order and count. Each language block holds the texts of\n"
-        " * `keys` in that order, each terminated by one NUL byte.\n"
-        " */\n"
-        "namespace embedded {\n"
+        f"extern const size_t {prefix}_key_count;\n"
+        f"extern const char *const {prefix}_keys[];\n"
+        f"extern const size_t {prefix}_language_count;\n"
+        f"extern const char {prefix}_default_language[];\n"
+        f"extern const unsigned char {prefix}_blob[];\n"
+        f"extern const uint32_t {prefix}_blob_size;\n"
+        f"extern const uint32_t {prefix}_blob_raw_size;\n"
+        f"extern const mano_i18n_embedded_language_entry_t {prefix}_languages[];\n"
         "\n"
-        "struct language_entry {\n"
-        "    std::string_view code;\n"
-        "    std::string_view name_key;\n"
-        "    std::uint32_t texts_offset;\n"
-        "};\n"
-        "\n"
-        "extern const std::size_t key_count;\n"
-        "extern const std::string_view *const keys[];\n"
-        "extern const std::size_t language_count;\n"
-        "extern const std::string_view default_language;\n"
-        "extern const unsigned char blob[];\n"
-        "extern const std::uint32_t blob_size;\n"
-        "extern const std::uint32_t blob_raw_size;\n"
-        "extern const language_entry languages[];\n"
-        "\n"
-        "} // namespace embedded\n"
-        "\n"
-        f"}} // namespace {namespace}\n"
-        "\n"
-        "#endif // LOCALES_EMBEDDED_H\n"
+        "#endif // MANO_LOCALES_EMBEDDED_H\n"
     )
 
 
-def build_source(namespace: str, keys, entries, default_language, blob, raw_size):
-    key_rows = "\n".join(f"    &key::{key}," for key in keys)
+def build_source(prefix: str, keys, entries, default_language, blob, raw_size):
+    key_definitions = "\n".join(
+        f"const char {key_symbol(prefix, key)}[] = {c_string(key)};" for key in keys
+    )
+
+    key_rows = "\n".join(f"    {key_symbol(prefix, key)}," for key in keys)
 
     language_rows = "\n".join(
-        f"    {{{c_string(code)}, {c_string(name_key)}, {offset}u}},"
+        f"    {{ {c_string(code)}, {c_string(name_key)}, {offset}u }},"
         for code, name_key, offset in entries
     )
 
@@ -175,39 +174,32 @@ def build_source(namespace: str, keys, entries, default_language, blob, raw_size
     return (
         '#include "locales_embedded.h"\n'
         "\n"
-        "#include <cstddef>\n"
-        "#include <cstdint>\n"
+        "#include <stddef.h>\n"
+        "#include <stdint.h>\n"
         "\n"
-        f"namespace {namespace} {{\n"
+        f"{key_definitions}\n"
         "\n"
-        "namespace embedded {\n"
+        f"const size_t {prefix}_key_count = {len(keys)};\n"
         "\n"
-        f"const std::size_t key_count = {len(keys)};\n"
-        "\n"
-        "const std::string_view *const keys[] = {\n"
+        f"const char *const {prefix}_keys[] = {{\n"
         f"{key_rows}\n"
         "};\n"
         "\n"
-        f"const std::string_view default_language = "
-        f"{c_string(default_language)};\n"
+        f"const char {prefix}_default_language[] = {c_string(default_language)};\n"
         "\n"
-        "const unsigned char blob[] = {\n"
+        f"const unsigned char {prefix}_blob[] = {{\n"
         f"{bytes_text}\n"
         "};\n"
         "\n"
-        "const std::uint32_t blob_size = static_cast<std::uint32_t>(sizeof(blob));\n"
-        f"const std::uint32_t blob_raw_size = static_cast<std::uint32_t>({raw_size}u);\n"
+        f"const uint32_t {prefix}_blob_size = (uint32_t)sizeof({prefix}_blob);\n"
+        f"const uint32_t {prefix}_blob_raw_size = {raw_size}u;\n"
         "\n"
-        "const language_entry languages[] = {\n"
+        f"const mano_i18n_embedded_language_entry_t {prefix}_languages[] = {{\n"
         f"{language_rows}\n"
         "};\n"
         "\n"
-        "const std::size_t language_count =\n"
-        "    sizeof(languages) / sizeof(languages[0]);\n"
-        "\n"
-        "} // namespace embedded\n"
-        "\n"
-        f"}} // namespace {namespace}\n"
+        f"const size_t {prefix}_language_count =\n"
+        f"    sizeof({prefix}_languages) / sizeof({prefix}_languages[0]);\n"
     )
 
 
@@ -222,13 +214,13 @@ def write_if_changed(path: pathlib.Path, content: str) -> None:
 def main(argv: list[str]) -> int:
     if len(argv) < 6:
         sys.stderr.write(
-            "usage: embed_locales.py <output.h> <output.cpp> <namespace> "
+            "usage: embed_locales.py <output.h> <output.c> <prefix> "
             "<default-code> <source>...\n"
         )
 
         return 1
 
-    namespace = argv[3]
+    prefix = argv[3]
     default_language = argv[4]
     sources = [pathlib.Path(argument) for argument in argv[5:]]
     loaded = []
@@ -278,12 +270,12 @@ def main(argv: list[str]) -> int:
 
     write_if_changed(
         pathlib.Path(argv[1]),
-        build_header(namespace, common_keys, default_language),
+        build_header(prefix, common_keys, default_language),
     )
 
     write_if_changed(
         pathlib.Path(argv[2]),
-        build_source(namespace, common_keys, entries, default_language, blob, len(raw)),
+        build_source(prefix, common_keys, entries, default_language, blob, len(raw)),
     )
 
     sys.stdout.write(

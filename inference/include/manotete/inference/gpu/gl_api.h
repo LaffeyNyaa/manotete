@@ -1,175 +1,137 @@
-#ifndef MANOTETE_INFERENCE_GPU_GL_API_H
-#define MANOTETE_INFERENCE_GPU_GL_API_H
+#ifndef MANO_INFERENCE_GPU_GL_API_H
+#define MANO_INFERENCE_GPU_GL_API_H
 
-#include <cstddef>
-#include <cstdint>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::inference::gpu {
-using GLenum = unsigned int;
-using GLuint = unsigned int;
-using GLint = int;
-using GLsizei = int;
-using GLboolean = unsigned char;
-using GLchar = char;
-using GLsizeiptr = std::ptrdiff_t;
-using GLintptr = std::ptrdiff_t;
-using GLbitfield = unsigned int;
-using GLubyte = unsigned char;
+/// OpenGL scalar types, matching the GL 4.4 core ABI.
+typedef unsigned int mano_infer_gl_enum_t;
 
-using gl_create_shader_t = GLuint (*)(GLenum);
+typedef unsigned int mano_infer_gl_uint_t;
+typedef int mano_infer_gl_int_t;
+typedef int mano_infer_gl_sizei_t;
+typedef unsigned char mano_infer_gl_boolean_t;
+typedef char mano_infer_gl_char_t;
+typedef ptrdiff_t mano_infer_gl_sizeiptr_t;
+typedef ptrdiff_t mano_infer_gl_intptr_t;
+typedef unsigned int mano_infer_gl_bitfield_t;
+typedef unsigned char mano_infer_gl_ubyte_t;
 
-using gl_shader_source_t = void (*)(GLuint, GLsizei, const GLchar *const *,
-                                    const GLint *);
-
-using gl_compile_shader_t = void (*)(GLuint);
-using gl_get_shaderiv_t = void (*)(GLuint, GLenum, GLint *);
-using gl_get_shader_info_log_t = void (*)(GLuint, GLsizei, GLsizei *, GLchar *);
-using gl_delete_shader_t = void (*)(GLuint);
-using gl_create_program_t = GLuint (*)(void);
-using gl_attach_shader_t = void (*)(GLuint, GLuint);
-using gl_link_program_t = void (*)(GLuint);
-using gl_get_programiv_t = void (*)(GLuint, GLenum, GLint *);
-
-using gl_get_program_info_log_t = void (*)(GLuint, GLsizei, GLsizei *,
-                                           GLchar *);
-
-using gl_delete_program_t = void (*)(GLuint);
-
-using gl_get_program_binary_t = void (*)(GLuint, GLsizei, GLsizei *, GLenum *,
-                                         void *);
-
-using gl_program_binary_t = void (*)(GLuint, GLenum, const void *, GLsizei);
-using gl_use_program_t = void (*)(GLuint);
-using gl_gen_buffers_t = void (*)(GLsizei, GLuint *);
-using gl_delete_buffers_t = void (*)(GLsizei, const GLuint *);
-using gl_bind_buffer_t = void (*)(GLenum, GLuint);
-
-using gl_buffer_storage_t = void (*)(GLenum, GLsizeiptr, const void *,
-                                     GLbitfield);
-
-using gl_buffer_sub_data_t = void (*)(GLenum, GLintptr, GLsizeiptr,
-                                      const void *);
-
-using gl_bind_buffer_base_t = void (*)(GLenum, GLuint, GLuint);
-using gl_dispatch_compute_t = void (*)(GLuint, GLuint, GLuint);
-using gl_memory_barrier_t = void (*)(GLbitfield);
-
-using gl_map_buffer_range_t = void *(*)(GLenum, GLintptr, GLsizeiptr,
-                                        GLbitfield);
-
-using gl_unmap_buffer_t = GLboolean (*)(GLenum);
-using gl_gen_vertex_arrays_t = void (*)(GLsizei, GLuint *);
-using gl_delete_vertex_arrays_t = void (*)(GLsizei, const GLuint *);
-using gl_bind_vertex_array_t = void (*)(GLuint);
-using gl_get_error_t = GLenum (*)(void);
-using gl_get_integerv_t = void (*)(GLenum, GLint *);
-using gl_get_string_t = const GLubyte *(*)(GLenum);
-using gl_get_stringi_t = const GLubyte *(*)(GLenum, GLuint);
-
-/// The GL entry points resolved from EGL and shared by the GL backend's
+/// OpenGL entry points resolved from EGL and shared by the GL backend's
 /// translation units.
-class gl_api {
-  public:
-    /// Resolves the entry points against the currently bound EGL context.
-    /// @return True when every required entry point is available.
-    static bool load_procs();
+typedef struct mano_infer_gl_api mano_infer_gl_api_t;
 
-    static GLuint create_shader(GLenum type);
+/// Resolves the entry points against the currently bound EGL context.
+/// @return True when every required entry point is available.
+bool mano_infer_gl_api_load_procs(void);
 
-    static void shader_source(GLuint shader, GLsizei count,
-                              const GLchar *const *strings,
-                              const GLint *lengths);
+mano_infer_gl_uint_t mano_infer_gl_api_create_shader(mano_infer_gl_enum_t type);
 
-    static void compile_shader(GLuint shader);
-    static void get_shaderiv(GLuint shader, GLenum parameter, GLint *values);
+void mano_infer_gl_api_shader_source(mano_infer_gl_uint_t shader,
+                                     mano_infer_gl_sizei_t count,
+                                     const mano_infer_gl_char_t *const *strings,
+                                     const mano_infer_gl_int_t *lengths);
 
-    static void get_shader_info_log(GLuint shader, GLsizei capacity,
-                                    GLsizei *length, GLchar *log);
+void mano_infer_gl_api_compile_shader(mano_infer_gl_uint_t shader);
 
-    static void delete_shader(GLuint shader);
-    static GLuint create_program();
-    static void attach_shader(GLuint program, GLuint shader);
-    static void link_program(GLuint program);
-    static void get_programiv(GLuint program, GLenum parameter, GLint *values);
+void mano_infer_gl_api_get_shaderiv(mano_infer_gl_uint_t shader,
+                                    mano_infer_gl_enum_t parameter,
+                                    mano_infer_gl_int_t *values);
 
-    static void get_program_info_log(GLuint program, GLsizei capacity,
-                                     GLsizei *length, GLchar *log);
+void mano_infer_gl_api_get_shader_info_log(mano_infer_gl_uint_t shader,
+                                           mano_infer_gl_sizei_t capacity,
+                                           mano_infer_gl_sizei_t *length,
+                                           mano_infer_gl_char_t *log);
 
-    static void delete_program(GLuint program);
+void mano_infer_gl_api_delete_shader(mano_infer_gl_uint_t shader);
 
-    static void get_program_binary(GLuint program, GLsizei capacity,
-                                   GLsizei *length, GLenum *format, void *data);
+mano_infer_gl_uint_t mano_infer_gl_api_create_program(void);
 
-    static void program_binary(GLuint program, GLenum format, const void *data,
-                               GLsizei size);
+void mano_infer_gl_api_attach_shader(mano_infer_gl_uint_t program,
+                                     mano_infer_gl_uint_t shader);
 
-    static void use_program(GLuint program);
-    static void gen_buffers(GLsizei count, GLuint *buffers);
-    static void delete_buffers(GLsizei count, const GLuint *buffers);
-    static void bind_buffer(GLenum target, GLuint buffer);
+void mano_infer_gl_api_link_program(mano_infer_gl_uint_t program);
 
-    static void buffer_storage(GLenum target, GLsizeiptr size, const void *data,
-                               GLbitfield flags);
+void mano_infer_gl_api_get_programiv(mano_infer_gl_uint_t program,
+                                     mano_infer_gl_enum_t parameter,
+                                     mano_infer_gl_int_t *values);
 
-    static void buffer_sub_data(GLenum target, GLintptr offset, GLsizeiptr size,
-                                const void *data);
+void mano_infer_gl_api_get_program_info_log(mano_infer_gl_uint_t program,
+                                            mano_infer_gl_sizei_t capacity,
+                                            mano_infer_gl_sizei_t *length,
+                                            mano_infer_gl_char_t *log);
 
-    static void bind_buffer_base(GLenum target, GLuint index, GLuint buffer);
-    static void dispatch_compute(GLuint gx, GLuint gy, GLuint gz);
-    static void memory_barrier(GLbitfield barriers);
+void mano_infer_gl_api_delete_program(mano_infer_gl_uint_t program);
 
-    static void *map_buffer_range(GLenum target, GLintptr offset,
-                                  GLsizeiptr length, GLbitfield access);
+void mano_infer_gl_api_get_program_binary(mano_infer_gl_uint_t program,
+                                          mano_infer_gl_sizei_t capacity,
+                                          mano_infer_gl_sizei_t *length,
+                                          mano_infer_gl_enum_t *format,
+                                          void *data);
 
-    static GLboolean unmap_buffer(GLenum target);
-    static void gen_vertex_arrays(GLsizei count, GLuint *arrays);
-    static void delete_vertex_arrays(GLsizei count, const GLuint *arrays);
-    static void bind_vertex_array(GLuint array);
-    static GLenum get_error();
-    static void get_integerv(GLenum parameter, GLint *values);
-    static const GLubyte *get_string(GLenum name);
-    static const GLubyte *get_stringi(GLenum name, GLuint index);
+void mano_infer_gl_api_program_binary(mano_infer_gl_uint_t program,
+                                      mano_infer_gl_enum_t format,
+                                      const void *data,
+                                      mano_infer_gl_sizei_t size);
 
-  private:
-    static gl_api &instance();
-    bool resolve_procs();
+void mano_infer_gl_api_use_program(mano_infer_gl_uint_t program);
 
-    template <typename function_type>
-    static bool load_proc(const char *name, function_type &slot);
+void mano_infer_gl_api_gen_buffers(mano_infer_gl_sizei_t count,
+                                   mano_infer_gl_uint_t *buffers);
 
-    gl_create_shader_t create_shader_ = nullptr;
-    gl_shader_source_t shader_source_ = nullptr;
-    gl_compile_shader_t compile_shader_ = nullptr;
-    gl_get_shaderiv_t get_shaderiv_ = nullptr;
-    gl_get_shader_info_log_t get_shader_info_log_ = nullptr;
-    gl_delete_shader_t delete_shader_ = nullptr;
-    gl_create_program_t create_program_ = nullptr;
-    gl_attach_shader_t attach_shader_ = nullptr;
-    gl_link_program_t link_program_ = nullptr;
-    gl_get_programiv_t get_programiv_ = nullptr;
-    gl_get_program_info_log_t get_program_info_log_ = nullptr;
-    gl_delete_program_t delete_program_ = nullptr;
-    gl_get_program_binary_t get_program_binary_ = nullptr;
-    gl_program_binary_t program_binary_ = nullptr;
-    gl_use_program_t use_program_ = nullptr;
-    gl_gen_buffers_t gen_buffers_ = nullptr;
-    gl_delete_buffers_t delete_buffers_ = nullptr;
-    gl_bind_buffer_t bind_buffer_ = nullptr;
-    gl_buffer_storage_t buffer_storage_ = nullptr;
-    gl_buffer_sub_data_t buffer_sub_data_ = nullptr;
-    gl_bind_buffer_base_t bind_buffer_base_ = nullptr;
-    gl_dispatch_compute_t dispatch_compute_ = nullptr;
-    gl_memory_barrier_t memory_barrier_ = nullptr;
-    gl_map_buffer_range_t map_buffer_range_ = nullptr;
-    gl_unmap_buffer_t unmap_buffer_ = nullptr;
-    gl_gen_vertex_arrays_t gen_vertex_arrays_ = nullptr;
-    gl_delete_vertex_arrays_t delete_vertex_arrays_ = nullptr;
-    gl_bind_vertex_array_t bind_vertex_array_ = nullptr;
-    gl_get_error_t get_error_ = nullptr;
-    gl_get_integerv_t get_integerv_ = nullptr;
-    gl_get_string_t get_string_ = nullptr;
-    gl_get_stringi_t get_stringi_ = nullptr;
-};
-} // namespace manotete::inference::gpu
+void mano_infer_gl_api_delete_buffers(mano_infer_gl_sizei_t count,
+                                      const mano_infer_gl_uint_t *buffers);
 
-#endif // MANOTETE_INFERENCE_GPU_GL_API_H
+void mano_infer_gl_api_bind_buffer(mano_infer_gl_enum_t target,
+                                   mano_infer_gl_uint_t buffer);
+
+void mano_infer_gl_api_buffer_storage(mano_infer_gl_enum_t target,
+                                      mano_infer_gl_sizeiptr_t size,
+                                      const void *data,
+                                      mano_infer_gl_bitfield_t flags);
+
+void mano_infer_gl_api_buffer_sub_data(mano_infer_gl_enum_t target,
+                                       mano_infer_gl_intptr_t offset,
+                                       mano_infer_gl_sizeiptr_t size,
+                                       const void *data);
+
+void mano_infer_gl_api_bind_buffer_base(mano_infer_gl_enum_t target,
+                                        mano_infer_gl_uint_t index,
+                                        mano_infer_gl_uint_t buffer);
+
+void mano_infer_gl_api_dispatch_compute(mano_infer_gl_uint_t gx,
+                                        mano_infer_gl_uint_t gy,
+                                        mano_infer_gl_uint_t gz);
+
+void mano_infer_gl_api_memory_barrier(mano_infer_gl_bitfield_t barriers);
+
+void *mano_infer_gl_api_map_buffer_range(mano_infer_gl_enum_t target,
+                                         mano_infer_gl_intptr_t offset,
+                                         mano_infer_gl_sizeiptr_t length,
+                                         mano_infer_gl_bitfield_t access);
+
+mano_infer_gl_boolean_t
+mano_infer_gl_api_unmap_buffer(mano_infer_gl_enum_t target);
+
+void mano_infer_gl_api_gen_vertex_arrays(mano_infer_gl_sizei_t count,
+                                         mano_infer_gl_uint_t *arrays);
+
+void mano_infer_gl_api_delete_vertex_arrays(mano_infer_gl_sizei_t count,
+                                            const mano_infer_gl_uint_t *arrays);
+
+void mano_infer_gl_api_bind_vertex_array(mano_infer_gl_uint_t array);
+
+mano_infer_gl_enum_t mano_infer_gl_api_get_error(void);
+
+void mano_infer_gl_api_get_integerv(mano_infer_gl_enum_t parameter,
+                                    mano_infer_gl_int_t *values);
+
+const mano_infer_gl_ubyte_t *
+mano_infer_gl_api_get_string(mano_infer_gl_enum_t name);
+
+const mano_infer_gl_ubyte_t *
+mano_infer_gl_api_get_stringi(mano_infer_gl_enum_t name,
+                              mano_infer_gl_uint_t index);
+
+#endif // MANO_INFERENCE_GPU_GL_API_H

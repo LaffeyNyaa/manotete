@@ -1,30 +1,29 @@
-#ifndef MANOTETE_INFERENCE_CANCEL_REGISTRY_H
-#define MANOTETE_INFERENCE_CANCEL_REGISTRY_H
+#ifndef MANO_INFERENCE_CANCEL_REGISTRY_H
+#define MANO_INFERENCE_CANCEL_REGISTRY_H
 
-#include "manotete/inference/cancel.h"
+#include <stdbool.h>
 
-namespace manotete::inference {
-/// Holds the cancellation callback for the calling thread.
-class cancel_registry {
-  public:
-    static cancel_registry &instance();
+#include "manotete/inference/api_types.h"
 
-    /// @param callback Callback invoked to test cancellation, or null to clear.
-    /// @param userdata Opaque value passed to `callback`.
-    static void install(cancel_callback callback, void *userdata);
+/// Holds the cancellation probe for the calling thread, so a load the game
+/// abandoned stops without a second thread reaching into the load's state. A
+/// callback is installed for the duration of one module call and cleared when
+/// the call returns.
+typedef struct mano_cancel_registry mano_cancel_registry_t;
 
-    /// @return True when the installed callback reports cancellation.
-    [[nodiscard]] static bool cancelled();
+/// @return The calling thread's registry; it is a thread-local zero-initialised
+/// static, so it always exists and needs no releasing.
+mano_cancel_registry_t *mano_cancel_registry_instance(void);
 
-    /// @throws cancelled_error when the installed callback reports
-    /// cancellation.
-    static void check();
+/// Installs the probe the calling thread polls; a NULL callback clears it.
+/// @param registry Registry of the calling thread.
+/// @param callback Probe invoked to test cancellation, or NULL to clear.
+/// @param userdata Opaque value handed back to `callback`.
+void mano_cancel_registry_install(mano_cancel_registry_t *registry,
+                                  mano_cancelled_fn_t callback, void *userdata);
 
-  private:
-    cancel_registry() = default;
-    cancel_callback installed_callback_ = nullptr;
-    void *installed_userdata_ = nullptr;
-};
-} // namespace manotete::inference
+/// @return True when the installed probe reports cancellation; false when none
+/// is installed.
+bool mano_cancel_registry_cancelled(const mano_cancel_registry_t *registry);
 
-#endif // MANOTETE_INFERENCE_CANCEL_REGISTRY_H
+#endif // MANO_INFERENCE_CANCEL_REGISTRY_H

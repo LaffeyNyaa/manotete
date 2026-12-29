@@ -1,117 +1,97 @@
-#ifndef MANOTETE_GAME_NET_SERVER_BROWSER_H
-#define MANOTETE_GAME_NET_SERVER_BROWSER_H
+#ifndef MANO_GAME_NET_SERVER_BROWSER_H
+#define MANO_GAME_NET_SERVER_BROWSER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/core/settings.h"
+#include "manotete/game/core/settings_types.h"
+#include "manotete/game/net/net_collections.h"
 
-namespace manotete::game::core {
-class game;
-} // namespace manotete::game::core
+/// Most saved servers the join list may show.
+#define MANO_MAX_SAVED_SERVERS MANO_LOBBY_SERVER_LIMIT
 
-namespace manotete::game::net {
-/// No more servers than this may be saved; the settings file and the join list
-/// share the bound so a hand-edited file cannot grow it without limit.
-inline constexpr std::size_t max_saved_servers = core::lobby_server_limit;
+/// Result of editing the saved server list.
+typedef enum mano_server_edit {
+    MANO_SERVER_EDIT_OK = 0,
+    MANO_SERVER_EDIT_INVALID,
+    MANO_SERVER_EDIT_DUPLICATE,
+    MANO_SERVER_EDIT_FULL,
+} mano_server_edit_t;
 
-enum class server_edit : std::uint8_t { Ok = 0, Invalid, Duplicate, Full };
+/// Reachability of one saved server.
+typedef enum mano_server_reach {
+    MANO_SERVER_REACH_UNKNOWN = 0,
+    MANO_SERVER_REACH_ONLINE,
+    MANO_SERVER_REACH_OFFLINE,
+    MANO_SERVER_REACH_INCOMPATIBLE,
+} mano_server_reach_t;
 
-enum class server_reach : std::uint8_t {
-    Unknown = 0,
-    Online,
-    Offline,
-    Incompatible,
-};
+/// Latest query answer for one saved address.
+typedef struct mano_server_probe_status {
+    mano_server_reach_t reach;
+    char *name;
+    uint32_t players;
+    uint32_t capacity;
+    uint32_t latency_ms;
+    bool protocol_mismatch;
+} mano_server_probe_status_t;
 
-/// What the join list knows about one saved server. The name is kept across a
-/// failed probe, so an unreachable row still shows the room it last reported.
-struct server_probe_status {
-    server_reach reach = server_reach::Unknown;
-    std::string name;
-    std::uint32_t players = 0;
-    std::uint32_t capacity = 0;
-    std::uint32_t latency_ms = 0;
-    bool protocol_mismatch = false;
-};
+typedef struct mano_server_probe_status_list {
+    mano_server_probe_status_t *items;
+    size_t count;
+    size_t capacity;
+} mano_server_probe_status_list_t;
 
-/// One saved server before ordering: the settings index its row draws and what
-/// its latest probe reported.
-struct server_rank {
-    std::size_t index = 0;
-    server_reach reach = server_reach::Unknown;
-    std::uint32_t latency_ms = 0;
-};
+/// One saved-server row before ordering.
+typedef struct mano_server_rank {
+    size_t index;
+    mano_server_reach_t reach;
+    uint32_t latency_ms;
+} mano_server_rank_t;
 
-/// Probes the saved join servers with the lightweight query message, a few at a
-/// time, and keeps each server's last answer for the join list to draw. It owns
-/// its own network hosts, so probing never touches the room session.
-class server_browser {
-  public:
-    server_browser();
-    ~server_browser();
-    server_browser(const server_browser &) = delete;
-    server_browser &operator=(const server_browser &) = delete;
-    server_browser(server_browser &&) = delete;
-    server_browser &operator=(server_browser &&) = delete;
+typedef struct mano_server_rank_list {
+    mano_server_rank_t *items;
+    size_t count;
+    size_t capacity;
+} mano_server_rank_list_t;
 
-    /// Replaces the probed set with `addresses`: addresses that stay keep their
-    /// last answer, so a refresh does not blank or reorder the list before the
-    /// new answers arrive.
-    void refresh(const std::vector<std::string> &addresses);
+/// Probes saved join servers with lightweight query messages, keeping each
+/// server's last answer for the join list to draw.
+typedef struct mano_server_browser mano_server_browser_t;
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    void update();
+mano_server_browser_t *mano_server_browser_create(void);
+void mano_server_browser_destroy(mano_server_browser_t *browser);
 
-    /// Stops every outstanding probe, keeping the answers already learned.
-    void cancel();
+/// Replaces the probed set with `addresses`, keeping answers for addresses that
+/// stay so a refresh never blanks or reorders the list.
+void mano_server_browser_refresh(mano_server_browser_t *browser,
+                                 const char *const *addresses, size_t count);
 
-    /// Whether a probe is running or still queued.
-    [[nodiscard]] bool active() const;
+/// Advances outstanding probes, sending at most a few per frame.
+void mano_server_browser_update(mano_server_browser_t *browser);
 
-    /// The last answer for one saved address, or a default status when the
-    /// address was not probed in the current set.
-    [[nodiscard]] const server_probe_status &
-    status(std::string_view address) const;
+/// Stops every outstanding probe, keeping answers already learned.
+void mano_server_browser_cancel(mano_server_browser_t *browser);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
+bool mano_server_browser_active(const mano_server_browser_t *browser);
 
-/// Orders the saved-server rows by latency ascending while online, then the
-/// incompatible rows, then the unreachable and pending rows, each group keeping
-/// the order the servers were added.
-/// @param rows Saved-server rows with their latest probe outcome.
-/// @return Indices into `rows` in display order.
-/// @throws std::bad_alloc when building the order allocates.
-std::vector<std::size_t> rank_server_rows(const std::vector<server_rank> &rows);
+/// @return Borrowed latest status for `address`, or NULL.
+const mano_server_probe_status_t *
+mano_server_browser_status(const mano_server_browser_t *browser,
+                           const char *address, size_t address_size);
 
-/// The last probe answer for one saved address, or a default status when that
-/// address is not probed in the current set.
-/// @param game Game instance holding the browser.
-/// @param address Saved server address to look up.
-/// @return The latest probe status for `address`.
-server_probe_status probe_status(const core::game &game,
-                                 std::string_view address);
+/// Orders rows by latency ascending, then incompatible, then unreachable,
+/// preserving insertion order inside each group.
+/// @return malloc'ed array of indices into `rows`; caller frees.
+size_t *mano_rank_server_rows(const mano_server_rank_t *rows, size_t count,
+                              size_t *out_count);
 
-/// The display indices of the saved servers in join-list order.
-/// @param game Game instance holding the saved server list and browser.
-/// @return Indices into the saved server list in display order.
-/// @throws std::bad_alloc when building the order allocates.
-std::vector<std::size_t> server_display_order(const core::game &game);
+/// Menu-ordered display indices for the saved server list `settings` holds.
+/// @return malloc'ed array of indices; caller frees.
+size_t *mano_server_display_order(const void *settings, size_t *out_count);
 
-/// The label a row falls back on when its probe has no live name: the last name
-/// the server reported, or its canonical address when none was ever learned.
-/// @param game Game instance holding the saved server list.
-/// @param index Index into the saved server list.
-/// @return The fallback label, empty when `index` is out of range.
-/// @throws std::bad_alloc when canonicalizing the address allocates.
-std::string server_default_name(const core::game &game, std::size_t index);
-} // namespace manotete::game::net
+/// @return malloc'ed fallback label for saved server `index`, caller frees.
+char *mano_server_default_name(const void *settings, size_t index);
 
-#endif // MANOTETE_GAME_NET_SERVER_BROWSER_H
+#endif // MANO_GAME_NET_SERVER_BROWSER_H

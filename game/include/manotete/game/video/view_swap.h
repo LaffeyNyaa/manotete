@@ -1,36 +1,18 @@
-#ifndef MANOTETE_GAME_VIDEO_VIEW_SWAP_H
-#define MANOTETE_GAME_VIDEO_VIEW_SWAP_H
+#ifndef MANO_GAME_VIDEO_VIEW_SWAP_H
+#define MANO_GAME_VIDEO_VIEW_SWAP_H
 
-#include <memory>
+#include "manotete/game/video/export_job_state.h"
 
-namespace manotete::game::core {
-class game;
-}
-
-namespace manotete::game::ui {
-struct script_state;
-}
-
-namespace manotete::game::video {
 /// Points the game's script view at one script state for the duration of a
-/// block, restoring the editor's state even when drawing throws. Ownership
-/// moves with the pointer, so exactly one owner exists at a time and nothing
-/// can delete a preview another owner still holds; `owner` must outlive the
-/// block.
-class view_swap {
-  public:
-    view_swap(core::game &game, std::unique_ptr<ui::script_state> &owner);
-    ~view_swap();
+/// block, restoring the editor's state on every exit path. `owner` must outlive
+/// the swap.
+typedef struct mano_video_view_swap mano_video_view_swap_t;
 
-    view_swap(const view_swap &) = delete;
-    view_swap &operator=(const view_swap &) = delete;
-    view_swap(view_swap &&) = delete;
-    view_swap &operator=(view_swap &&) = delete;
+/// Swaps `game`'s script view to `*owner`; NULL on failure.
+mano_video_view_swap_t *
+mano_video_view_swap_create(mano_game_t *game, mano_script_state_t **owner);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::video
+/// Restores the saved script view and releases `swap`; NULL is a no-op.
+void mano_video_view_swap_destroy(mano_video_view_swap_t *swap);
 
-#endif // MANOTETE_GAME_VIDEO_VIEW_SWAP_H
+#endif // MANO_GAME_VIDEO_VIEW_SWAP_H

@@ -1,24 +1,25 @@
-#ifndef MANOTETE_GAME_NET_ACCEPT_WAIT_H
-#define MANOTETE_GAME_NET_ACCEPT_WAIT_H
+#ifndef MANO_GAME_NET_ACCEPT_WAIT_H
+#define MANO_GAME_NET_ACCEPT_WAIT_H
 
-#include <cstdint>
+#include <stdbool.h>
+#include <stdint.h>
 
-#include "manotete/game/net/protocol.h"
-#include "manotete/game/net/voice_prep.h"
+#include "manotete/game/net/protocol_core.h"
+#include "manotete/game/net/voice_prep_types.h"
 
-namespace manotete::game::net {
 /// What the host knows about one client's own loading progress.
-struct accept_progress {
-    bool ready = false;
-    std::uint32_t missing = 0;
-    bool uploads_complete = false;
-};
+typedef struct mano_accept_progress {
+    bool ready;
+    uint32_t missing;
+    bool uploads_complete;
+} mano_accept_progress_t;
 
-/// The reason a client's own progress holds it back, or None when it may enter
-/// as soon as the room may.
-accept_wait accept_wait_progress_of(const accept_progress &progress);
+/// @return The reason a client's own progress holds it back, or NONE when it
+/// may enter as soon as the room allows it.
+mano_accept_wait_t
+mano_accept_wait_progress_of(const mano_accept_progress_t *progress);
 
-accept_wait accept_wait_of_voice(voice_gate_block voice);
-} // namespace manotete::game::net
+/// @return The admission wait caused by voice preparation.
+mano_accept_wait_t mano_accept_wait_of_voice(mano_voice_gate_block_t voice);
 
-#endif // MANOTETE_GAME_NET_ACCEPT_WAIT_H
+#endif // MANO_GAME_NET_ACCEPT_WAIT_H

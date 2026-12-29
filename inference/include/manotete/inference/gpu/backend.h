@@ -1,60 +1,68 @@
-#ifndef MANOTETE_INFERENCE_GPU_BACKEND_H
-#define MANOTETE_INFERENCE_GPU_BACKEND_H
+#ifndef MANO_INFERENCE_GPU_BACKEND_H
+#define MANO_INFERENCE_GPU_BACKEND_H
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/inference/gpu/backend_types.h"
 #include "manotete/inference/gpu/device_types.h"
 
-namespace manotete::inference::gpu {
-/// One implementation of this table is compiled per platform.
-struct backend {
-    bool (*create)(backend_state *state);
-    void (*destroy)(backend_state *state);
-    bool (*buffer_create)(backend_state *state, buffer *record);
-    void (*buffer_destroy)(backend_state *state, buffer *record);
+/// One platform's compute backend. Exactly one table is defined per platform
+/// build, and its functions operate on `state->platform`.
+typedef struct mano_infer_backend_ops {
+    bool (*create)(mano_infer_backend_state_t *state);
+    void (*destroy)(mano_infer_backend_state_t *state);
 
-    bool (*buffer_upload)(backend_state *state, const buffer *buffer,
-                          std::span<const std::byte> data, std::size_t offset);
+    bool (*buffer_create)(mano_infer_backend_state_t *state,
+                          mano_infer_buffer_t *record);
 
-    bool (*buffer_download)(backend_state *state, const buffer *buffer,
-                            std::span<std::byte> data, std::size_t offset);
+    void (*buffer_destroy)(mano_infer_backend_state_t *state,
+                           mano_infer_buffer_t *record);
 
-    bool (*kernel_compile)(backend_state *state, const void *code,
-                           std::size_t size, void **out_kernel);
+    bool (*buffer_upload)(mano_infer_backend_state_t *state,
+                          const mano_infer_buffer_t *record,
+                          const uint8_t *data, size_t size, size_t offset);
 
-    void (*kernel_destroy)(backend_state *state, void *kernel);
+    bool (*buffer_download)(mano_infer_backend_state_t *state,
+                            const mano_infer_buffer_t *record, uint8_t *data,
+                            size_t size, size_t offset);
 
-    bool (*kernel_binary_export)(backend_state *state, void *kernel,
-                                 void **out_data, std::size_t *out_size,
-                                 std::uint32_t *out_format);
+    bool (*kernel_compile)(mano_infer_backend_state_t *state, const void *code,
+                           size_t size, void **out_kernel);
 
-    bool (*kernel_binary_import)(backend_state *state, std::uint32_t format,
-                                 const void *data, std::size_t size,
+    void (*kernel_destroy)(mano_infer_backend_state_t *state, void *kernel);
+
+    bool (*kernel_binary_export)(mano_infer_backend_state_t *state,
+                                 void *kernel, void **out_data,
+                                 size_t *out_size, uint32_t *out_format);
+
+    bool (*kernel_binary_import)(mano_infer_backend_state_t *state,
+                                 uint32_t format, const void *data, size_t size,
                                  void **out_kernel);
 
-    bool (*dispatch)(backend_state *state, void *kernel, std::uint32_t gx,
-                     std::uint32_t gy, std::uint32_t gz,
-                     const param_block *params, const binding_ref *bindings,
-                     std::size_t binding_count);
+    bool (*dispatch)(mano_infer_backend_state_t *state, void *kernel,
+                     uint32_t gx, uint32_t gy, uint32_t gz,
+                     const mano_param_block_t *params,
+                     const mano_infer_binding_ref_t *bindings,
+                     size_t binding_count);
 
     /// True when the device or context is gone and no further work can run.
-    bool (*device_lost)(const backend_state *state);
+    bool (*device_lost)(const mano_infer_backend_state_t *state);
 
-    std::size_t (*adapter_total_bytes)(const backend_state *state);
-    void (*fingerprint)(const backend_state *state, std::uint64_t *out_hash);
+    size_t (*adapter_total_bytes)(const mano_infer_backend_state_t *state);
+
+    void (*fingerprint)(const mano_infer_backend_state_t *state,
+                        uint64_t *out_hash);
+
     bool supports_slot_alias;
-};
+} mano_infer_backend_ops_t;
 
-/// Defined by the compiled backend translation unit.
-extern const backend backend_ops;
+/// The backend compiled into this platform build.
+extern const mano_infer_backend_ops_t mano_infer_backend_ops;
 
-/// FNV-1a over the bytes, seeded so hashes chain. Held here because the
-/// backends fingerprint their adapter with it and the kernel cache keys off
-/// the combined result.
-std::uint64_t hash(const hash_input &input);
-} // namespace manotete::inference::gpu
+/// FNV-1a over the bytes, seeded so hashes chain. Shared by the backends
+/// fingerprinting their adapter and by the device's cache fingerprint.
+uint64_t mano_infer_gpu_hash(mano_infer_hash_input_t input);
 
-#endif // MANOTETE_INFERENCE_GPU_BACKEND_H
+#endif // MANO_INFERENCE_GPU_BACKEND_H

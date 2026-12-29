@@ -1,0 +1,35 @@
+#ifndef MANO_GAME_CORE_SCREEN_ROUTER_TYPES_H
+#define MANO_GAME_CORE_SCREEN_ROUTER_TYPES_H
+
+#include <stdint.h>
+
+/// One screen of the game module.
+typedef enum mano_screen {
+    MANO_SCREEN_MENU = 0,
+    MANO_SCREEN_SETTINGS,
+    MANO_SCREEN_ABOUT,
+    MANO_SCREEN_CHARACTER_LIST,
+    MANO_SCREEN_CHARACTER_EDIT,
+    MANO_SCREEN_MAP_LIST,
+    MANO_SCREEN_MAP_EDIT,
+    MANO_SCREEN_SCENE_EDIT,
+    MANO_SCREEN_SCRIPT_LIST,
+    MANO_SCREEN_SCRIPT_EDIT,
+    MANO_SCREEN_NEW_GAME,
+    MANO_SCREEN_JOIN_GAME,
+    MANO_SCREEN_ROLE_SELECT,
+    MANO_SCREEN_LOADING,
+    MANO_SCREEN_PLAY_STATE,
+    MANO_SCREEN_RECORDING_MANAGER,
+    MANO_SCREEN_REPLAY,
+    MANO_SCREEN_COUNT,
+} mano_screen_t;
+
+/// What the shared error dialog does with a newly reported error.
+typedef enum mano_error_admission {
+    MANO_ERROR_ADMISSION_DROP = 0,
+    MANO_ERROR_ADMISSION_QUEUE,
+    MANO_ERROR_ADMISSION_SHOW,
+} mano_error_admission_t;
+
+#endif // MANO_GAME_CORE_SCREEN_ROUTER_TYPES_H

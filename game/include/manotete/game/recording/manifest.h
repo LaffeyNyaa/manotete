@@ -1,55 +1,37 @@
-#ifndef MANOTETE_GAME_RECORDING_MANIFEST_H
-#define MANOTETE_GAME_RECORDING_MANIFEST_H
+#ifndef MANO_GAME_RECORDING_MANIFEST_H
+#define MANO_GAME_RECORDING_MANIFEST_H
 
-#include <cstdint>
-#include <optional>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::recording {
-struct manifest {
-    int format_version = 0;
-    int protocol_version = 0;
-    std::string name;
-    std::string room_name;
-    std::string map_id;
-    std::string map_name;
+#include "manotete/engine/core/status.h"
+#include "manotete/game/recording/manifest_types.h"
 
-    /// Wall-clock start and end in milliseconds since the epoch.
-    std::int64_t start_ms = 0;
+/// Initializes `manifest` with empty owned texts and version fields set to
+/// zero.
+void mano_manifest_init(mano_manifest_t *manifest);
 
-    std::int64_t end_ms = 0;
+/// Releases the owned texts of `manifest` and resets it; NULL is a no-op.
+void mano_manifest_destroy(mano_manifest_t *manifest);
 
-    /// Playable length in milliseconds, from the recorded event stream.
-    std::uint64_t duration_ms = 0;
+/// Replaces `manifest` with a deep copy of `source`.
+/// @return OK, ERR_INVALID, or ERR_ALLOC.
+mano_status_t mano_manifest_clone(mano_manifest_t *manifest,
+                                  const mano_manifest_t *source);
 
-    /// Asset path of the map thumbnail, relative to the assets directory.
-    std::string thumbnail;
+/// Reads the manifest of `directory`; false and an owned localized error in
+/// `*error` when it is missing or unreadable.
+bool mano_manifest_read(const char *directory, size_t directory_size,
+                        mano_manifest_t *out, char **error);
 
-    /// Whether the room synthesized voices; only then the voice hint shows.
-    bool voice_synthesis = false;
+/// The format version recorded in `directory`'s manifest, or false when the
+/// manifest cannot be read or names no integer version.
+bool mano_manifest_format_version(const char *directory, size_t directory_size,
+                                  int *out);
 
-    /// Set on a recording finalized from a crashed or interrupted session.
-    bool recovered = false;
-};
+/// Writes the manifest of `directory`, replacing the previous copy in one
+/// atomic rename.
+bool mano_manifest_write(const char *directory, size_t directory_size,
+                         const mano_manifest_t *value, char **error);
 
-/// Recording manifest format version and disk I/O helpers.
-class manifest_io {
-  public:
-    /// Reads the manifest of `directory`; false and a localized error when it
-    /// is missing or unreadable.
-    static bool read_manifest(const std::string &directory, manifest &out,
-                              std::string &error);
-
-    /// The format version recorded in `directory`'s manifest, or nullopt when
-    /// the manifest cannot be read or names no integer version.
-    static std::optional<int>
-    manifest_format_version(const std::string &directory);
-
-    /// Writes the manifest of `directory`, replacing the previous copy in one
-    /// rename so an interrupted save cannot leave it truncated.
-    static bool write_manifest(const std::string &directory,
-                               const manifest &value, std::string &error);
-};
-} // namespace manotete::game::recording
-
-#endif // MANOTETE_GAME_RECORDING_MANIFEST_H
+#endif // MANO_GAME_RECORDING_MANIFEST_H

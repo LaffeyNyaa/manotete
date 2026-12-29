@@ -1,69 +1,60 @@
-#ifndef MANOTETE_GAME_RECORDING_LIBRARY_WORKER_H
-#define MANOTETE_GAME_RECORDING_LIBRARY_WORKER_H
+#ifndef MANO_GAME_RECORDING_LIBRARY_WORKER_H
+#define MANO_GAME_RECORDING_LIBRARY_WORKER_H
 
-#include <atomic>
-#include <cstdint>
-#include <string>
-#include <vector>
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/recording/library.h"
-#include "manotete/game/recording/recording_text.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/recording/library_types.h"
+#include "manotete/game/recording/recording_text_types.h"
 
-namespace manotete::game::recording {
-struct mutation_job;
+/// One library operation, produced on the main thread and run on a worker.
+typedef struct mano_mutation_job {
+    mano_operation_kind_t type;
+    atomic_bool finished;
 
-/// Worker-thread scan and mutation entry points for the recordings library.
-class library_ops {
-  public:
-    /// Lists the recordings under the root from their manifests alone: a
-    /// finished recording's journal is never read and no directory size is
-    /// measured, so the scan cost grows only with the number of recordings, not
-    /// with how much data they hold. A directory an interrupted session left
-    /// behind is still finalized on the way, which needs its journal.
-    static std::vector<recording_info> scan_root(const std::string &root);
+    char *root;
+    char *directory;
+    char *name;
+    char *target;
+    mano_recording_text_list_t protected_directories;
+    bool ok;
+    bool refreshed;
+    char *error;
+    mano_recording_info_list_t entries;
+} mano_mutation_job_t;
 
-    /// Runs one mutation, then replaces `job.entries` with a fresh scan.
-    static void run_mutation(const std::string &root, mutation_job &job);
-};
+/// Initializes an empty job.
+void mano_mutation_job_init(mano_mutation_job_t *job);
+
+/// Releases every owned text and list of `job` and resets it.
+void mano_mutation_job_destroy(mano_mutation_job_t *job);
+
+/// Lists the recordings under the root from their manifests alone: a finished
+/// recording's journal is never read and no directory size is measured. A
+/// directory an interrupted session left behind is still finalized on the way.
+mano_recording_info_list_t mano_library_ops_scan_root(const char *root,
+                                                      size_t root_size);
+
+/// Runs one mutation, then replaces `job.entries` with a fresh scan.
+void mano_library_ops_run_mutation(const char *root, size_t root_size,
+                                   mano_mutation_job_t *job);
 
 /// Deletes finished recordings shorter than three minutes, leaving the
 /// protected directories alone.
-void prune_short_recordings(
-    const std::string &root,
-    const std::vector<std::string> &protected_directories);
+void mano_prune_short_recordings(
+    const char *root, size_t root_size,
+    const mano_recording_text_list_t *protected_directories);
 
-/// The kinds of work one library worker lane runs, in queue order.
-enum class operation_kind : std::uint8_t {
-    Scan,
-    Rename,
-    Remove,
-    Import,
-    Export,
-    PruneShort,
-};
-
-/// One library operation, produced on the main thread and run on a worker.
-struct mutation_job {
-    operation_kind type = operation_kind::Rename;
-    std::atomic<bool> finished{false};
-
-    /// The library root travels with the job so the worker never reads the
-    /// manager's live state, and so the closure that runs the job stays
-    /// copyable without allocating.
-    std::string root;
-
-    std::string directory;
-    std::string name;
-    std::string target;
-    std::vector<std::string> protected_directories;
-    bool ok = false;
-    bool refreshed = false;
-    std::string error;
-    std::vector<recording_info> entries;
-};
+/// Prunes the recordings root to the count and size limits, always keeping the
+/// newest recording and never removing `keep_directory`. Runs on a worker.
+void mano_prune_recordings(const char *root, size_t root_size,
+                           const char *keep_directory,
+                           size_t keep_directory_size);
 
 /// The localized message shown when `type` failed without a more specific one.
-std::string fallback_message(operation_kind type);
-} // namespace manotete::game::recording
+/// @return Owned NUL-terminated text, which the caller frees.
+mano_text_result_t mano_library_fallback_message(mano_operation_kind_t type);
 
-#endif // MANOTETE_GAME_RECORDING_LIBRARY_WORKER_H
+#endif // MANO_GAME_RECORDING_LIBRARY_WORKER_H

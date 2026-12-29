@@ -1,67 +1,49 @@
-#ifndef MANOTETE_ENGINE_MEDIA_OGG_STREAM_H
-#define MANOTETE_ENGINE_MEDIA_OGG_STREAM_H
+#ifndef MANO_ENGINE_MEDIA_OGG_STREAM_H
+#define MANO_ENGINE_MEDIA_OGG_STREAM_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include <ogg/ogg.h>
+#include "manotete/engine/core/status.h"
 
-namespace manotete::engine::media {
 /// Owns one decoded OGG file so the open, format lookup and close cannot drift
-/// apart between the length query and the two decoders.
-class ogg_stream {
-  public:
-    /// @throws std::runtime_error carrying `path` when it cannot be read or
-    /// opened.
-    /// @throws std::bad_alloc when a container or string grows.
-    explicit ogg_stream(const std::string &path);
+/// apart between the length query and the two decoders. The handle is opaque
+/// and keeps the whole file in memory.
+typedef struct mano_ogg_stream mano_ogg_stream_t;
 
-    ~ogg_stream();
+/// Reads `path` and opens it as an OGG Vorbis stream.
+/// @param path Borrowed file path.
+/// @param out Receives the new handle, set to NULL on failure; release it with
+/// `mano_ogg_stream_destroy`.
+/// @return OK, ERR_INVALID for an empty path or NULL `out`, the read's status,
+/// ERR_ALLOC, or ERR_PARSE when the bytes are not an OGG Vorbis stream.
+mano_status_t mano_ogg_stream_open(const char *path, size_t path_size,
+                                   mano_ogg_stream_t **out);
 
-    ogg_stream(const ogg_stream &) = delete;
-    ogg_stream &operator=(const ogg_stream &) = delete;
-    ogg_stream(ogg_stream &&) = delete;
-    ogg_stream &operator=(ogg_stream &&) = delete;
+/// Releases `stream`; NULL is a no-op.
+void mano_ogg_stream_destroy(mano_ogg_stream_t *stream);
 
-    /// Opens `path` without throwing, for callers that treat an unreadable
-    /// track as a degraded state rather than an error.
-    /// @throws std::bad_alloc when a container or string grows.
-    static std::unique_ptr<ogg_stream> open_or_null(const std::string &path);
+/// @return Channel count of the first logical stream, or 0 for NULL or a file
+/// that holds none.
+int mano_ogg_stream_channels(const mano_ogg_stream_t *stream);
 
-    /// @return Channel count of the first logical stream, or 0 when the file
-    /// holds none.
-    [[nodiscard]] int channels() const;
+/// @return Sample rate of the first logical stream, or 0 for NULL or a file
+/// that holds none.
+int mano_ogg_stream_sample_rate(const mano_ogg_stream_t *stream);
 
-    /// @return Sample rate of the first logical stream, or 0 when the file
-    /// holds none.
-    [[nodiscard]] int sample_rate() const;
+/// @return Length of the first logical stream in PCM frames, or -1 when
+/// unknown or for NULL.
+int64_t mano_ogg_stream_frame_count(mano_ogg_stream_t *stream);
 
-    /// @return Length of the first logical stream in PCM frames, or -1 when
-    /// unknown.
-    [[nodiscard]] std::int64_t frame_count();
+/// Decodes up to `frames` frames and hands back the library's channel planes,
+/// which stay valid until the next read or destroy.
+/// @param planes Receives a borrowed array of channel planes; NULL on error.
+/// @return Frames decoded, 0 at the end of the stream, or -1 on failure.
+long mano_ogg_stream_read(mano_ogg_stream_t *stream, float ***planes,
+                          int frames);
 
-    /// Decodes up to `frames` frames and hands back the library's channel
-    /// planes, which stay valid until the next read.
-    /// @return Frames decoded, 0 at the end of the stream, or -1 on failure.
-    long read(float **&planes, int frames);
+/// @return True when the stream rewound to its first frame.
+bool mano_ogg_stream_rewind(mano_ogg_stream_t *stream);
 
-    /// @return True when the stream rewound to its first frame.
-    bool rewind();
-
-  private:
-    static std::size_t read_ogg_memory(void *destination, std::size_t size,
-                                       std::size_t count, void *source);
-
-    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-    static int seek_ogg_memory(void *source, ogg_int64_t offset, int whence);
-
-    static int close_ogg_memory(void *source);
-    static long tell_ogg_memory(void *source);
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::media
-
-#endif // MANOTETE_ENGINE_MEDIA_OGG_STREAM_H
+#endif // MANO_ENGINE_MEDIA_OGG_STREAM_H

@@ -1,50 +1,57 @@
-#ifndef MANOTETE_GAME_DATA_ENTITY_PATHS_H
-#define MANOTETE_GAME_DATA_ENTITY_PATHS_H
+#ifndef MANO_GAME_DATA_ENTITY_PATHS_H
+#define MANO_GAME_DATA_ENTITY_PATHS_H
 
-#include <string>
-#include <utility>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/naming.h"
-#include "manotete/game/data/script.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/data/script_types.h"
+#include "manotete/game/data/store_types.h"
 
-namespace manotete::game::data {
-using id_pair = std::pair<std::string, std::string>;
+/// Repoints stored entity and script paths after a folder move. Every rewrite
+/// is bounded by the same prefix rule as `mano_rewrite_path_prefix`.
 
-/// Repoints stored entity and script paths after a folder move.
-class entity_paths {
-  public:
-    /// Repoints a character's stored asset paths from the pair's old folder id
-    /// to its new one.
-    static void rewrite_character_paths(character &target,
-                                        const id_pair &rename);
+/// Repoints a character's stored asset paths from the pair's old folder id to
+/// its new one.
+/// @param target Character to update; must not be NULL.
+/// @param rename Owned old and new ids.
+void mano_entity_paths_rewrite_character_paths(mano_character_t *target,
+                                               const mano_id_pair_t *rename);
 
-    /// The prefix form of the character repoint, so a copied document can move
-    /// its files between any two folders, not only a rename of its own.
-    static void rewrite_character_paths(character &target,
-                                        const path_prefix_pair &prefixes);
+/// The prefix form of the character repoint, so a copied document can move its
+/// files between any two folders, not only a rename of its own.
+/// @param target Character to update; must not be NULL.
+/// @param prefixes Old and new folder prefix.
+void mano_entity_paths_rewrite_character_paths_prefix(
+    mano_character_t *target, mano_path_prefix_pair_t prefixes);
 
-    /// Repoints a map's stored asset paths from the pair's old folder id to its
-    /// new one.
-    static void rewrite_map_paths(map &target, const id_pair &rename);
+/// Repoints a map's stored asset paths from the pair's old folder id to its new
+/// one.
+/// @param target Map to update; must not be NULL.
+/// @param rename Owned old and new ids.
+void mano_entity_paths_rewrite_map_paths(mano_map_t *target,
+                                         const mano_id_pair_t *rename);
 
-    /// The prefix form of the map repoint, matching the character one.
-    static void rewrite_map_paths(map &target,
-                                  const path_prefix_pair &prefixes);
+/// The prefix form of the map repoint, matching the character one.
+/// @param target Map to update; must not be NULL.
+/// @param prefixes Old and new folder prefix.
+void mano_entity_paths_rewrite_map_paths_prefix(
+    mano_map_t *target, mano_path_prefix_pair_t prefixes);
 
-    /// Repoints a script's voice paths from the pair's old folder id to its new
-    /// one.
-    static void rewrite_script_voice_paths(script_document &target,
-                                           const id_pair &rename);
+/// Repoints a script's voice paths and snapshot paths from the pair's old
+/// folder id to its new one.
+/// @param target Script to update; must not be NULL.
+/// @param rename Owned old and new ids.
+void mano_entity_paths_rewrite_script_voice_paths(
+    mano_script_document_t *target, const mano_id_pair_t *rename);
 
-    /// Rewrites every character and map reference in a script; true when
-    /// anything changed.
-    static bool
-    rewrite_script_references(script_document &target,
-                              const std::vector<id_pair> &characters,
-                              const std::vector<id_pair> &maps);
-};
-} // namespace manotete::game::data
+/// Rewrites every character and map reference in a script.
+/// @param target Script to update; must not be NULL.
+/// @param characters Character id renames to follow; may be NULL.
+/// @param maps Map id renames to follow; may be NULL.
+/// @return True when anything changed.
+bool mano_entity_paths_rewrite_script_references(
+    mano_script_document_t *target, const mano_id_pair_list_t *characters,
+    const mano_id_pair_list_t *maps);
 
-#endif // MANOTETE_GAME_DATA_ENTITY_PATHS_H
+#endif // MANO_GAME_DATA_ENTITY_PATHS_H

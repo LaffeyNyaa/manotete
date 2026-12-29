@@ -1,29 +1,18 @@
-#ifndef MANOTETE_GAME_UI_INPUT_BLOCK_H
-#define MANOTETE_GAME_UI_INPUT_BLOCK_H
+#ifndef MANO_GAME_UI_INPUT_BLOCK_H
+#define MANO_GAME_UI_INPUT_BLOCK_H
 
-#include <memory>
+#include "manotete/engine/ui/frame.h"
 
-namespace manotete::engine::ui {
-class frame;
-}
-
-namespace manotete::game::ui {
 /// Keeps every control drawn inside its scope from reacting, as under a modal
-/// or a full-screen panel.
-class input_block {
-  public:
-    explicit input_block(engine::ui::frame &frame);
-    ~input_block();
+/// or a full-screen panel. Create before drawing the blocked content and
+/// destroy once that content is done.
+typedef struct mano_input_block mano_input_block_t;
 
-    input_block(const input_block &) = delete;
-    input_block &operator=(const input_block &) = delete;
-    input_block(input_block &&) = delete;
-    input_block &operator=(input_block &&) = delete;
+/// Closes the frame's interactive gate and remembers its previous value.
+/// @return The guard, or NULL on allocation failure.
+mano_input_block_t *mano_input_block_create(mano_frame_t *frame);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+/// Restores the previous interactive gate; NULL is a no-op.
+void mano_input_block_destroy(mano_input_block_t *guard);
 
-#endif // MANOTETE_GAME_UI_INPUT_BLOCK_H
+#endif // MANO_GAME_UI_INPUT_BLOCK_H

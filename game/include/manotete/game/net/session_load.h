@@ -1,73 +1,48 @@
-#ifndef MANOTETE_GAME_NET_SESSION_LOAD_H
-#define MANOTETE_GAME_NET_SESSION_LOAD_H
+#ifndef MANO_GAME_NET_SESSION_LOAD_H
+#define MANO_GAME_NET_SESSION_LOAD_H
 
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include <nlohmann/json.hpp>
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/room_types.h"
 
-#include "manotete/engine/core/bytes.h"
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/session_context.h"
+/// Preloads the map's scene images and music into the room model.
+void mano_session_load_map(mano_session_t *session);
 
-namespace manotete::game::net {
-using json = nlohmann::ordered_json;
-class session;
+/// Preloads one player's character sprites and voice into the room model.
+void mano_session_load_character(mano_session_t *session,
+                                 mano_play_player_t *player);
 
-/// Single-TU component of a live session.
-class session_load {
-  public:
-    explicit session_load(session &owner);
-    ~session_load();
-    session_load(const session_load &) = delete;
-    session_load &operator=(const session_load &) = delete;
-    session_load(session_load &&) = delete;
-    session_load &operator=(session_load &&) = delete;
+/// Registers a locally owned resource in the catalog mirror and offers it.
+bool mano_session_load_owned_add(mano_session_t *session,
+                                 const uint8_t hash[MANO_HASH_SIZE],
+                                 uint32_t size, uint8_t kind, uint32_t owner,
+                                 const char *rel, size_t rel_size,
+                                 const char *path, size_t path_size);
 
-    void preload_map();
-    void preload_character(session_player &player);
+/// @return Index of the owned resource with `hash`, or -1.
+int mano_session_load_owned_find_hash(const mano_session_t *session,
+                                      const uint8_t hash[MANO_HASH_SIZE]);
 
-    [[nodiscard]] owned_resource *
-    owned_add(engine::core::const_byte_span hash, std::string_view rel,
-              std::string_view path, resource_kind kind, std::uint32_t owner);
+/// @return Index of the owned resource with `rel`, or -1.
+int mano_session_load_owned_find_rel(const mano_session_t *session,
+                                     const char *rel, size_t rel_size);
 
-    [[nodiscard]] const owned_resource *
-    owned_find_hash(engine::core::const_byte_span hash) const;
+/// Releases the owned resources of one player who left the room.
+void mano_session_load_release_character(mano_session_t *session,
+                                         uint32_t player_id);
 
-    [[nodiscard]] const owned_resource *
-    owned_find_rel(std::string_view rel) const;
+/// Parses a character.json document into `out`.
+bool mano_session_load_parse_character(const char *text, size_t size,
+                                       mano_play_character_t *out);
 
-    void release_character(session_player &player);
-    void load_map_scene(const json &item);
-    void load_map_scenes(const json &root);
-    void load_map_music(const json &item);
-    void load_map_musics(const json &root);
-    void resolve_pending_music_paths();
-    [[nodiscard]] bool map_load();
+/// Parses a map.json document into `out`.
+bool mano_session_load_parse_map(const char *text, size_t size,
+                                 mano_play_map_t *out);
 
-    void apply_character_json(session_player &player,
-                              const character_json &parsed);
+/// Resolves pending map music track paths from cached resources.
+void mano_session_load_resolve_music(mano_session_t *session);
 
-    void apply_parsed_presets(const session_player &player,
-                              const character_json &parsed,
-                              session_character &character_data);
-
-    void apply_parsed_expressions(const session_player &player,
-                                  const character_json &parsed,
-                                  session_character &character_data) const;
-
-    [[nodiscard]] bool character_load(session_player &player);
-    void resolve_character(session_player &player);
-    void refresh_runtime();
-    void run_load_task();
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SESSION_LOAD_H
+#endif // MANO_GAME_NET_SESSION_LOAD_H

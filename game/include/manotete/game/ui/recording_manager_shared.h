@@ -1,61 +1,57 @@
-#ifndef MANOTETE_GAME_UI_RECORDING_MANAGER_SHARED_H
-#define MANOTETE_GAME_UI_RECORDING_MANAGER_SHARED_H
+#ifndef MANO_GAME_UI_RECORDING_MANAGER_SHARED_H
+#define MANO_GAME_UI_RECORDING_MANAGER_SHARED_H
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <ctime>
-#include <string>
+#include <stddef.h>
 
-#include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/recording/definition.h"
-#include "manotete/game/recording/library.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/recording/library_types.h"
 #include "manotete/game/ui/recording_manager.h"
-#include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui {
-inline constexpr float column_gap = 16.0F;
-inline constexpr float list_share = 0.38F;
-inline constexpr float panel_padding = 16.0F;
-inline constexpr float header_gap = 16.0F;
-inline constexpr float list_row_height = 56.0F;
-inline constexpr float list_row_gap = 6.0F;
-inline constexpr float row_text_padding = 12.0F;
-inline constexpr float row_first_line = 24.0F;
-inline constexpr float row_second_line = 20.0F;
-inline constexpr float actions_gap = 12.0F;
-inline constexpr float action_gap = 8.0F;
-inline constexpr float thumbnail_size = 260.0F;
-inline constexpr float thumbnail_gap = 18.0F;
-inline constexpr float recovered_height = 22.0F;
-inline constexpr float dialog_width = 460.0F;
-inline constexpr float dialog_footer_gap = 16.0F;
+#define MANO_RECORDING_COLUMN_GAP 16.0F
+#define MANO_RECORDING_LIST_SHARE 0.38F
+#define MANO_RECORDING_PANEL_PADDING 16.0F
+#define MANO_RECORDING_HEADER_GAP 16.0F
+#define MANO_RECORDING_LIST_ROW_HEIGHT 56.0F
+#define MANO_RECORDING_LIST_ROW_GAP 6.0F
+#define MANO_RECORDING_ROW_TEXT_PADDING 12.0F
+#define MANO_RECORDING_ROW_FIRST_LINE 24.0F
+#define MANO_RECORDING_ROW_SECOND_LINE 20.0F
+#define MANO_RECORDING_ACTIONS_GAP 12.0F
+#define MANO_RECORDING_ACTION_GAP 8.0F
+#define MANO_RECORDING_THUMBNAIL_SIZE 260.0F
+#define MANO_RECORDING_THUMBNAIL_GAP 18.0F
+#define MANO_RECORDING_RECOVERED_HEIGHT 22.0F
+#define MANO_RECORDING_DIALOG_WIDTH 460.0F
+#define MANO_RECORDING_DIALOG_FOOTER_GAP 16.0F
 
-struct column_boxes {
-    engine::ui::rect left_panel;
-    engine::ui::rect left_content;
-    engine::ui::rect list;
-    float actions_top = 0.0F;
-    engine::ui::rect right_panel;
-    engine::ui::rect right_content;
-};
+typedef struct mano_frame mano_frame_t;
 
-column_boxes column_layout(const engine::ui::frame &frame);
+/// The two columns of the recording manager and the list box between them.
+typedef struct mano_column_boxes {
+    mano_rect_t left_panel;
+    mano_rect_t left_content;
+    mano_rect_t list;
+    float actions_top;
+    mano_rect_t right_panel;
+    mano_rect_t right_content;
+} mano_column_boxes_t;
 
-std::string thumbnail_path(const recording::recording_info &entry);
+/// Computes the column layout below the page header.
+mano_column_boxes_t mano_recording_column_layout(const mano_frame_t *frame);
 
-struct recording_manager_shared_helpers {
-    static void reset_scroll(engine::ui::frame &frame,
-                             recording_manager_state &state);
+/// @return OK and the owned thumbnail path of `entry`, or an empty result when
+/// the recording has no thumbnail.
+mano_text_result_t
+mano_recording_manager_thumbnail_path(const mano_recording_info_t *entry);
 
-    static void reveal_selection(engine::ui::frame &frame,
-                                 recording_manager_state &state,
-                                 const engine::ui::rect &viewport,
-                                 float content_height);
-};
-} // namespace manotete::game::ui
+/// Returns the recording list's scroll region to its top.
+void mano_recording_manager_reset_scroll(mano_frame_t *frame,
+                                         mano_recording_manager_state_t *state);
 
-#endif // MANOTETE_GAME_UI_RECORDING_MANAGER_SHARED_H
+/// Scrolls the selected row into view when it left the viewport.
+void mano_recording_manager_reveal_selection(
+    mano_frame_t *frame, mano_recording_manager_state_t *state,
+    mano_rect_t viewport, float content_height);
+
+#endif // MANO_GAME_UI_RECORDING_MANAGER_SHARED_H

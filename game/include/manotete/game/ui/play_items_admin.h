@@ -1,169 +1,84 @@
-#ifndef MANOTETE_GAME_UI_PLAY_ITEMS_ADMIN_H
-#define MANOTETE_GAME_UI_PLAY_ITEMS_ADMIN_H
+#ifndef MANO_GAME_UI_PLAY_ITEMS_ADMIN_H
+#define MANO_GAME_UI_PLAY_ITEMS_ADMIN_H
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/engine/gpu/renderer_types.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/game/item/item.h"
-#include "manotete/game/ui/fade.h"
-#include "manotete/game/ui/form_types.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/item/item_types.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_view_types.h"
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_game mano_game_t;
+typedef struct mano_play_room mano_play_room_t;
+typedef struct mano_play_room_driver mano_play_room_driver_t;
 
-namespace manotete::game::play {
-struct room;
-struct room_driver;
-} // namespace manotete::game::play
+/// Opens the editor on an empty item, rebuilding the location options from the
+/// room's scenes, unique roles and connected players.
+void mano_play_items_admin_open_add(mano_items_admin_state_t *state,
+                                    mano_game_t *game);
 
-namespace manotete::game::ui {
-/// The item management window, its editor and the delete confirmation, kept as
-/// one internal data block so the play view owns their fades, open flags and
-/// the draft an operator is editing. Members take no trailing underscore
-/// because this is a data block, not a class with its own header and source.
-struct items_admin_state {
-    fade items{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-    fade editor{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-    fade remove{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+/// Opens the editor on an existing item, keeping its id and image.
+void mano_play_items_admin_open_edit(mano_items_admin_state_t *state,
+                                     mano_game_t *game,
+                                     const mano_item_definition_t *entry);
 
-    bool items_open = false;
-    bool editor_open = false;
-    bool remove_open = false;
+/// Asks for confirmation before removing `entry`.
+void mano_play_items_admin_open_remove(mano_items_admin_state_t *state,
+                                       const mano_item_definition_t *entry);
 
-    /// Whether the editor is changing an existing item rather than adding one.
-    bool editing = false;
+/// Drops the editor's draft and transient upload state.
+void mano_play_items_admin_reset_editor(mano_items_admin_state_t *state);
 
-    /// The item being edited: its id and image survive an edit, while its
-    /// name, description and location come from the fields below on save.
-    item::definition draft{};
+/// The catalog file name of a prepared image, the last segment of its relative
+/// name; borrowed from `rel`.
+const char *mano_play_items_admin_image_file_name(const char *rel,
+                                                  size_t *size);
 
-    std::string name;
-    std::string description;
+mano_texture_id_t
+mano_play_items_admin_item_texture(mano_game_t *game,
+                                   const mano_play_driver_t *driver,
+                                   const mano_item_definition_t *entry);
 
-    /// The item image's catalog file name, empty while it has no image.
-    std::string image_name;
+bool mano_play_items_admin_draw_items_header(
+    mano_frame_t *frame, mano_items_admin_state_t *state, mano_rect_t header,
+    bool ready, mano_play_items_header_paint_t paint);
 
-    /// The newest prepared image already folded into the draft, so a result
-    /// picked up once is never applied twice.
-    std::uint64_t image_sequence = 0;
+mano_play_items_row_action_t mano_play_items_admin_draw_items_row(
+    mano_game_t *game, mano_frame_t *frame, const mano_play_driver_t *driver,
+    const mano_play_room_t *room, const mano_item_definition_t *entry,
+    size_t index, mano_rect_t box, bool ready,
+    mano_play_items_row_paint_t paint);
 
-    /// A validation message or a mapped item error shown under the fields.
-    std::string editor_error;
+void mano_play_items_admin_snapshot_image_sequence(
+    mano_items_admin_state_t *state, mano_game_t *game);
 
-    /// True between a submitted save and the room's answer, so a second press
-    /// cannot create a duplicate item.
-    bool submitted = false;
+void mano_play_items_admin_build_location_options(
+    mano_items_admin_state_t *state, mano_game_t *game,
+    const mano_item_definition_t *existing);
 
-    /// The item outcome sequence the current submission was sent against, so a
-    /// result that predates it is never mistaken for its answer.
-    std::uint64_t result_sequence = 0;
+void mano_play_items_admin_draw_image_row(mano_game_t *game,
+                                          mano_frame_t *frame,
+                                          mano_items_admin_state_t *state,
+                                          const mano_play_room_driver_t *driver,
+                                          mano_row_boxes_t row, bool ready,
+                                          float opacity);
 
-    /// The item a delete confirmation would remove, and the name it shows.
-    std::uint32_t remove_id = 0;
+void mano_play_items_admin_poll_image_result(
+    mano_items_admin_state_t *state, const mano_play_room_driver_t *driver);
 
-    std::string remove_name;
+void mano_play_items_admin_poll_save_result(
+    mano_items_admin_state_t *state, const mano_play_room_driver_t *driver);
 
-    /// The localized text of the newest item outcome, shown in the list window.
-    std::string feedback;
+/// Builds the item definition from the editor's draft; returns false when
+/// validation failed and writes the localized error into the editor state.
+bool mano_play_items_admin_build_definition(mano_items_admin_state_t *state);
 
-    std::uint64_t feedback_seen = 0;
+/// Releases the strings and lists owned by the admin state.
+void mano_play_items_admin_state_release(mano_items_admin_state_t *state);
 
-    /// The location options, built once when the editor opens so a player
-    /// joining mid-edit cannot shift the selected row under the pointer.
-    std::vector<std::string> location_labels;
-
-    std::vector<item::location> location_values;
-
-    /// The location dropdown's transient panel and picked row. They live here
-    /// rather than in a form.h `dropdown_state` because this header is reached
-    /// through `form.h` and must not depend on it.
-    bool location_open = false;
-
-    std::optional<std::size_t> location_selected;
-};
-
-/// The measurements the list header paints under.
-struct items_header_paint {
-    float opacity = 0.0F;
-    float add_width = 0.0F;
-};
-
-/// The measurements one item row paints under.
-struct items_row_paint {
-    float edit_width = 0.0F;
-    float opacity = 0.0F;
-};
-
-enum class items_row_action : std::uint8_t { None, Edit, Remove };
-
-/// State changes the item windows share between their two source files: the
-/// editor and its location options live in one, the list and the delete
-/// confirmation in the other.
-struct items_admin_helpers {
-    /// Opens the editor on an empty item, with the location options rebuilt
-    /// from the room's scenes, unique roles and connected players.
-    static void open_add(items_admin_state &state, core::game &game);
-
-    /// Opens the editor on an existing item, keeping its id and image and
-    /// appending its location when nobody currently offers it.
-    static void open_edit(items_admin_state &state, core::game &game,
-                          const item::definition &entry);
-
-    /// Asks for confirmation before removing `entry`.
-    static void open_remove(items_admin_state &state,
-                            const item::definition &entry);
-
-    /// Drops the editor's draft and transient upload state without closing it.
-    static void reset_editor(items_admin_state &state);
-
-    /// The catalog file name of a prepared image, the last segment of its
-    /// relative name.
-    static std::string_view image_file_name(std::string_view rel);
-
-    static engine::gpu::texture_id item_texture(core::game &game,
-                                                play::room_driver &driver,
-                                                const item::definition &entry);
-
-    static bool draw_items_header(engine::ui::frame &frame,
-                                  items_admin_state &state,
-                                  const engine::ui::rect &header, bool ready,
-                                  const items_header_paint &paint);
-
-    static items_row_action
-    draw_items_row(core::game &game, engine::ui::frame &frame,
-                   play::room_driver &driver, const play::room &room,
-                   const item::definition &entry, std::size_t index,
-                   const engine::ui::rect &box, bool ready,
-                   const items_row_paint &paint);
-
-    static void snapshot_image_sequence(items_admin_state &state,
-                                        core::game &game);
-
-    static void build_location_options(items_admin_state &state,
-                                       core::game &game,
-                                       const item::definition *existing);
-
-    static void draw_image_row(core::game &game, engine::ui::frame &frame,
-                               items_admin_state &state,
-                               play::room_driver &driver, const row_boxes &row,
-                               bool ready, float opacity);
-
-    static void poll_image_result(items_admin_state &state,
-                                  play::room_driver &driver);
-
-    static void poll_save_result(items_admin_state &state,
-                                 play::room_driver &driver);
-
-    static std::optional<item::definition>
-    build_definition(items_admin_state &state);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_PLAY_ITEMS_ADMIN_H
+#endif // MANO_GAME_UI_PLAY_ITEMS_ADMIN_H

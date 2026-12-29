@@ -1,82 +1,77 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_PROPS_COLUMN_H
-#define MANOTETE_GAME_UI_SCRIPT_PROPS_COLUMN_H
+#ifndef MANO_GAME_UI_SCRIPT_PROPS_COLUMN_H
+#define MANO_GAME_UI_SCRIPT_PROPS_COLUMN_H
 
-#include <memory>
-#include <string>
-#include <vector>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/core/text_list_types.h"
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_game mano_game_t;
+typedef struct mano_script_state mano_script_state_t;
+typedef struct mano_script_line mano_script_line_t;
 
-namespace manotete::game::data {
-struct script_line;
-}
+/// Top margin of the props block, shared with the column that places it.
+#define MANO_SCRIPT_PROPS_MARGIN_TOP 6.0F
 
-namespace manotete::game::ui {
-struct script_state;
+/// The label and dropdown boxes of one props row.
+typedef struct mano_script_props_row {
+    mano_rect_t label;
+    mano_rect_t box;
+} mano_script_props_row_t;
 
-using engine::ui::frame;
-using engine::ui::rect;
-using engine::ui::text_style;
+float mano_script_props_column_left_content_height(mano_game_t *game);
 
-/// The props block of the script editor's left column: the cached dropdown
-/// labels and the rows that draw and edit the selected line.
-struct script_props_column {
-    /// The label and dropdown boxes of one props row.
-    struct props_row {
-        engine::ui::rect label;
-        engine::ui::rect box;
-    };
+int mano_script_props_column_music_selected(mano_game_t *game,
+                                            const mano_script_line_t *line);
 
-    /// Top margin of the props block, shared with the column that places it.
-    static constexpr float props_margin_top = 6.0F;
+int mano_script_props_column_scene_selected(mano_game_t *game);
 
-    static float left_content_height(core::game &game);
-    static int music_selected(core::game &game, const data::script_line *line);
-    static int scene_selected(core::game &game);
+int mano_script_props_column_speaker_selected(mano_game_t *game,
+                                              const mano_script_line_t *line);
 
-    static int speaker_selected(core::game &game,
-                                const data::script_line *line);
+void mano_script_props_column_draw_music_row(
+    mano_game_t *game, mano_frame_t *frame, mano_rect_t view,
+    mano_script_state_t *state, const mano_script_line_t *line,
+    mano_rect_t content, float y, const mano_text_style_t *label_style,
+    float alpha);
 
-    static void draw_music_row(core::game &game, frame &frame, const rect &view,
-                               script_state &state,
-                               const data::script_line *line,
-                               const rect &content, float y,
-                               const text_style &label_style, float alpha);
+void mano_script_props_column_draw_scene_row(
+    mano_game_t *game, mano_frame_t *frame, mano_rect_t view,
+    mano_script_state_t *state, mano_rect_t content, float y,
+    const mano_text_style_t *label_style, float alpha);
 
-    static void draw_scene_row(core::game &game, frame &frame, const rect &view,
-                               script_state &state, const rect &content,
-                               float y, const text_style &label_style,
-                               float alpha);
+void mano_script_props_column_draw_speaker_row(
+    mano_game_t *game, mano_frame_t *frame, mano_rect_t view,
+    mano_script_state_t *state, const mano_script_line_t *line,
+    mano_rect_t content, float y, const mano_text_style_t *label_style,
+    float alpha);
 
-    static void draw_speaker_row(core::game &game, frame &frame,
-                                 const rect &view, script_state &state,
-                                 const data::script_line *line,
-                                 const rect &content, float y,
-                                 const text_style &label_style, float alpha);
+void mano_script_props_column_draw_dialogue_text_row(
+    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
+    mano_script_line_t *line, float alpha, mano_rect_t content, float *y);
 
-    static void draw_dialogue_text_row(core::game &game, frame &frame,
-                                       script_state &state,
-                                       data::script_line *line, float alpha,
-                                       const rect &content, float &y);
+void mano_script_props_column_draw_props(mano_game_t *game, mano_frame_t *frame,
+                                         mano_rect_t view,
+                                         mano_script_state_t *state,
+                                         float alpha, mano_rect_t content,
+                                         float *y);
 
-    static void draw_props(core::game &game, frame &frame, const rect &view,
-                           script_state &state, float alpha,
-                           const rect &content, float &y);
+/// @return Borrowed music options cached in `state`, rebuilt when the language
+/// or library changes.
+const mano_text_list_t *
+mano_script_props_column_cached_music_options(mano_script_state_t *state,
+                                              mano_game_t *game);
 
-    static std::shared_ptr<const std::vector<std::string>>
-    cached_music_options(script_state &view, core::game &game);
+/// @return Borrowed scene options cached in `state`.
+const mano_text_list_t *
+mano_script_props_column_cached_scene_options(mano_script_state_t *state,
+                                              mano_game_t *game);
 
-    static std::shared_ptr<const std::vector<std::string>>
-    cached_scene_options(script_state &view, core::game &game);
+/// @return Borrowed speaker options cached in `state`.
+const mano_text_list_t *
+mano_script_props_column_cached_speaker_options(mano_script_state_t *state,
+                                                mano_game_t *game);
 
-    static std::shared_ptr<const std::vector<std::string>>
-    cached_speaker_options(script_state &view, core::game &game);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_SCRIPT_PROPS_COLUMN_H
+#endif // MANO_GAME_UI_SCRIPT_PROPS_COLUMN_H

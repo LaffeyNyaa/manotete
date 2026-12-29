@@ -1,84 +1,75 @@
-#ifndef MANOTETE_GAME_CORE_SCREEN_ROUTER_H
-#define MANOTETE_GAME_CORE_SCREEN_ROUTER_H
+#ifndef MANO_GAME_CORE_SCREEN_ROUTER_H
+#define MANO_GAME_CORE_SCREEN_ROUTER_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::core {
-class game;
-
-enum class screen : std::uint8_t {
-    Menu = 0,
-    Settings,
-    About,
-    CharacterList,
-    CharacterEdit,
-    MapList,
-    MapEdit,
-    SceneEdit,
-    ScriptList,
-    ScriptEdit,
-    NewGame,
-    JoinGame,
-    RoleSelect,
-    Loading,
-    PlayState,
-    RecordingManager,
-    Replay,
-};
+#include "manotete/game/core/hooks.h"
+#include "manotete/game/core/screen_router_types.h"
+#include "manotete/game/core/text_list_types.h"
 
 /// Owns the active screen, its fade and the menu-only black cover.
-class screen_router {
-  public:
-    explicit screen_router(game &owner);
+typedef struct mano_screen_router mano_screen_router_t;
 
-    ~screen_router();
-    screen_router(const screen_router &) = delete;
-    screen_router &operator=(const screen_router &) = delete;
-    screen_router(screen_router &&) = delete;
-    screen_router &operator=(screen_router &&) = delete;
+/// Creates a router calling `hooks` for screen transitions.
+mano_screen_router_t *mano_screen_router_create(const mano_game_hooks_t *hooks);
 
-    void set_screen(screen target);
-    void dispatch();
+/// Releases the router and its transition asset paths. NULL is a no-op.
+void mano_screen_router_destroy(mano_screen_router_t *router);
 
-    /// Advances the fade and runs the side effects of the screen it reveals.
-    /// @param delta Seconds elapsed since the previous frame.
-    /// @throws std::bad_alloc when a transition side effect allocates.
-    void update_transition(float delta);
+/// Requests a fade to `target`; the switch commits once the cover is opaque.
+void mano_screen_router_set_screen(mano_screen_router_t *router,
+                                   mano_screen_t target);
 
-    /// Drops the texture cache once the frame is covered, so a texture
-    /// destroyed under a screen that still draws it never reads as a flash.
-    /// @throws std::bad_alloc when cache teardown allocates.
-    void release_pending_assets();
+/// Draws the current screen through the configured hook.
+void mano_screen_router_dispatch(mano_screen_router_t *router);
 
-    void set_assets_release_pending(bool value);
-    void set_transition_library_hold(bool value);
-    void set_cover(float value);
+/// Advances the fade and runs the side effects of the screen it reveals.
+/// @param delta Seconds elapsed since the previous frame.
+void mano_screen_router_update_transition(mano_screen_router_t *router,
+                                          float delta);
 
-    /// Drives the menu cover towards `target`; the cover is only meaningful
-    /// while the menu is visible.
-    /// @param target Cover opacity in [0, 1].
-    /// @param speed Approach speed in opacity units per second.
-    /// @param delta Seconds elapsed since the previous frame.
-    void approach_cover(float target, float speed, float delta);
+/// Drops the texture cache once the frame is covered, so a texture destroyed
+/// under a screen that still draws it never reads as a flash.
+void mano_screen_router_release_pending_assets(mano_screen_router_t *router);
 
-    [[nodiscard]] screen current_screen() const;
-    [[nodiscard]] screen pending_screen() const;
-    [[nodiscard]] float transition_alpha() const;
-    [[nodiscard]] bool transition_pending() const;
-    [[nodiscard]] bool assets_release_pending() const;
-    [[nodiscard]] bool transition_library_hold() const;
-    [[nodiscard]] float menu_cover() const;
-    [[nodiscard]] std::vector<std::string> &transition_assets();
-    [[nodiscard]] const std::vector<std::string> &transition_assets() const;
-    void clear_transition_assets();
+void mano_screen_router_set_assets_release_pending(mano_screen_router_t *router,
+                                                   bool value);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::core
+void mano_screen_router_set_transition_library_hold(
+    mano_screen_router_t *router, bool value);
 
-#endif // MANOTETE_GAME_CORE_SCREEN_ROUTER_H
+void mano_screen_router_set_cover(mano_screen_router_t *router, float value);
+
+/// Drives the menu cover towards `target` at `speed` opacity units per second.
+void mano_screen_router_approach_cover(mano_screen_router_t *router,
+                                       float target, float speed, float delta);
+
+mano_screen_t
+mano_screen_router_current_screen(const mano_screen_router_t *router);
+
+mano_screen_t
+mano_screen_router_pending_screen(const mano_screen_router_t *router);
+
+float mano_screen_router_transition_alpha(const mano_screen_router_t *router);
+bool mano_screen_router_transition_pending(const mano_screen_router_t *router);
+
+bool mano_screen_router_assets_release_pending(
+    const mano_screen_router_t *router);
+
+bool mano_screen_router_transition_library_hold(
+    const mano_screen_router_t *router);
+
+float mano_screen_router_menu_cover(const mano_screen_router_t *router);
+
+/// @return Borrowed list of owned asset paths that must be in VRAM before the
+/// fade out proceeds.
+mano_text_list_t *
+mano_screen_router_transition_assets(mano_screen_router_t *router);
+
+const mano_text_list_t *
+mano_screen_router_transition_assets_const(const mano_screen_router_t *router);
+
+void mano_screen_router_clear_transition_assets(mano_screen_router_t *router);
+
+#endif // MANO_GAME_CORE_SCREEN_ROUTER_H

@@ -1,27 +1,21 @@
-#ifndef MANOTETE_GAME_NET_BOOT_DIGESTS_H
-#define MANOTETE_GAME_NET_BOOT_DIGESTS_H
+#ifndef MANO_GAME_NET_BOOT_DIGESTS_H
+#define MANO_GAME_NET_BOOT_DIGESTS_H
 
-#include <string>
-#include <unordered_map>
+#include <stddef.h>
 
-#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/sha256_digest_types.h"
+#include "manotete/game/net/boot_digests_types.h"
 
-namespace manotete::game::net {
-struct boot_hash_slot {
-    std::string path;
-    bool ok = false;
-    engine::core::sha256_digest digest{};
-};
+/// @param digests Borrowed boot digest index; must not be NULL.
+/// @param path Borrowed path to look up.
+/// @param path_size Byte count of `path`.
+/// @return The recorded digest for `path`, or NULL when no boot slot carries
+/// it.
+const mano_sha256_digest_t *
+mano_boot_digests_find(const mano_boot_digests_t *digests, const char *path,
+                       size_t path_size);
 
-struct boot_digests {
-    std::unordered_map<std::string, engine::core::sha256_digest> by_path;
+/// Releases every path owned by `digests` and empties it.
+void mano_boot_digests_destroy(mano_boot_digests_t *digests);
 
-    /// @param path Borrowed path to look up.
-    /// @return The digest recorded for `path`, or null when no boot slot
-    /// carries it.
-    [[nodiscard]] const engine::core::sha256_digest *
-    find(const std::string &path) const;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_BOOT_DIGESTS_H
+#endif // MANO_GAME_NET_BOOT_DIGESTS_H

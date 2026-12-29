@@ -1,160 +1,109 @@
-#ifndef MANOTETE_GAME_CORE_PACKAGE_FLOW_H
-#define MANOTETE_GAME_CORE_PACKAGE_FLOW_H
+#ifndef MANO_GAME_CORE_PACKAGE_FLOW_H
+#define MANO_GAME_CORE_PACKAGE_FLOW_H
 
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/core/dialog_host.h"
-#include "manotete/game/data/script.h"
-
-namespace manotete::game::core {
-class game;
-
-/// Which package dialog currently blocks the screen.
-enum class package_modal : std::uint8_t {
-    None = 0,
-    Message,
-    Import,
-    Overwrite,
-};
-
-enum class package_stage : std::uint8_t { Probe = 0, Decision, Import, Done };
-
-/// One map or character package import carried out off the main thread.
-struct package_import_job {
-    package_stage stage = package_stage::Probe;
-    dialog_kind kind = dialog_kind::None;
-    std::string path;
-    std::string id;
-    std::string name;
-    bool probe_is_map = true;
-    bool probe_ok = false;
-    std::string probe_error;
-    bool overwrite_approved = false;
-    bool import_ok = false;
-    std::string import_error;
-    std::string imported_id;
-    std::atomic<bool> finished = false;
-};
-
-/// One map or character package export carried out off the main thread.
-struct package_export_job {
-    dialog_kind kind = dialog_kind::None;
-    std::string path;
-    bool ok = false;
-    std::string error;
-    std::atomic<bool> finished = false;
-};
-
-/// One script package import or export carried out off the main thread.
-/// The import writes files only; the changed screen adds the returned document
-/// to the store, because a worker must never touch the store's script list the
-/// main thread reads while drawing.
-struct script_package_job {
-    bool importing = true;
-    bool ok = false;
-    std::string error;
-    std::string imported_id;
-
-    /// The package file the worker reads or writes. The job holds it so the
-    /// submitted task captures only pointers: copying a captured string would
-    /// allocate inside the pool's non-throwing task wrapper.
-    std::string path;
-
-    data::script_document document;
-    std::atomic<bool> finished = false;
-};
+#include "manotete/engine/core/task_pool.h"
+#include "manotete/game/core/dialog_host_types.h"
+#include "manotete/game/core/hooks.h"
+#include "manotete/game/core/package_flow_types.h"
 
 /// Owns map, character and script package jobs and their modal state.
-class package_flow {
-  public:
-    explicit package_flow(game &owner);
+typedef struct mano_package_flow mano_package_flow_t;
 
-    ~package_flow();
-    package_flow(const package_flow &) = delete;
-    package_flow &operator=(const package_flow &) = delete;
-    package_flow(package_flow &&) = delete;
-    package_flow &operator=(package_flow &&) = delete;
+/// Creates a flow submitting jobs to `tasks` and reporting through `hooks`.
+mano_package_flow_t *mano_package_flow_create(const mano_game_hooks_t *hooks,
+                                              mano_task_pool_t *tasks);
 
-    /// Closes the active package dialog and cancels a pending import when
-    /// needed.
-    /// @throws std::bad_alloc when cancelling allocates.
-    void close_modal();
+/// Releases the flow and any jobs it still owns. NULL is a no-op.
+void mano_package_flow_destroy(mano_package_flow_t *flow);
 
-    /// Approves an overwrite and submits the pending package import.
-    /// @throws std::bad_alloc when submitting the job allocates.
-    void confirm_overwrite();
+/// @return The owner context carried by `hooks`.
+void *mano_package_flow_owner(const mano_package_flow_t *flow);
 
-    /// Starts a map or character package import from a chosen path.
-    /// @param path Package file selected by the dialog.
-    /// @param kind Whether a map or a character package was picked.
-    /// @throws std::bad_alloc when creating the job allocates.
-    void start_import(const std::string &path, dialog_kind kind);
+/// Closes the active package dialog and cancels a pending import when needed.
+void mano_package_flow_close_modal(mano_package_flow_t *flow);
 
-    /// Collects a finished package probe or import on the main thread.
-    /// @throws std::bad_alloc when applying the result allocates.
-    void poll_import();
+/// Approves an overwrite and submits the pending package import.
+void mano_package_flow_confirm_overwrite(mano_package_flow_t *flow);
 
-    /// Collects a finished package export on the main thread.
-    /// @throws std::bad_alloc when applying the result allocates.
-    void poll_export();
+/// Starts a map or character package import from a chosen path.
+void mano_package_flow_start_import(mano_package_flow_t *flow, const char *path,
+                                    size_t path_size, mano_dialog_kind_t kind);
 
-    /// Writes a map or character package to the chosen path.
-    /// @param path Destination file selected by the dialog.
-    /// @param kind Whether a map or a character package is exported.
-    /// @throws std::bad_alloc when creating the job allocates.
-    void export_package(const std::string &path, dialog_kind kind);
+/// Collects a finished package probe or import on the main thread.
+void mano_package_flow_poll_import(mano_package_flow_t *flow);
 
-    /// Starts a script package import on the worker pool, so a big package
-    /// never freezes the frame it was picked from.
-    /// @param path Package file selected by the dialog.
-    /// @throws std::bad_alloc when creating the job allocates.
-    void import_script_package(const std::string &path);
+/// Collects a finished package export on the main thread.
+void mano_package_flow_poll_export(mano_package_flow_t *flow);
 
-    /// Starts a script package export on the worker pool.
-    /// @param path Destination file selected by the dialog.
-    /// @throws std::bad_alloc when creating the job allocates.
-    void export_script_package(const std::string &path);
+/// Writes a map or character package to the chosen path.
+void mano_package_flow_export_package(mano_package_flow_t *flow,
+                                      const char *path, size_t path_size,
+                                      mano_dialog_kind_t kind);
 
-    /// Collects a finished script package job and shows its result.
-    /// @throws std::bad_alloc when applying the result allocates.
-    void poll_script_package();
+/// Starts a script package import on the worker pool.
+void mano_package_flow_import_script_package(mano_package_flow_t *flow,
+                                             const char *path,
+                                             size_t path_size);
 
-    /// Releases worker-owned jobs once the worker pools have been joined.
-    /// @throws std::bad_alloc or std::runtime_error on job teardown.
-    void shutdown();
+/// Starts a script package export on the worker pool.
+void mano_package_flow_export_script_package(mano_package_flow_t *flow,
+                                             const char *path,
+                                             size_t path_size);
 
-    /// Returns the game instance this flow mutates.
-    /// @return Owning game instance.
-    [[nodiscard]] game &owner() const;
+/// Collects a finished script package job and shows its result.
+void mano_package_flow_poll_script_package(mano_package_flow_t *flow);
 
-    [[nodiscard]] package_modal active_modal() const;
-    void set_active_modal(package_modal value);
-    [[nodiscard]] bool busy() const;
-    void set_busy(bool value);
-    [[nodiscard]] bool export_busy() const;
-    void set_export_busy(bool value);
-    [[nodiscard]] std::size_t revision() const;
-    void set_revision(std::size_t value);
-    [[nodiscard]] std::string &message();
-    [[nodiscard]] std::string &overwrite_text();
-    [[nodiscard]] package_import_job *import_job();
-    [[nodiscard]] package_export_job *export_job();
-    [[nodiscard]] script_package_job *script_job();
-    void set_import_job(std::unique_ptr<package_import_job> job);
-    void set_export_job(std::unique_ptr<package_export_job> job);
-    void set_script_job(std::unique_ptr<script_package_job> job);
-    void reset_import_job();
-    void reset_export_job();
-    void reset_script_job();
+/// Releases worker-owned jobs once the worker pools have been joined.
+void mano_package_flow_shutdown(mano_package_flow_t *flow);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::core
+/// Rebinds the worker pool after the game creates its pools.
+void mano_package_flow_set_tasks(mano_package_flow_t *flow,
+                                 mano_task_pool_t *tasks);
 
-#endif // MANOTETE_GAME_CORE_PACKAGE_FLOW_H
+mano_package_modal_t
+mano_package_flow_active_modal(const mano_package_flow_t *flow);
+
+void mano_package_flow_set_active_modal(mano_package_flow_t *flow,
+                                        mano_package_modal_t value);
+
+bool mano_package_flow_busy(const mano_package_flow_t *flow);
+void mano_package_flow_set_busy(mano_package_flow_t *flow, bool value);
+bool mano_package_flow_export_busy(const mano_package_flow_t *flow);
+void mano_package_flow_set_export_busy(mano_package_flow_t *flow, bool value);
+size_t mano_package_flow_revision(const mano_package_flow_t *flow);
+void mano_package_flow_set_revision(mano_package_flow_t *flow, size_t value);
+
+/// @return Borrowed mutable text slot holding the modal message; replace with
+/// `mano_settings_set_text` after freeing the previous value.
+char **mano_package_flow_message(mano_package_flow_t *flow);
+
+char **mano_package_flow_overwrite_text(mano_package_flow_t *flow);
+
+/// @return Borrowed job pointer owned by the flow, or NULL.
+mano_package_import_job_t *
+mano_package_flow_import_job(mano_package_flow_t *flow);
+
+mano_package_export_job_t *
+mano_package_flow_export_job(mano_package_flow_t *flow);
+
+mano_script_package_job_t *
+mano_package_flow_script_job(mano_package_flow_t *flow);
+
+/// Transfers ownership of a heap-allocated job to the flow.
+void mano_package_flow_set_import_job(mano_package_flow_t *flow,
+                                      mano_package_import_job_t *job);
+
+void mano_package_flow_set_export_job(mano_package_flow_t *flow,
+                                      mano_package_export_job_t *job);
+
+void mano_package_flow_set_script_job(mano_package_flow_t *flow,
+                                      mano_script_package_job_t *job);
+
+void mano_package_flow_reset_import_job(mano_package_flow_t *flow);
+void mano_package_flow_reset_export_job(mano_package_flow_t *flow);
+void mano_package_flow_reset_script_job(mano_package_flow_t *flow);
+
+#endif // MANO_GAME_CORE_PACKAGE_FLOW_H

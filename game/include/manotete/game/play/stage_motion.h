@@ -1,41 +1,36 @@
-#ifndef MANOTETE_GAME_PLAY_STAGE_MOTION_H
-#define MANOTETE_GAME_PLAY_STAGE_MOTION_H
+#ifndef MANO_GAME_PLAY_STAGE_MOTION_H
+#define MANO_GAME_PLAY_STAGE_MOTION_H
 
-namespace manotete::game::play::stage_motion {
-/// Shared by the played stage and the editor's stage, so a character stands and
-/// slides exactly where it will play.
-inline constexpr float sprite_scale = 1.8F;
+/// Height scale of a humanoid standing sprite, shared by the played stage and
+/// the editor's stage so a character stands at the same size in both.
+#define MANO_PLAY_STAGE_SPRITE_SCALE 1.8F
 
-inline constexpr float sprite_top_gap = 0.08F;
+/// Fraction of the frame height left above a standing sprite.
+#define MANO_PLAY_STAGE_SPRITE_TOP_GAP 0.08F
 
-/// Largest share of the screen height a sprite of a character not marked
-/// humanoid may use, so its whole picture stays clear of the dialog box and
-/// the hud below it.
-inline constexpr float sprite_non_humanoid_height = 0.55F;
+/// Largest share of the frame height a non-humanoid expression may use.
+#define MANO_PLAY_STAGE_NON_HUMANOID_HEIGHT 0.55F
 
-/// Largest share of the screen width a sprite of a character not marked
-/// humanoid may use, so a very wide picture keeps its ratio without touching
-/// either edge.
-inline constexpr float sprite_non_humanoid_width = 0.85F;
+/// Largest share of the frame width a non-humanoid expression may use.
+#define MANO_PLAY_STAGE_NON_HUMANOID_WIDTH 0.85F
 
-/// Opacity at which a sprite counts as gone and stops being drawn.
-inline constexpr float sprite_minimum_opacity = 0.002F;
+/// Opacity below which a sprite is no longer drawn.
+#define MANO_PLAY_STAGE_MINIMUM_OPACITY 0.002F
 
 /// Seconds one direction of a scene cross-fade takes.
-inline constexpr float scene_fade_seconds = 0.35F;
+#define MANO_PLAY_STAGE_SCENE_FADE_SECONDS 0.35F
 
-/// Seconds a sprite takes to fade fully in or out. A speaker change cross-fades
-/// the outgoing and incoming sprites over this, so the stage, the replay and
-/// the menu backdrop all reveal a new standing group the same way.
-inline constexpr float sprite_fade_seconds = 0.35F;
+/// Seconds a sprite takes to fade fully in or out.
+#define MANO_PLAY_STAGE_SPRITE_FADE_SECONDS 0.35F
 
-/// Per-second rates of a sprite's fade, critically damped slide and expression
-/// cross-fade; the played stage animates with exactly these.
-inline constexpr float sprite_fade_rate = 1.0F / sprite_fade_seconds;
+/// Per-second rate of a sprite fade.
+#define MANO_PLAY_STAGE_SPRITE_FADE_RATE                                       \
+    (1.0F / MANO_PLAY_STAGE_SPRITE_FADE_SECONDS)
 
-inline constexpr float sprite_slide_omega = 10.0F;
+/// Undamped angular frequency of the critically damped sprite slide.
+#define MANO_PLAY_STAGE_SPRITE_SLIDE_OMEGA 10.0F
 
-inline constexpr float sprite_expression_fade_rate = 5.0F;
-} // namespace manotete::game::play::stage_motion
+/// Per-second rate of an expression cross-fade.
+#define MANO_PLAY_STAGE_SPRITE_EXPRESSION_FADE_RATE 5.0F
 
-#endif // MANOTETE_GAME_PLAY_STAGE_MOTION_H
+#endif // MANO_GAME_PLAY_STAGE_MOTION_H

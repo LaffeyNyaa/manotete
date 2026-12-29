@@ -1,12 +1,19 @@
-#ifndef MANOTETE_GAME_UI_LOBBY_DIALOGS_H
-#define MANOTETE_GAME_UI_LOBBY_DIALOGS_H
+#ifndef MANO_GAME_UI_LOBBY_DIALOGS_H
+#define MANO_GAME_UI_LOBBY_DIALOGS_H
 
-#include "manotete/engine/ui/frame.h"
+#include <stdbool.h>
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_frame mano_frame_t;
+typedef struct mano_lobby_host mano_lobby_host_t;
 
-namespace manotete::game::ui {} // namespace manotete::game::ui
+/// Draws the add-server address dialog.
+void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
+                                            mano_frame_t *frame, float opacity,
+                                            bool interactive);
 
-#endif // MANOTETE_GAME_UI_LOBBY_DIALOGS_H
+/// Draws the confirmation dialog that removes a saved server.
+void mano_lobby_host_draw_server_delete_dialog(const mano_lobby_host_t *host,
+                                               mano_frame_t *frame,
+                                               float opacity, bool interactive);
+
+#endif // MANO_GAME_UI_LOBBY_DIALOGS_H

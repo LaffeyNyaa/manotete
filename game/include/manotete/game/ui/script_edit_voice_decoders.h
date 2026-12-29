@@ -1,24 +1,14 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_VOICE_DECODERS_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_VOICE_DECODERS_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_VOICE_DECODERS_H
+#define MANO_GAME_UI_SCRIPT_EDIT_VOICE_DECODERS_H
 
-namespace manotete::engine::core {
-class background_task_set;
-}
-
-namespace manotete::game::ui {
-struct script_state;
+typedef struct mano_background_task_set mano_background_task_set_t;
+typedef struct mano_script_state mano_script_state_t;
 
 /// The decode threads behind a script editor's voice preview, created on first
 /// use and owned by its state, so closing the editor joins whatever still
 /// decodes instead of leaving the thread detached.
-class script_edit_voice_decoders {
-  public:
-    /// The decoders of `state`, created on first use.
-    /// @param state Mutable state updated during the call.
-    /// @return Borrowed result, or nullptr when none is available.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static engine::core::background_task_set &of(script_state &state);
-};
-} // namespace manotete::game::ui
+/// @return The decoders of `state`, or NULL when they cannot be allocated.
+mano_background_task_set_t *
+mano_script_edit_voice_decoders_of(mano_script_state_t *state);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_VOICE_DECODERS_H
+#endif // MANO_GAME_UI_SCRIPT_EDIT_VOICE_DECODERS_H

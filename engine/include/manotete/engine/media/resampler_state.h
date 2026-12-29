@@ -1,51 +1,49 @@
-#ifndef MANOTETE_ENGINE_MEDIA_RESAMPLER_STATE_H
-#define MANOTETE_ENGINE_MEDIA_RESAMPLER_STATE_H
+#ifndef MANO_ENGINE_MEDIA_RESAMPLER_STATE_H
+#define MANO_ENGINE_MEDIA_RESAMPLER_STATE_H
 
-#include <cstddef>
-#include <memory>
-#include <span>
+#include <stddef.h>
 
-namespace manotete::engine::media {
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/media/audio_types.h"
+
 /// Owns the speex resampler for one conversion, so its state is released on
 /// every exit path and the feed-then-drain loop advances the same state it
-/// reads. The default quality (4) is chosen deliberately: its short filter
-/// stays cheap for a whole clip while still beating the linear interpolation
-/// it replaces.
-class resampler_state {
-  public:
-    /// The three numbers one conversion is described by: its channel count and
-    /// the input and output sample rates. Bundled because they only mean
-    /// something together, so a caller cannot hand the rate where the target
-    /// rate belongs.
-    struct resample_request {
-        std::size_t channels = 0;
-        int rate = 0;
-        int target_rate = 0;
-    };
+/// reads. The default quality keeps its short filter cheap for a whole clip
+/// while still beating the linear interpolation it replaces. The handle is
+/// opaque.
+typedef struct mano_resampler_state mano_resampler_state_t;
 
-    /// @param request Channel count and the input and output rates.
-    /// @throws std::bad_alloc when speex cannot allocate its state.
-    explicit resampler_state(const resample_request &request);
+/// The three numbers one conversion is described by: its channel count and
+/// the input and output sample rates; bundled because they only mean something
+/// together.
+typedef struct mano_resample_request {
+    size_t channels;
+    int rate;
+    int target_rate;
+} mano_resample_request_t;
 
-    ~resampler_state();
+/// Creates a resampler for `request`.
+/// @param request Channel count and the input and output rates; all positive.
+/// @param out Receives the new handle, set to NULL on failure; release it with
+/// `mano_resampler_state_destroy`.
+/// @return OK, ERR_INVALID for invalid arguments, or ERR_ALLOC when speex
+/// cannot allocate its state.
+mano_status_t mano_resampler_state_create(mano_resample_request_t request,
+                                          mano_resampler_state_t **out);
 
-    resampler_state(const resampler_state &) = delete;
-    resampler_state &operator=(const resampler_state &) = delete;
-    resampler_state(resampler_state &&) = delete;
-    resampler_state &operator=(resampler_state &&) = delete;
+/// Destroys `state`; NULL is a no-op.
+void mano_resampler_state_destroy(mano_resampler_state_t *state);
 
-    /// Converts the whole interleaved `input` into `output`, feeding the input
-    /// first and then draining the filter with silence, so the caller's frame
-    /// count is always reached and an upsample never loses its tail.
-    /// @param input Interleaved source frames.
-    /// @param output Interleaved destination frames the conversion fills.
-    /// @throws std::bad_alloc when speex fails to process.
-    void run(std::span<const float> input, std::span<float> output) const;
+/// Converts the whole interleaved `input` into `output`, feeding the input
+/// first and then draining the filter with silence, so an upsample never loses
+/// its tail.
+/// @param input Borrowed interleaved source frames.
+/// @param input_samples Float count of `input`.
+/// @param output Interleaved destination frames the conversion fills.
+/// @param output_samples Float count of `output`.
+/// @return OK, ERR_INVALID for NULL arguments, or ERR_ALLOC when speex fails.
+mano_status_t mano_resampler_state_run(mano_resampler_state_t *state,
+                                       const float *input, size_t input_samples,
+                                       float *output, size_t output_samples);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::media
-
-#endif // MANOTETE_ENGINE_MEDIA_RESAMPLER_STATE_H
+#endif // MANO_ENGINE_MEDIA_RESAMPLER_STATE_H

@@ -1,36 +1,40 @@
-#ifndef MANOTETE_GAME_RECORDING_PACKAGE_JSON_IO_H
-#define MANOTETE_GAME_RECORDING_PACKAGE_JSON_IO_H
+#ifndef MANO_GAME_RECORDING_PACKAGE_JSON_IO_H
+#define MANO_GAME_RECORDING_PACKAGE_JSON_IO_H
 
-#include <memory>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include <nlohmann/json.hpp>
+#include "manotete/engine/core/json.h"
 
-namespace manotete::game::recording {
 /// Shared JSON I/O for package definition and manifest files; every failure
-/// fills `error` with the localized package error key for the failing stage.
-class package_json_io {
-  public:
-    package_json_io();
-    package_json_io(const package_json_io &) = delete;
-    package_json_io &operator=(const package_json_io &) = delete;
-    package_json_io(package_json_io &&) = delete;
-    package_json_io &operator=(package_json_io &&) = delete;
-    ~package_json_io();
+/// fills `*error` with the localized package error key for the failing stage.
+typedef struct mano_package_json_io mano_package_json_io_t;
 
-    bool read_json(const std::string &directory, std::string_view name,
-                   nlohmann::ordered_json &out, std::string *error);
+/// Creates a reader/writer with reusable buffers; NULL on allocation failure.
+mano_package_json_io_t *mano_package_json_io_create(void);
 
-    bool write_json(const std::string &directory, std::string_view name,
-                    const nlohmann::ordered_json &root, std::string *error);
+/// Releases `io`; NULL is a no-op.
+void mano_package_json_io_destroy(mano_package_json_io_t *io);
 
-    bool ensure_directory(const std::string &directory, std::string *error);
+/// Reads `name` inside `directory` as a JSON object, replacing `out`.
+/// @param error Optional owned localized error text on failure; caller frees.
+bool mano_package_json_io_read_json(mano_package_json_io_t *io,
+                                    const char *directory,
+                                    size_t directory_size, const char *name,
+                                    size_t name_size, mano_json_t **out,
+                                    char **error);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::recording
+/// Writes `root` as indented JSON into `directory/name`, replacing its contents
+/// in one atomic rename.
+bool mano_package_json_io_write_json(mano_package_json_io_t *io,
+                                     const char *directory,
+                                     size_t directory_size, const char *name,
+                                     size_t name_size, const mano_json_t *root,
+                                     char **error);
 
-#endif // MANOTETE_GAME_RECORDING_PACKAGE_JSON_IO_H
+/// Creates `directory` and every missing parent.
+bool mano_package_json_io_ensure_directory(mano_package_json_io_t *io,
+                                           const char *directory,
+                                           size_t directory_size, char **error);
+
+#endif // MANO_GAME_RECORDING_PACKAGE_JSON_IO_H

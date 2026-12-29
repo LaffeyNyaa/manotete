@@ -26,9 +26,6 @@ PRETTIER_END_OF_LINE: str = "lf"
 CLANG_EXTENSIONS: set[str] = {
     ".h",
     ".c",
-    ".cc",
-    ".cpp",
-    ".cxx",
 }
 
 
@@ -112,9 +109,9 @@ CHAR_LITERAL_PREFIXES: str = "uUL"
 
 
 # A brace at a line's end at block level opens a body; a brace anywhere else
-# (inside unclosed parens or mid-line) is a braced list inside one expression.
+# (inside unclosed parens or mid-line) is a braced value inside one expression.
 # A braced data list is marked apart because only its row gaps are the list
-# rule's business: a lambda or control body hiding among expression braces
+# rule's business: a control body hiding among expression braces
 # (a call argument split over lines) must not be read as a table.
 BLOCK_BRACE: str = "{"
 EXPR_BRACE: str = "{E"
@@ -129,7 +126,6 @@ CONTINUATION_TOKENS: tuple[str, ...] = (
     "&&",
     "||",
     "->",
-    "::",
     "+",
     "-",
     "*",
@@ -142,25 +138,19 @@ CONTINUATION_TOKENS: tuple[str, ...] = (
     "^",
 )
 
-# Qualifier tokens that can sit between a function signature's closing paren
-# and the brace of its single-line body.
-BRACE_QUALIFIER: re.Pattern[str] = re.compile(
-    r"(?:\b(?:const|volatile|constexpr|consteval|noexcept|mutable|override|final)\b|&&|&)$"
-)
-
-# What a mid-line brace must follow to open a body instead of a braced list.
-BRACE_BODY_BEFORE: re.Pattern[str] = re.compile(r"(?:\b(?:else|try|do)\b|[)\]}])$")
+# What a mid-line brace must follow to open a body instead of a braced value.
+BRACE_BODY_BEFORE: re.Pattern[str] = re.compile(r"(?:\b(?:else|do)\b|[)\]}])$")
 
 # What a spaced line-final brace must follow to be a braced list instead of a body.
 # A braced value is normally glued to its lead-in (see BRACE_BODY_GLUED); these are
 # the spaced lead-ins clang-format still writes for a list: `= {`, `,{`, `return {`.
-BRACE_LIST_BEFORE: re.Pattern[str] = re.compile(r"(?:[=,]|\b(?:return|co_return)\b)$")
+BRACE_LIST_BEFORE: re.Pattern[str] = re.compile(r"(?:[=,]|\breturn\b)$")
 
 # A line-final brace glued to one of these opens a body whose space was left out:
-# a lambda's `[]{` or a signature's `){`. Any other character a brace touches
-# names a braced value, because `SpaceBeforeCpp11BracedList: false` keeps `x{`,
-# `values{` and `>{` tight while every body header keeps its space, and a braced
-# argument is tight against the opening paren of the call.
+# a signature's `){`. Any other character a brace touches names a braced value,
+# because clang-format glues a compound literal to its `(type)` while every body
+# header keeps its space, and a braced argument is tight against the opening paren
+# of the call.
 BRACE_BODY_GLUED: str = ")]"
 
 # Delimiters that host a braced value: a list holds its own elements, and an open
@@ -193,19 +183,16 @@ PREPROCESSOR_CLOSER: str = "endif"
 FROZEN_DIRECTIVES: set[str] = {"define"}
 
 
-TOP_KEYWORDS: set[str] = {"else", "try", "do"}
+TOP_KEYWORDS: set[str] = {"else", "do"}
 
 
-TAIL_KEYWORDS: tuple[str, ...] = ("}", "else", "catch")
+TAIL_KEYWORDS: tuple[str, ...] = ("}", "else")
 
 
-CHAIN_KEYWORDS: tuple[str, ...] = ("else", "catch", "while")
+CHAIN_KEYWORDS: tuple[str, ...] = ("else", "while")
 
 
 LABEL_KEYWORDS: set[str] = {"case", "default"}
-
-
-ACCESS_SPECIFIERS: set[str] = {"public", "private", "protected"}
 
 
 STATEMENT_BLOCK: str = "statement"
@@ -215,45 +202,34 @@ DEFINITION_BLOCK: str = "definition"
 
 
 CONTROL_PATTERN: re.Pattern[str] = re.compile(
-    r"\b(if|for|while|switch|do|try|catch|else|case|default)\b"
+    r"\b(if|for|while|switch|do|else|case|default)\b"
 )
 
 
-LAMBDA_PATTERN: re.Pattern[str] = re.compile(r"\[[^\[\]]*\]\s*(\(|\{)")
+DEFINITION_KEYWORDS: set[str] = {"struct", "union", "enum"}
 
 
-DEFINITION_KEYWORDS: set[str] = {"class", "struct", "union", "enum", "namespace"}
+# Definition bodies whose single-line members can lose blanks.
+RECORD_KEYWORDS: set[str] = {"struct", "union"}
 
 
-# Definition bodies whose access blocks or single-line members can lose blanks.
-RECORD_KEYWORDS: set[str] = {"class", "struct", "union"}
-
-
-# Maximum non-empty code lines in a short access block or struct body to flatten.
+# Maximum non-empty code lines in a short struct body to flatten.
 FLAT_BODY_MAX_CODE_LINES: int = 3
 
 
 DEFINITION_LEADERS: set[str] = {
-    "template",
-    "constexpr",
-    "consteval",
-    "constinit",
     "const",
     "static",
     "inline",
-    "virtual",
-    "explicit",
-    "friend",
-    "mutable",
-    "thread_local",
     "typedef",
     "extern",
-    "using",
-    "export",
+    "constexpr",
+    "restrict",
+    "_Alignas",
 }
 
 
-CPP_DOC_PREFIXES: tuple[str, ...] = ("///", "//!", "/**")
+C_DOC_PREFIXES: tuple[str, ...] = ("///", "//!", "/**")
 
 
 # Written prefixes of a comment line. A comment belongs to the line under it, so it
@@ -261,7 +237,7 @@ CPP_DOC_PREFIXES: tuple[str, ...] = ("///", "//!", "/**")
 COMMENT_START: tuple[str, ...] = ("//", "/*", "*")
 
 
-CPP_MULTI_LINE_CONSTRUCTS: set[str] = {"block", "raw"}
+C_MULTI_LINE_CONSTRUCTS: set[str] = {"block"}
 
 
 # A body with at most this many statements keeps no blank line between them:

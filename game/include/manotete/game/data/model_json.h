@@ -1,80 +1,76 @@
-#ifndef MANOTETE_GAME_DATA_MODEL_JSON_H
-#define MANOTETE_GAME_DATA_MODEL_JSON_H
+#ifndef MANO_GAME_DATA_MODEL_JSON_H
+#define MANO_GAME_DATA_MODEL_JSON_H
 
-#include <array>
-#include <cstdint>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include <nlohmann/json.hpp>
+#include "manotete/engine/core/json.h"
+#include "manotete/game/data/model_types.h"
 
-#include "manotete/game/data/model.h"
-
-namespace manotete::game::data {
 /// The JSON shape a stored character, map scene or music track keeps across
 /// character.json, map.json, script packages and recording definitions.
-class model_json {
-  public:
-    using json = nlohmann::ordered_json;
 
-    /// The colour array character.json stores for a character.
-    static json color_to_json(const std::array<std::uint8_t, 3> &color);
+/// @param color Three colour channels.
+/// @return The JSON array, or NULL on allocation failure; caller owns it.
+mano_json_t *mano_model_json_color_to_json(const uint8_t color[3]);
 
-    /// One map scene entry in the shape map.json and a recording's map
-    /// definition both store it.
-    static json scene_to_json(const scene &value);
+/// @param value Scene to write; must not be NULL.
+/// @return The JSON object, or NULL on allocation failure; caller owns it.
+mano_json_t *mano_model_json_scene_to_json(const mano_scene_t *value);
 
-    /// Reads one stored scene entry strictly; a field of the wrong type fails.
-    /// @param value The JSON entry to read.
-    /// @param out Receives the scene on success.
-    /// @return Whether the entry was well formed.
-    /// @throws nlohmann::json::exception When an array access is out of range.
-    static bool scene_from_json(const json &value, scene &out);
+/// Reads one stored scene entry strictly; a field of the wrong type fails.
+/// @param value JSON entry to read; may be NULL.
+/// @param out Receives the scene on success, replacing its contents.
+/// @return True when the entry was well formed.
+bool mano_model_json_scene_from_json(const mano_json_t *value,
+                                     mano_scene_t *out);
 
-    /// One music track entry in the shape map.json and a recording's map
-    /// definition both store it.
-    static json music_to_json(const music_track &value);
+/// @param value Music track to write; must not be NULL.
+/// @return The JSON object, or NULL on allocation failure; caller owns it.
+mano_json_t *mano_model_json_music_to_json(const mano_music_track_t *value);
 
-    /// Reads one stored music track strictly; a field of the wrong type fails.
-    /// @param value The JSON entry to read.
-    /// @param out Receives the music track on success.
-    /// @return Whether the entry was well formed.
-    /// @throws nlohmann::json::exception When an array access is out of range.
-    static bool music_from_json(const json &value, music_track &out);
+/// Reads one stored music track strictly; a field of the wrong type fails.
+/// @param value JSON entry to read; may be NULL.
+/// @param out Receives the track on success, replacing its contents.
+/// @return True when the entry was well formed.
+bool mano_model_json_music_from_json(const mano_json_t *value,
+                                     mano_music_track_t *out);
 
-    /// One expression entry's fields, whichever character type owns them.
-    struct expression_entry {
-        std::string_view name;
-        std::string_view sprite;
-        bool non_humanoid = false;
-    };
+/// Writes one expression entry under the names character.json gives its fields.
+/// @param name Borrowed expression name.
+/// @param name_size Byte count of `name`.
+/// @param sprite Borrowed sprite path.
+/// @param sprite_size Byte count of `sprite`.
+/// @param non_humanoid Whether the sprite is a whole picture.
+/// @return The JSON object, or NULL on allocation failure; caller owns it.
+mano_json_t *mano_model_json_expression_to_json(const char *name,
+                                                size_t name_size,
+                                                const char *sprite,
+                                                size_t sprite_size,
+                                                bool non_humanoid);
 
-    /// Writes one expression entry under the names character.json gives its
-    /// fields.
-    static json expression_to_json(const expression_entry &value);
+/// Reads one stored expression entry strictly; a missing `non_humanoid` keeps
+/// the character's own framing.
+/// @param value JSON entry to read; may be NULL.
+/// @param default_non_humanoid Framing to assume when the field is absent.
+/// @param out Receives the expression on success, replacing its contents.
+/// @return True when the entry was well formed.
+bool mano_model_json_expression_from_json(const mano_json_t *value,
+                                          bool default_non_humanoid,
+                                          mano_expression_t *out);
 
-    /// Reads one stored expression entry strictly; a missing `non_humanoid`
-    /// keeps the character's own framing.
-    /// @param value The JSON entry to read.
-    /// @param default_non_humanoid Framing to assume when the field is absent.
-    /// @param out Receives the expression on success.
-    /// @return Whether the entry was well formed.
-    /// @throws std::exception When JSON access or allocation fails.
-    static bool expression_from_json(const json &value,
-                                     bool default_non_humanoid,
-                                     expression &out);
+/// @param value Character to write; must not be NULL.
+/// @return The JSON object, or NULL on allocation failure; caller owns it.
+mano_json_t *mano_model_json_character_to_json(const mano_character_t *value);
 
-    /// Writes a character as character.json stores it.
-    static json character_to_json(const character &value);
+/// Reads the id, name, colour, framing and expressions of a character entry,
+/// ignoring the other fields character.json carries, so a recording can read
+/// the subset it stores.
+/// @param root JSON entry to read; may be NULL.
+/// @param out Receives the character on success, replacing its contents.
+/// @return True when the entry was well formed.
+bool mano_model_json_character_record_from_json(const mano_json_t *root,
+                                                mano_character_t *out);
 
-    /// Reads the id, name, colour, framing and expressions of a character
-    /// entry, ignoring the other fields character.json carries, so a recording
-    /// can read the subset it stores.
-    /// @param root The JSON entry to read.
-    /// @param out Receives the character on success.
-    /// @return Whether the entry was well formed.
-    /// @throws std::exception When JSON access or allocation fails.
-    static bool character_record_from_json(const json &root, character &out);
-};
-} // namespace manotete::game::data
-
-#endif // MANOTETE_GAME_DATA_MODEL_JSON_H
+#endif // MANO_GAME_DATA_MODEL_JSON_H

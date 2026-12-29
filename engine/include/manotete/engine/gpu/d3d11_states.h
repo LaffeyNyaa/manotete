@@ -1,86 +1,111 @@
-#ifndef MANOTETE_ENGINE_GPU_D3D11_STATES_H
-#define MANOTETE_ENGINE_GPU_D3D11_STATES_H
+#ifndef MANO_ENGINE_GPU_D3D11_STATES_H
+#define MANO_ENGINE_GPU_D3D11_STATES_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
+#if defined(_WIN32)
 
-#include "manotete/engine/gpu/backend.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "manotete/engine/gpu/backend_types.h"
+#include "manotete/engine/gpu/renderer_types.h"
 
 // The COM interfaces are forward-declared for their pointer types; their
 // lifetime is held by AddRef/Release, never by a polymorphic delete.
-// NOLINTBEGIN(cppcoreguidelines-virtual-class-destructor) -- COM ABI
-struct ID3D11Device;
-struct ID3D11DeviceContext;
-struct ID3D11DepthStencilView;
-struct ID3D11RenderTargetView;
-// NOLINTEND(cppcoreguidelines-virtual-class-destructor)
+typedef struct ID3D11DepthStencilView ID3D11DepthStencilView;
+typedef struct ID3D11Device ID3D11Device;
+typedef struct ID3D11DeviceContext ID3D11DeviceContext;
+typedef struct ID3D11RenderTargetView ID3D11RenderTargetView;
 
-namespace manotete::engine::gpu {
-/// The shaders, fixed-function states and dynamic buffers of the D3D11 backend,
-/// created on a device owned by the output.
-class d3d11_states {
-  public:
-    d3d11_states();
-    ~d3d11_states();
-    d3d11_states(const d3d11_states &) = delete;
-    d3d11_states &operator=(const d3d11_states &) = delete;
-    d3d11_states(d3d11_states &&) = delete;
-    d3d11_states &operator=(d3d11_states &&) = delete;
+/// The shaders, fixed-function states and dynamic buffers of the D3D11
+/// backend, created on a device owned by the output. The handle is opaque; it
+/// owns every COM object it creates and releases them when shut down.
+typedef struct mano_d3d11_states mano_d3d11_states_t;
 
-    /// Creates every render object on `device` and binds the ones the pipeline
-    /// needs on `context`; neither is owned here.
-    bool create(ID3D11Device *device, ID3D11DeviceContext *context);
+/// Allocates a states handle that has not created any render object yet.
+/// @return The new handle, or NULL when it cannot be allocated.
+mano_d3d11_states_t *mano_d3d11_states_create(void);
 
-    /// Binds the framebuffers of the current frame for drawing.
-    void apply_frame(ID3D11RenderTargetView *target,
-                     ID3D11DepthStencilView *depth_stencil_view,
-                     pixel_size surface);
+/// Releases every render object and the handle; NULL is a no-op.
+void mano_d3d11_states_destroy(mano_d3d11_states_t *states);
 
-    bool upload_stream(const void *vertices, std::size_t vertex_bytes,
-                       const void *indices, std::size_t index_bytes);
+/// Creates every render object on `device` and binds the ones the pipeline
+/// needs on `context`; neither is owned here.
+/// @return True when every render object was created.
+bool mano_d3d11_states_initialize(mano_d3d11_states_t *states,
+                                  ID3D11Device *device,
+                                  ID3D11DeviceContext *context);
 
-    void use_pipeline(pipeline kind, pixel_size surface);
+/// Binds the framebuffers of the current frame for drawing.
+void mano_d3d11_states_apply_frame(mano_d3d11_states_t *states,
+                                   ID3D11RenderTargetView *target,
+                                   ID3D11DepthStencilView *depth_stencil_view,
+                                   mano_pixel_size_t surface);
 
-    /// @param rect Clip rectangle in device pixels as x, y, width, height.
-    void set_clip(std::span<const float> rect);
+/// Uploads interleaved vertex and index stream data for one frame.
+/// @return False when either dynamic buffer cannot be mapped.
+bool mano_d3d11_states_upload_stream(mano_d3d11_states_t *states,
+                                     const void *vertices, size_t vertex_bytes,
+                                     const void *indices, size_t index_bytes);
 
-    /// @param sdf Whether the next geometry samples distance fields as glyph
-    /// coverage.
-    void set_text_mode(bool sdf);
+/// Selects the pipeline and its per-frame screen size.
+void mano_d3d11_states_use_pipeline(mano_d3d11_states_t *states,
+                                    mano_pipeline_t kind,
+                                    mano_pixel_size_t surface);
 
-    /// Feeds the cross-fade part of the fragment block: the blend weight
-    /// followed by the two boxes and the two texture rectangles. An empty span
-    /// turns the path off again, which every ordinary batch asks for.
-    void set_crossfade(std::span<const float> params);
+/// @param rect Clip rectangle in device pixels as x, y, width, height; fewer
+/// than four floats leaves the missing sides zero.
+void mano_d3d11_states_set_clip(mano_d3d11_states_t *states, const float *rect,
+                                size_t rect_count);
 
-    void bind_texture(const texture_binding &binding);
+/// @param sdf Whether the next geometry samples distance fields as glyph
+/// coverage.
+void mano_d3d11_states_set_text_mode(mano_d3d11_states_t *states, bool sdf);
 
-    void draw(std::size_t first_index, std::uint32_t count);
+/// Feeds the cross-fade part of the fragment block: the blend weight followed
+/// by the two boxes and the two texture rectangles. A count other than
+/// `MANO_CROSSFADE_PARAM_COUNT` turns the path off again, which
+/// every ordinary batch asks for.
+void mano_d3d11_states_set_crossfade(mano_d3d11_states_t *states,
+                                     const float *params, size_t param_count);
 
-    /// Creates a texture for pixels of the given format and returns its view
-    /// handle.
-    std::uintptr_t texture_create(texture_format format,
-                                  const std::uint8_t *pixels,
-                                  pixel_size surface);
+/// Binds the texture view a pixel shader slot samples.
+void mano_d3d11_states_bind_texture(mano_d3d11_states_t *states,
+                                    mano_texture_binding_t binding);
 
-    static void texture_destroy(std::uintptr_t handle);
+/// Draws `count` indices starting at `first_index`.
+void mano_d3d11_states_draw(mano_d3d11_states_t *states, size_t first_index,
+                            uint32_t count);
 
-    /// Writes tightly packed pixels into a sub-rectangle of a texture.
-    bool texture_update(std::uintptr_t handle, texture_format format,
-                        const texture_rect &region, const std::uint8_t *pixels);
+/// Creates a texture for pixels of the given format and returns its view
+/// handle, or 0 when the device rejects the texture or its view.
+uintptr_t mano_d3d11_states_texture_create(mano_d3d11_states_t *states,
+                                           mano_texture_format_t format,
+                                           const uint8_t *pixels,
+                                           mano_pixel_size_t surface);
 
-    static std::uint32_t warmup_steps();
+/// Releases a view handle returned by `texture_create`.
+void mano_d3d11_states_texture_destroy(uintptr_t handle);
 
-    void warmup_step(std::uint32_t step);
+/// Writes tightly packed pixels into a sub-rectangle of a texture.
+/// @return False when the handle or pixels are invalid or the texture cannot
+/// be resolved from the handle.
+bool mano_d3d11_states_texture_update(mano_d3d11_states_t *states,
+                                      uintptr_t handle,
+                                      mano_texture_format_t format,
+                                      mano_texture_rect_t region,
+                                      const uint8_t *pixels);
 
-    void shutdown();
+/// @return How many warm-up steps the states need before the cache is
+/// complete.
+uint32_t mano_d3d11_states_warmup_steps(void);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::gpu
+/// Executes one warm-up step so pipelines compile without drawing.
+void mano_d3d11_states_warmup_step(mano_d3d11_states_t *states, uint32_t step);
 
-#endif // MANOTETE_ENGINE_GPU_D3D11_STATES_H
+/// Releases every render object and resets the caches that claimed bindings.
+void mano_d3d11_states_shutdown(mano_d3d11_states_t *states);
+
+#endif // defined(_WIN32)
+
+#endif // MANO_ENGINE_GPU_D3D11_STATES_H

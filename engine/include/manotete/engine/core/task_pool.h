@@ -1,57 +1,53 @@
-#ifndef MANOTETE_ENGINE_CORE_TASK_POOL_H
-#define MANOTETE_ENGINE_CORE_TASK_POOL_H
+#ifndef MANO_ENGINE_CORE_TASK_POOL_H
+#define MANO_ENGINE_CORE_TASK_POOL_H
 
-#include <cstddef>
-#include <functional>
-#include <memory>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::engine::core {
-/// A pool of worker threads for fire-and-forget background jobs.
-class task_pool {
-  public:
-    using job = std::function<void()>;
+#include "manotete/engine/core/status.h"
 
-    /// The job to run paired with the one that frees its side effects if it is
-    /// never collected. Bundling them is the point: swapping the two leaves a
-    /// cleanup runnable as work, which still "succeeds" while the real job only
-    /// tears down. Passed by value so the queue claims both callables.
-    struct task_jobs {
-        job work;
-        job discard;
-    };
+/// One callback and the context it receives. `run` is required for work;
+/// `context` is borrowed for the whole lifetime of the job and is never
+/// dereferenced by the pool itself.
+typedef struct mano_task_pool_job {
+    void (*run)(void *context);
+    void *context;
+} mano_task_pool_job_t;
 
-    /// @throws std::runtime_error when no worker can be started.
-    /// @throws std::bad_alloc on failure.
-    explicit task_pool(int worker_count);
+/// A fixed set of worker threads draining a shared job queue. The handle is
+/// opaque; the queue, workers and counters are owned by the instance.
+typedef struct mano_task_pool mano_task_pool_t;
 
-    /// Signals shutdown, joins the workers and discards remaining jobs.
-    ~task_pool();
+/// Creates a pool and starts its workers. `worker_count` must be at least 1.
+/// @param out Receives the new handle on success; left untouched otherwise.
+/// @return OK, ERR_INVALID when `out` is NULL or `worker_count` is below 1,
+/// ERR_ALLOC when memory runs out, or ERR_STATE when no worker starts.
+mano_status_t mano_task_pool_create(int worker_count, mano_task_pool_t **out);
 
-    task_pool(const task_pool &) = delete;
-    task_pool &operator=(const task_pool &) = delete;
-    task_pool(task_pool &&) = delete;
-    task_pool &operator=(task_pool &&) = delete;
+/// Stops the pool, joins every worker and releases the handle. Queued jobs
+/// and finished jobs nobody polled have their `discard` callback run before
+/// the memory is freed. NULL is a no-op.
+void mano_task_pool_destroy(mano_task_pool_t *pool);
 
-    /// Queues a job. When the job is queued or finished but never collected by
-    /// poll, discard runs instead at shutdown.
-    /// @return False when the pool cannot queue the job.
-    /// @throws std::bad_alloc when a container or string grows.
-    bool submit(task_jobs jobs);
+/// Queues one job. Both callback pairs are taken by value, so the caller keeps
+/// no ownership: `work` runs on a worker, and `discard` runs once the job is
+/// polled or dropped at shutdown. `work.run` must not be NULL; `discard.run`
+/// may be NULL when there is nothing to release.
+/// @return OK, ERR_INVALID when `pool` or `work.run` is NULL, ERR_STATE once
+/// the pool is stopping, or ERR_ALLOC when the queue cannot grow.
+mano_status_t mano_task_pool_submit(mano_task_pool_t *pool,
+                                    mano_task_pool_job_t work,
+                                    mano_task_pool_job_t discard);
 
-    /// Frees one finished job and tells nothing more than that some job
-    /// finished: the pool never names it, so a caller waiting for one specific
-    /// job carries its own completion flag and treats this only as cleanup. A
-    /// pool shared by several subsystems therefore cannot signal any of them,
-    /// and a full drain frees every finished job while answering nothing.
-    /// @return True when a finished job was freed.
-    bool poll();
+/// Pops one finished job and runs its `discard` callback. The pool never names
+/// the job, so a caller waiting for one specific job carries its own
+/// completion flag and treats this only as cleanup.
+/// @return True when a finished job was collected, false when none is waiting
+/// or `pool` is NULL.
+bool mano_task_pool_poll(mano_task_pool_t *pool);
 
-    [[nodiscard]] std::size_t pending() const;
+/// @return Queued, running and finished-but-uncollected jobs together; 0 when
+/// `pool` is NULL.
+size_t mano_task_pool_pending(const mano_task_pool_t *pool);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::core
-
-#endif // MANOTETE_ENGINE_CORE_TASK_POOL_H
+#endif // MANO_ENGINE_CORE_TASK_POOL_H

@@ -1,164 +1,234 @@
-#ifndef MANOTETE_GAME_UI_FORM_H
-#define MANOTETE_GAME_UI_FORM_H
+#ifndef MANO_GAME_UI_FORM_H
+#define MANO_GAME_UI_FORM_H
 
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
+#include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/text_buffer_types.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/engine/ui/widgets.h"
-#include "manotete/game/ui/form_types.h"
-#include "manotete/game/ui/input_block.h"
-#include "manotete/game/ui/panel_block.h"
-#include "manotete/game/ui/screen.h"
+#include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::game::core {
-class game;
-}
+/// Vertical space between the rows of a form.
+#define MANO_FORM_ROW_GAP 12.0F
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
-using engine::ui::widget_id;
-using engine::ui::widget_key;
+/// Height reserved for a section heading.
+#define MANO_FORM_SECTION_HEIGHT 26.0F
 
-/// The localized reason a rename was rejected, ready for the error dialog or
-/// an inline message.
-std::string rename_error_text(std::string_view reason, std::string_view name);
+#define MANO_FORM_DIALOG_PADDING 20.0F
 
-inline constexpr float row_gap = 12.0F;
+#define MANO_FORM_DIALOG_TITLE_HEIGHT 27.0F
 
-inline constexpr float section_height = 26.0F;
+#define MANO_FORM_DIALOG_TITLE_PADDING 10.0F
 
-inline constexpr float dialog_padding = 20.0F;
-inline constexpr float dialog_title_height = 27.0F;
+/// Top of a dialog's content area, past its padding, title and divider.
+#define MANO_FORM_DIALOG_CONTENT_TOP                                           \
+    (MANO_FORM_DIALOG_PADDING + MANO_FORM_DIALOG_TITLE_HEIGHT +                \
+     MANO_FORM_DIALOG_TITLE_PADDING + (MANO_THEME_STROKE * 2.0F))
 
-inline constexpr float dialog_title_padding = 10.0F;
+typedef struct mano_game mano_game_t;
 
-inline constexpr float dialog_content_top =
-    dialog_padding + dialog_title_height + dialog_title_padding +
-    (engine::ui::theme::stroke * 2.0F);
+typedef struct mano_panel_block mano_panel_block_t;
 
-/// Splits the row starting at `top`; `share` is the width part the label
-/// takes up.
-row_boxes split_row(const rect &area, float top, row_share share = {});
+/// The label and control halves of one form row.
+typedef struct mano_row_boxes {
+    mano_rect_t label;
+    mano_rect_t control;
+} mano_row_boxes_t;
 
-/// The box an image of `aspect` fills inside `box` without being cropped.
-rect contain_box(const rect &box, float aspect);
+/// The label's width share of a row.
+typedef struct mano_row_share {
+    float value;
+} mano_row_share_t;
 
-struct form_helpers {
-    /// Draws the row and reports whether a press flipped its value.
-    static bool toggle_row(frame &frame, const row_boxes &row,
-                           const toggle_row_look &look);
+/// One full-width checkbox row: a label and a band that toggles the value.
+typedef struct mano_toggle_row_look {
+    mano_widget_id_t row_id;
+    mano_widget_id_t box_id;
+    const char *label;
+    size_t label_size;
+    bool value;
+    bool enabled;
+    float opacity;
+    float caption_shift;
+} mano_toggle_row_look_t;
 
-    static void section_title(frame &frame, const rect &area, float top,
-                              std::string_view text);
+/// The open flag and current option of one dropdown field.
+typedef struct mano_dropdown_state {
+    bool open;
+    bool has_selected;
+    size_t selected;
+} mano_dropdown_state_t;
 
-    /// Draws one single line of text vertically centered in `box`, shortened
-    /// with an ellipsis when it is wider than the box, so a long value yields
-    /// to the controls stacked at the row's right edge instead of sliding under
-    /// them.
-    static void
-    elided_label(frame &frame, const rect &box, std::string_view text, int size,
-                 const engine::ui::color &tint,
-                 engine::ui::text_align align = engine::ui::text_align::Left);
+/// Resolves the label shown on a dropdown's value button.
+/// @param selected Selected option index.
+/// @param user Borrowed context supplied by the caller.
+/// @return NUL-terminated label text, or NULL for none.
+typedef const char *(*mano_dropdown_shown_fn)(int selected, void *user);
 
-    static engine::ui::text_input_result
-    password_field(frame &frame, widget_id id, const rect &box,
-                   std::string &text, std::size_t max_length = 0,
-                   float opacity = 1.0F);
+/// Runs just before the dropdown panel is queued; returning false skips the
+/// panel phase for this frame.
+typedef bool (*mano_dropdown_before_panel_fn)(void *user);
 
-    /// Advances the open animation and returns the reveal, 0 closed to 1 open.
-    static float dropdown_reveal(frame &frame, widget_id id, bool open);
+/// Called with the index picked from an open dropdown panel.
+typedef void (*mano_dropdown_pick_fn)(int index, void *user);
 
-    /// Queues the option panel of a dropdown from options the caller keeps
-    /// alive between frames; sharing them avoids copying the whole list into
-    /// the popup on every frame the panel is open.
-    static std::optional<std::size_t> dropdown_animated(
-        frame &frame, widget_id id, const rect &value_box,
-        const std::shared_ptr<const std::vector<std::string>> &options,
-        dropdown_state &state, float opacity = 1.0F);
+/// Presentation of a dropdown field: optional custom label, a hook drawn
+/// between the button and the panel, the enabled gate and the fade.
+typedef struct mano_dropdown_look {
+    mano_dropdown_shown_fn shown;
+    void *shown_user;
+    mano_dropdown_before_panel_fn before_panel;
+    void *before_panel_user;
+    bool enabled;
+    float opacity;
+} mano_dropdown_look_t;
 
-    /// The panel draws after the caller returned, so a borrowed list is copied
-    /// into the popup and needs no lifetime of its own; the copy happens only
-    /// on a frame the panel is visible, never on an idle frame.
-    static std::optional<std::size_t>
-    dropdown_animated(frame &frame, widget_id id, const rect &value_box,
-                      const std::vector<std::string> &options,
-                      dropdown_state &state, float opacity = 1.0F);
+/// Which button of a dialog footer completed a press.
+typedef enum mano_dialog_action {
+    MANO_DIALOG_ACTION_NONE = 0,
+    MANO_DIALOG_ACTION_CONFIRM,
+    MANO_DIALOG_ACTION_CANCEL
+} mano_dialog_action_t;
 
-    /// Draws a dropdown value button whose option panel is queued as a popup.
-    static void dropdown_field(
-        frame &frame, widget_id id, const rect &value_box,
-        const std::shared_ptr<const std::vector<std::string>> &options,
-        dropdown_state &state, const std::function<void(int)> &on_pick,
-        bool enabled = true, float opacity = 1.0F);
+/// The confirm and cancel labels of a dialog footer.
+typedef struct mano_dialog_labels {
+    const char *confirm;
+    size_t confirm_size;
+    const char *cancel;
+    size_t cancel_size;
+} mano_dialog_labels_t;
 
-    static void dropdown_field(frame &frame, widget_id id,
-                               const rect &value_box,
-                               const std::vector<std::string> &options,
-                               dropdown_state &state,
-                               const std::function<void(int)> &on_pick,
-                               bool enabled = true, float opacity = 1.0F);
+/// The footer buttons' emphasis, enabled gate and fade.
+typedef struct mano_dialog_look {
+    bool confirm_primary;
+    bool confirm_danger;
+    bool confirm_enabled;
+    float opacity;
+} mano_dialog_look_t;
 
-    /// The full field: `covered` blocks the controls the open panel covers for
-    /// as long as the caller's panel scope lives, and `look` carries the custom
-    /// label, the interleaved drawing, the enabled gate and the fade.
-    static void dropdown_field(
-        frame &frame, widget_id id, const rect &value_box,
-        const std::shared_ptr<const std::vector<std::string>> &options,
-        dropdown_state &state, const std::function<void(int)> &on_pick,
-        panel_block *covered, const dropdown_look &look);
+/// What committing a renamed field needs: the edit buffer, the stored name and
+/// id it is compared against, the error title, and the callbacks that perform
+/// the rename and follow up once it succeeded.
+typedef struct mano_rename_commit {
+    char *buffer;
+    size_t capacity;
+    char *inline_message;
+    size_t inline_message_capacity;
+    const char *stored;
+    size_t stored_size;
+    const char *stored_name;
+    size_t stored_name_size;
+    const char *stored_id;
+    size_t stored_id_size;
+    const char *title_key;
+    size_t title_key_size;
+    const char *(*rename)(const char *value, size_t value_size, void *user);
+    void (*succeeded)(const char *old_id, size_t old_id_size, void *user);
+    void *user;
+} mano_rename_commit_t;
 
-    /// A list the caller rebuilt this frame: borrowed for the call and copied
-    /// into the popup only on a frame the panel is visible, never on an idle
-    /// frame.
-    static void dropdown_field(frame &frame, widget_id id,
-                               const rect &value_box,
-                               const std::vector<std::string> &options,
-                               dropdown_state &state,
-                               const std::function<void(int)> &on_pick,
-                               panel_block *covered, const dropdown_look &look);
+/// Formats `reason` with `name` as the localized rejection message.
+/// @return OK and the owned message, which the caller frees.
+mano_text_result_t mano_form_rename_error_text(const char *reason,
+                                               size_t reason_size,
+                                               const char *name,
+                                               size_t name_size);
 
-    /// Resolves the option list only on a frame the panel shows, so an idle
-    /// frame builds no option strings; the button then needs `look.shown` for
-    /// its label.
-    static void dropdown_field(
-        frame &frame, widget_id id, const rect &value_box,
-        std::function<std::shared_ptr<const std::vector<std::string>>()> source,
-        dropdown_state &state, const std::function<void(int)> &on_pick,
-        panel_block *covered, const dropdown_look &look);
+/// Reports a rejected rename under `title_key` through the game's error dialog.
+void mano_form_report_name_error(mano_game_t *game, const char *title_key,
+                                 size_t title_key_size, const char *reason,
+                                 size_t reason_size, const char *name,
+                                 size_t name_size);
 
-    /// Draws a modal panel with its title bar and returns the area its content
-    /// starts in; the first row begins one `row_gap` below the returned top.
-    static rect dialog_panel(frame &frame, const rect &box,
-                             std::string_view title, float opacity = 1.0F);
+/// Validates and commits a rename field; reports rejections through the error
+/// dialog and restores the stored name in the buffer on failure.
+/// @return True when a rename succeeded.
+bool mano_form_commit_rename_field(mano_game_t *game,
+                                   const mano_rename_commit_t *commit);
 
-    /// Draws the confirm and cancel buttons of a dialog footer, confirm first.
-    /// A popup drawn over a screen that uses the same footer takes its own
-    /// widget ids: sharing them would reuse the hidden footer's press animation
-    /// and let it eat the popup's click first.
-    static dialog_action
-    dialog_footer(frame &frame, const rect &area, dialog_labels labels,
-                  dialog_look look = default_dialog_look,
-                  widget_id confirm_id = widget_key("dialog-confirm"),
-                  widget_id cancel_id = widget_key("dialog-cancel"));
+/// Splits the row starting at `top`; `share` is the label's width share.
+mano_row_boxes_t mano_form_split_row(mano_rect_t area, float top,
+                                     mano_row_share_t share);
 
-    /// Whether a footer resolved to confirm, counting Enter as confirm.
-    static bool dialog_confirmed(frame &frame, bool confirm_button);
+/// @return The box an image of `aspect` fills inside `box` without cropping.
+mano_rect_t mano_form_contain_box(mano_rect_t box, float aspect);
 
-    /// Whether a footer resolved to cancel, counting Escape and Android Back as
-    /// cancel.
-    static bool dialog_cancelled(frame &frame, bool cancel_button);
-};
-} // namespace manotete::game::ui
+/// Draws the row and reports whether a press flipped its value.
+bool mano_form_toggle_row(mano_frame_t *frame, mano_row_boxes_t row,
+                          mano_toggle_row_look_t look);
 
-#endif // MANOTETE_GAME_UI_FORM_H
+/// Draws one section heading at `top`.
+void mano_form_section_title(mano_frame_t *frame, mano_rect_t area, float top,
+                             const char *text, size_t text_size);
+
+/// Draws one line of text vertically centered in `box`, eliding overflow.
+void mano_form_elided_label(mano_frame_t *frame, mano_rect_t box,
+                            const char *text, size_t text_size, int size,
+                            mano_color_t tint, mano_text_align_t align);
+
+/// Draws a password text field and reports what it consumed.
+mano_text_input_result_t
+mano_form_password_field(mano_frame_t *frame, mano_widget_id_t id,
+                         mano_rect_t box, mano_text_buffer_t *text,
+                         size_t max_length, float opacity);
+
+/// Advances the open animation of a dropdown and returns the reveal in [0, 1].
+float mano_form_dropdown_reveal(mano_frame_t *frame, mano_widget_id_t id,
+                                bool open);
+
+/// Runs a dropdown's open animation and queues its option panel from a borrowed
+/// list of `count` NUL-terminated option strings.
+/// @return Picked index, or -1 while nothing was picked.
+int mano_form_dropdown_animated(mano_frame_t *frame, mano_widget_id_t id,
+                                mano_rect_t value_box,
+                                const char *const *options, size_t count,
+                                mano_dropdown_state_t *state, float opacity);
+
+/// Draws a dropdown field whose option list lives for the whole frame.
+void mano_form_dropdown_field(mano_frame_t *frame, mano_widget_id_t id,
+                              mano_rect_t value_box, const char *const *options,
+                              size_t count, mano_dropdown_state_t *state,
+                              mano_dropdown_pick_fn on_pick, void *user,
+                              bool enabled, float opacity);
+
+/// Draws the full dropdown field with an input cover and custom look.
+void mano_form_dropdown_field_covered(mano_frame_t *frame, mano_widget_id_t id,
+                                      mano_rect_t value_box,
+                                      const char *const *options, size_t count,
+                                      mano_dropdown_state_t *state,
+                                      mano_dropdown_pick_fn on_pick, void *user,
+                                      mano_panel_block_t *covered,
+                                      mano_dropdown_look_t look);
+
+/// Queues an owned copy of `options` as a dropdown option panel popup.
+/// @return True when the popup was queued; false on allocation failure.
+bool mano_form_queue_option_popup(mano_frame_t *frame, mano_widget_id_t id,
+                                  mano_rect_t value_box,
+                                  const char *const *options, size_t count,
+                                  float reveal, float opacity, size_t selected,
+                                  bool appear);
+
+/// Draws a modal panel with its title bar and divider; returns the content
+/// area.
+mano_rect_t mano_form_dialog_panel(mano_frame_t *frame, mano_rect_t box,
+                                   const char *title, size_t title_size,
+                                   float opacity);
+
+/// Draws the Confirm and Cancel buttons of a dialog footer, confirm first.
+mano_dialog_action_t mano_form_dialog_footer(mano_frame_t *frame,
+                                             mano_rect_t area,
+                                             mano_dialog_labels_t labels,
+                                             mano_dialog_look_t look,
+                                             mano_widget_id_t confirm_id,
+                                             mano_widget_id_t cancel_id);
+
+/// @return True when `confirm_button` or Enter resolved the dialog.
+bool mano_form_dialog_confirmed(mano_frame_t *frame, bool confirm_button);
+
+/// @return True when `cancel_button`, Escape or Android Back resolved it.
+bool mano_form_dialog_cancelled(mano_frame_t *frame, bool cancel_button);
+
+#endif // MANO_GAME_UI_FORM_H

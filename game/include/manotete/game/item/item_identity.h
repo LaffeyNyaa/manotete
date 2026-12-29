@@ -1,29 +1,32 @@
-#ifndef MANOTETE_GAME_ITEM_ITEM_IDENTITY_H
-#define MANOTETE_GAME_ITEM_ITEM_IDENTITY_H
+#ifndef MANO_GAME_ITEM_ITEM_IDENTITY_H
+#define MANO_GAME_ITEM_ITEM_IDENTITY_H
 
-#include <string>
-#include <string_view>
+#include "manotete/engine/core/status.h"
 
-namespace manotete::game::item {
 /// The machine's persistent player UUID, shared across every server it joins.
-/// It lives in the user data directory and is created on first use.
-class item_identity {
-  public:
-    /// The process-wide identity reached through one static instance.
-    /// @throws std::runtime_error when the user directory or file I/O fails.
-    /// @throws std::bad_alloc when allocating the UUID fails.
-    [[nodiscard]] static item_identity &instance();
+/// It lives in the user data directory as `player_identity.txt` and is created
+/// on first use. The handle owns the UUID text.
+typedef struct mano_item_identity mano_item_identity_t;
 
-    /// The stored UUID, creating and saving a fresh one when the file is absent
-    /// or unreadable.
-    /// @throws std::runtime_error when the identity file cannot be written.
-    /// @throws std::bad_alloc when allocating the UUID fails.
-    [[nodiscard]] const std::string &uuid() const;
+/// Loads the stored UUID, creating and saving a fresh one when the file is
+/// absent, unreadable or holds no usable value.
+/// @param out Receives the handle only on success; the caller releases it with
+/// `mano_item_identity_destroy`.
+/// @return OK, ERR_INVALID for a NULL `out`, ERR_ALLOC, or ERR_IO when the
+/// user directory cannot be resolved or the new identity file cannot be
+/// written.
+mano_status_t mano_item_identity_create(mano_item_identity_t **out);
 
-  private:
-    item_identity();
-    std::string uuid_;
-};
-} // namespace manotete::game::item
+/// Releases `identity`; NULL is a no-op.
+void mano_item_identity_destroy(mano_item_identity_t *identity);
 
-#endif // MANOTETE_GAME_ITEM_ITEM_IDENTITY_H
+/// The process-wide identity, created on first use.
+/// @return The shared handle, or NULL when it cannot be created.
+mano_item_identity_t *mano_item_identity_instance(void);
+
+/// @param identity Handle from `create` or `instance`; may be NULL.
+/// @return The NUL-terminated stored UUID, borrowed and valid until the handle
+/// is destroyed; the empty text for NULL.
+const char *mano_item_identity_uuid(const mano_item_identity_t *identity);
+
+#endif // MANO_GAME_ITEM_ITEM_IDENTITY_H

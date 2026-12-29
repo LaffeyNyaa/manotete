@@ -1,29 +1,12 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EXPORT_STATUS_TEXT_H
-#define MANOTETE_GAME_UI_SCRIPT_EXPORT_STATUS_TEXT_H
+#ifndef MANO_GAME_UI_SCRIPT_EXPORT_STATUS_TEXT_H
+#define MANO_GAME_UI_SCRIPT_EXPORT_STATUS_TEXT_H
 
-#include <string>
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/video/export_job_types.h"
 
-#include "manotete/game/ui/label_cache.h"
-#include "manotete/game/video/export_job.h"
+/// Formats the status line for one chosen resolution and frame rate.
+/// @return OK and the owned status text, which the caller frees.
+mano_text_result_t
+mano_script_export_status_text(const mano_video_export_settings_t *chosen);
 
-namespace manotete::game::ui::script_export {
-/// The status line is constant for a whole job, so it is formatted once per
-/// chosen setting and language instead of on every frame of the export.
-class script_export_status_text {
-  public:
-    /// The status line for one chosen resolution and frame rate.
-    /// @param chosen Settings the running job was started with.
-    /// @return Borrowed text, valid until the next language or settings change.
-    /// @throws std::bad_alloc when formatting the line allocates.
-    static const std::string &text(const video::export_job::settings &chosen);
-
-  private:
-    /// The one cache the dialog reads from.
-    /// @return Borrowed cache instance.
-    static script_export_status_text &instance();
-
-    label_cache cache;
-};
-} // namespace manotete::game::ui::script_export
-
-#endif // MANOTETE_GAME_UI_SCRIPT_EXPORT_STATUS_TEXT_H
+#endif // MANO_GAME_UI_SCRIPT_EXPORT_STATUS_TEXT_H

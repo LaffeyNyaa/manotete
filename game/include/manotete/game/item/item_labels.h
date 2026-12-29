@@ -1,20 +1,26 @@
-#ifndef MANOTETE_GAME_ITEM_ITEM_LABELS_H
-#define MANOTETE_GAME_ITEM_ITEM_LABELS_H
+#ifndef MANO_GAME_ITEM_ITEM_LABELS_H
+#define MANO_GAME_ITEM_ITEM_LABELS_H
 
-#include <string>
-#include <string_view>
+#include <stddef.h>
 
-#include "manotete/game/item/item.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/item/item_types.h"
 
-namespace manotete::game::item {
 /// Localized location label: the scene name/number, or the role/player format.
-/// @throws std::bad_alloc when formatting allocates.
-[[nodiscard]] std::string location_text(const location &where,
-                                        std::string_view scene_name);
+/// @param where Borrowed location; must not be NULL.
+/// @param scene_name Borrowed scene display name; empty selects the scene
+/// number.
+/// @param scene_name_size Byte count of `scene_name`.
+/// @return OK and the localized label, which the caller frees; ERR_INVALID for
+/// a NULL `where` or a NULL `scene_name` with a non-zero size, or ERR_ALLOC.
+mano_text_result_t mano_item_location_text(const mano_item_location_t *where,
+                                           const char *scene_name,
+                                           size_t scene_name_size);
 
 /// Localized system line for one action event.
-/// @throws std::bad_alloc when formatting allocates.
-[[nodiscard]] std::string event_text(const action_event &event);
-} // namespace manotete::game::item
+/// @param event Borrowed event; must not be NULL.
+/// @return OK and the localized line, which the caller frees; ERR_INVALID for
+/// a NULL `event`, or ERR_ALLOC.
+mano_text_result_t mano_item_event_text(const mano_item_action_event_t *event);
 
-#endif // MANOTETE_GAME_ITEM_ITEM_LABELS_H
+#endif // MANO_GAME_ITEM_ITEM_LABELS_H

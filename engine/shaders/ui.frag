@@ -16,7 +16,7 @@ layout(binding = 0) uniform sampler2D u_texture;
 // set from sharing.
 layout(binding = 2) uniform sampler2D u_previous;
 
-layout(binding = 1, std140) uniform manotete_fragment_data {
+layout(binding = 1, std140) uniform mano_fragment_data {
     vec4 u_clip_rect;
     vec4 u_text_params;
     vec4 u_crossfade_previous;

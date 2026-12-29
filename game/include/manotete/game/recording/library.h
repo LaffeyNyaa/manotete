@@ -1,89 +1,78 @@
-#ifndef MANOTETE_GAME_RECORDING_LIBRARY_H
-#define MANOTETE_GAME_RECORDING_LIBRARY_H
+#ifndef MANO_GAME_RECORDING_LIBRARY_H
+#define MANO_GAME_RECORDING_LIBRARY_H
 
-#include <cstddef>
-#include <memory>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/core/task_pool.h"
-#include "manotete/game/recording/manifest.h"
-
-namespace manotete::game::recording {
-struct recording_info {
-    /// Absolute directory of the recording.
-    std::string directory;
-
-    /// The directory's own name, which is also the display name.
-    std::string name;
-
-    manifest meta;
-
-    /// False when the recording cannot be played; `error` says why.
-    bool playable = true;
-
-    std::string error;
-};
-
-struct library_result {
-    bool ready = false;
-    bool ok = false;
-
-    /// Localized message for a failure; empty on success.
-    std::string message;
-};
+#include "manotete/game/recording/library_types.h"
 
 /// Lists, scans, renames, deletes, imports and exports recordings. Every
 /// potentially slow operation runs on the given worker pool and is collected
-/// by `update` on the main thread.
-class library {
-  public:
-    library(std::string root, engine::core::task_pool &workers);
+/// by `mano_library_update` on the main thread.
+typedef struct mano_library mano_library_t;
 
-    ~library();
+/// Releases every text in `info` and resets it; NULL is a no-op.
+void mano_recording_info_destroy(mano_recording_info_t *info);
 
-    library(const library &) = delete;
-    library &operator=(const library &) = delete;
-    library(library &&) = delete;
-    library &operator=(library &&) = delete;
+/// Releases every info in `list` and its item block; NULL is a no-op.
+void mano_recording_info_list_destroy(mano_recording_info_list_t *list);
 
-    /// Rescans the recordings root on the worker.
-    void refresh();
+/// Replaces `list` with a deep copy of `source`.
+/// @return OK or ERR_ALLOC.
+mano_status_t
+mano_recording_info_list_clone(mano_recording_info_list_t *list,
+                               const mano_recording_info_list_t *source);
 
-    void rename(std::size_t index, const std::string &new_name);
-    void remove(std::size_t index);
+/// Releases the owned message of `result` and resets it; NULL is a no-op.
+void mano_library_result_destroy(mano_library_result_t *result);
 
-    /// Installs one `.manoteterecord` archive; `source` may be a content URI.
-    void import_package(const std::string &source);
+/// Creates a library over `root` using `workers`, which must outlive the
+/// library; NULL on allocation failure.
+mano_library_t *mano_library_create(const char *root, size_t root_size,
+                                    mano_task_pool_t *workers);
 
-    /// Writes one recording as a `.manoteterecord` archive; `destination` may
-    /// be a content URI.
-    void export_package(std::size_t index, const std::string &destination);
+/// Releases `library`; NULL is a no-op.
+void mano_library_destroy(mano_library_t *library);
 
-    /// Queues a worker sweep that removes finished recordings shorter than
-    /// three minutes; pass directories that must survive, such as the one the
-    /// menu is playing.
-    void prune_short(std::vector<std::string> protected_directories);
+/// Rescans the recordings root on the worker.
+void mano_library_refresh(mano_library_t *library);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    /// Collects a finished worker operation and updates the entry list.
-    void update();
+void mano_library_rename(mano_library_t *library, size_t index,
+                         const char *new_name, size_t new_name_size);
 
-    [[nodiscard]] bool busy() const;
-    [[nodiscard]] bool scanning() const;
+void mano_library_remove(mano_library_t *library, size_t index);
 
-    [[nodiscard]] const std::vector<recording_info> &entries() const;
+/// Installs one `.manoteterecord` archive; `source` may be a content URI.
+void mano_library_import_package(mano_library_t *library, const char *source,
+                                 size_t source_size);
 
-    /// True once after a scan changed the listed recordings.
-    bool consume_changed();
+/// Writes one recording as a `.manoteterecord` archive; `destination` may be a
+/// content URI.
+void mano_library_export_package(mano_library_t *library, size_t index,
+                                 const char *destination,
+                                 size_t destination_size);
 
-    /// Removes and returns the last completed operation's result.
-    library_result take_result();
+/// Queues a worker sweep that removes finished recordings shorter than three
+/// minutes; pass directories that must survive, such as the menu backdrop's.
+void mano_library_prune_short(
+    mano_library_t *library,
+    const mano_recording_text_list_t *protected_directories);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::recording
+/// Collects a finished worker operation and updates the entry list.
+void mano_library_update(mano_library_t *library);
 
-#endif // MANOTETE_GAME_RECORDING_LIBRARY_H
+bool mano_library_busy(const mano_library_t *library);
+bool mano_library_scanning(const mano_library_t *library);
+
+/// @return The borrowed current entry list.
+const mano_recording_info_list_t *
+mano_library_entries(const mano_library_t *library);
+
+/// True once after a scan changed the listed recordings.
+bool mano_library_consume_changed(mano_library_t *library);
+
+/// Removes and returns the last completed operation's result.
+mano_library_result_t mano_library_take_result(mano_library_t *library);
+
+#endif // MANO_GAME_RECORDING_LIBRARY_H

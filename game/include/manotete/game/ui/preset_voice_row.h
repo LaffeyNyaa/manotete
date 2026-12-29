@@ -1,85 +1,64 @@
-#ifndef MANOTETE_GAME_UI_PRESET_VOICE_ROW_H
-#define MANOTETE_GAME_UI_PRESET_VOICE_ROW_H
+#ifndef MANO_GAME_UI_PRESET_VOICE_ROW_H
+#define MANO_GAME_UI_PRESET_VOICE_ROW_H
 
-#include <cstddef>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
+#include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/data/model.h"
+#include "manotete/engine/ui/rect.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
+/// Width a side button adds to its measured text so preset rows match.
+#define MANO_PRESETS_SIDE_BUTTON_EXTRA 8.0F
 
-/// The recorded-voice row of the preset detail pane: the share its label takes,
-/// the three buttons and the file name they share the row with, and the key
-/// that ties a running preview to the preset it belongs to.
-struct preset_voice_row {
-    /// The four controls of the voice row plus the block height they need: the
-    /// three buttons keep their measured widths right-aligned and the file name
-    /// takes the rest, dropping the buttons to a second row when one is narrow.
-    struct preset_voice_boxes {
-        engine::ui::rect play;
-        engine::ui::rect import;
-        engine::ui::rect remove;
-        engine::ui::rect display;
-        float block_height = 0.0F;
-    };
+/// The four controls of the voice row plus the block height they need.
+typedef struct mano_preset_voice_boxes {
+    mano_rect_t play;
+    mano_rect_t import_box;
+    mano_rect_t remove;
+    mano_rect_t display;
+    float block_height;
+} mano_preset_voice_boxes_t;
 
-    /// The share the detail rows give their label, measured from the widest of
-    /// their labels so the name and voice controls line up while the voice row
-    /// still leaves room for its buttons.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param pane Sub-pane rectangle whose rows are drawn.
-    /// @return Computed value in the units of the surrounding layout.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static float label_share(frame &frame, const rect &pane);
+/// Callbacks the voice row issues when its buttons are pressed.
+typedef struct mano_preset_voice_actions {
+    void (*play)(void *user);
+    void (*import_voice)(void *user);
+    void (*remove_voice)(void *user);
+    void *user;
+} mano_preset_voice_actions_t;
 
-    /// Measures the row from the button labels the current language provides.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param control Inner content rectangle, excluding panel padding.
-    /// @param voice_top Top edge of the voice row.
-    /// @return The four control rectangles and the height the row needs.
-    /// @throws std::bad_alloc when measuring text or allocating state.
-    static preset_voice_boxes measure_boxes(frame &frame, const rect &control,
-                                            float voice_top);
+/// The share the detail rows give their label, measured from the widest of
+/// their labels so the name and voice controls line up.
+float mano_preset_voice_row_label_share(mano_frame_t *frame, mano_rect_t pane);
 
-    /// Draws the stored file name, or the placeholder while no voice is set.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param display_box Rectangle the widget occupies in logical pixels.
-    /// @param voice Stored path of the voice inside the character folder.
-    /// @param alpha Clamped alpha in 0 to 1.
-    static void draw_display(frame &frame, const rect &display_box,
-                             std::string_view voice, float alpha);
+/// Measures the row from the button labels the current language provides.
+mano_preset_voice_boxes_t
+mano_preset_voice_row_measure_boxes(mano_frame_t *frame, mano_rect_t control,
+                                    float voice_top);
 
-    /// Draws the preview, import and remove buttons of the row; the preview
-    /// button reports the preset it belongs to so stopping it targets the same
-    /// item.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param item Single element of the caller's collection, borrowed for the
-    /// call.
-    /// @param boxes Read-only preset_voice_boxes borrowed for the call.
-    /// @param identity Read-only std::string borrowed for the call.
-    /// @param alpha Clamped alpha in 0 to 1.
-    /// @param ready True when the action is enabled and acknowledged.
-    static void draw_buttons(core::game &game, frame &frame, data::preset &item,
-                             const preset_voice_boxes &boxes,
-                             const std::string &identity, float alpha,
-                             bool ready);
+/// Draws the stored file name, or the placeholder while no voice is set.
+void mano_preset_voice_row_draw_display(mano_frame_t *frame,
+                                        mano_rect_t display_box,
+                                        const char *voice, size_t voice_size,
+                                        float alpha);
 
-    /// The item a running voice preview belongs to, so selecting another preset
-    /// stops the preview even when two presets share a voice file.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param index Zero-based index into the surrounding list.
-    /// @return UTF-8 text produced by the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static std::string preview_key(const data::character &entry,
-                                   std::size_t index);
-};
-} // namespace manotete::game::ui
+/// Draws the preview, import and remove buttons of the row.
+void mano_preset_voice_row_draw_buttons(
+    mano_frame_t *frame, const mano_preset_voice_boxes_t *boxes, bool has_voice,
+    bool previewing, float alpha, bool ready,
+    const mano_preset_voice_actions_t *actions);
 
-#endif // MANOTETE_GAME_UI_PRESET_VOICE_ROW_H
+/// The item a running voice preview belongs to, so selecting another preset
+/// stops the preview even when two presets share a voice file.
+/// @param character_id Borrowed character identity.
+/// @param index Preset index.
+/// @param voice Borrowed stored voice path.
+/// @return OK and the malloced key, which the caller frees; ERR_ALLOC on
+/// failure.
+mano_text_result_t mano_preset_voice_row_preview_key(const char *character_id,
+                                                     size_t index,
+                                                     const char *voice,
+                                                     size_t voice_size);
+
+#endif // MANO_GAME_UI_PRESET_VOICE_ROW_H

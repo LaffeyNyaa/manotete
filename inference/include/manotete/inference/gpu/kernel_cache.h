@@ -1,46 +1,39 @@
-#ifndef MANOTETE_INFERENCE_GPU_KERNEL_CACHE_H
-#define MANOTETE_INFERENCE_GPU_KERNEL_CACHE_H
+#ifndef MANO_INFERENCE_GPU_KERNEL_CACHE_H
+#define MANO_INFERENCE_GPU_KERNEL_CACHE_H
 
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/gpu/backend.h"
+#include "manotete/inference/gpu/backend_types.h"
 
-namespace manotete::inference::gpu {
 /// Compiled kernels persisted between launches, so a matching cache skips the
-/// shader compilation. Callers hold the device mutex; the cache stays invalid
-/// until its metadata names the current shader and adapter fingerprint.
-class kernel_cache {
-  public:
-    kernel_cache();
-    ~kernel_cache();
+/// shader compilation. Callers hold the device mutex.
+typedef struct mano_infer_kernel_cache mano_infer_kernel_cache_t;
 
-    kernel_cache(const kernel_cache &) = delete;
-    kernel_cache &operator=(const kernel_cache &) = delete;
-    kernel_cache(kernel_cache &&) = delete;
-    kernel_cache &operator=(kernel_cache &&) = delete;
+/// @return The cache, or NULL on allocation failure; its path is empty when it
+/// cannot be resolved.
+mano_infer_kernel_cache_t *mano_infer_kernel_cache_create(void);
 
-    /// Reads the metadata and reports whether it names this fingerprint.
-    /// @throws std::bad_alloc when a container or string grows.
-    bool load(std::uint64_t fingerprint);
+/// Releases the cache and its directory copy; NULL is a no-op.
+void mano_infer_kernel_cache_destroy(mano_infer_kernel_cache_t *cache);
 
-    /// Writes this run's kernels and metadata, making the cache valid.
-    /// @throws std::bad_alloc when a container or string grows.
-    void store(backend_state &state, std::span<const kernel> kernels,
-               std::uint64_t fingerprint);
+/// Reads the metadata and reports whether it names this fingerprint.
+bool mano_infer_kernel_cache_load(mano_infer_kernel_cache_t *cache,
+                                  uint64_t fingerprint);
 
-    /// @return Imported kernel handle, or nullptr when the cache is invalid.
-    /// @throws std::bad_alloc when a container or string grows.
-    void *import(backend_state &state, std::string_view name);
+/// Writes this run's kernels and metadata, making the cache valid.
+void mano_infer_kernel_cache_store(mano_infer_kernel_cache_t *cache,
+                                   mano_infer_backend_state_t *state,
+                                   const mano_infer_kernel_t *kernels,
+                                   size_t kernel_count, uint64_t fingerprint);
 
-    [[nodiscard]] bool pending() const;
+/// @return An imported kernel handle, or NULL when the cache is invalid.
+void *mano_infer_kernel_cache_import(mano_infer_kernel_cache_t *cache,
+                                     mano_infer_backend_state_t *state,
+                                     const char *name);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::inference::gpu
+/// @return True when a compiled kernel is still waiting to be written.
+bool mano_infer_kernel_cache_pending(const mano_infer_kernel_cache_t *cache);
 
-#endif // MANOTETE_INFERENCE_GPU_KERNEL_CACHE_H
+#endif // MANO_INFERENCE_GPU_KERNEL_CACHE_H

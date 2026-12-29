@@ -1,91 +1,86 @@
-#ifndef MANOTETE_ENGINE_UI_TEXT_ENGINE_STATE_H
-#define MANOTETE_ENGINE_UI_TEXT_ENGINE_STATE_H
+#ifndef MANO_ENGINE_UI_TEXT_ENGINE_STATE_H
+#define MANO_ENGINE_UI_TEXT_ENGINE_STATE_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string_view>
-#include <unordered_map>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/gpu/renderer.h"
-#include "manotete/engine/ui/font_bake_cache.h"
-#include "manotete/engine/ui/font_set.h"
-#include "manotete/engine/ui/text_atlas.h"
 #include "manotete/engine/ui/text_engine_state_types.h"
-#include "manotete/engine/ui/text_layout.h"
-#include "manotete/engine/ui/text_prebaker.h"
-#include "manotete/engine/ui/text_rasterizer.h"
+#include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui {
-inline constexpr std::size_t pack_batch_size = 32;
-inline constexpr std::uint64_t glyph_pack_budget_microseconds = 800;
+/// How many finished glyphs one budgeted drain packs before checking the clock.
+#define MANO_GLYPH_PACK_BATCH 32
 
-/// The faces every glyph is baked for up front; a device without a distinct
-/// title face collapses the two roles into one.
-inline constexpr std::array<font_face, 2> baked_faces{
-    font_face::Body,
-    font_face::Title,
-};
+/// Time budget for packing glyphs during a frame boundary.
+#define MANO_GLYPH_PACK_BUDGET_MICROSECONDS 800ULL
 
-/// The live state of one text engine: the glyph cache and atlas, the queued
-/// background bakes and the layout cache.
-class text_engine_state {
-  public:
-    text_rasterizer rasterizer;
-    text_atlas atlas;
-    text_prebaker prebaker;
-    font_bake_cache bake_cache;
-    std::unordered_map<std::uint64_t, text_glyph> glyphs;
+/// Builds the state a text engine owns: it reads the shared font set once,
+/// opens the atlas and starts the background glyph bakers.
+/// @param target Renderer that owns every atlas page; borrowed for the state's
+/// lifetime.
+/// @param out Receives the state; released with
+/// `mano_text_engine_state_release`.
+/// @return OK, ERR_INVALID for a NULL argument, ERR_ALLOC, or ERR_STATE when
+/// the font set or atlas cannot be created.
+mano_status_t mano_text_engine_state_create(mano_renderer_t *target,
+                                            mano_text_engine_state_t *out);
 
-    /// The clock reading of each cached glyph's last use and the tick those
-    /// readings come from: pruning `glyphs` to a bounded hot set is what keeps
-    /// a full atlas from re-baking every startup glyph in one spike.
-    std::unordered_map<std::uint64_t, std::uint64_t> glyph_used;
+/// Releases every handle, glyph, layout and font blob the state owns.
+void mano_text_engine_state_release(mano_text_engine_state_t *state);
 
-    std::uint64_t glyph_clock = 0;
-    std::unordered_map<std::uint64_t, layout_cache_entry> layouts;
-    std::vector<std::uint32_t> prebake_codepoints;
-    float scale = 1.0F;
-    std::size_t prebake_total = 0;
-    std::size_t prebake_done = 0;
-    std::uint64_t layout_clock = 0;
-    bool atlas_full = false;
+/// Returns the baked glyph for `face` and `codepoint`, starting a background
+/// bake and returning an invisible placeholder with the final advance on a
+/// miss, so the layout never stalls the frame that first prints the glyph.
+/// @return The cached glyph, borrowed until the state is released or pruned.
+const mano_text_glyph_t *
+mano_text_engine_state_bake_glyph(mano_text_engine_state_t *state,
+                                  mano_font_face_t face, uint32_t codepoint);
 
-    /// Builds the state a text engine owns: it reads the shared font set once
-    /// and starts the background glyph bakers.
-    /// @throws std::bad_alloc or std::runtime_error when the font set or atlas
-    /// cannot be created.
-    static text_engine_state make_text_engine_state(gpu::renderer &target);
+/// Bakes one glyph synchronously, used for the startup loading screen text.
+/// @return The cached glyph, borrowed until the state is released or pruned.
+const mano_text_glyph_t *mano_text_engine_state_bake_glyph_now(
+    mano_text_engine_state_t *state, mano_font_face_t face, uint32_t codepoint);
 
-    /// Adds one baked glyph to the cache and the atlas: a glyph already held as
-    /// an invisible placeholder is replaced only by a visible bake, never the
-    /// other way round.
-    text_glyph &store_glyph(const baked_glyph &baked);
+/// @return Glyph advance in dp for one code point at `size` dp.
+float mano_text_engine_state_advance_of(mano_text_engine_state_t *state,
+                                        mano_font_face_t face,
+                                        uint32_t codepoint, float size);
 
-    /// The same store for a glyph the caller is done with: the startup save
-    /// takes its texels by move instead of copying the whole bake into the
-    /// cache.
-    text_glyph &store_glyph(baked_glyph &&baked);
+/// @return Natural line height in dp for `face` at `size` dp.
+float mano_text_engine_state_natural_line_height(
+    const mano_text_engine_state_t *state, mano_font_face_t face, float size);
 
-    text_glyph &bake_glyph(font_face face, std::uint32_t codepoint);
-    text_glyph &bake_glyph_now(font_face face, std::uint32_t codepoint);
-    float advance_of(font_face face, std::uint32_t codepoint, float size);
-    [[nodiscard]] float natural_line_height(font_face face, float size) const;
-    void drain_glyphs(std::uint64_t budget_microseconds);
-    void queue_prebake();
-    void rebuild_atlas();
+/// Packs finished background bakes within `budget_microseconds` and settles the
+/// disk cache once the startup set completes.
+void mano_text_engine_state_drain_glyphs(mano_text_engine_state_t *state,
+                                         uint64_t budget_microseconds);
 
-    /// The layout of one text run under one style and box width, built on first
-    /// use and cached for later frames. The shared owner keeps the layout alive
-    /// even after a later lookup evicts its cache entry.
-    /// @throws std::bad_alloc when a container or string grows.
-    std::shared_ptr<const text_layout> get_layout(std::string_view text,
-                                                  const text_style &style,
-                                                  float width, bool wrap,
-                                                  bool ellipsis);
-};
-} // namespace manotete::engine::ui
+/// Queues the startup code points plus the interface's ASCII symbols for
+/// background rasterization, applying any glyphs already held on disk.
+/// @param codepoints Code points to bake; may be NULL when `count` is zero.
+/// @param count Number of code points.
+void mano_text_engine_state_queue_prebake(mano_text_engine_state_t *state,
+                                          const uint32_t *codepoints,
+                                          size_t count);
 
-#endif // MANOTETE_ENGINE_UI_TEXT_ENGINE_STATE_H
+/// Reopens the atlas when it filled up, re-queuing the hottest visible glyphs
+/// in the background rather than rebaking the whole startup set at once.
+void mano_text_engine_state_rebuild_atlas(mano_text_engine_state_t *state);
+
+/// The layout of one text run under one style and box width, built on first
+/// use and cached for later frames.
+/// @return The borrowed layout, valid until released with
+/// `mano_text_engine_state_release_layout`.
+const mano_text_layout_t *mano_text_engine_state_get_layout(
+    mano_text_engine_state_t *state, const char *text, size_t size,
+    const mano_text_style_t *style, float width, bool wrap, bool ellipsis);
+
+/// Ends one caller's borrow of `layout`.
+void mano_text_engine_state_release_layout(mano_text_engine_state_t *state,
+                                           const mano_text_layout_t *layout);
+
+/// Drops every cached layout, for example after a language change.
+void mano_text_engine_state_clear_layouts(mano_text_engine_state_t *state);
+
+#endif // MANO_ENGINE_UI_TEXT_ENGINE_STATE_H

@@ -1,62 +1,46 @@
-#ifndef MANOTETE_ENGINE_UI_TEXT_AREA_MAPPING_H
-#define MANOTETE_ENGINE_UI_TEXT_AREA_MAPPING_H
+#ifndef MANO_ENGINE_UI_TEXT_AREA_MAPPING_H
+#define MANO_ENGINE_UI_TEXT_AREA_MAPPING_H
 
-#include <cstddef>
-#include <string_view>
-#include <utility>
+#include <stdbool.h>
+#include <stddef.h>
 
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/text_layout.h"
+#include "manotete/engine/ui/text_layout_types.h"
+#include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui {
-/// The painted row band a click or a caret maps through: the first row's top
-/// and the step between rows travel as one value, so neither can be swapped
-/// for the other or for a raw y coordinate.
-struct row_grid {
-    float first_top = 0.0F;
-    float row_step = 0.0F;
-};
+/// @return The visual row whose band holds `y`, taken from the row tops the
+/// area painted with the eased scroll, so a click aims at the pixels on screen.
+size_t mano_text_area_row_at_y(const mano_text_layout_t *layout,
+                               mano_text_row_grid_t grid, float y);
 
-/// The visual row whose band holds `y`, taken from the row tops the area
-/// painted with the eased scroll, so a click aims at the pixels on screen.
-std::size_t row_at_y(const text_layout &layout, const row_grid &grid, float y);
+/// The caret position a pointer hit on the painted rows.
+mano_text_row_position_t mano_text_area_pointer_position(
+    mano_text_engine_t *engine, const mano_text_layout_t *layout,
+    const mano_text_style_t *style, mano_rect_t content, float scroll_shown,
+    float row_step, mano_point_t at);
 
-/// The caret's visual spot: its row, the byte column inside that row's line
-/// text, and the offset the paint uses for both.
-struct caret_spot {
-    std::size_t row = 0;
-    std::size_t column = 0;
-    float x = 0.0F;
-    float top = 0.0F;
-};
+/// @return The source byte offset under a pointer position.
+size_t mano_text_area_offset_at_pointer(mano_text_engine_t *engine,
+                                        const mano_text_layout_t *layout,
+                                        const char *text, size_t size,
+                                        const mano_text_style_t *style,
+                                        mano_rect_t content, float scroll_shown,
+                                        float row_step, mano_point_t at);
 
-/// Maps pointer positions and caret offsets through the painted text rows.
-class text_area_mapping {
-  public:
-    static text_row_position
-    pointer_position(text_engine &engine, const text_layout &layout,
-                     const text_style &style, const rect &content,
-                     float scroll_shown, float row_step, const point &at);
-
-    static std::size_t
-    offset_at_pointer(text_engine &engine, const text_layout &layout,
-                      std::string_view run, const text_style &style,
-                      const rect &content, float scroll_shown, float row_step,
-                      const point &at);
-
-    static caret_spot caret_spot_of(text_engine &engine,
-                                    const text_layout &layout,
-                                    std::string_view run,
-                                    const text_style &style,
-                                    const row_grid &grid, std::size_t offset);
-};
+/// @return The caret's visual spot for a source byte offset.
+mano_text_caret_spot_t
+mano_text_area_caret_spot_of(mano_text_engine_t *engine,
+                             const mano_text_layout_t *layout, const char *text,
+                             size_t size, const mano_text_style_t *style,
+                             mano_text_row_grid_t grid, size_t offset);
 
 /// The source byte range of the word under a click on one visual row: a run of
 /// code points that are neither wide nor a space, a single wide code point, or
 /// a run of spaces, so a double click selects what the row paints.
-std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
-                                            std::string_view run,
-                                            const text_row_position &position);
-} // namespace manotete::engine::ui
+/// @return True when the row holds a word; false for an empty layout.
+bool mano_text_area_word_at(const mano_text_layout_t *layout, const char *text,
+                            size_t size, mano_text_row_position_t position,
+                            size_t *begin, size_t *end);
 
-#endif // MANOTETE_ENGINE_UI_TEXT_AREA_MAPPING_H
+#endif // MANO_ENGINE_UI_TEXT_AREA_MAPPING_H

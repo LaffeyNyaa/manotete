@@ -1,40 +1,28 @@
-#ifndef MANOTETE_GAME_UI_ASSET_PATH_RESOLVER_H
-#define MANOTETE_GAME_UI_ASSET_PATH_RESOLVER_H
+#ifndef MANO_GAME_UI_ASSET_PATH_RESOLVER_H
+#define MANO_GAME_UI_ASSET_PATH_RESOLVER_H
 
-#include <cstddef>
-#include <functional>
-#include <string>
-#include <string_view>
-#include <unordered_map>
+#include <stddef.h>
 
-#include "manotete/game/ui/asset_path.h"
+#include "manotete/engine/core/text_result_types.h"
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_game mano_game_t;
 
-namespace manotete::game::ui {
-/// A screen asks for the same asset paths every frame, and the join behind the
-/// resolution only moves when the store switches its user directory.
-class asset_path_resolver {
-  public:
-    /// The one resolver of this process; the memo is what makes the per-frame
-    /// lookups free, so every screen shares it.
-    static asset_path_resolver &instance();
+/// Memoizes per-frame asset path lookups until the store switches its user
+/// directory. The handle is opaque and owns its memo.
+typedef struct mano_asset_path_resolver mano_asset_path_resolver_t;
 
-    /// The absolute path of `relative`, memoized until the user directory
-    /// changes.
-    /// @throws std::bad_alloc when the memo or the joined path grows.
-    const std::string &resolve(core::game &game, std::string_view relative);
+/// @param memo_limit Maximum number of cached paths before the memo clears.
+/// @return The new resolver, or NULL on allocation failure.
+mano_asset_path_resolver_t *mano_asset_path_resolver_create(size_t memo_limit);
 
-  private:
-    static constexpr std::size_t memo_limit = 4096;
+/// Releases `resolver`; NULL is a no-op.
+void mano_asset_path_resolver_destroy(mano_asset_path_resolver_t *resolver);
 
-    std::string root;
+/// @return The absolute path of `relative`, borrowed from `resolver` until the
+/// memo clears or `resolver` is destroyed; NULL on failure.
+const char *
+mano_asset_path_resolver_resolve(mano_asset_path_resolver_t *resolver,
+                                 const mano_game_t *game, const char *relative,
+                                 size_t relative_size);
 
-    std::unordered_map<std::string, std::string, path_hash, std::equal_to<>>
-        entries;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_ASSET_PATH_RESOLVER_H
+#endif // MANO_GAME_UI_ASSET_PATH_RESOLVER_H

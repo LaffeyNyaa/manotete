@@ -1,251 +1,535 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDITOR_HOST_H
-#define MANOTETE_GAME_UI_SCRIPT_EDITOR_HOST_H
+#ifndef MANO_GAME_UI_SCRIPT_EDITOR_HOST_H
+#define MANO_GAME_UI_SCRIPT_EDITOR_HOST_H
 
-#include <deque>
-#include <memory>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/core/game.h"
-#include "manotete/game/ui/screens.h"
-#include "manotete/game/ui/script_assets.h"
-#include "manotete/game/ui/script_cast.h"
-#include "manotete/game/ui/script_edit_dialogue.h"
+#include "manotete/engine/media/clip.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/text_buffer_types.h"
+#include "manotete/game/core/text_list_types.h"
+#include "manotete/game/data/script_types.h"
 #include "manotete/game/ui/script_edit_document.h"
-#include "manotete/game/ui/script_edit_panels.h"
-#include "manotete/game/ui/script_edit_preview.h"
-#include "manotete/game/ui/script_edit_speaker_cards.h"
-#include "manotete/game/ui/script_edit_stage.h"
-#include "manotete/game/ui/script_edit_stage_draw.h"
-#include "manotete/game/ui/script_edit_voice_preview.h"
-#include "manotete/game/ui/script_flow.h"
-#include "manotete/game/ui/script_list_modals.h"
-#include "manotete/game/ui/script_modal.h"
+#include "manotete/game/ui/state_script.h"
 
-namespace manotete::game::ui {
-/// UI behaviour for this screen domain, driven through its game owner.
-class script_editor_host {
-  public:
-    explicit script_editor_host(core::game &owner);
+typedef struct mano_game mano_game_t;
+typedef struct mano_map mano_map_t;
+typedef struct mano_character mano_character_t;
+typedef struct mano_script_editor_host mano_script_editor_host_t;
+typedef struct mano_script_state mano_script_state_t;
+typedef struct mano_typewriter mano_typewriter_t;
 
-    ~script_editor_host();
-    script_editor_host(const script_editor_host &) = delete;
-    script_editor_host &operator=(const script_editor_host &) = delete;
-    script_editor_host(script_editor_host &&) = delete;
-    script_editor_host &operator=(script_editor_host &&) = delete;
+typedef struct mano_script_character_choice_list
+    mano_script_character_choice_list_t;
 
-    [[nodiscard]] core::game &owner() const;
+typedef struct mano_background_task_set mano_background_task_set_t;
 
-    /// Moves the preview to its next line, ending it after the last one.
-    void advance_script_preview() const;
+typedef struct mano_script_edit_speaker_field {
+    size_t row;
+    size_t field;
+} mano_script_edit_speaker_field_t;
 
-    /// Points one actor slot at the option at `index` of its dropdown.
-    void apply_actor_change(const script_edit::speaker_field &target,
-                            int index) const;
+typedef struct mano_script_edit_add_actor_place {
+    float x;
+    float width;
+    float bottom;
+} mano_script_edit_add_actor_place_t;
 
-    /// Starts the stage preview; the mask holds black until its images are in
-    /// VRAM, then reveals the stage and the typing line.
-    void begin_script_preview(bool scene_only) const;
+typedef struct mano_script_edit_voice_scene {
+    bool has_index;
+    int index;
+    bool indoor_echo;
+} mano_script_edit_voice_scene_t;
 
-    /// The map the script binds to, or null when it has none or it is missing.
-    [[nodiscard]] const data::map *bound_map() const;
+/// Creates the script editor UI host bound to `owner`; release with
+/// `mano_script_editor_host_destroy`.
+mano_script_editor_host_t *mano_script_editor_host_create(mano_game_t *owner);
 
-    /// The character with `id`, or null when the project has none.
-    [[nodiscard]] const data::character *
-    character_by_id(std::string_view id) const;
+/// Releases `host`; NULL is a no-op.
+void mano_script_editor_host_destroy(mano_script_editor_host_t *host);
 
-    /// The cast a script edit offers, snapshot entries first and library-only
-    /// ones after, deduplicated by id, so a device without the character still
-    /// lists the captured one and a locally re-created one never appears twice.
-    [[nodiscard]] std::vector<script_cast::character_choice>
-    character_choices() const;
+mano_game_t *
+mano_script_editor_host_owner(const mano_script_editor_host_t *host);
 
-    /// The script the editor is showing, or null when it vanished.
-    [[nodiscard]] data::script_document *current_script() const;
+/// Moves the preview to its next line, ending it after the last one.
+void mano_script_editor_host_advance_preview(
+    const mano_script_editor_host_t *host);
 
-    /// Draws the speaking-character cards below the props block; `y` is the
-    /// column cursor, which the cards advance. `view` is the scroll region
-    /// clipping them, so a card's dropdown closes once its control scrolls out
-    /// of sight.
-    void draw_actors(frame &frame, const rect &view, script_state &state,
-                     float alpha, const rect &content, float &y) const;
+/// Points one actor slot at the option at `index` of its dropdown.
+void mano_script_editor_host_apply_actor_change(
+    const mano_script_editor_host_t *host,
+    mano_script_edit_speaker_field_t target, int index);
 
-    void draw_add_actor(frame &frame, script_state &state, float alpha,
-                        const script_edit::add_actor_place &place) const;
+/// Starts the stage preview; the mask holds black until its images are in VRAM.
+void mano_script_editor_host_begin_preview(
+    const mano_script_editor_host_t *host, bool scene_only);
 
-    void draw_bars(frame &frame, script_state &state, float alpha) const;
+/// @return The map the script binds to, or NULL when it has none or is missing.
+const mano_map_t *
+mano_script_editor_host_bound_map(const mano_script_editor_host_t *host);
 
-    /// Draws the add dialog; `interactive` stays false until it finished fading
-    /// in, so no input reaches it before or during the fade.
-    void draw_create(frame &frame, script_state &state, float opacity,
-                     bool interactive) const;
+/// @return The character with `id`, or NULL when the project has none.
+const mano_character_t *
+mano_script_editor_host_character_by_id(const mano_script_editor_host_t *host,
+                                        const char *id, size_t id_size);
 
-    void draw_delete(frame &frame, script_state &state, bool interactive) const;
+/// The cast a script edit offers, snapshot entries first and library-only ones
+/// after, deduplicated by id; the caller releases the list.
+mano_script_character_choice_list_t mano_script_editor_host_character_choices(
+    const mano_script_editor_host_t *host);
 
-    void draw_left_column(frame &frame, script_state &state, float alpha) const;
+/// @return The script the editor is showing, or NULL when it vanished.
+mano_script_document_t *
+mano_script_editor_host_current_script(const mano_script_editor_host_t *host);
 
-    void draw_rename(frame &frame, script_state &state, float opacity,
-                     bool interactive) const;
+/// Draws the speaking-character cards below the props block; `y` is the column
+/// cursor, which the cards advance.
+void mano_script_editor_host_draw_actors(const mano_script_editor_host_t *host,
+                                         mano_frame_t *frame, mano_rect_t view,
+                                         mano_script_state_t *state,
+                                         float alpha, mano_rect_t content,
+                                         float *y);
 
-    /// The scene and dialogue delete confirmation, shared by the list and the
-    /// editor so both keep the same fade, Escape and clamping behavior.
-    void draw_script_delete(engine::ui::frame &frame, bool interactive) const;
+void mano_script_editor_host_draw_add_actor(
+    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    mano_script_state_t *state, float alpha,
+    mano_script_edit_add_actor_place_t place);
 
-    /// A null `typer` shows the whole text, as the idle editor needs.
-    void draw_script_dialogue(engine::ui::frame &frame,
-                              const data::script_line *line,
-                              const typewriter *typer) const;
+void mano_script_editor_host_draw_bars(const mano_script_editor_host_t *host,
+                                       mano_frame_t *frame,
+                                       mano_script_state_t *state, float alpha);
 
-    void draw_script_edit() const;
+void mano_script_editor_host_draw_create(const mano_script_editor_host_t *host,
+                                         mano_frame_t *frame,
+                                         mano_script_state_t *state,
+                                         float opacity, bool interactive);
 
-    /// Draws the chrome around the stage, fading it in and out with the
-    /// pointer.
-    void draw_script_edit_panels() const;
+void mano_script_editor_host_draw_delete(const mano_script_editor_host_t *host,
+                                         mano_frame_t *frame,
+                                         mano_script_state_t *state,
+                                         bool interactive);
 
-    void draw_script_edit_stage() const;
+void mano_script_editor_host_draw_left_column(
+    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    mano_script_state_t *state, float alpha);
 
-    void draw_script_list() const;
+void mano_script_editor_host_draw_rename(const mano_script_editor_host_t *host,
+                                         mano_frame_t *frame,
+                                         mano_script_state_t *state,
+                                         float opacity, bool interactive);
 
-    /// The editor's result message dialog, shared by both screens because an
-    /// export started on the list lands back on either one.
-    void draw_script_message(engine::ui::frame &frame, bool interactive) const;
+void mano_script_editor_host_draw_script_delete(
+    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    bool interactive);
 
-    void draw_script_preview_black() const;
+void mano_script_editor_host_draw_script_dialogue(
+    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    const mano_script_line_t *line, const mano_typewriter_t *typer);
 
-    /// Draws the scene image of `path`, asking the GPU for its size again only
-    /// when the image changes. A null or empty path clears the cached image.
-    void draw_stage_background(engine::ui::frame &frame, script_state &state,
-                               const std::string *path) const;
+void mano_script_editor_host_draw_script_edit(
+    const mano_script_editor_host_t *host);
 
-    /// Draws the sprites the shown line asks for and animates them like the
-    /// played stage; a null line fades every sprite out.
-    void draw_stage_sprites(engine::ui::frame &frame, script_state &state,
-                            const data::script_line *line, float opacity) const;
+void mano_script_editor_host_draw_script_edit_panels(
+    const mano_script_editor_host_t *host);
 
-    void draw_top_bar(frame &frame, script_state &state, float alpha) const;
+void mano_script_editor_host_draw_script_edit_stage(
+    const mano_script_editor_host_t *host);
 
-    /// Draws the audition button and the voice status line under the voice
-    /// buttons, reporting a press through the preview channel.
-    void draw_voice_actions(engine::ui::frame &frame, script_state &state,
-                            float alpha, const engine::ui::rect &content,
-                            float top, data::script_line *line) const;
+void mano_script_editor_host_draw_script_list(
+    const mano_script_editor_host_t *host);
 
-    /// Begins the closing mask; the preview resets itself once the mask
-    /// revealed the editor again.
-    void end_script_preview() const;
+void mano_script_editor_host_draw_script_message(
+    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    bool interactive);
 
-    /// Opens one script from the list, or a new one when the index is out of
-    /// range.
-    void enter_edit(std::size_t index) const;
+void mano_script_editor_host_draw_script_preview_black(
+    const mano_script_editor_host_t *host);
 
-    /// Leaves the main menu for the script list.
-    void enter_list() const;
+void mano_script_editor_host_draw_stage_background(
+    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    mano_script_state_t *state, const char *path);
 
-    /// Handles Esc inside the script screens; returns true when consumed.
-    [[nodiscard]] bool escape() const;
+void mano_script_editor_host_draw_stage_sprites(
+    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    mano_script_state_t *state, const mano_script_line_t *line, float opacity);
 
-    /// The expression names one character offers, the resolved (snapshot-first)
-    /// document's list first and the library-only ones after, deduplicated by
-    /// name, so a deleted expression stays selectable from the snapshot and a
-    /// new local one joins it. Every dropdown and its change handler read this
-    /// one list, so their index maps can never drift apart.
-    [[nodiscard]] std::vector<std::string>
-    expression_choices(std::string_view character_id) const;
+void mano_script_editor_host_draw_top_bar(const mano_script_editor_host_t *host,
+                                          mano_frame_t *frame,
+                                          mano_script_state_t *state,
+                                          float alpha);
 
-    /// Shows the saved readout without touching the disk.
-    void mark_script_saved() const;
+void mano_script_editor_host_draw_voice_actions(
+    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    mano_script_state_t *state, float alpha, mano_rect_t content, float top,
+    mano_script_line_t *line);
 
-    /// Opens the delete confirmation for the selected scene (0) or line (1).
-    void open_script_delete(int target) const;
+void mano_script_editor_host_end_preview(const mano_script_editor_host_t *host);
 
-    /// Plays a line's track, reusing the running playback when the track is the
-    /// same; also used when the editor's music selection changes.
-    void play_line_music(script_state &state, const data::map *map,
-                         const data::script_line *line) const;
+void mano_script_editor_host_enter_edit(const mano_script_editor_host_t *host,
+                                        size_t index);
 
-    /// Requests the paths in the background, so a later `ready` finds them
-    /// decoding instead of starting them then.
-    void prefetch(const std::vector<std::string> &paths) const;
+void mano_script_editor_host_enter_list(const mano_script_editor_host_t *host);
 
-    /// Whether a preview would have at least one line to play, so the editor
-    /// disables its buttons instead of a silent no-op.
-    [[nodiscard]] bool preview_available(bool scene_only) const;
+bool mano_script_editor_host_escape(const mano_script_editor_host_t *host);
 
-    /// Requests the paths and reports whether every one is in VRAM or has
-    /// stopped retrying, so a screen can hold black until its images are ready.
-    [[nodiscard]] bool ready(const std::vector<std::string> &paths) const;
+mano_text_list_t mano_script_editor_host_expression_choices(
+    const mano_script_editor_host_t *host, const char *character_id,
+    size_t character_id_size);
 
-    void request_rename(script_state &state) const;
+void mano_script_editor_host_mark_saved(const mano_script_editor_host_t *host);
 
-    /// Starts decoding a script voice file on a worker and returns its token;
-    /// the caller may update the line, audition or drop the result by token.
-    std::uint64_t
-    request_voice_preview(script_state &state, const std::string &relative,
-                          const script_edit::voice_scene &scene) const;
+void mano_script_editor_host_open_delete(const mano_script_editor_host_t *host,
+                                         int target);
 
-    /// Returns both side columns to the top of their content. Navigation lands
-    /// on a dialogue whose content is shorter than what the previous one
-    /// scrolled to, so a kept offset would leave the new line's fields above
-    /// the visible band.
-    void reset_column_scroll() const;
+void mano_script_editor_host_play_line_music(
+    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_map_t *map, const mano_script_line_t *line);
 
-    void run_line_op(script_edit::edit_op op) const;
+void mano_script_editor_host_prefetch(const mano_script_editor_host_t *host,
+                                      const mano_text_list_t *paths);
 
-    /// Runs a scene or line operation on the selected one.
-    void run_scene_op(script_edit::edit_op op) const;
+bool mano_script_editor_host_preview_available(
+    const mano_script_editor_host_t *host, bool scene_only);
 
-    /// Writes the script back to disk and shows the saved readout.
-    void save_script() const;
+bool mano_script_editor_host_ready(const mano_script_editor_host_t *host,
+                                   const mano_text_list_t *paths);
 
-    /// Resolves the preview scene of one script scene, or a dry context when
-    /// the scene is not bound to a map scene.
-    [[nodiscard]] script_edit::voice_scene
-    scene_of(std::size_t scene_index) const;
+void mano_script_editor_host_request_rename(
+    const mano_script_editor_host_t *host, mano_script_state_t *state);
 
-    /// The cache keys of the background and sprites one scene of the open
-    /// script shows, so a screen can load that scene before revealing it.
-    [[nodiscard]] std::vector<std::string> scene_paths(std::size_t scene) const;
+uint64_t mano_script_editor_host_request_voice_preview(
+    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const char *relative, mano_script_edit_voice_scene_t scene);
 
-    /// The cache keys of every background and sprite the open script shows.
-    [[nodiscard]] std::vector<std::string> script_paths() const;
+void mano_script_editor_host_reset_column_scroll(
+    const mano_script_editor_host_t *host);
 
-    [[nodiscard]] data::script_line *selected_line() const;
+void mano_script_editor_host_run_line_op(const mano_script_editor_host_t *host,
+                                         mano_script_edit_op_t op);
 
-    /// The scene or line the editor selects, or null when the selection is
-    /// empty.
-    [[nodiscard]] data::script_scene_entry *selected_scene() const;
+void mano_script_editor_host_run_scene_op(const mano_script_editor_host_t *host,
+                                          mano_script_edit_op_t op);
 
-    /// Starts the music and voice of one previewed line.
-    void start_preview_line(script_state &state, const data::map *map,
-                            std::size_t scene,
-                            const data::script_line *line) const;
+void mano_script_editor_host_save_script(const mano_script_editor_host_t *host);
 
-    /// Stops the preview channel and forgets the pending decode.
-    void stop_voice_preview(script_state &state) const;
+mano_script_edit_voice_scene_t
+mano_script_editor_host_scene_of(const mano_script_editor_host_t *host,
+                                 size_t scene_index);
 
-    /// Advances the mask through its cover, hold and reveal phases.
-    void update_preview_black(script_state &state, float delta) const;
+mano_text_list_t
+mano_script_editor_host_scene_paths(const mano_script_editor_host_t *host,
+                                    size_t scene);
 
-    /// Applies a finished decode and advances the remaining playback time.
-    void update_voice_preview(script_state &state, float delta) const;
+mano_text_list_t
+mano_script_editor_host_script_paths(const mano_script_editor_host_t *host);
 
-  private:
-    static void sync_stage_preview(core::game &game, engine::ui::frame &frame,
-                                   script_state &state);
+mano_script_line_t *
+mano_script_editor_host_selected_line(const mano_script_editor_host_t *host);
 
-    static void draw_stage_layers(core::game &game, engine::ui::frame &frame,
-                                  script_state &state);
+mano_script_scene_entry_t *
+mano_script_editor_host_selected_scene(const mano_script_editor_host_t *host);
 
-    static void draw_script_list_rows(core::game &game,
-                                      engine::ui::frame &frame,
-                                      const engine::ui::rect &content);
+void mano_script_editor_host_start_preview_line(
+    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_map_t *map, size_t scene, const mano_script_line_t *line);
 
-    static void draw_script_list_modals(core::game &game,
-                                        engine::ui::frame &frame,
-                                        script_state &state);
+void mano_script_editor_host_stop_voice_preview(
+    const mano_script_editor_host_t *host, mano_script_state_t *state);
 
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+void mano_script_editor_host_update_preview_black(
+    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    float delta);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EDITOR_HOST_H
+void mano_script_editor_host_update_voice_preview(
+    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    float delta);
+
+/// One asynchronously decoded voice preview clip, owned by the editor host
+/// until its result is consumed on the main thread.
+typedef struct mano_script_preview_voice_job {
+    char *path;
+    mano_clip_t *clip;
+    bool ok;
+    bool done;
+} mano_script_preview_voice_job_t;
+
+/// Releases `job` and every block it owns; NULL is a no-op.
+void mano_script_editor_host_destroy_preview_voice_job(
+    mano_script_preview_voice_job_t *job);
+
+/// Stores `job` on `host`, replacing and releasing any previous one.
+void mano_script_editor_host_set_preview_voice_job(
+    const mano_script_editor_host_t *host,
+    mano_script_preview_voice_job_t *job);
+
+/// @return The pending job and clears the host's slot, or NULL.
+mano_script_preview_voice_job_t *mano_script_editor_host_take_preview_voice_job(
+    const mano_script_editor_host_t *host);
+
+/// Duplicates `size` bytes at `text` into a malloc block; the caller frees it.
+/// @return NULL on NULL text or allocation failure.
+char *mano_script_strdup(const char *text, size_t size);
+
+/// Resets `state` to the initial editor state; the caller owns the allocation.
+void mano_script_state_reset(mano_script_state_t *state);
+
+// Accessors isolating the shared script state layout from the screen logic.
+// Only `script_editor_host.c` reads the fields of `mano_script_state_t`.
+#define MANO_SCRIPT_STATE_ACCESS(name, type)                                   \
+    type mano_script_state_##name(const mano_script_state_t *state);           \
+    void mano_script_state_set_##name(mano_script_state_t *state, type value)
+
+MANO_SCRIPT_STATE_ACCESS(scene_index, size_t);
+
+MANO_SCRIPT_STATE_ACCESS(line_index, size_t);
+MANO_SCRIPT_STATE_ACCESS(rename_index, size_t);
+MANO_SCRIPT_STATE_ACCESS(preview_line, size_t);
+MANO_SCRIPT_STATE_ACCESS(preview_end, size_t);
+MANO_SCRIPT_STATE_ACCESS(voice_token, uint64_t);
+MANO_SCRIPT_STATE_ACCESS(voice_total, size_t);
+MANO_SCRIPT_STATE_ACCESS(voice_done, size_t);
+MANO_SCRIPT_STATE_ACCESS(music_options_key, uint64_t);
+MANO_SCRIPT_STATE_ACCESS(scene_options_key, uint64_t);
+MANO_SCRIPT_STATE_ACCESS(speaker_options_key, uint64_t);
+MANO_SCRIPT_STATE_ACCESS(tone_options_key, uint64_t);
+MANO_SCRIPT_STATE_ACCESS(create_map_index, int);
+MANO_SCRIPT_STATE_ACCESS(preview_typer_frames, int);
+MANO_SCRIPT_STATE_ACCESS(preview_voice_frames, int);
+MANO_SCRIPT_STATE_ACCESS(preview_delay_frames, int);
+MANO_SCRIPT_STATE_ACCESS(export_frame_rate, int);
+MANO_SCRIPT_STATE_ACCESS(delete_target, int);
+
+MANO_SCRIPT_STATE_ACCESS(preview_timer, float);
+MANO_SCRIPT_STATE_ACCESS(saved_hold, float);
+MANO_SCRIPT_STATE_ACCESS(chrome_mouse_x, float);
+MANO_SCRIPT_STATE_ACCESS(chrome_mouse_y, float);
+MANO_SCRIPT_STATE_ACCESS(voice_remaining, float);
+MANO_SCRIPT_STATE_ACCESS(shown, float);
+MANO_SCRIPT_STATE_ACCESS(background_width, int);
+MANO_SCRIPT_STATE_ACCESS(background_height, int);
+MANO_SCRIPT_STATE_ACCESS(background_texture, mano_texture_id_t);
+MANO_SCRIPT_STATE_ACCESS(voice_mode, mano_voice_preview_mode_t);
+MANO_SCRIPT_STATE_ACCESS(dropdown_area, mano_rect_t);
+
+#define MANO_SCRIPT_STATE_BOOL(name)                                           \
+    bool mano_script_state_##name(const mano_script_state_t *state);           \
+    void mano_script_state_set_##name(mano_script_state_t *state, bool value)
+
+#define MANO_SCRIPT_STATE_FLAG(name)                                           \
+    bool mano_script_state_has_##name(const mano_script_state_t *state);       \
+    void mano_script_state_set_has_##name(mano_script_state_t *state,          \
+                                          bool value)
+
+MANO_SCRIPT_STATE_FLAG(synced_script);
+
+MANO_SCRIPT_STATE_FLAG(preview_typer_line);
+MANO_SCRIPT_STATE_FLAG(preview_shown_scene);
+MANO_SCRIPT_STATE_FLAG(preview_shown_line);
+MANO_SCRIPT_STATE_FLAG(stage_scene);
+MANO_SCRIPT_STATE_FLAG(stage_line);
+MANO_SCRIPT_STATE_FLAG(dialogue_scroll_scene);
+MANO_SCRIPT_STATE_FLAG(dialogue_scroll_line);
+MANO_SCRIPT_STATE_FLAG(played_token);
+MANO_SCRIPT_STATE_FLAG(voice_source_scene);
+
+#define MANO_SCRIPT_STATE_OPTIONAL(name, type)                                 \
+    type mano_script_state_##name##_value(const mano_script_state_t *state);   \
+    void mano_script_state_set_##name##_value(mano_script_state_t *state,      \
+                                              type value)
+
+MANO_SCRIPT_STATE_OPTIONAL(synced_script, size_t);
+
+MANO_SCRIPT_STATE_OPTIONAL(preview_typer_line, size_t);
+MANO_SCRIPT_STATE_OPTIONAL(preview_shown_scene, size_t);
+MANO_SCRIPT_STATE_OPTIONAL(preview_shown_line, size_t);
+MANO_SCRIPT_STATE_OPTIONAL(stage_scene, size_t);
+MANO_SCRIPT_STATE_OPTIONAL(stage_line, size_t);
+MANO_SCRIPT_STATE_OPTIONAL(dialogue_scroll_scene, size_t);
+MANO_SCRIPT_STATE_OPTIONAL(dialogue_scroll_line, size_t);
+MANO_SCRIPT_STATE_OPTIONAL(played_token, size_t);
+MANO_SCRIPT_STATE_OPTIONAL(voice_source_scene, int);
+
+MANO_SCRIPT_STATE_BOOL(preview_active);
+MANO_SCRIPT_STATE_BOOL(preview_scene_only);
+MANO_SCRIPT_STATE_BOOL(export_mode);
+MANO_SCRIPT_STATE_BOOL(stage_initialized);
+MANO_SCRIPT_STATE_BOOL(voice_pending);
+MANO_SCRIPT_STATE_BOOL(voice_finished);
+MANO_SCRIPT_STATE_BOOL(voice_busy);
+MANO_SCRIPT_STATE_BOOL(music_open);
+MANO_SCRIPT_STATE_BOOL(tone_open);
+MANO_SCRIPT_STATE_BOOL(scene_open);
+MANO_SCRIPT_STATE_BOOL(speaker_open);
+MANO_SCRIPT_STATE_BOOL(chrome_visible);
+MANO_SCRIPT_STATE_BOOL(chrome_was_visible);
+MANO_SCRIPT_STATE_BOOL(create_map_open);
+MANO_SCRIPT_STATE_BOOL(create_focus);
+MANO_SCRIPT_STATE_BOOL(rename_focus);
+MANO_SCRIPT_STATE_BOOL(voice_source_echo);
+MANO_SCRIPT_STATE_BOOL(settings_open);
+MANO_SCRIPT_STATE_BOOL(resolution_open);
+MANO_SCRIPT_STATE_BOOL(frame_rate_open);
+MANO_SCRIPT_STATE_BOOL(cancelling);
+MANO_SCRIPT_STATE_BOOL(input_seen);
+MANO_SCRIPT_STATE_BOOL(overwrite_pending);
+
+#undef MANO_SCRIPT_STATE_ACCESS
+#undef MANO_SCRIPT_STATE_BOOL
+#undef MANO_SCRIPT_STATE_FLAG
+#undef MANO_SCRIPT_STATE_OPTIONAL
+
+// The landed `mano_script_state_t` exposes `text_scene`/`text_line` as
+// `has_*_value` + `*_value`; these complete the read-only accessors it
+// declares.
+bool mano_script_state_has_text_scene(const mano_script_state_t *state);
+
+void mano_script_state_set_has_text_scene(mano_script_state_t *state,
+                                          bool value);
+
+void mano_script_state_set_text_scene_value(mano_script_state_t *state,
+                                            size_t value);
+
+bool mano_script_state_has_text_line(const mano_script_state_t *state);
+
+void mano_script_state_set_has_text_line(mano_script_state_t *state,
+                                         bool value);
+
+void mano_script_state_set_text_line_value(mano_script_state_t *state,
+                                           size_t value);
+
+bool *mano_script_state_music_open_ref(mano_script_state_t *state);
+bool *mano_script_state_scene_open_ref(mano_script_state_t *state);
+bool *mano_script_state_speaker_open_ref(mano_script_state_t *state);
+bool *mano_script_state_tone_open_ref(mano_script_state_t *state);
+bool *mano_script_state_create_map_open_ref(mano_script_state_t *state);
+mano_rect_t *mano_script_state_dropdown_area_ref(mano_script_state_t *state);
+
+bool mano_script_state_actor_open(const mano_script_state_t *state, size_t row,
+                                  size_t field);
+
+void mano_script_state_set_actor_open(mano_script_state_t *state, size_t row,
+                                      size_t field, bool value);
+
+mano_preview_black_t *mano_script_state_black(mano_script_state_t *state);
+mano_stage_fade_t *mano_script_state_stage_fade(mano_script_state_t *state);
+mano_fade_t *mano_script_state_chrome(mano_script_state_t *state);
+mano_fade_t *mano_script_state_message_modal(mano_script_state_t *state);
+mano_fade_t *mano_script_state_delete_modal(mano_script_state_t *state);
+mano_fade_t *mano_script_state_create_modal(mano_script_state_t *state);
+mano_fade_t *mano_script_state_rename_modal(mano_script_state_t *state);
+mano_fade_t *mano_script_state_saved(mano_script_state_t *state);
+mano_fade_t *mano_script_state_settings_fade(mano_script_state_t *state);
+mano_fade_t *mano_script_state_progress_fade(mano_script_state_t *state);
+mano_fade_t *mano_script_state_overwrite_fade(mano_script_state_t *state);
+mano_typewriter_t *mano_script_state_preview_typer(mano_script_state_t *state);
+mano_text_buffer_t *mano_script_state_line_text(mano_script_state_t *state);
+mano_text_list_t *mano_script_state_preview_assets(mano_script_state_t *state);
+
+mano_script_stage_actors_t *
+mano_script_state_stage_actors(mano_script_state_t *state);
+
+mano_script_actor_options_t *
+mano_script_state_actor_options(mano_script_state_t *state);
+
+mano_video_export_session_t *
+mano_script_state_video_export(mano_script_state_t *state);
+
+mano_online_api_state_t *
+mano_script_state_online_api(mano_script_state_t *state);
+
+mano_background_task_set_t **
+mano_script_state_voice_decoders(mano_script_state_t *state);
+
+mano_text_list_t *mano_script_state_music_options(mano_script_state_t *state);
+mano_text_list_t *mano_script_state_scene_options(mano_script_state_t *state);
+mano_text_list_t *mano_script_state_speaker_options(mano_script_state_t *state);
+mano_text_list_t *mano_script_state_tone_options(mano_script_state_t *state);
+
+#define MANO_SCRIPT_STATE_OBJECT_CONST(name, type)                             \
+    const type *mano_script_state_##name##_const(                              \
+        const mano_script_state_t *state)
+
+MANO_SCRIPT_STATE_OBJECT_CONST(black, mano_preview_black_t);
+
+MANO_SCRIPT_STATE_OBJECT_CONST(stage_fade, mano_stage_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(chrome, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(message_modal, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(delete_modal, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(create_modal, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(rename_modal, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(saved, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(settings_fade, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(progress_fade, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(overwrite_fade, mano_fade_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(preview_typer, mano_typewriter_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(line_text, mano_text_buffer_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(preview_assets, mano_text_list_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(stage_actors, mano_script_stage_actors_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(actor_options, mano_script_actor_options_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(video_export, mano_video_export_session_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(online_api, mano_online_api_state_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(music_options, mano_text_list_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(scene_options, mano_text_list_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(speaker_options, mano_text_list_t);
+MANO_SCRIPT_STATE_OBJECT_CONST(tone_options, mano_text_list_t);
+
+#undef MANO_SCRIPT_STATE_OBJECT_CONST
+
+mano_background_task_set_t *const *
+mano_script_state_voice_decoders_const(const mano_script_state_t *state);
+
+const char *mano_script_state_create_name(const mano_script_state_t *state);
+
+void mano_script_state_set_create_name(mano_script_state_t *state,
+                                       const char *text, size_t size);
+
+const char *mano_script_state_rename_name(const mano_script_state_t *state);
+
+void mano_script_state_set_rename_name(mano_script_state_t *state,
+                                       const char *text, size_t size);
+
+const char *mano_script_state_create_error(const mano_script_state_t *state);
+
+void mano_script_state_set_create_error(mano_script_state_t *state,
+                                        const char *text, size_t size);
+
+const char *mano_script_state_rename_error(const mano_script_state_t *state);
+
+void mano_script_state_set_rename_error(mano_script_state_t *state,
+                                        const char *text, size_t size);
+
+const char *
+mano_script_state_stage_background(const mano_script_state_t *state);
+
+void mano_script_state_set_stage_background(mano_script_state_t *state,
+                                            const char *text, size_t size);
+
+const char *mano_script_state_message(const mano_script_state_t *state);
+
+void mano_script_state_set_message(mano_script_state_t *state, const char *text,
+                                   size_t size);
+
+const char *mano_script_state_voice_status(const mano_script_state_t *state);
+
+void mano_script_state_set_voice_status(mano_script_state_t *state,
+                                        const char *text, size_t size);
+
+const char *
+mano_script_state_preview_music_path(const mano_script_state_t *state);
+
+void mano_script_state_set_preview_music_path(mano_script_state_t *state,
+                                              const char *text, size_t size);
+
+const char *mano_script_state_export_path(const mano_script_state_t *state);
+
+void mano_script_state_set_export_path(mano_script_state_t *state,
+                                       const char *text, size_t size);
+
+const char *mano_script_state_progress_title(const mano_script_state_t *state);
+
+void mano_script_state_set_progress_title(mano_script_state_t *state,
+                                          const char *text, size_t size);
+
+#endif // MANO_GAME_UI_SCRIPT_EDITOR_HOST_H

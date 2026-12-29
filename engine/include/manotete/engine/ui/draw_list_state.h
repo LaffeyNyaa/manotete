@@ -1,82 +1,90 @@
-#ifndef MANOTETE_ENGINE_UI_DRAW_LIST_STATE_H
-#define MANOTETE_ENGINE_UI_DRAW_LIST_STATE_H
+#ifndef MANO_ENGINE_UI_DRAW_LIST_STATE_H
+#define MANO_ENGINE_UI_DRAW_LIST_STATE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/gpu/renderer_types.h"
 #include "manotete/engine/ui/draw_list_state_types.h"
+#include "manotete/engine/ui/draw_list_types.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui {
-inline constexpr uvs default_uv{};
+/// The default texture rectangle of a solid fill: the whole 1x1 white texture.
+#define MANO_DEFAULT_UV ((mano_uvs_t){0.0F, 0.0F, 0.0F, 0.0F})
 
-/// Everything a draw list records between begin() and submit(): the vertices,
-/// indices and batches of the frame, the clip stack, and the per-submit cursors
-/// that let one batch split across several chunks without tearing a triangle
-/// apart.
-class draw_list_state {
-  public:
-    gpu::texture_id white = gpu::texture_none;
-    rect viewport{.x = 0.0F, .y = 0.0F, .w = 1280.0F, .h = 720.0F};
-    int pixel_width = 0;
-    int pixel_height = 0;
-    float vertical_pan = 0.0F;
-    bool submitted = false;
-    std::vector<gpu::vertex> vertices;
-    std::vector<std::uint32_t> indices;
-    std::vector<batch> batches;
-    std::vector<rect> clips;
-    std::vector<chunk_part> parts;
-    std::size_t batch_index = 0;
-    std::size_t cursor = 0;
-    std::size_t first_vertex = 0;
-    std::size_t last_vertex = 0;
-    std::size_t index_total = 0;
+/// Zeroes `state` and gives it the backup's initial 1280x720 dp viewport.
+void mano_draw_list_state_init(mano_draw_list_state_t *state);
 
-    void reset_draw_list();
+/// Frees the blocks `state` grew; NULL is a no-op.
+void mano_draw_list_state_release(mano_draw_list_state_t *state);
 
-    /// @return Active clip rectangle, or the whole viewport when unclipped.
-    [[nodiscard]] rect current_clip() const;
+/// Drops the recorded geometry but keeps the blocks for the next frame.
+void mano_draw_list_state_reset(mano_draw_list_state_t *state);
 
-    /// Converts the recorded dp vertices into device pixels in place, so
-    /// drawing the same frame twice would scale and pan them twice.
-    void scale_recorded_vertices(float scale, float pan);
+/// @return Active clip rectangle, or the whole viewport when unclipped.
+mano_rect_t
+mano_draw_list_state_current_clip(const mano_draw_list_state_t *state);
 
-    /// Gathers the next chunk of whole triangles into `parts` and advances
-    /// the submit cursors over the batches it consumes.
-    void gather_chunk();
+/// Converts the recorded dp vertices into device pixels in place, so drawing
+/// the same frame twice would scale and pan them twice.
+void mano_draw_list_state_scale_recorded_vertices(mano_draw_list_state_t *state,
+                                                  float scale, float pan);
 
-    /// Rebases the chunk's indices onto its first vertex and uploads them with
-    /// the vertices they address; reports whether the upload succeeded.
-    bool upload_chunk(gpu::renderer &gpu);
+/// Gathers the next chunk of whole triangles into `parts` and advances the
+/// submit cursors over the batches it consumes.
+void mano_draw_list_state_gather_chunk(mano_draw_list_state_t *state);
 
-    static void draw_chunk_parts(const draw_list_state &state,
-                                 gpu::renderer &gpu, float scale, float pan);
+/// Rebases the chunk's indices onto its first vertex and uploads them with the
+/// vertices they address.
+/// @return True when the upload succeeded.
+bool mano_draw_list_state_upload_chunk(mano_draw_list_state_t *state,
+                                       mano_renderer_t *gpu);
 
-    void record_batch(gpu::texture_id texture, std::size_t first, bool text,
-                      std::optional<crossfade_pair> blend = std::nullopt);
+/// Draws every part of the chunk gathered last, each with its own clip, text
+/// mode, texture and cross-fade.
+void mano_draw_list_state_draw_chunk_parts(const mano_draw_list_state_t *state,
+                                           mano_renderer_t *gpu, float scale,
+                                           float pan);
 
-    std::uint32_t push_vertex(float x, float y, float u, float v,
-                              const color &tint);
+/// Closes one batch run; `blend` is NULL for an ordinary batch.
+void mano_draw_list_state_record_batch(mano_draw_list_state_t *state,
+                                       mano_texture_id_t texture, size_t first,
+                                       bool text,
+                                       const mano_crossfade_pair_t *blend);
 
-    std::uint32_t push_shape_vertex(float x, float y, float u, float v,
-                                    const color &tint, const rect &area,
-                                    const corners &radius, float stroke);
+/// @return Index of the appended vertex, or zero once a block failed to grow.
+uint32_t mano_draw_list_state_push_vertex(mano_draw_list_state_t *state,
+                                          float x, float y, float u, float v,
+                                          mano_color_t tint);
 
-    void push_triangle(std::uint32_t a, std::uint32_t b, std::uint32_t c);
+/// @return Index of the appended vertex carrying a rounded-rectangle mask.
+uint32_t mano_draw_list_state_push_shape_vertex(
+    mano_draw_list_state_t *state, float x, float y, float u, float v,
+    mano_color_t tint, mano_rect_t area, mano_corners_t radius, float stroke);
 
-    void push_quad(const rect &area, const color &tint, gpu::texture_id texture,
-                   const uvs &uv, bool text = false);
+void mano_draw_list_state_push_triangle(mano_draw_list_state_t *state,
+                                        uint32_t a, uint32_t b, uint32_t c);
 
-    void blend_quad(const crossfade_pair &pair, const color &tint);
+/// Appends a textured quad and closes its batch.
+void mano_draw_list_state_push_quad(mano_draw_list_state_t *state,
+                                    mano_rect_t area, mano_color_t tint,
+                                    mano_texture_id_t texture, mano_uvs_t uv,
+                                    bool text);
 
-    void shape_quad(const rect &area, const color &top, const color &bottom,
-                    const corners &radius, gpu::texture_id texture,
-                    const uvs &uv, float stroke);
-};
-} // namespace manotete::engine::ui
+/// Appends the quad of a cross-fade over the union of both boxes and closes a
+/// batch that carries `pair`.
+void mano_draw_list_state_blend_quad(mano_draw_list_state_t *state,
+                                     mano_crossfade_pair_t pair,
+                                     mano_color_t tint);
 
-#endif // MANOTETE_ENGINE_UI_DRAW_LIST_STATE_H
+/// Appends a rounded-rectangle quad whose mask is `area`; the quad itself is
+/// grown by one dp on every side so the mask's edge can antialias.
+void mano_draw_list_state_shape_quad(mano_draw_list_state_t *state,
+                                     mano_rect_t area, mano_color_t top,
+                                     mano_color_t bottom, mano_corners_t radius,
+                                     mano_texture_id_t texture, mano_uvs_t uv,
+                                     float stroke);
+
+#endif // MANO_ENGINE_UI_DRAW_LIST_STATE_H

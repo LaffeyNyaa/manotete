@@ -1,112 +1,129 @@
-#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_FIELDS_H
-#define MANOTETE_GAME_UI_CHARACTER_EDIT_FIELDS_H
+#ifndef MANO_GAME_UI_CHARACTER_EDIT_FIELDS_H
+#define MANO_GAME_UI_CHARACTER_EDIT_FIELDS_H
 
-#include <cstddef>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/ui/character_edit_layout.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/text_buffer_types.h"
+#include "manotete/game/core/game_types.h"
+#include "manotete/game/ui/card_grid_drawer.h"
+#include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/panel_block.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/game/ui/scene_edit_page.h"
+#include "manotete/game/ui/voice_preview.h"
 
-namespace manotete::game::ui {
-using engine::ui::color;
-using engine::ui::frame;
-using engine::ui::rect;
-using engine::ui::widget_id;
+#define MANO_CHARACTER_PERSONA_CAPACITY 8192U
+#define MANO_CHARACTER_PERSONA_BOX_LINES 7U
+#define MANO_CHARACTER_BODY_GAP 12.0F
+#define MANO_CHARACTER_MESSAGE_GAP 16.0F
+#define MANO_CHARACTER_SECTION_HEIGHT 26.0F
 
-/// The four bound fields of the character editor page, from the name and its
-/// theme colour down to the speech language and the terms button.
-struct character_edit_fields {
-    /// How many gender choices the dropdown offers.
-    /// @return The number of stored gender keys.
-    static std::size_t gender_option_count();
+/// Vertical anchors of the character editor form.
+typedef struct mano_character_edit_metrics {
+    float name_top;
+    float color_top;
+    float gender_top;
+    float tts_top;
+    float tone_top;
+    float presets_top;
+    float persona_top;
+    float section_top;
+    float grid_top;
+    float grid_height;
+    float message_top;
+    float content_height;
+} mano_character_edit_metrics_t;
 
-    /// Commits the name field once it loses focus or its edit is submitted; the
-    /// rename moves the folder and follows into every reference, or changes
-    /// nothing, puts the stored name back and reports why in the error dialog.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param view View state read and updated for this frame.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void commit_character_name(core::game &game, character_state &view,
-                                      data::character &entry);
+/// Per-visit view state of the character editor, allocated into
+/// `mano_game_character_view_slot`.
+struct mano_character_state {
+    size_t synced_character;
+    char *synced_id;
+    bool expressions_ready;
+    mano_fade_t expressions_fade;
+    mano_reorder_list_view_t expressions;
+    mano_fade_t expression_modal;
+    mano_fade_t terms_modal;
+    mano_fade_t presets_modal;
+    mano_fade_t tone_modal;
+    mano_fade_t delete_modal;
+    mano_fade_t package_message_modal;
+    char package_message_text[MANO_GAME_MESSAGE_CAPACITY];
+    size_t preset_index;
 
-    /// Draws the text of an input in a custom tint, since fields have one
-    /// color.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param id Widget identifier carrying pressed state across frames.
-    /// @param box Rectangle the widget occupies in logical pixels.
-    /// @param text Borrowed UTF-8 text; must outlive the call.
-    /// @param tint Borrowed color supplied by the caller.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void tint_input_text(frame &frame, widget_id id, const rect &box,
-                                std::string_view text, color tint);
+    mano_text_buffer_t name;
+    mano_text_buffer_t persona;
+    mano_text_buffer_t red;
+    mano_text_buffer_t green;
+    mano_text_buffer_t blue;
+    int gender_index;
+    int tts_index;
+    bool gender_open;
+    bool tts_open;
 
-    /// The gender and TTS dropdown labels, rebuilt only when the language
-    /// changes; the dropdown panel asks for them every frame it stays open.
-    /// @param view View state read and updated for this frame.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void sync_option_labels(character_state &view);
+    char *options_language;
+    mano_label_list_t gender_options;
+    mano_label_list_t tts_options;
 
-    /// Draws the four field labels of the page.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param name_row Row boxes of the name field.
-    /// @param color_row Row boxes of the theme colour row.
-    /// @param gender_row Row boxes of the gender dropdown.
-    /// @param tts_row Row boxes of the speech language row.
-    static void draw_labels(frame &frame, const row_boxes &name_row,
-                            const row_boxes &color_row,
-                            const row_boxes &gender_row,
-                            const row_boxes &tts_row);
+    /// Voice preview and the key of the preset it currently belongs to.
+    mano_voice_preview_t *preset_preview;
 
-    /// Draws the name field, tinted with the theme colour, and the channel
-    /// inputs that edit it.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param name_row Row boxes of the name field.
-    /// @param color_row Row boxes of the theme colour row.
-    /// @param metrics Read-only edit_metrics borrowed for the call.
-    static void draw_name_and_color(core::game &game, frame &frame,
-                                    character_state &view,
-                                    data::character &entry,
-                                    const row_boxes &name_row,
-                                    const row_boxes &color_row,
-                                    const edit_metrics &metrics);
-
-    /// Draws the gender dropdown and stores the choice it reports.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param gender_row Row boxes of the gender dropdown.
-    /// @param panel Borrowed panel_block supplied by the caller.
-    static void draw_gender_dropdown(core::game &game, frame &frame,
-                                     character_state &view,
-                                     data::character &entry,
-                                     const row_boxes &gender_row,
-                                     panel_block &panel);
-
-    /// Draws the speech language dropdown and the button that opens the terms
-    /// modal.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param tts_row Row boxes of the speech language row.
-    /// @param metrics Read-only edit_metrics borrowed for the call.
-    /// @param panel Borrowed panel_block supplied by the caller.
-    static void
-    draw_tts_and_terms(core::game &game, frame &frame, character_state &view,
-                       data::character &entry, const row_boxes &tts_row,
-                       const edit_metrics &metrics, panel_block &panel);
+    char *preset_preview_source;
 };
-} // namespace manotete::game::ui
+typedef struct mano_character_state mano_character_state_t;
 
-#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_FIELDS_H
+typedef struct mano_game mano_game_t;
+typedef struct mano_character mano_character_t;
+typedef struct mano_panel_block mano_panel_block_t;
+
+/// Initializes an empty character view state.
+void mano_character_state_init(mano_character_state_t *view);
+
+/// Releases every buffer and label owned by `view`.
+void mano_character_state_destroy(mano_character_state_t *view);
+
+/// Copies the stored character into the view's edit buffers.
+void mano_character_edit_sync_character(mano_character_state_t *view,
+                                        const mano_character_t *entry);
+
+/// @return Number of selectable gender options.
+size_t mano_character_edit_gender_option_count(void);
+
+/// Validates and commits the character name field.
+void mano_character_edit_commit_name(mano_game_t *game,
+                                     mano_character_state_t *view,
+                                     mano_character_t *entry);
+
+/// Tints the text of a color channel field when its value is rejected.
+void mano_character_edit_tint_input_text(mano_frame_t *frame,
+                                         mano_widget_id_t id, mano_rect_t box);
+
+/// Rebuilds the localized gender and TTS option labels.
+void mano_character_edit_sync_option_labels(mano_character_state_t *view);
+
+/// Draws the field labels of the character form.
+void mano_character_edit_draw_labels(mano_frame_t *frame, mano_rect_t name_row,
+                                     mano_rect_t color_row,
+                                     mano_rect_t gender_row,
+                                     mano_rect_t tts_row);
+
+/// Draws the name field and the RGB color channels.
+void mano_character_edit_draw_name_and_color(
+    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
+    mano_character_t *entry, mano_rect_t name_control,
+    mano_rect_t color_control, const mano_character_edit_metrics_t *metrics);
+
+/// Draws the gender dropdown.
+void mano_character_edit_draw_gender_dropdown(
+    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
+    mano_character_t *entry, mano_rect_t control, mano_panel_block_t *covered);
+
+/// Draws the TTS language dropdown and the terms button.
+void mano_character_edit_draw_tts_and_terms(
+    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
+    mano_character_t *entry, mano_rect_t control,
+    const mano_character_edit_metrics_t *metrics, mano_panel_block_t *covered);
+
+#endif // MANO_GAME_UI_CHARACTER_EDIT_FIELDS_H

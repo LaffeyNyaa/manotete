@@ -1,41 +1,46 @@
-#ifndef MANOTETE_INFERENCE_OPS_TENSOR_H
-#define MANOTETE_INFERENCE_OPS_TENSOR_H
+#ifndef MANO_INFERENCE_OPS_TENSOR_H
+#define MANO_INFERENCE_OPS_TENSOR_H
 
-#include <cstddef>
-#include <memory>
-#include <span>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/inference/ops/tensor_types.h"
+#include "manotete/inference/status.h"
 
-namespace manotete::inference::ops {
-/// Bump allocator over a caller owned byte buffer. Allocations are 16 byte
-/// aligned; a request that does not fit is logged and throws std::bad_alloc,
-/// so no call site checks for a null result.
-class arena {
-  public:
-    arena();
-    explicit arena(std::span<std::byte> buffer);
-    ~arena();
+/// A bump allocator over a caller owned byte buffer. Every allocation is 16
+/// byte aligned, and a request that does not fit fails instead of growing: the
+/// kernels run inside a fixed VRAM budget, so the caller must size the buffer
+/// from the plan it computed rather than let an allocation creep.
+typedef struct mano_arena mano_arena_t;
 
-    arena(const arena &) = delete;
-    arena &operator=(const arena &) = delete;
-    arena(arena &&other) noexcept;
-    arena &operator=(arena &&other) noexcept;
+/// Creates an arena with no buffer, which refuses every allocation until one is
+/// provided.
+/// @return The new arena, or NULL when it cannot be allocated.
+mano_arena_t *mano_arena_create(void);
 
-    void *alloc(std::size_t size);
+/// Creates an arena over `data`; the buffer stays the caller's and must outlive
+/// the arena.
+/// @return The new arena, or NULL when it cannot be allocated.
+mano_arena_t *mano_arena_create_over(unsigned char *data, size_t size);
 
-    void reset();
+/// Releases the arena; the buffer it was created over is left to its owner.
+/// NULL is a no-op.
+void mano_arena_destroy(mano_arena_t *arena);
 
-    /// @param used Previously observed usage mark to restore.
-    void rewind(std::size_t used);
+/// @param size Bytes requested.
+/// @param out Receives the aligned block when this returns OK.
+/// @return OK, ERR_INVALID for a NULL argument, or ERR_ALLOC when the block
+/// does not fit the remaining space.
+mano_status_t mano_arena_alloc(mano_arena_t *arena, size_t size, void **out);
 
-    [[nodiscard]] std::size_t capacity() const;
-    [[nodiscard]] std::size_t used() const;
+/// Releases every allocation, keeping the buffer.
+void mano_arena_reset(mano_arena_t *arena);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::inference::ops
+/// @param used Mark taken earlier with the size view, to restore before a
+/// retry.
+void mano_arena_rewind(mano_arena_t *arena, size_t used);
 
-#endif // MANOTETE_INFERENCE_OPS_TENSOR_H
+size_t mano_arena_capacity(const mano_arena_t *arena);
+
+size_t mano_arena_used(const mano_arena_t *arena);
+
+#endif // MANO_INFERENCE_OPS_TENSOR_H

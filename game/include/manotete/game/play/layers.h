@@ -1,41 +1,34 @@
-#ifndef MANOTETE_GAME_PLAY_LAYERS_H
-#define MANOTETE_GAME_PLAY_LAYERS_H
+#ifndef MANO_GAME_PLAY_LAYERS_H
+#define MANO_GAME_PLAY_LAYERS_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+#include <stddef.h>
 
-#include "manotete/game/ui/play_view.h"
+#include "manotete/game/play/layers_types.h"
 
-namespace manotete::game::play {
-/// What a switchable layer of the play screen is: an option menu, a side
-/// panel, or a modal that owns its own close path.
-enum class play_layer_kind : std::uint8_t { Menu = 0, Panel, Modal };
+/// Every switchable layer of the play screen, in registration order.
+#define MANO_PLAY_LAYER_RULE_COUNT 22U
 
-/// One switchable layer, its open flag and the fade that keeps it drawn while
-/// it closes. The table below is the only place a layer is registered, so a
-/// new panel, menu or modal reaches every query and close path at once.
-struct play_layer_rule {
-    bool (ui::play_view::*open)() const;
-    const ui::fade &(ui::play_view::*visibility)() const;
-    void (ui::play_view::*close)();
-    play_layer_kind kind;
-};
+extern const mano_play_layer_rule_t
+    MANO_PLAY_LAYER_RULES[MANO_PLAY_LAYER_RULE_COUNT];
 
-extern const std::array<play_layer_rule, 22> play_layer_rules;
+/// @return True when `rule`'s layer is open.
+bool mano_play_layer_open(const mano_play_view_t *state,
+                          const mano_play_layer_rule_t *rule);
 
-bool play_layer_open(const ui::play_view &state, const play_layer_rule &rule);
+/// @return True when `rule`'s layer is open or still visible while its fade
+/// runs out.
+bool mano_play_layer_visible(const mano_play_view_t *state,
+                             const mano_play_layer_rule_t *rule);
 
-/// Whether one layer is open or still visible while its fade runs out.
-bool play_layer_visible(const ui::play_view &state,
-                        const play_layer_rule &rule);
+/// @return True when any layer is open.
+bool mano_play_any_layer_open(const mano_play_view_t *state);
 
-bool any_play_layer_open(const ui::play_view &state);
+/// @return True when any layer of `kind` is open.
+bool mano_play_any_layer_open_of_kind(const mano_play_view_t *state,
+                                      mano_play_layer_kind_t kind);
 
-bool any_play_layer_open(const ui::play_view &state, play_layer_kind kind);
+/// @return True when any layer is open or still visible while its fade runs
+/// out.
+bool mano_play_any_layer_visible(const mano_play_view_t *state);
 
-/// Whether any layer is open or still visible while its fade runs out.
-bool any_play_layer_visible(const ui::play_view &state);
-} // namespace manotete::game::play
-
-#endif // MANOTETE_GAME_PLAY_LAYERS_H
+#endif // MANO_GAME_PLAY_LAYERS_H

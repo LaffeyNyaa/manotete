@@ -1,35 +1,27 @@
-#ifndef MANOTETE_GAME_UI_PANEL_BLOCK_H
-#define MANOTETE_GAME_UI_PANEL_BLOCK_H
+#ifndef MANO_GAME_UI_PANEL_BLOCK_H
+#define MANO_GAME_UI_PANEL_BLOCK_H
 
-#include <cstddef>
-#include <memory>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::engine::ui {
-class frame;
-struct rect;
-} // namespace manotete::engine::ui
+#include "manotete/engine/ui/rect.h"
 
-namespace manotete::game::ui {
+typedef struct mano_frame mano_frame_t;
+
 /// Keeps the controls a dropdown panel covers from taking its clicks while the
 /// rest of the screen still reacts, so an outside press can close it.
-class panel_block {
-  public:
-    explicit panel_block(engine::ui::frame &frame);
-    ~panel_block();
+typedef struct mano_panel_block mano_panel_block_t;
 
-    panel_block(const panel_block &) = delete;
-    panel_block &operator=(const panel_block &) = delete;
-    panel_block(panel_block &&) = delete;
-    panel_block &operator=(panel_block &&) = delete;
+/// Opens a panel input scope on `frame`.
+/// @return The scope, or NULL on allocation failure; release with
+/// `mano_panel_block_destroy`.
+mano_panel_block_t *mano_panel_block_create(mano_frame_t *frame);
 
-    /// Blocks input while the panel of an open dropdown covers the mouse.
-    void cover(bool open, const engine::ui::rect &value_box,
-               std::size_t option_count);
+/// Closes `scope` and restores the frame's input gate; NULL is a no-op.
+void mano_panel_block_destroy(mano_panel_block_t *scope);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+/// Blocks input while the panel of an open dropdown covers the mouse.
+void mano_panel_block_cover(mano_panel_block_t *scope, bool open,
+                            mano_rect_t value_box, size_t option_count);
 
-#endif // MANOTETE_GAME_UI_PANEL_BLOCK_H
+#endif // MANO_GAME_UI_PANEL_BLOCK_H

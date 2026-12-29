@@ -95,7 +95,7 @@ def parse_args(argv: list[str]) -> Options:
         "--no-tests",
         action="store_true",
         dest="no_tests",
-        help="skip building and running the Catch2 suite",
+        help="skip building and running the C test suite",
     )
 
     parser.set_defaults(

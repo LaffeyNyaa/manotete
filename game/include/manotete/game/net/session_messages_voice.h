@@ -1,49 +1,25 @@
-#ifndef MANOTETE_GAME_NET_SESSION_MESSAGES_VOICE_H
-#define MANOTETE_GAME_NET_SESSION_MESSAGES_VOICE_H
+#ifndef MANO_GAME_NET_SESSION_MESSAGES_VOICE_H
+#define MANO_GAME_NET_SESSION_MESSAGES_VOICE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// Applies one voice chunk packet, retaining decoded PCM for history replay.
+void mano_session_apply_voice_chunk(mano_session_t *session, const void *data,
+                                    size_t size);
 
-/// Single-TU component of a live session.
-class session_messages_voice {
-  public:
-    explicit session_messages_voice(session &owner);
-    ~session_messages_voice();
-    session_messages_voice(const session_messages_voice &) = delete;
-    session_messages_voice &operator=(const session_messages_voice &) = delete;
-    session_messages_voice(session_messages_voice &&) = delete;
-    session_messages_voice &operator=(session_messages_voice &&) = delete;
+/// Applies one voice status phase packet.
+void mano_session_apply_voice_status(mano_session_t *session, const void *data,
+                                     size_t size);
 
-    [[nodiscard]] bool voice_chunk_sound(const message_voice &message,
-                                         std::size_t frame_count, bool last,
-                                         std::size_t size) const;
+/// Queues a chat line's synthesized voice once its utterance is known.
+void mano_session_apply_chat_voice(mano_session_t *session, const void *data,
+                                   size_t size);
 
-    void handle_chat_line(const message_chat &chat);
-    void handle_broadcast_line(const message_broadcast &broadcast);
-    void handle_voice_chunk(const void *data, std::size_t size);
-    void handle_voice_status_note(const void *data);
+/// Applies `MANO_MSG_CHAT_REJECTED`.
+void mano_session_apply_chat_rejected(mano_session_t *session, const void *data,
+                                      size_t size);
 
-    void handle_chat_message(std::uint32_t type, const void *data,
-                             std::size_t size);
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SESSION_MESSAGES_VOICE_H
+#endif // MANO_GAME_NET_SESSION_MESSAGES_VOICE_H

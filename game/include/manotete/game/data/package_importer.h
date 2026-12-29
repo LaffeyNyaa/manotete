@@ -1,46 +1,29 @@
-#ifndef MANOTETE_GAME_DATA_PACKAGE_IMPORTER_H
-#define MANOTETE_GAME_DATA_PACKAGE_IMPORTER_H
+#ifndef MANO_GAME_DATA_PACKAGE_IMPORTER_H
+#define MANO_GAME_DATA_PACKAGE_IMPORTER_H
 
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/game/data/package.h"
+#include "manotete/game/data/package_types.h"
 
-namespace manotete::game::data {
-class store;
-} // namespace manotete::game::data
+typedef struct mano_store mano_store_t;
 
-namespace manotete::game::data {
 /// Imports one entity package: it stages the assets beside the library,
 /// rewrites the entity document to the display name it lands under, and swaps
 /// the staged folder in only once every file is in place.
-class package_importer {
-  public:
-    /// The library folder and document file one package kind lands in; bundled
-    /// so a folder and a file can never trade places.
-    struct slot {
-        std::string_view category;
-        std::string_view entity_file;
-    };
+/// @param data Store holding the in-memory library and its documents.
+/// @param package_path Read-only archive path or content URI.
+/// @param package_path_size Byte count of `package_path`.
+/// @param overwrite True when an existing entity may be replaced.
+/// @param imported_id Receives the display name the entity landed under;
+/// owned, NULL on failure.
+/// @param expected Package kind the archive must carry.
+/// @param target Library folder and document file of that kind.
+/// @return The localized outcome; `ok` when the entity landed.
+mano_package_result_t mano_package_importer_import_entity(
+    const mano_store_t *data, const char *package_path,
+    size_t package_path_size, bool overwrite, char **imported_id,
+    mano_package_kind_t expected, mano_package_slot_t target);
 
-    /// Imports `package_path` as `expected`, replacing a present entity only
-    /// when `overwrite` allows it.
-    /// @param data Store holding the in-memory library and its documents.
-    /// @param package_path Read-only archive path or content URI.
-    /// @param overwrite True when an existing entity may be replaced.
-    /// @param imported_id Filled with the display name the entity landed under.
-    /// @param expected Package kind the archive must carry.
-    /// @param target Library folder and document file of that kind.
-    /// @return The localized outcome; `ok` when the entity landed.
-    /// @throws std::bad_alloc when a buffer, string or container grows.
-    static package_result
-    import_entity(const store &data, const std::string &package_path,
-                  bool overwrite, std::string &imported_id,
-                  package_kind expected, const slot &target);
-
-  private:
-    struct impl;
-};
-} // namespace manotete::game::data
-
-#endif // MANOTETE_GAME_DATA_PACKAGE_IMPORTER_H
+#endif // MANO_GAME_DATA_PACKAGE_IMPORTER_H

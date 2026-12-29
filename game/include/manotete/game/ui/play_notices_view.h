@@ -1,30 +1,12 @@
-#ifndef MANOTETE_GAME_UI_PLAY_NOTICES_VIEW_H
-#define MANOTETE_GAME_UI_PLAY_NOTICES_VIEW_H
-#include <vector>
+#ifndef MANO_GAME_UI_PLAY_NOTICES_VIEW_H
+#define MANO_GAME_UI_PLAY_NOTICES_VIEW_H
 
-#include "manotete/game/ui/play_view.h"
+#include "manotete/game/ui/play_view_types.h"
 
-namespace manotete::game::ui {
-class play_notices_view {
-  public:
-    play_notices_view();
-    ~play_notices_view();
-    play_notices_view(const play_notices_view &) = delete;
-    play_notices_view &operator=(const play_notices_view &) = delete;
-    play_notices_view(play_notices_view &&) = delete;
-    play_notices_view &operator=(play_notices_view &&) = delete;
+typedef struct mano_game mano_game_t;
 
-    void refresh_notices(core::game &game);
+/// Copies every unread room notice into the view's notice stack.
+void mano_play_notices_view_refresh(mano_play_notices_view_state_t *view,
+                                    mano_game_t *game);
 
-    std::uint64_t &notice_cursor();
-    [[nodiscard]] const std::uint64_t &notice_cursor() const;
-    std::vector<play_notice> &notices();
-    [[nodiscard]] const std::vector<play_notice> &notices() const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_PLAY_NOTICES_VIEW_H
+#endif // MANO_GAME_UI_PLAY_NOTICES_VIEW_H

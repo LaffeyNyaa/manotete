@@ -1,56 +1,41 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_APP_H
-#define MANOTETE_ENGINE_PLATFORM_APP_H
-
-#include <functional>
-#include <memory>
-#include <string>
+#ifndef MANO_ENGINE_PLATFORM_APP_H
+#define MANO_ENGINE_PLATFORM_APP_H
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/app_types.h"
 
-namespace manotete::engine::platform {
-/// Owns the SDL window and the main loop.
-class app {
-  public:
-    struct config {
-        std::string title;
-        int width = 1280;
-        int height = 720;
-        bool vsync = true;
-    };
+/// Owns the SDL window, its graphics context and the main loop. The handle is
+/// opaque and releases everything it created.
+typedef struct mano_app mano_app_t;
 
-    struct callbacks {
-        std::function<void(const SDL_Event &)> on_event;
+/// Initializes SDL video and events, creates the window and, off Windows,
+/// the pinned OpenGL context.
+/// @param config Window settings; may be NULL, which uses the defaults.
+/// @param out Receives the handle only on success; the caller releases it with
+/// `mano_app_destroy`.
+/// @return OK, ERR_INVALID for a NULL out parameter, ERR_IO when SDL or the
+/// window cannot be created, or ERR_ALLOC.
+mano_status_t mano_app_create(const mano_app_config_t *config,
+                              mano_app_t **out);
 
-        /// Receives the same size block as `on_draw`, so the four measures of a
-        /// window cannot arrive in the wrong order in either callback.
-        std::function<void(const frame &)> on_update;
+/// Stops the loop if it still runs, then releases the graphics context, the
+/// window and SDL; NULL is a no-op.
+void mano_app_destroy(mano_app_t *app);
 
-        std::function<void(const frame &)> on_draw;
-    };
+/// Runs the poll, update and draw loop until `stop` is called or the window is
+/// closed.
+/// @param callbacks Called in that order; may be NULL, which leaves the loop
+/// running with no work per frame.
+void mano_app_run(mano_app_t *app, const mano_app_callbacks_t *callbacks);
 
-    /// @throws std::runtime_error when SDL or the window cannot be created.
-    /// @throws std::bad_alloc on failure.
-    explicit app(const config &app_config);
+/// Asks the running loop to return after the current frame; an idle handle is
+/// unaffected.
+void mano_app_stop(mano_app_t *app);
 
-    ~app();
-    app(const app &) = delete;
-    app &operator=(const app &) = delete;
-    app(app &&) = delete;
-    app &operator=(app &&) = delete;
+/// @return The window the handle owns, or NULL for a NULL handle; borrowed and
+/// released by the handle.
+SDL_Window *mano_app_window(const mano_app_t *app);
 
-    /// Runs until stop is called or the window is closed.
-    void run(const callbacks &app_callbacks);
-
-    void stop();
-
-    [[nodiscard]] SDL_Window *window() const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::platform
-
-#endif // MANOTETE_ENGINE_PLATFORM_APP_H
+#endif // MANO_ENGINE_PLATFORM_APP_H

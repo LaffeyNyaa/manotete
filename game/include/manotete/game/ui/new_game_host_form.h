@@ -1,79 +1,31 @@
-#ifndef MANOTETE_GAME_UI_NEW_GAME_HOST_FORM_H
-#define MANOTETE_GAME_UI_NEW_GAME_HOST_FORM_H
+#ifndef MANO_GAME_UI_NEW_GAME_HOST_FORM_H
+#define MANO_GAME_UI_NEW_GAME_HOST_FORM_H
 
-#include <cstddef>
-#include <memory>
-#include <string>
-#include <string_view>
+#include <stddef.h>
 
-#include "manotete/engine/ui/frame.h"
-#include "manotete/game/core/game.h"
+#include "manotete/engine/ui/rect.h"
 #include "manotete/game/ui/new_game_host_form_types.h"
-#include "manotete/game/ui/new_game_online.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/game/ui/new_game_online_types.h"
 
-namespace manotete::game::ui {
-class new_game_host_form {
-  public:
-    new_game_host_form();
-    ~new_game_host_form();
-    new_game_host_form(const new_game_host_form &) = delete;
-    new_game_host_form &operator=(const new_game_host_form &) = delete;
-    new_game_host_form(new_game_host_form &&) = delete;
-    new_game_host_form &operator=(new_game_host_form &&) = delete;
+typedef struct mano_frame mano_frame_t;
+typedef struct mano_game mano_game_t;
+typedef struct mano_new_game_state mano_new_game_state_t;
 
-    /// Copies the lobby's stored host settings into the form's text fields.
-    /// @param game Game whose lobby settings are read.
-    /// @param state Form text fields to fill.
-    /// @throws std::bad_alloc when a text field grows.
-    static void sync_form(core::game &game, new_game_state &state);
+#define MANO_NEW_GAME_FORM_SECTION_HEIGHT 24.0F
+#define MANO_NEW_GAME_FORM_ROW_GAP 8.0F
 
-    /// Commits the form's text fields back to the lobby's host settings.
-    /// @param game Game whose lobby settings are written.
-    /// @param state Form text fields to read.
-    static void store_form(core::game &game, new_game_state &state);
+/// Copies the lobby's stored host settings into the form's text fields.
+void mano_new_game_host_form_sync_form(mano_game_t *game,
+                                       mano_new_game_state_t *state);
 
-    /// Draws the scrollable host settings panel.
-    /// @param frame Frame that owns the scroll area and widgets.
-    /// @param game Game whose lobby settings and voice switches are used.
-    /// @param state New-game state shared with the online config dialogs.
-    /// @param panel Box the form occupies.
-    /// @param rows Checked states of the three online voice rows.
-    /// @throws std::bad_alloc when a container grows.
-    static void draw(engine::ui::frame &frame, core::game &game,
-                     new_game_state &state, const engine::ui::rect &panel,
-                     const voice_row_state &rows);
+/// Commits the form's text fields back to the lobby's host settings.
+void mano_new_game_host_form_store_form(mano_game_t *game,
+                                        mano_new_game_state_t *state);
 
-  private:
-    static void draw_text_row(engine::ui::frame &frame,
-                              const engine::ui::rect &area, float top,
-                              std::string_view label_text,
-                              engine::ui::widget_id id, std::string &value,
-                              std::size_t max_length, bool masked,
-                              engine::ui::text_charset charset);
+/// Draws the scrollable host settings panel.
+void mano_new_game_host_form_draw(mano_frame_t *frame, mano_game_t *game,
+                                  mano_new_game_state_t *state,
+                                  mano_rect_t panel,
+                                  const mano_voice_row_state_t *rows);
 
-    static void draw_voice_row(engine::ui::frame &frame, core::game &game,
-                               new_game_state &state,
-                               online_config_dialog dialog,
-                               const voice_row_flags &flags, float main_x,
-                               const voice_row_texts &texts,
-                               const voice_row_widgets &widgets,
-                               const engine::ui::rect &area, float top);
-
-    static void draw_host_voice_rows(engine::ui::frame &frame, core::game &game,
-                                     new_game_state &state,
-                                     const voice_row_state &rows,
-                                     const engine::ui::rect &inner, float top,
-                                     float main_x);
-
-    static void draw_host_roles_row(engine::ui::frame &frame, core::game &game,
-                                    new_game_state &state,
-                                    const engine::ui::rect &inner, float top,
-                                    float label_width);
-
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_NEW_GAME_HOST_FORM_H
+#endif // MANO_GAME_UI_NEW_GAME_HOST_FORM_H

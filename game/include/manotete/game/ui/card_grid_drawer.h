@@ -1,110 +1,149 @@
-#ifndef MANOTETE_GAME_UI_CARD_GRID_DRAWER_H
-#define MANOTETE_GAME_UI_CARD_GRID_DRAWER_H
+#ifndef MANO_GAME_UI_CARD_GRID_DRAWER_H
+#define MANO_GAME_UI_CARD_GRID_DRAWER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/engine/ui/widgets.h"
-#include "manotete/game/ui/card_surface_types.h"
-#include "manotete/game/ui/cards_types.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/engine/ui/widget_common.h"
+#include "manotete/game/ui/card_surface.h"
+#include "manotete/game/ui/cards.h"
 
-namespace manotete::engine::ui {
-class frame;
-}
+/// The widgets of one card that keep their own hover and press state.
+typedef enum mano_card_widget {
+    MANO_CARD_WIDGET_BODY = 0,
+    MANO_CARD_WIDGET_DELETE,
+    MANO_CARD_WIDGET_PLUS,
+    MANO_CARD_WIDGET_COUNT
+} mano_card_widget_t;
 
-namespace manotete::game::ui {
-/// Paints one card through the shared card surface — face, image, feedback,
-/// name bar and, for the add card, the plus mark — all from one geometry so
-/// the parts can never land on different rects again.
-struct card_grid_drawer {
-    /// The widgets of one card that keep their own hover and press state.
-    enum class card_widget : std::uint8_t { Body, Delete, Plus, Count };
+/// Reordering drag state shared by card grids and draggable lists. Its `slots`
+/// array holds one animated box per item while a drag runs.
+typedef struct mano_reorder_list_view {
+    bool dragging;
+    bool moved;
+    bool touch_drag;
+    size_t dragged;
+    size_t drop;
+    float press_x;
+    float press_y;
+    mano_rect_t *slots;
+    size_t slot_count;
+} mano_reorder_list_view_t;
 
-    /// Keys one card widget by list family and index, so the grid does not
-    /// build a temporary name string for every visible card each frame.
-    /// @param family Card family name selecting the displayed collection.
-    /// @param index Zero-based index into the surrounding list.
-    /// @param part Borrowed card_widget supplied by the caller.
-    static engine::ui::widget_id card_widget_key(std::string_view family,
-                                                 std::size_t index,
-                                                 card_widget part);
+/// Releases the animated slots of `view` and zeroes it.
+void mano_reorder_list_reset(mano_reorder_list_view_t *view);
 
-    /// The box the card at `index` occupies inside a grid laid out over `area`.
-    /// @param area Screen rectangle in logical pixels.
-    /// @param index Zero-based index into the surrounding list.
-    /// @param columns Count or index used by columns.
-    /// @param style Visual style constants applied to the drawn widget.
-    static engine::ui::rect card_slot(const engine::ui::rect &area,
-                                      std::size_t index, std::size_t columns,
-                                      const card_grid_style &style);
+/// @return True while a drag is in progress.
+bool mano_reorder_list_active(const mano_reorder_list_view_t *view);
 
-    static void draw_card_frame(engine::ui::frame &frame,
-                                const card_geometry &geometry,
-                                const card_view &card,
-                                engine::ui::widget_state &state, float opacity,
-                                bool plus);
+/// @return The index of the card being dragged.
+size_t mano_reorder_list_dragged(const mano_reorder_list_view_t *view);
 
-    /// Tracks which slot the pointer is over while a card is dragged, then
-    /// animates the rows the remaining cards slide into.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void sync_drag_slots(engine::ui::frame &frame,
-                                const std::vector<card_view> &cards,
-                                reorder_list_view *reorder,
-                                const engine::ui::rect &area,
-                                const card_grid_style &style,
-                                std::size_t columns, bool dragging,
-                                std::optional<std::size_t> dragged);
+/// The box the dragged slot follows the pointer at `at` in.
+mano_rect_t mano_reorder_list_box(const mano_reorder_list_view_t *view,
+                                  mano_rect_t size, mano_point_t at);
 
-    /// The delete cross keeps its own press, so a release over it deletes the
-    /// card instead of opening it.
-    static void handle_delete_press(engine::ui::frame &frame,
-                                    engine::ui::widget_id delete_id,
-                                    bool over_delete, bool dragging,
-                                    std::size_t index,
-                                    card_grid_result &result);
+/// The slot `index` occupies while the drag hovers `drop`.
+size_t mano_reorder_list_slot(const mano_reorder_list_view_t *view,
+                              size_t index);
 
-    /// Draws one card of the grid and routes its press, release and long press,
-    /// which either opens the card, starts a drag or deletes it.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_grid_card(engine::ui::frame &frame,
-                               std::string_view family, std::size_t index,
-                               const card_view &card,
-                               const engine::ui::rect &box,
-                               reorder_list_view *reorder, bool dragging,
-                               bool &touch_started, card_grid_result &result,
-                               float opacity);
+/// Starts dragging the slot `index` that the pointer pressed at `at`.
+void mano_reorder_list_begin(mano_reorder_list_view_t *view, size_t index,
+                             mano_point_t at, mano_rect_t slot);
 
-    /// The add card always sits after the last card, so it never takes part in
-    /// the reorder.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_plus_card(engine::ui::frame &frame,
-                               std::string_view family,
-                               const engine::ui::rect &area, std::size_t count,
-                               std::size_t columns,
-                               const card_grid_style &style,
-                               std::string_view plus_label, bool dragging,
-                               card_grid_result &result, float opacity);
+/// Starts a touch drag: the slot centers under the finger.
+void mano_reorder_list_begin_touch(mano_reorder_list_view_t *view, size_t index,
+                                   mano_rect_t slot);
 
-    /// The held card floats above the remaining rows, drawn last at the
-    /// pointer.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_dragged_card(engine::ui::frame &frame,
-                                  std::string_view family,
-                                  const card_view &card, std::size_t index,
-                                  reorder_list_view &reorder,
-                                  const card_grid_style &style, float opacity);
+/// Marks `slot` as the place the pointer hovers while dragging.
+void mano_reorder_list_hover(mano_reorder_list_view_t *view, size_t slot);
 
-    /// A drag that ended over a card reports the move, and one released without
-    /// moving reports the card it started on.
-    static void apply_drop_result(reorder_list_view &reorder,
-                                  const std::vector<card_view> &cards,
-                                  card_grid_result &result);
-};
-} // namespace manotete::game::ui
+/// Advances the drawn boxes toward the slots the drag assigns.
+void mano_reorder_list_animate(mano_reorder_list_view_t *view, float delta,
+                               const mano_rect_t *cells, size_t count);
 
-#endif // MANOTETE_GAME_UI_CARD_GRID_DRAWER_H
+/// Ends the drag; reports the slot that was clicked when nothing moved.
+/// @return True and the clicked index when a click completed, false otherwise.
+bool mano_reorder_list_end(mano_reorder_list_view_t *view, size_t *clicked);
+
+/// Keys one card widget by family and index without building a name string.
+mano_widget_id_t mano_card_grid_drawer_widget_key(const char *family,
+                                                  size_t family_size,
+                                                  size_t index,
+                                                  mano_card_widget_t part);
+
+/// The box the card at `index` occupies inside a grid laid out over `area`.
+mano_rect_t
+mano_card_grid_drawer_card_slot(mano_rect_t area, size_t index, size_t columns,
+                                const mano_card_grid_style_t *style);
+
+/// Paints one card through the shared card surface from one geometry.
+void mano_card_grid_drawer_draw_card_frame(mano_frame_t *frame,
+                                           const mano_card_geometry_t *geometry,
+                                           const mano_card_view_t *card,
+                                           mano_widget_state_t *state,
+                                           float opacity, bool plus);
+
+/// Tracks which slot the pointer hovers while a card is dragged, then
+/// animates the remaining cards into their new places.
+void mano_card_grid_drawer_sync_drag_slots(mano_frame_t *frame, size_t count,
+                                           mano_reorder_list_view_t *reorder,
+                                           mano_rect_t area,
+                                           const mano_card_grid_style_t *style,
+                                           size_t columns, bool dragging,
+                                           bool has_dragged, size_t dragged);
+
+/// Routes the delete cross's press so a release over it deletes the card.
+void mano_card_grid_drawer_handle_delete_press(mano_frame_t *frame,
+                                               mano_widget_id_t delete_id,
+                                               bool over_delete, bool dragging,
+                                               size_t index,
+                                               mano_card_grid_result_t *result);
+
+/// Draws one card of the grid and routes its press, release and long press.
+void mano_card_grid_drawer_draw_grid_card(
+    mano_frame_t *frame, const char *family, size_t family_size, size_t index,
+    const mano_card_view_t *card, mano_rect_t box,
+    mano_reorder_list_view_t *reorder, bool dragging, bool *touch_started,
+    mano_card_grid_result_t *result, float opacity);
+
+/// Draws the add card, which always sits after the last card.
+void mano_card_grid_drawer_draw_plus_card(
+    mano_frame_t *frame, const char *family, size_t family_size,
+    mano_rect_t area, size_t count, size_t columns,
+    const mano_card_grid_style_t *style, const char *plus_label,
+    size_t plus_label_size, bool dragging, mano_card_grid_result_t *result,
+    float opacity);
+
+/// Draws the held card last, above the remaining rows, at the pointer.
+void mano_card_grid_drawer_draw_dragged_card(
+    mano_frame_t *frame, const char *family, size_t family_size,
+    const mano_card_view_t *card, size_t index,
+    mano_reorder_list_view_t *reorder, const mano_card_grid_style_t *style,
+    float opacity);
+
+/// A drag that ended over a card reports the move; one released without
+/// moving reports the card it started on.
+void mano_card_grid_drawer_apply_drop_result(mano_reorder_list_view_t *reorder,
+                                             size_t card_count,
+                                             mano_card_grid_result_t *result);
+
+/// Draws a wrapped grid of cards followed by an optional plus card.
+/// @param family Stable widget-key family name.
+/// @param cards Borrowed card array.
+/// @param plus_label Borrowed add-card label; empty leaves the plus card out.
+/// @param reorder Optional reordering state; NULL turns body presses into
+/// clicks instead of drags.
+mano_card_grid_result_t
+mano_cards_draw_grid(mano_frame_t *frame, const char *family,
+                     size_t family_size, mano_rect_t area,
+                     const mano_card_view_t *cards, size_t count,
+                     const char *plus_label, size_t plus_label_size,
+                     const mano_card_grid_style_t *style,
+                     mano_reorder_list_view_t *reorder, float opacity);
+
+#endif // MANO_GAME_UI_CARD_GRID_DRAWER_H

@@ -1,46 +1,55 @@
-#ifndef MANOTETE_ENGINE_UI_GESTURE_TRACKER_H
-#define MANOTETE_ENGINE_UI_GESTURE_TRACKER_H
+#ifndef MANO_ENGINE_UI_GESTURE_TRACKER_H
+#define MANO_ENGINE_UI_GESTURE_TRACKER_H
 
-#include <cstddef>
-#include <cstdint>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/ui/touch_input.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/touch_input_types.h"
 
-namespace manotete::engine::ui {
+/// The pinch a finger set currently describes: the anchor its two lowest
+/// fingers straddle, their separation and the scale a caller folds into the
+/// running zoom.
+typedef struct mano_pinch {
+    mano_point_t anchor;
+    float separation;
+    float scale;
+} mano_pinch_t;
+
 /// The finger bookkeeping the touch state machine repeats on every event:
 /// finding the finger an id names, dropping one while the rest stay in order,
 /// and re-deriving the pinch, its anchor and its scale from the two lowest
-/// fingers.
-struct gesture_tracker {
-    /// @param first One finger position.
-    /// @param second The other finger position.
-    /// @return Straight-line distance between the two, in dp.
-    static float distance(point first, point second);
+/// fingers. Every function here is pure over the set it inspects.
+/// @param first One finger position.
+/// @param second The other finger position.
+/// @return Straight-line distance between the two, in dp.
+float mano_gesture_distance(mano_point_t first, mano_point_t second);
 
-    /// @param value Touch state to search.
-    /// @param id Identifier of the event being handled.
-    /// @return Index of the finger that holds the id, or the active count when
-    /// no active finger holds it.
-    static std::size_t find_finger(const touch_state &value, std::uint64_t id);
+/// @param first One finger position.
+/// @param second The other finger position.
+/// @return The point halfway between the two.
+mano_point_t mano_gesture_midpoint(mano_point_t first, mano_point_t second);
 
-    /// Drops the finger at `index` and pulls the ones behind it forward, so the
-    /// active fingers stay packed at the front of the array.
-    /// @param value Touch state to shrink.
-    /// @param index Position of an active finger.
-    static void remove_finger(touch_state &value, std::size_t index);
+/// @param set Fingers to search.
+/// @param id Identifier of the finger being handled.
+/// @return Index of the finger that holds the id, or `set.count` when no active
+/// finger holds it.
+size_t mano_gesture_find_finger(const mano_finger_set_t *set, uint64_t id);
 
-    /// Re-derives the anchor from the two lowest fingers and folds their new
-    /// separation into the scale, so the zoom follows the distance those two
-    /// fingers travel; a pinch that just began only records its reference.
-    /// @param value Touch state to update in place.
-    static void update_pinch(touch_state &value);
+/// Drops the finger at `index` and pulls the ones behind it forward, so the
+/// active fingers stay packed at the front of the set.
+/// @param set Fingers to shrink; an out-of-range index is a no-op.
+/// @param index Position of an active finger.
+void mano_gesture_remove_finger(mano_finger_set_t *set, size_t index);
 
-  private:
-    /// @param first One finger position.
-    /// @param second The other finger position.
-    /// @return The point halfway between the two.
-    static point midpoint(point first, point second);
-};
-} // namespace manotete::engine::ui
+/// Re-derives the anchor from the two lowest fingers and folds their new
+/// separation into the scale, so the zoom follows the distance those two
+/// fingers travel; a pinch that just began only records its reference.
+/// @param set Fingers to read.
+/// @param previous_separation Separation the last pinch step recorded, or zero
+/// when none has run.
+/// @return The pinch this set describes; `scale` stays 1 without two fingers.
+mano_pinch_t mano_gesture_pinch(const mano_finger_set_t *set,
+                                float previous_separation);
 
-#endif // MANOTETE_ENGINE_UI_GESTURE_TRACKER_H
+#endif // MANO_ENGINE_UI_GESTURE_TRACKER_H

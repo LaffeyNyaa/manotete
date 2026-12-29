@@ -1,74 +1,80 @@
-#ifndef MANOTETE_GAME_DATA_PACKAGE_H
-#define MANOTETE_GAME_DATA_PACKAGE_H
+#ifndef MANO_GAME_DATA_PACKAGE_H
+#define MANO_GAME_DATA_PACKAGE_H
 
-#include <cstdint>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/data/model.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/data/package_types.h"
 
-namespace manotete::game::data {
-enum class package_kind : std::uint8_t { Map, Character };
+typedef struct mano_store mano_store_t;
 
-/// Result of a package operation; the error is already localized.
-struct package_result {
-    bool ok = false;
-    std::string error;
-};
+/// Releases the error text of `result`; NULL is a no-op.
+/// @param result Result to clear.
+void mano_package_result_destroy(mano_package_result_t *result);
 
-struct package_info {
-    package_kind kind = package_kind::Map;
+/// Releases the info strings and error text of `result`; NULL is a no-op.
+/// @param result Result to clear.
+void mano_package_probe_result_destroy(mano_package_probe_result_t *result);
 
-    /// The folder the package was exported from; packages made before ids
-    /// became display names carry a generated id here.
-    std::string source_id;
+/// Releases the owned strings of `info`; NULL is a no-op.
+/// @param info Info to clear.
+void mano_package_info_destroy(mano_package_info_t *info);
 
-    /// The trimmed display name, which is also the id and folder the entity
-    /// lands in.
-    std::string id;
+/// Reads only the manifest of a package.
+/// @param package_path Borrowed archive path or content URI.
+/// @param package_path_size Byte count of `package_path`.
+/// @return The probe outcome; error is localized and owned, NULL on success.
+mano_package_probe_result_t
+mano_package_probe_package(const char *package_path, size_t package_path_size);
 
-    std::string name;
-};
+/// @param data Store holding the library; must not be NULL.
+/// @param target Map to export; must not be NULL.
+/// @param output_path Destination archive or content URI.
+/// @param output_path_size Byte count of `output_path`.
+/// @return The outcome; error is localized and owned, NULL on success.
+mano_package_result_t mano_package_export_map(const mano_store_t *data,
+                                              const mano_map_t *target,
+                                              const char *output_path,
+                                              size_t output_path_size);
 
-/// Result of reading a package manifest without writing anything.
-struct package_probe_result {
-    bool ok = false;
-    package_info info;
-    std::string error;
-};
+/// @param data Store holding the library; must not be NULL.
+/// @param target Character to export; must not be NULL.
+/// @param output_path Destination archive or content URI.
+/// @param output_path_size Byte count of `output_path`.
+/// @return The outcome; error is localized and owned, NULL on success.
+mano_package_result_t
+mano_package_export_character(const mano_store_t *data,
+                              const mano_character_t *target,
+                              const char *output_path, size_t output_path_size);
 
-/// Map and character package file operations; errors are already localized.
-class package_ops {
-  public:
-    /// Reads only the manifest of a package.
-    static package_probe_result probe_package(const std::string &package_path);
+/// Imports a map package, replacing an existing map only when allowed.
+/// @param data Store holding the library; must not be NULL.
+/// @param package_path Borrowed archive path or content URI.
+/// @param package_path_size Byte count of `package_path`.
+/// @param overwrite True when an existing entity may be replaced.
+/// @param imported_id Receives the display name the entity landed under;
+/// owned, NULL on failure.
+/// @return The outcome; error is localized and owned, NULL on success.
+mano_package_result_t mano_package_import_map(const mano_store_t *data,
+                                              const char *package_path,
+                                              size_t package_path_size,
+                                              bool overwrite,
+                                              char **imported_id);
 
-    static package_result export_map(const store &data, const map &target,
-                                     const std::string &output_path);
+/// Imports a character package, replacing an existing character only when
+/// allowed.
+/// @param data Store holding the library; must not be NULL.
+/// @param package_path Borrowed archive path or content URI.
+/// @param package_path_size Byte count of `package_path`.
+/// @param overwrite True when an existing entity may be replaced.
+/// @param imported_id Receives the display name the entity landed under;
+/// owned, NULL on failure.
+/// @return The outcome; error is localized and owned, NULL on success.
+mano_package_result_t mano_package_import_character(const mano_store_t *data,
+                                                    const char *package_path,
+                                                    size_t package_path_size,
+                                                    bool overwrite,
+                                                    char **imported_id);
 
-    static package_result export_character(const store &data,
-                                           const character &target,
-                                           const std::string &output_path);
-
-    /// Imports a map package, replacing an existing map only when allowed.
-    static package_result import_map(const store &data,
-                                     const std::string &package_path,
-                                     bool overwrite, std::string &imported_id);
-
-    /// Imports a character package, replacing an existing character only when
-    /// allowed.
-    static package_result import_character(const store &data,
-                                           const std::string &package_path,
-                                           bool overwrite,
-                                           std::string &imported_id);
-};
-
-/// The suffix an exported package carries, so a file the user typed by hand
-/// keeps the name the importer looks for.
-inline constexpr std::string_view map_package_extension = ".manotetemap";
-
-inline constexpr std::string_view character_package_extension =
-    ".manotetecharacter";
-} // namespace manotete::game::data
-
-#endif // MANOTETE_GAME_DATA_PACKAGE_H
+#endif // MANO_GAME_DATA_PACKAGE_H

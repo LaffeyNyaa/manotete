@@ -1,88 +1,95 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_ZIP_CONTAINER_READER_H
-#define MANOTETE_ENGINE_PLATFORM_ZIP_CONTAINER_READER_H
+#ifndef MANO_ENGINE_PLATFORM_ZIP_CONTAINER_READER_H
+#define MANO_ENGINE_PLATFORM_ZIP_CONTAINER_READER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::engine::platform::archive {
-class zip_reader;
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/platform/archive_types.h"
+#include "manotete/engine/platform/zip_reader.h"
 
-/// Streams one on-disk archive through miniz, so entry data is read chunk by
-/// chunk while miniz keeps its own central-directory bookkeeping. One instance
-/// lives per reading call rather than on the reader, because the recording
-/// library may unpack several packages on different worker threads at once.
-class zip_container_reader {
-  public:
-    /// The central-directory numbers of one entry, mirrored out of miniz so the
-    /// checks around them stay written on plain numbers.
-    struct entry_record {
-        std::uint64_t uncompressed_size = 0;
-        std::uint64_t compressed_size = 0;
-        std::uint64_t local_header_offset = 0;
-        std::uint16_t bit_flag = 0;
-        std::uint16_t method = 0;
-        bool encrypted = false;
-    };
+/// Parses one central directory through a borrowed zip reader and extracts
+/// entries from it on demand. One instance lives per reading call rather than
+/// on the reader, because the recording library may unpack several packages on
+/// different worker threads at once.
+typedef struct mano_zip_container_reader mano_zip_container_reader_t;
 
-    /// One extraction's entry index and the uncompressed size its central
-    /// directory record promised, bundled so the two numbers cannot be swapped.
-    struct extract_request {
-        std::uint32_t index = 0;
-        std::uint64_t expected_size = 0;
-    };
+/// Opens the central directory of the archive behind `source`.
+/// @param source A valid reader that must outlive the returned handle.
+/// @param out_reader Receives the new handle, untouched on failure.
+/// @return OK, ERR_INVALID for a NULL argument or an invalid source,
+/// ERR_UNSUPPORTED for a multi-disk, ZIP64 or encrypted archive, ERR_RANGE
+/// when the declared entry count exceeds what a plain central directory can
+/// express, ERR_PARSE when the end record or a directory record is malformed,
+/// ERR_ALLOC, or ERR_IO when the stream rejects a read.
+mano_status_t
+mano_zip_container_reader_open(mano_zip_reader_t *source,
+                               mano_zip_container_reader_t **out_reader);
 
-    /// @throws std::bad_alloc when the archive state cannot be allocated.
-    explicit zip_container_reader(zip_reader &source);
+/// Releases `reader`; NULL is a no-op.
+void mano_zip_container_reader_destroy(mano_zip_container_reader_t *reader);
 
-    ~zip_container_reader();
+/// @return The entry count the central directory declares, or zero for NULL.
+uint32_t
+mano_zip_container_reader_count(const mano_zip_container_reader_t *reader);
 
-    zip_container_reader(const zip_container_reader &) = delete;
-    zip_container_reader &operator=(const zip_container_reader &) = delete;
-    zip_container_reader(zip_container_reader &&) = delete;
-    zip_container_reader &operator=(zip_container_reader &&) = delete;
+/// Fills `out` from the central directory record of entry `index`. Every
+/// record the reader accepts is plain ZIP32, so no field here can hold the
+/// all-ones ZIP64 marker.
+/// @return OK, ERR_INVALID for a NULL argument, or ERR_RANGE when `index` is
+/// out of range.
+mano_status_t
+mano_zip_container_reader_stat(const mano_zip_container_reader_t *reader,
+                               uint32_t index,
+                               mano_zip_container_entry_record_t *out);
 
-    [[nodiscard]] bool valid() const;
+/// Reads the full stored name of entry `index` into an owned NUL-terminated
+/// buffer; the byte-level copy is not truncated the way a fixed-size stat
+/// field would be.
+/// @param out_name Receives the owned buffer, untouched on failure; the caller
+/// releases it with `free`.
+/// @param out_size Receives the name length without its terminator.
+/// @return OK, ERR_INVALID for a NULL argument, ERR_RANGE for an out-of-range
+/// index, ERR_PARSE for an empty stored name, ERR_ALLOC, or ERR_IO when the
+/// directory bytes cannot be read back.
+mano_status_t
+mano_zip_container_reader_name(const mano_zip_container_reader_t *reader,
+                               uint32_t index, char **out_name,
+                               size_t *out_size);
 
-    /// The entry count the central directory declares.
-    [[nodiscard]] std::uint32_t count();
+/// Confirms the local header at `record.local_header_offset` still leads to
+/// the same entry the central directory described: same signature, method and
+/// name, no encryption, and a payload that stays inside the stream.
+/// @param record The central directory record the caller read through stat.
+/// @param expected_name The name bytes the local header must repeat.
+/// @param expected_size Byte count of `expected_name`.
+/// @return True when every field agrees.
+bool mano_zip_container_reader_local_header_matches(
+    const mano_zip_container_reader_t *reader,
+    const mano_zip_container_entry_record_t *record, const char *expected_name,
+    size_t expected_size);
 
-    /// Fills `out` from the central directory record of entry `index`.
-    bool stat(std::uint32_t index, entry_record &out);
+/// Extracts one whole entry, bounded against the size the request promised.
+/// Stored entries are copied straight out; deflated entries are inflated with
+/// the entry's CRC checked against the result.
+/// @param request The entry index and the uncompressed size its central
+/// directory record reported.
+/// @param out Receives an owned buffer with the uncompressed bytes, or NULL
+/// when the entry is empty; the caller releases it with `free`. Left untouched
+/// on failure.
+/// @param out_size Receives the decompressed length, which equals
+/// `request.expected_size`.
+/// @return OK, ERR_INVALID for a NULL argument or a request whose expected
+/// size disagrees with the central directory, ERR_RANGE for an out-of-range
+/// index, an entry at the 4 GiB marker or output past the promised size,
+/// ERR_UNSUPPORTED for an encrypted entry or an unsupported method, ERR_PARSE
+/// for a malformed local header, a corrupt stream, trailing compressed bytes
+/// or a CRC mismatch, ERR_ALLOC, or ERR_IO when the entry bytes cannot be
+/// read.
+mano_status_t
+mano_zip_container_reader_extract(const mano_zip_container_reader_t *reader,
+                                  mano_zip_container_extract_request_t request,
+                                  uint8_t **out, size_t *out_size);
 
-    /// Reads the full stored name; miniz truncates the copy in its file stat at
-    /// 511 bytes, so long paths have to come from here.
-    /// @throws std::bad_alloc when the string grows.
-    bool name(std::uint32_t index, std::string &out);
-
-    /// Confirms the local header still leads to the same entry the central
-    /// directory described: same signature, method and name, no encryption, and
-    /// a payload that stays inside the file.
-    /// @throws std::bad_alloc when a string grows.
-    bool local_header_matches(const entry_record &record,
-                              std::string_view expected_name);
-
-    /// Inflates one whole entry into `out`, which miniz bounds against the
-    /// central directory's uncompressed size and CRC.
-    /// @throws std::bad_alloc when the vector grows.
-    bool extract(const extract_request &request,
-                 std::vector<std::uint8_t> &out);
-
-  private:
-    /// One extraction's destination and its declared output ceiling, so the
-    /// callback can never append more than the central directory promised.
-    struct extract_sink {
-        std::vector<std::uint8_t> *bytes = nullptr;
-        std::uint64_t limit = 0;
-        std::uint64_t written = 0;
-    };
-
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::platform::archive
-
-#endif // MANOTETE_ENGINE_PLATFORM_ZIP_CONTAINER_READER_H
+#endif // MANO_ENGINE_PLATFORM_ZIP_CONTAINER_READER_H

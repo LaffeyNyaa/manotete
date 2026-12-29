@@ -1,100 +1,72 @@
-#ifndef MANOTETE_GAME_CORE_DIALOG_HOST_H
-#define MANOTETE_GAME_CORE_DIALOG_HOST_H
+#ifndef MANO_GAME_CORE_DIALOG_HOST_H
+#define MANO_GAME_CORE_DIALOG_HOST_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include <SDL3/SDL.h>
 
-namespace manotete::game::core {
-class game;
+#include "manotete/game/core/dialog_host_types.h"
+#include "manotete/game/core/hooks.h"
 
-enum class dialog_kind : std::uint8_t {
-    None = 0,
-    CharacterSprite,
-    CharacterVoice,
-    CharacterPresetVoice,
-    MapThumbnail,
-    SceneImage,
-    MapMusic,
-    ScriptImport,
-    ScriptExport,
-    MapImport,
-    MapExport,
-    CharacterImport,
-    CharacterExport,
-    ScriptVoice,
-    VideoExport,
-    RecordingImport,
-    RecordingExport,
-    ItemImage,
-};
+/// Owns native file dialogs and the shared error dialog state.
+typedef struct mano_dialog_host mano_dialog_host_t;
 
-/// Owns native file dialogs and the shared error dialog mutex.
-class dialog_host {
-  public:
-    /// @throws std::runtime_error when SDL cannot create the dialog lock.
-    explicit dialog_host(game &owner);
+/// Creates a dialog host using `hooks` to start jobs and report errors.
+mano_dialog_host_t *mano_dialog_host_create(const mano_game_hooks_t *hooks);
 
-    ~dialog_host();
-    dialog_host(const dialog_host &) = delete;
-    dialog_host &operator=(const dialog_host &) = delete;
-    dialog_host(dialog_host &&) = delete;
-    dialog_host &operator=(dialog_host &&) = delete;
+/// Releases the dialog lock, strings and handle. NULL is a no-op.
+void mano_dialog_host_destroy(mano_dialog_host_t *host);
 
-    /// Opens a native open-file dialog, ignoring a second request while one is
-    /// already active.
-    /// @param kind Job to start once the dialog returns a path.
-    /// @param filter_key Localization key of the filter label.
-    /// @param pattern File extension pattern passed to SDL.
-    /// @throws std::bad_alloc when storing the filter or path allocates.
-    void open_dialog(dialog_kind kind, std::string_view filter_key,
-                     std::string_view pattern);
+/// Opens a native open-file dialog, ignoring a second request while one is
+/// already active.
+void mano_dialog_host_open_dialog(mano_dialog_host_t *host,
+                                  mano_dialog_kind_t kind,
+                                  const char *filter_key,
+                                  size_t filter_key_size, const char *pattern,
+                                  size_t pattern_size);
 
-    /// Opens a native save-file dialog; `suggested_name` is only used on
-    /// Windows, where SDL treats a bare name as an initial file name.
-    /// @param kind Job to start once the dialog returns a path.
-    /// @param filter_key Localization key of the filter label.
-    /// @param pattern File extension pattern passed to SDL.
-    /// @param suggested_name Initial file name on Windows.
-    /// @throws std::bad_alloc when storing the filter or path allocates.
-    void open_save_dialog(dialog_kind kind, std::string_view filter_key,
-                          std::string_view pattern,
-                          const std::string &suggested_name = {});
+/// Opens a native save-file dialog; `suggested_name` is only used on Windows,
+/// where SDL treats a bare name as an initial file name.
+void mano_dialog_host_open_save_dialog(
+    mano_dialog_host_t *host, mano_dialog_kind_t kind, const char *filter_key,
+    size_t filter_key_size, const char *pattern, size_t pattern_size,
+    const char *suggested_name, size_t suggested_name_size);
 
-    /// Takes the path a finished dialog stored and starts the matching job.
-    /// Runs once per frame before the screens draw.
-    /// @throws std::bad_alloc when starting the resulting job allocates.
-    void process_dialog_result();
+/// Takes the path a finished dialog stored and starts the matching job.
+void mano_dialog_host_process_dialog_result(mano_dialog_host_t *host);
 
-    /// @throws std::bad_alloc or std::runtime_error when queueing or showing
-    /// the error. Shows the shared error dialog so file and export failures
-    /// never stack several overlapping popups.
-    /// @param title Localized dialog title.
-    /// @param message Error text shown to the player.
-    /// @throws std::bad_alloc when queueing the dialog allocates.
-    void show_error(std::string title, std::string message);
+/// Shows the shared error dialog so file and export failures never stack
+/// several overlapping popups.
+void mano_dialog_host_show_error(mano_dialog_host_t *host, const char *title,
+                                 size_t title_size, const char *message,
+                                 size_t message_size);
 
-    /// Pumps asynchronous file-operation failures into the shared error dialog.
-    /// @throws std::bad_alloc when queueing a failure allocates.
-    void pump_file_failures();
+/// Pumps asynchronous file-operation failures into the shared error dialog.
+void mano_dialog_host_pump_file_failures(mano_dialog_host_t *host);
 
-    [[nodiscard]] bool error_open() const;
-    void set_error_open(bool value);
-    [[nodiscard]] SDL_Mutex *mutex() const;
-    [[nodiscard]] dialog_kind active_kind() const;
-    void set_active_kind(dialog_kind kind);
-    [[nodiscard]] std::string &path();
-    [[nodiscard]] std::string &filter_name();
-    [[nodiscard]] std::string &filter_pattern();
-    [[nodiscard]] SDL_DialogFileFilter &filter();
+bool mano_dialog_host_error_open(const mano_dialog_host_t *host);
+void mano_dialog_host_set_error_open(mano_dialog_host_t *host, bool value);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::core
+/// @return Borrowed SDL mutex guarding the active dialog.
+SDL_Mutex *mano_dialog_host_mutex(const mano_dialog_host_t *host);
 
-#endif // MANOTETE_GAME_CORE_DIALOG_HOST_H
+mano_dialog_kind_t mano_dialog_host_active_kind(const mano_dialog_host_t *host);
+
+void mano_dialog_host_set_active_kind(mano_dialog_host_t *host,
+                                      mano_dialog_kind_t kind);
+
+/// @return Borrowed mutable path buffer holding the last dialog result.
+char *mano_dialog_host_path(mano_dialog_host_t *host);
+
+/// @return Borrowed localized filter label.
+const char *mano_dialog_host_filter_name(const mano_dialog_host_t *host);
+
+/// @return Borrowed filter pattern.
+const char *mano_dialog_host_filter_pattern(const mano_dialog_host_t *host);
+
+/// @return Borrowed SDL filter descriptor for `SDL_Show*FileDialog`.
+const SDL_DialogFileFilter *
+mano_dialog_host_filter(const mano_dialog_host_t *host);
+
+#endif // MANO_GAME_CORE_DIALOG_HOST_H

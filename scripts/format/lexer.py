@@ -184,13 +184,8 @@ def _closes_block(code: str) -> bool:
 
 
 def _is_label(code: str) -> bool:
-    """Return True for ``case``/``default`` labels and access specifiers."""
-    word = _identifier(code)
-
-    if word in format.constants.LABEL_KEYWORDS:
-        return True
-
-    return word in format.constants.ACCESS_SPECIFIERS and code.strip().endswith(":")
+    """Return True for ``case``/``default`` labels."""
+    return _identifier(code) in format.constants.LABEL_KEYWORDS
 
 
 def _is_preprocessor(code: str) -> bool:
@@ -226,7 +221,7 @@ def _build_unit(
 
 
 def _is_definition(state: format.model._FileState, start: int, end: int) -> bool:
-    """Return True when the span is a class, struct, union, enum or namespace body."""
+    """Return True when the span is a struct, union or enum body."""
     if state.codes[start].strip().startswith("{"):
         return False
 

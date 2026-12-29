@@ -1,170 +1,264 @@
-#ifndef MANOTETE_GAME_DATA_JSON_FIELDS_H
-#define MANOTETE_GAME_DATA_JSON_FIELDS_H
+#ifndef MANO_GAME_DATA_JSON_FIELDS_H
+#define MANO_GAME_DATA_JSON_FIELDS_H
 
-#include <array>
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include <nlohmann/json.hpp>
+#include "manotete/engine/core/json.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/game/data/model_types.h"
 
-namespace manotete::game::data {
 /// Stateless readers that interpret JSON values under the package format's type
-/// and saturation rules, so every reader shares one contract.
-class json_field_reader {
-  public:
-    using json = nlohmann::ordered_json;
+/// and saturation rules, so every reader shares one contract. A stored integer
+/// is recognised as a finite whole number inside the 64-bit integer range,
+/// because the engine carries every JSON number as a double.
+///
+/// The engine's JSON layer holds every number as a double, so a spelling such
+/// as `3.0` cannot be told apart from `3`; both read as integers here.
 
-    /// A JSON integer saturated to the int range: a value past either end, or
-    /// an unsigned one past the sign bit, lands on the nearer bound.
-    /// @param value JSON value to read.
-    /// @return The saturated integer, or zero when the value is not an integer.
-    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
-    /// allocation failure.
-    static int clamped_int(const json &value);
+/// Reads a stored integer: a finite whole number, saturated into the int64
+/// range. The engine's JSON layer keeps every number as a double, so `3.0` and
+/// `3` both read as integers here.
+/// @param value JSON value to read; may be NULL.
+/// @param out Receives the integer on success; may be NULL when only the test
+/// matters.
+/// @return True when `value` is a whole number.
+bool mano_json_fields_whole(const mano_json_t *value, int64_t *out);
 
-    /// A JSON integer saturated to one byte, with a negative one reading zero.
-    /// @param value JSON value to read.
-    /// @return The saturated byte, or zero when the value is not an integer.
-    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
-    /// allocation failure.
-    static std::uint8_t clamped_byte(const json &value);
+/// A JSON integer saturated to the int range: a value past either end lands on
+/// the nearer bound.
+/// @param value JSON value to read; a non-integer (or NULL) reads as zero.
+/// @return The saturated integer.
+int mano_json_fields_clamped_int(const mano_json_t *value);
 
-    /// Optional-strict readers: a missing key leaves `out` untouched and
-    /// succeeds; a key of the wrong type fails.
-    /// @param object JSON object to inspect.
-    /// @param key Field name to look for.
-    /// @param out Destination, written only when the key exists with the right
-    /// type.
-    /// @return True if the key is absent or has the requested type.
-    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
-    /// allocation failure.
-    static bool read_string(const json &object, std::string_view key,
-                            std::string &out);
+/// A JSON integer saturated to one byte, with a negative one reading zero.
+/// @param value JSON value to read; a non-integer (or NULL) reads as zero.
+/// @return The saturated byte.
+uint8_t mano_json_fields_clamped_byte(const mano_json_t *value);
 
-    static bool read_integer(const json &object, std::string_view key,
-                             std::int64_t &out);
+/// Optional-strict reader: a missing key leaves `out` untouched and succeeds; a
+/// key of the wrong type fails.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Borrowed address of the owned destination; replaced only when the
+/// key exists as a string. An empty string stores NULL.
+/// @return True if the key is absent or is a string.
+bool mano_json_fields_read_string(const mano_json_t *object, const char *key,
+                                  size_t key_size, char **out);
 
-    static bool read_int(const json &object, std::string_view key, int &out);
+/// Optional-strict integer reader.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Destination, written only when the key exists with a right type.
+/// @return True if the key is absent or is an integer.
+bool mano_json_fields_read_integer(const mano_json_t *object, const char *key,
+                                   size_t key_size, int64_t *out);
 
-    /// Reads an integer field written as any JSON number, accepting the
-    /// integer-valued floating numbers legacy documents may carry.
-    /// @param object JSON object to inspect.
-    /// @param key Field name to look for.
-    /// @param out Destination, written only when the key exists as a number.
-    /// @return True if the key is absent or is a number.
-    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
-    /// allocation failure.
-    static bool read_numeric_int(const json &object, std::string_view key,
-                                 int &out);
+/// Optional-strict saturated int reader.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Destination, written only when the key exists with a right type.
+/// @return True if the key is absent or is an integer.
+bool mano_json_fields_read_int(const mano_json_t *object, const char *key,
+                               size_t key_size, int *out);
 
-    static bool read_number(const json &object, std::string_view key,
-                            float &out);
+/// Reads an integer field written as any JSON number, accepting the
+/// integer-valued floating numbers legacy documents may carry.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Destination, written only when the key exists as a number.
+/// @return True if the key is absent or is a number.
+bool mano_json_fields_read_numeric_int(const mano_json_t *object,
+                                       const char *key, size_t key_size,
+                                       int *out);
 
-    static bool read_boolean(const json &object, std::string_view key,
-                             bool &out);
+/// Optional-strict float reader.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Destination, written only when the key exists as a number.
+/// @return True if the key is absent or is a number.
+bool mano_json_fields_read_number(const mano_json_t *object, const char *key,
+                                  size_t key_size, float *out);
 
-    /// Reads a stored three-component vector, such as a scene position; a
-    /// missing key leaves `out` untouched and succeeds, a short or non-numeric
-    /// array fails.
-    /// @param object JSON object to inspect.
-    /// @param key Field name to look for.
-    /// @param out Destination, written only when the array is well formed.
-    /// @return True if the key is absent or carries three numbers.
-    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
-    /// allocation failure.
-    static bool read_float_array(const json &object, std::string_view key,
-                                 std::array<float, 3> &out);
+/// Optional-strict boolean reader.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Destination, written only when the key exists as a boolean.
+/// @return True if the key is absent or is a boolean.
+bool mano_json_fields_read_boolean(const mano_json_t *object, const char *key,
+                                   size_t key_size, bool *out);
 
-    /// Appends the integer entries of a stored array, such as a scene's
-    /// adjacency; a missing key leaves `out` untouched and succeeds, a
-    /// non-array or a non-integer entry fails.
-    /// @param object JSON object to inspect.
-    /// @param key Field name to look for.
-    /// @param out Destination the entries are appended to.
-    /// @return True if the key is absent or carries only integers.
-    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
-    /// allocation failure.
-    static bool read_int_array(const json &object, std::string_view key,
-                               std::vector<int> &out);
+/// Reads a stored three-component vector; a missing key leaves `out` untouched
+/// and succeeds, a short or non-numeric array fails.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Receives the three components only when the array is well formed.
+/// @return True if the key is absent or carries three numbers.
+bool mano_json_fields_read_float_array(const mano_json_t *object,
+                                       const char *key, size_t key_size,
+                                       float out[3]);
 
-    /// Required-field readers: a missing key is a format error, matching a
-    /// manifest that must carry every field.
-    /// @param object JSON object to inspect.
-    /// @param key Field name that must be present.
-    /// @param out Destination, written only when the key has the right type.
-    /// @return True if the key is present with the requested type.
-    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
-    /// allocation failure.
-    static bool required_string(const json &object, std::string_view key,
-                                std::string &out);
+/// Appends the integer entries of a stored array; a missing key leaves `out`
+/// untouched and succeeds, a non-array or a non-integer entry fails.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Scene index list to append to; its block is created on first
+/// append.
+/// @return True if the key is absent or carries only integers. On failure the
+/// entries appended before it stay in the list.
+bool mano_json_fields_read_int_array(const mano_json_t *object, const char *key,
+                                     size_t key_size,
+                                     mano_scene_index_list_t *out);
 
-    static bool required_integer(const json &object, std::string_view key,
-                                 std::int64_t &out);
+/// Required-field reader: a missing key is a format error.
+/// @param object JSON object to inspect.
+/// @param key Field name that must be present.
+/// @param key_size Byte count of `key`.
+/// @param out Borrowed address of the owned destination.
+/// @return True if the key is present as a string.
+bool mano_json_fields_required_string(const mano_json_t *object,
+                                      const char *key, size_t key_size,
+                                      char **out);
 
-    static bool required_boolean(const json &object, std::string_view key,
-                                 bool &out);
+/// Required-field integer reader.
+/// @param object JSON object to inspect.
+/// @param key Field name that must be present.
+/// @param key_size Byte count of `key`.
+/// @param out Destination written on success.
+/// @return True if the key is present as an integer.
+bool mano_json_fields_required_integer(const mano_json_t *object,
+                                       const char *key, size_t key_size,
+                                       int64_t *out);
 
-    /// Whether the object carries `key` with the requested type.
-    /// @param object JSON object to inspect.
-    /// @param key Field name to look for.
-    /// @return True if the key exists with the requested type.
-    static bool has_integer(const json &object, std::string_view key);
+/// Required-field boolean reader.
+/// @param object JSON object to inspect.
+/// @param key Field name that must be present.
+/// @param key_size Byte count of `key`.
+/// @param out Destination written on success.
+/// @return True if the key is present as a boolean.
+bool mano_json_fields_required_boolean(const mano_json_t *object,
+                                       const char *key, size_t key_size,
+                                       bool *out);
 
-    static bool has_string(const json &object, std::string_view key);
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @return True when `object` carries `key` as an integer.
+bool mano_json_fields_has_integer(const mano_json_t *object, const char *key,
+                                  size_t key_size);
 
-    static bool has_boolean(const json &object, std::string_view key);
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @return True when `object` carries `key` as a string.
+bool mano_json_fields_has_string(const mano_json_t *object, const char *key,
+                                 size_t key_size);
 
-    /// Fallback readers: a missing or mistyped key yields `fallback`.
-    /// @param value JSON value to read.
-    /// @param fallback Value used when the field is absent or mistyped.
-    /// @return The interpreted value, or `fallback`.
-    /// @throws std::bad_alloc when a returned string needs allocation.
-    static std::uint64_t unsigned_value(const json &value);
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @return True when `object` carries `key` as a boolean or an integer.
+bool mano_json_fields_has_boolean(const mano_json_t *object, const char *key,
+                                  size_t key_size);
 
-    /// @param object JSON object to inspect.
-    /// @param key Field name to look for.
-    /// @param fallback Value used when the field is absent or mistyped.
-    /// @return The interpreted value, or `fallback`.
-    static std::uint64_t unsigned_or(const json &object, std::string_view key,
-                                     std::uint64_t fallback = 0);
+/// @param value JSON value to read.
+/// @return The unsigned magnitude, zero for a non-integer or a negative one.
+uint64_t mano_json_fields_unsigned_value(const mano_json_t *value);
 
-    static std::int64_t integer_or(const json &object, std::string_view key,
-                                   std::int64_t fallback = 0);
+/// Fallback readers: a missing or mistyped key yields `fallback`.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param fallback Value used when the field is absent or mistyped.
+/// @return The interpreted value, or `fallback`.
+uint64_t mano_json_fields_unsigned_or(const mano_json_t *object,
+                                      const char *key, size_t key_size,
+                                      uint64_t fallback);
 
-    static std::uint32_t uint32_or(const json &object, std::string_view key,
-                                   std::uint32_t fallback = 0);
+/// Fallback signed integer reader.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param fallback Value used when the field is absent or mistyped.
+/// @return The interpreted value, or `fallback`.
+int64_t mano_json_fields_integer_or(const mano_json_t *object, const char *key,
+                                    size_t key_size, int64_t fallback);
 
-    static std::int32_t int32_or(const json &object, std::string_view key,
-                                 std::int32_t fallback = 0);
+/// Fallback unsigned 32-bit reader, saturated to its type.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param fallback Value used when the field is absent or mistyped.
+/// @return The interpreted value, or `fallback`.
+uint32_t mano_json_fields_uint32_or(const mano_json_t *object, const char *key,
+                                    size_t key_size, uint32_t fallback);
 
-    static std::uint16_t uint16_or(const json &object, std::string_view key,
-                                   std::uint16_t fallback = 0);
+/// Fallback signed 32-bit reader, saturated to its type.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param fallback Value used when the field is absent or mistyped.
+/// @return The interpreted value, or `fallback`.
+int32_t mano_json_fields_int32_or(const mano_json_t *object, const char *key,
+                                  size_t key_size, int32_t fallback);
 
-    static std::uint8_t byte_value(const json &value,
-                                   std::uint8_t fallback = 0);
+/// Fallback unsigned 16-bit reader, saturated to its type.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param fallback Value used when the field is absent or mistyped.
+/// @return The interpreted value, or `fallback`.
+uint16_t mano_json_fields_uint16_or(const mano_json_t *object, const char *key,
+                                    size_t key_size, uint16_t fallback);
 
-    static std::uint8_t byte_or(const json &object, std::string_view key,
-                                std::uint8_t fallback = 0);
+/// @param value JSON value to read.
+/// @param fallback Value used when the value is not an integer.
+/// @return The byte, saturated to 255, or `fallback`.
+uint8_t mano_json_fields_byte_value(const mano_json_t *value, uint8_t fallback);
 
-    /// Whether the value is a boolean, or a number that is not zero: a journal
-    /// wrote its flags as `0` and `1`, so both spellings mean the same here.
-    /// @param value JSON value to read.
-    /// @param fallback Value used when the value is neither boolean nor
-    /// integer.
-    /// @return The interpreted boolean, or `fallback`.
-    static bool boolean_value(const json &value, bool fallback);
+/// Fallback byte reader.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param fallback Value used when the field is absent or mistyped.
+/// @return The byte, saturated to 255, or `fallback`.
+uint8_t mano_json_fields_byte_or(const mano_json_t *object, const char *key,
+                                 size_t key_size, uint8_t fallback);
 
-    static bool boolean_or(const json &object, std::string_view key,
-                           bool fallback = false);
+/// Whether the value is a boolean, or a number that is not zero: a journal
+/// wrote its flags as `0` and `1`, so both spellings mean the same here.
+/// @param value JSON value to read.
+/// @param fallback Value used when the value is neither boolean nor integer.
+/// @return The interpreted boolean, or `fallback`.
+bool mano_json_fields_boolean_value(const mano_json_t *value, bool fallback);
 
-    /// @param object JSON object to inspect.
-    /// @param key Field name to look for.
-    /// @return The field's text, or an empty string when absent or mistyped.
-    /// @throws std::bad_alloc when the returned string needs allocation.
-    static std::string text_or(const json &object, std::string_view key);
-};
-} // namespace manotete::game::data
+/// Fallback boolean reader.
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param fallback Value used when the field is absent or mistyped.
+/// @return The interpreted boolean, or `fallback`.
+bool mano_json_fields_boolean_or(const mano_json_t *object, const char *key,
+                                 size_t key_size, bool fallback);
 
-#endif // MANOTETE_GAME_DATA_JSON_FIELDS_H
+/// @param object JSON object to inspect.
+/// @param key Field name to look for.
+/// @param key_size Byte count of `key`.
+/// @param out Borrowed address of the owned result; cleared or set to a copy
+/// of the field's text; NULL when absent or mistyped.
+/// @return OK, ERR_INVALID for a NULL `out` or a NULL `key` with a non-zero
+/// size, or ERR_ALLOC.
+mano_status_t mano_json_fields_text_or(const mano_json_t *object,
+                                       const char *key, size_t key_size,
+                                       char **out);
+
+#endif // MANO_GAME_DATA_JSON_FIELDS_H

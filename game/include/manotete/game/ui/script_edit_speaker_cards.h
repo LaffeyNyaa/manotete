@@ -1,56 +1,31 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H
+#define MANO_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H
 
-#include <cstddef>
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
+#include "manotete/game/core/text_list_types.h"
 #include "manotete/game/ui/script_cast.h"
-#include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::script_edit {
-using engine::ui::frame;
-using engine::ui::rect;
+#define MANO_SCRIPT_EDIT_LABEL_COLUMN 56.0F
+#define MANO_SCRIPT_EDIT_ARROW_MARGIN_TIGHT 2.0F
 
-/// Width the props rows and the speaker cards give their field label.
-inline constexpr float label_column = 56.0F;
+/// The cache key of a character list that opens with `first`.
+uint64_t mano_script_edit_character_list_key(
+    const char *first, size_t first_size,
+    const mano_script_character_choice_list_t *choices);
 
-/// Distance the dropdown arrow keeps from the panel edge of a narrow prop row;
-/// the speaker cards share it so their arrows line up with the rows above.
-inline constexpr float arrow_margin_tight = 2.0F;
+/// The character labels of a speaker card dropdown, starting with `first`.
+mano_text_list_t mano_script_edit_character_list_options(
+    const char *first, size_t first_size,
+    const mano_script_character_choice_list_t *choices);
 
-/// The cache key of a character list that opens with `first`, so the speaker
-/// menus share one recipe and a list is rebuilt only when the merged cast,
-/// its labels or the language change.
-std::uint64_t
-character_list_key(std::string_view first,
-                   const std::vector<script_cast::character_choice> &choices);
-
-std::vector<std::string> character_list_options(
-    std::string_view first,
-    const std::vector<script_cast::character_choice> &choices);
-
-/// Height one speaker card occupies in the left column, including the gap the
-/// next card keeps below it.
-float actor_card_band_height();
+/// Height one speaker card occupies in the left column, including the gap
+/// below it.
+float mano_script_edit_actor_card_band_height(void);
 
 /// Height the left column reserves below its scrolling content for the add
 /// speaker button, so the button never scrolls.
-float add_actor_band_height();
+float mano_script_edit_add_actor_band_height(void);
 
-/// Where the add-speaker button sits in the column footer: the band's left
-/// edge, its width and the column bottom it rests on. A struct so the three
-/// distances cannot trade places at the call site.
-struct add_actor_place {
-    float x = 0.0F;
-    float width = 0.0F;
-    float bottom = 0.0F;
-};
-} // namespace manotete::game::ui::script_edit
-
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H
+#endif // MANO_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H

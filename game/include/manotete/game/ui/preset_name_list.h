@@ -1,52 +1,34 @@
-#ifndef MANOTETE_GAME_UI_PRESET_NAME_LIST_H
-#define MANOTETE_GAME_UI_PRESET_NAME_LIST_H
+#ifndef MANO_GAME_UI_PRESET_NAME_LIST_H
+#define MANO_GAME_UI_PRESET_NAME_LIST_H
 
-#include <cstddef>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/data/model_types.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
+#define MANO_PRESET_LIST_INSET 8.0F
 
-/// The left name column of the presets modal: the add and delete buttons that
-/// flank it and the rows it scrolls through.
-struct preset_name_list {
-    /// The add and delete buttons that flank the name list; returns the box the
-    /// delete button took, since the list frame ends one gap above it.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param view View state read and updated for this frame.
-    /// @param content Inner content rectangle, excluding panel padding.
-    /// @param body_bottom Lower bound of the text area in logical pixels.
-    /// @param ready True when the action is enabled and acknowledged.
-    /// @param alpha Clamped alpha in 0 to 1.
-    /// @return The box the delete button took.
-    static rect draw_buttons(core::game &game, frame &frame,
-                             data::character &entry, character_state &view,
-                             const rect &content, float body_bottom, bool ready,
-                             float alpha);
+/// Callbacks the name list invokes when a preset is added or removed.
+typedef struct mano_preset_name_actions {
+    void (*add)(void *user);
+    void (*remove)(void *user, size_t index);
+    void (*select)(void *user, size_t index);
+    void *user;
+} mano_preset_name_actions_t;
 
-    /// Draws one name row and reports whether it was pressed.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param row Row rectangle in logical pixels.
-    /// @param index Zero-based index into the surrounding list.
-    /// @param name Borrowed display or entity name; caller keeps ownership.
-    /// @param selected True when the row or option currently has selection.
-    /// @param alpha Clamped alpha in 0 to 1.
-    /// @param ready True when the action is enabled and acknowledged.
-    /// @return True when the row was pressed; false otherwise.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static bool draw_row(frame &frame, const rect &row, std::size_t index,
-                         std::string_view name, bool selected, float alpha,
-                         bool ready);
-};
-} // namespace manotete::game::ui
+/// Draws the `Add Preset` and `Delete` buttons flanking the name list; returns
+/// the box the delete button took, since the list ends one gap above it.
+mano_rect_t mano_preset_name_list_draw_buttons(
+    mano_frame_t *frame, const mano_preset_list_t *presets,
+    size_t selected_index, mano_rect_t content, float body_bottom, bool ready,
+    float alpha, const mano_preset_name_actions_t *actions);
 
-#endif // MANOTETE_GAME_UI_PRESET_NAME_LIST_H
+/// Draws one name row and reports whether it was pressed.
+bool mano_preset_name_list_draw_row(mano_frame_t *frame, mano_rect_t row,
+                                    size_t index, const char *name,
+                                    size_t name_size, bool selected,
+                                    float alpha, bool ready);
+
+#endif // MANO_GAME_UI_PRESET_NAME_LIST_H

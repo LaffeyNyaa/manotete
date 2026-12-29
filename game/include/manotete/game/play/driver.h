@@ -1,145 +1,122 @@
-#ifndef MANOTETE_GAME_PLAY_DRIVER_H
-#define MANOTETE_GAME_PLAY_DRIVER_H
+#ifndef MANO_GAME_PLAY_DRIVER_H
+#define MANO_GAME_PLAY_DRIVER_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
+#include "manotete/engine/core/text_result_types.h"
 #include "manotete/game/data/tone.h"
 #include "manotete/game/item/item.h"
+#include "manotete/game/play/driver_types.h"
 
-namespace manotete::game::net {
-struct playable_role;
-} // namespace manotete::game::net
-
-namespace manotete::game::play {
-struct room_driver;
-
-/// The local playback of one history utterance, so the panel's button beside
-/// that utterance can read its state; the live session and the replay share the
-/// shape so the button behaves the same for both.
-struct history_voice_playback {
-    /// The utterance now sounding or still being decoded; zero while idle.
-    std::uint32_t utterance = 0;
-
-    /// Monotonic tick at which the sounding clip ends; zero while a replay
-    /// still waits for its decode.
-    std::uint64_t end_ms = 0;
-
-    /// True while a clip sounds or a replay decode is still on a worker.
-    bool playing = false;
-
-    /// True while this utterance is still being decoded on a worker.
-    bool loading = false;
-
-    /// A distinct engine owner token, so a history clip never mixes with the
-    /// room's spatial voices or with a replay timeline's own voices.
-    struct token {
-    } owner;
-};
-
-/// One script the play-script window lists: a room script together with how far
-/// its assets reached every player, or a local snapshot still being uploaded.
-struct script_entry {
-    std::string name;
-    std::uint32_t scenes = 0;
-    std::uint32_t lines = 0;
-
-    /// Whether the room holds this script; only an added one can play.
-    bool added = false;
-
-    /// Whether the snapshot is still being built or published and cannot play
-    /// yet.
-    bool uploading = false;
-
-    /// Whether every asset the script references is catalogued and available.
-    bool published = false;
-
-    /// Whether every player in the room already downloaded all of it.
-    bool synced = false;
-};
-
-/// One page request of a computer player's conversation: whose history it is
-/// and which ordinal to page from. The pair is a struct so the two ids can
-/// never be passed in each other's place.
-struct bot_history_ref {
-    /// The computer player whose conversation the page belongs to.
-    std::uint32_t player_id = 0;
-
-    /// The newest ordinal the caller already read, or the no-ordinal sentinel
-    /// when it wants the current page.
-    std::uint32_t ordinal = 0;
-};
+typedef struct mano_play_driver mano_play_driver_t;
+typedef struct mano_play_room_driver mano_play_room_driver_t;
 
 /// The actions the play screen asks from whatever currently drives it: a live
 /// network session or a recording playback. Keeping these behind one interface
-/// is what lets both feed the same screen. Every method is pure virtual so a
-/// missing implementation is a compile error instead of a silent no-op.
-struct driver {
-    driver() = default;
-    virtual ~driver() = default;
-    driver(const driver &) = delete;
-    driver &operator=(const driver &) = delete;
-    driver(driver &&) = delete;
-    driver &operator=(driver &&) = delete;
+/// is what lets both feed the same screen; a missing implementation is a NULL
+/// function pointer instead of a silent no-op.
+typedef struct mano_play_driver_vtable {
+    bool (*observer_mode)(const void *context);
+    bool (*can_speak)(const void *context);
+    uint32_t (*cooldown_remaining)(const void *context, uint64_t now_ms);
 
-    [[nodiscard]] virtual bool observer_mode() const = 0;
+    /// Speaks one line with the expressive delivery the player picked; a
+    /// driver that cannot synthesize speech ignores the tone.
+    void (*submit_chat)(void *context, const char *text, size_t text_size,
+                        mano_tts_tone_t tone);
 
-    [[nodiscard]] virtual bool can_speak() const = 0;
-
-    [[nodiscard]] virtual std::uint32_t
-    cooldown_remaining(std::uint64_t now_ms) const = 0;
-
-    /// Speaks one line with the expressive delivery the player picked; a driver
-    /// that cannot synthesize speech, such as a replay, ignores the tone.
-    virtual void submit_chat(std::string_view text, data::tts_tone tone) = 0;
-
-    virtual void submit_move(int scene) = 0;
-    virtual void submit_stand(std::uint32_t target) = 0;
-    virtual void submit_expression(std::uint32_t index) = 0;
+    void (*submit_move)(void *context, int scene);
+    void (*submit_stand)(void *context, uint32_t target);
+    void (*submit_expression)(void *context, uint32_t index);
 
     /// Moves the observer's listener to the scene of one room presence.
-    virtual void submit_teleport(std::uint32_t target) = 0;
+    void (*submit_teleport)(void *context, uint32_t target);
 
-    /// Whether the driver supports the server panel's admin controls.
-    [[nodiscard]] virtual bool admin_available() const = 0;
+    bool (*admin_available)(const void *context);
 
-    virtual void submit_admin_login(std::string_view password) = 0;
-    virtual void submit_kick(std::uint32_t target) = 0;
+    void (*submit_admin_login)(void *context, const char *password,
+                               size_t password_size);
 
-    /// Whether one history utterance still has playable audio here; a restored
-    /// line carries no utterance id, so none of its utterances has any.
-    [[nodiscard]] virtual bool
-    history_voice_available(std::uint32_t utterance) const = 0;
+    void (*submit_kick)(void *context, uint32_t target);
+
+    /// Whether one history utterance still has playable audio here.
+    bool (*history_voice_available)(const void *context, uint32_t utterance);
 
     /// Sounds one history utterance, replacing the one this driver already
     /// plays.
-    virtual void play_history_voice(std::uint32_t utterance) = 0;
+    void (*play_history_voice)(void *context, uint32_t utterance);
 
     /// Stops the history utterance this driver started; the room's own voices
     /// keep sounding, because history playback owns its clips.
-    virtual void stop_history_voice() = 0;
+    void (*stop_history_voice)(void *context);
 
-    /// True while a history utterance sounds or waits for its clip.
-    [[nodiscard]] virtual bool history_voice_playing() const = 0;
+    bool (*history_voice_playing)(const void *context);
 
     /// The local file a shown item image resolves to, empty when this driver's
-    /// source does not carry it. A live session reads its resource cache; a
-    /// replay reads only the recording's own package.
-    [[nodiscard]] virtual std::string item_image_path(
-        const std::array<std::uint8_t, item::hash_size> &hash) const = 0;
+    /// source does not carry it. Owned text, NULL/empty on failure.
+    mano_text_result_t (*item_image_path)(
+        const void *context, const uint8_t hash[MANO_ITEM_HASH_SIZE]);
+} mano_play_driver_vtable_t;
 
-    /// The single room-capability probe for the play screen. It replaces
-    /// per-method capability queries and default no-ops; the game target builds
-    /// without RTTI, so this takes the place of dynamic_cast to room_driver.
-    [[nodiscard]] virtual room_driver *as_room_driver() = 0;
-
-    [[nodiscard]] virtual const room_driver *as_room_driver() const = 0;
+/// One play screen driver: a borrowed vtable and owner context. `room` is the
+/// single room-capability probe replacing RTTI, NULL when the driver has no
+/// room (a recording playback).
+struct mano_play_driver {
+    const mano_play_driver_vtable_t *vtable;
+    void *context;
+    mano_play_room_driver_t *room;
 };
-} // namespace manotete::game::play
 
-#endif // MANOTETE_GAME_PLAY_DRIVER_H
+bool mano_play_driver_observer_mode(const mano_play_driver_t *driver);
+
+bool mano_play_driver_can_speak(const mano_play_driver_t *driver);
+
+uint32_t mano_play_driver_cooldown_remaining(const mano_play_driver_t *driver,
+                                             uint64_t now_ms);
+
+void mano_play_driver_submit_chat(const mano_play_driver_t *driver,
+                                  const char *text, size_t text_size,
+                                  mano_tts_tone_t tone);
+
+void mano_play_driver_submit_move(const mano_play_driver_t *driver, int scene);
+
+void mano_play_driver_submit_stand(const mano_play_driver_t *driver,
+                                   uint32_t target);
+
+void mano_play_driver_submit_expression(const mano_play_driver_t *driver,
+                                        uint32_t index);
+
+void mano_play_driver_submit_teleport(const mano_play_driver_t *driver,
+                                      uint32_t target);
+
+bool mano_play_driver_admin_available(const mano_play_driver_t *driver);
+
+void mano_play_driver_submit_admin_login(const mano_play_driver_t *driver,
+                                         const char *password,
+                                         size_t password_size);
+
+void mano_play_driver_submit_kick(const mano_play_driver_t *driver,
+                                  uint32_t target);
+
+bool mano_play_driver_history_voice_available(const mano_play_driver_t *driver,
+                                              uint32_t utterance);
+
+void mano_play_driver_play_history_voice(const mano_play_driver_t *driver,
+                                         uint32_t utterance);
+
+void mano_play_driver_stop_history_voice(const mano_play_driver_t *driver);
+
+bool mano_play_driver_history_voice_playing(const mano_play_driver_t *driver);
+
+mano_text_result_t
+mano_play_driver_item_image_path(const mano_play_driver_t *driver,
+                                 const uint8_t hash[MANO_ITEM_HASH_SIZE]);
+
+/// @return The room-only capability view, or NULL when the driver feeds a
+/// recording playback instead of a live room.
+mano_play_room_driver_t *
+mano_play_driver_as_room_driver(const mano_play_driver_t *driver);
+
+#endif // MANO_GAME_PLAY_DRIVER_H

@@ -1,70 +1,64 @@
-#ifndef MANOTETE_INFERENCE_GPU_GL_BACKEND_H
-#define MANOTETE_INFERENCE_GPU_GL_BACKEND_H
+#ifndef MANO_INFERENCE_GPU_GL_BACKEND_H
+#define MANO_INFERENCE_GPU_GL_BACKEND_H
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/gpu/backend.h"
+#include "manotete/inference/gpu/backend_types.h"
+#include "manotete/inference/gpu/device_types.h"
 
-namespace manotete::inference::gpu {
-/// The OpenGL backend: the EGL display with its context and shared surface,
-/// the vertex array and the uniform and storage buffers a dispatch binds. Its
-/// static functions are the entries of the ops table this platform compiles,
-/// and the state they work on lives behind `backend_state::platform` so the
-/// table stays a plain function-pointer constant.
-class gl_backend final {
-  public:
-    gl_backend() = delete;
-    gl_backend(const gl_backend &) = delete;
-    gl_backend &operator=(const gl_backend &) = delete;
-    gl_backend(gl_backend &&) = delete;
-    gl_backend &operator=(gl_backend &&) = delete;
-    ~gl_backend() = delete;
+/// State of the OpenGL backend, owned by `backend_state::platform`.
+typedef struct mano_infer_gl_backend mano_infer_gl_backend_t;
 
-    static bool backend_create(backend_state *state);
+bool mano_infer_gl_backend_create(mano_infer_backend_state_t *state);
 
-    static void backend_destroy(backend_state *state);
+void mano_infer_gl_backend_destroy(mano_infer_backend_state_t *state);
 
-    static bool buffer_create(backend_state *state, buffer *record);
+bool mano_infer_gl_backend_buffer_create(mano_infer_backend_state_t *state,
+                                         mano_infer_buffer_t *record);
 
-    static void buffer_destroy(backend_state *state, buffer *record);
+void mano_infer_gl_backend_buffer_destroy(mano_infer_backend_state_t *state,
+                                          mano_infer_buffer_t *record);
 
-    static bool buffer_upload(backend_state *state, const buffer *record,
-                              std::span<const std::byte> data,
-                              std::size_t offset);
+bool mano_infer_gl_backend_buffer_upload(mano_infer_backend_state_t *state,
+                                         const mano_infer_buffer_t *record,
+                                         const uint8_t *data, size_t size,
+                                         size_t offset);
 
-    static bool buffer_download(backend_state *state, const buffer *record,
-                                std::span<std::byte> data, std::size_t offset);
+bool mano_infer_gl_backend_buffer_download(mano_infer_backend_state_t *state,
+                                           const mano_infer_buffer_t *record,
+                                           uint8_t *data, size_t size,
+                                           size_t offset);
 
-    static bool kernel_compile(backend_state *state, const void *code,
-                               std::size_t size, void **out_kernel);
+bool mano_infer_gl_backend_kernel_compile(mano_infer_backend_state_t *state,
+                                          const void *code, size_t size,
+                                          void **out_kernel);
 
-    static void kernel_destroy(backend_state *state, void *kernel);
+void mano_infer_gl_backend_kernel_destroy(mano_infer_backend_state_t *state,
+                                          void *kernel);
 
-    static bool kernel_binary_export(backend_state *state, void *kernel,
-                                     void **out_data, std::size_t *out_size,
-                                     std::uint32_t *out_format);
+bool mano_infer_gl_backend_kernel_binary_export(
+    mano_infer_backend_state_t *state, void *kernel, void **out_data,
+    size_t *out_size, uint32_t *out_format);
 
-    static bool kernel_binary_import(backend_state *state, std::uint32_t format,
-                                     const void *data, std::size_t size,
-                                     void **out_kernel);
+bool mano_infer_gl_backend_kernel_binary_import(
+    mano_infer_backend_state_t *state, uint32_t format, const void *data,
+    size_t size, void **out_kernel);
 
-    static bool dispatch(backend_state *state, void *kernel, std::uint32_t gx,
-                         std::uint32_t gy, std::uint32_t gz,
-                         const param_block *params, const binding_ref *refs,
-                         std::size_t count);
+bool mano_infer_gl_backend_dispatch(mano_infer_backend_state_t *state,
+                                    void *kernel, uint32_t gx, uint32_t gy,
+                                    uint32_t gz,
+                                    const mano_param_block_t *params,
+                                    const mano_infer_binding_ref_t *bindings,
+                                    size_t binding_count);
 
-    static bool device_lost(const backend_state *state);
+bool mano_infer_gl_backend_device_lost(const mano_infer_backend_state_t *state);
 
-    static std::size_t adapter_total_bytes(const backend_state *state);
+size_t mano_infer_gl_backend_adapter_total_bytes(
+    const mano_infer_backend_state_t *state);
 
-    static void fingerprint(const backend_state *state,
-                            std::uint64_t *out_hash);
+void mano_infer_gl_backend_fingerprint(const mano_infer_backend_state_t *state,
+                                       uint64_t *out_hash);
 
-  private:
-    struct impl;
-};
-} // namespace manotete::inference::gpu
-
-#endif // MANOTETE_INFERENCE_GPU_GL_BACKEND_H
+#endif // MANO_INFERENCE_GPU_GL_BACKEND_H

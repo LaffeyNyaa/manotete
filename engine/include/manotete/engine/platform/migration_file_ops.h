@@ -1,22 +1,29 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_MIGRATION_FILE_OPS_H
-#define MANOTETE_ENGINE_PLATFORM_MIGRATION_FILE_OPS_H
+#ifndef MANO_ENGINE_PLATFORM_MIGRATION_FILE_OPS_H
+#define MANO_ENGINE_PLATFORM_MIGRATION_FILE_OPS_H
 
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/engine/platform/file_io.h"
+#include "manotete/engine/core/status.h"
 
-namespace manotete::engine::platform {
-/// The filesystem moves the preference migration needs, kept apart from the
-/// migration's own bookkeeping so each name they touch stays owned by them.
-class migration_file_ops {
-  public:
-    /// @return True when the entry moved, false when the rename failed.
-    static bool rename_entry(const file::path_pair &paths);
+/// Moves one directory entry, the primitive the preference migration needs.
+/// The failure is returned rather than reported, because the first log record
+/// would open the log file inside the folder that is still waiting to move.
+/// @param renamed Receives true when the entry moved, false when the rename
+/// failed; may be NULL.
+/// @return OK, ERR_INVALID for a NULL path side, or the status of the
+/// underlying rename.
+mano_status_t mano_migration_file_ops_rename(const char *source,
+                                             size_t source_size,
+                                             const char *destination,
+                                             size_t destination_size,
+                                             bool *renamed);
 
-    /// Whether `path` is occupied by a file or a directory; `file::exists` only
-    /// accepts files, and the nested layout holds both.
-    static bool path_taken(const std::string &path);
-};
-} // namespace manotete::engine::platform
+/// @param taken Receives true when a file or a directory occupies `path`, since
+/// the nested layout holds both kinds.
+/// @return OK, ERR_INVALID for a NULL out parameter, or ERR_IO with `errno`
+/// set.
+mano_status_t mano_migration_file_ops_path_taken(const char *path,
+                                                 size_t path_size, bool *taken);
 
-#endif // MANOTETE_ENGINE_PLATFORM_MIGRATION_FILE_OPS_H
+#endif // MANO_ENGINE_PLATFORM_MIGRATION_FILE_OPS_H

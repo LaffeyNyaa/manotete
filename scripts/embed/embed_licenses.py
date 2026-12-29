@@ -38,30 +38,28 @@ def compress(raw: bytes) -> bytes:
     return blob
 
 
-HEADER = """#ifndef MANOTETE_GAME_ABOUT_LICENSES_EMBEDDED_H
-#define MANOTETE_GAME_ABOUT_LICENSES_EMBEDDED_H
+HEADER = """#ifndef MANO_GAME_ABOUT_LICENSES_EMBEDDED_H
+#define MANO_GAME_ABOUT_LICENSES_EMBEDDED_H
 
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::about {
+/// One embedded About document: its NUL-terminated file name and its byte
+/// range in the blob.
+typedef struct mano_about_embedded_license {
+    const char *file;
+    uint32_t offset;
+    uint32_t raw_size;
+} mano_about_embedded_license_t;
 
-struct embedded_license {
-    std::string_view file;
-    std::uint32_t offset;
-    std::uint32_t raw_size;
-};
+extern const mano_about_embedded_license_t
+    mano_about_embedded_licenses[];
+extern const size_t mano_about_embedded_license_count;
+extern const unsigned char mano_about_licenses_blob[];
+extern const uint32_t mano_about_licenses_blob_size;
+extern const uint32_t mano_about_licenses_raw_size;
 
-extern const embedded_license embedded_licenses[];
-extern const std::size_t embedded_license_count;
-extern const unsigned char licenses_blob[];
-extern const std::uint32_t licenses_blob_size;
-extern const std::uint32_t licenses_raw_size;
-
-} // namespace manotete::game::about
-
-#endif // MANOTETE_GAME_ABOUT_LICENSES_EMBEDDED_H
+#endif // MANO_GAME_ABOUT_LICENSES_EMBEDDED_H
 """
 
 
@@ -70,7 +68,8 @@ def build_source(entries, blob: bytes, raw_size: int) -> str:
     cursor = 0
 
     for name, payload in entries:
-        rows.append(f"    {{{c_string(name)}, {cursor}u, {len(payload)}u}},")
+        rows.append(f"    {{ {c_string(name)}, {cursor}u, {len(payload)}u }},")
+
         cursor += len(payload)
 
     table = "\n".join(rows)
@@ -78,28 +77,25 @@ def build_source(entries, blob: bytes, raw_size: int) -> str:
     return (
         '#include "licenses_embedded.h"\n'
         "\n"
-        "#include <cstddef>\n"
-        "#include <cstdint>\n"
+        "#include <stddef.h>\n"
+        "#include <stdint.h>\n"
         "\n"
-        "namespace manotete::game::about {\n"
-        "\n"
-        "const unsigned char licenses_blob[] = {\n"
+        "const unsigned char mano_about_licenses_blob[] = {\n"
         f"{byte_array(blob, '    ')}\n"
         "};\n"
         "\n"
-        "const std::uint32_t licenses_blob_size =\n"
-        "    static_cast<std::uint32_t>(sizeof(licenses_blob));\n"
-        "const std::uint32_t licenses_raw_size ="
-        f" static_cast<std::uint32_t>({raw_size}u);\n"
+        "const uint32_t mano_about_licenses_blob_size =\n"
+        "    (uint32_t)sizeof(mano_about_licenses_blob);\n"
+        f"const uint32_t mano_about_licenses_raw_size = {raw_size}u;\n"
         "\n"
-        "const embedded_license embedded_licenses[] = {\n"
+        "const mano_about_embedded_license_t\n"
+        "    mano_about_embedded_licenses[] = {\n"
         f"{table}\n"
         "};\n"
         "\n"
-        "const std::size_t embedded_license_count =\n"
-        "    sizeof(embedded_licenses) / sizeof(embedded_licenses[0]);\n"
-        "\n"
-        "} // namespace manotete::game::about\n"
+        "const size_t mano_about_embedded_license_count =\n"
+        "    sizeof(mano_about_embedded_licenses) /\n"
+        "    sizeof(mano_about_embedded_licenses[0]);\n"
     )
 
 
@@ -113,9 +109,7 @@ def write_if_changed(path: pathlib.Path, content: str) -> None:
 
 def main(argv: list[str]) -> int:
     if len(argv) < 4:
-        sys.stderr.write(
-            "usage: embed_licenses.py <output.h> <output.cpp> <source>...\n"
-        )
+        sys.stderr.write("usage: embed_licenses.py <output.h> <output.c> <source>...\n")
 
         return 1
 

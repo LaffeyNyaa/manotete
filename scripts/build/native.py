@@ -32,8 +32,8 @@ def native_flow(
         *toolchain.generator,
         *triplet,
         f"-DVCPKG_OVERLAY_PORTS={build.environment.overlay_ports_directory(root)}",
-        f"-DMANOTETE_BUILD_INFERENCE={'ON' if inference else 'OFF'}",
-        f"-DMANOTETE_BUILD_TESTS={'ON' if run_tests else 'OFF'}",
+        f"-DMANO_BUILD_INFERENCE={'ON' if inference else 'OFF'}",
+        f"-DMANO_BUILD_TESTS={'ON' if run_tests else 'OFF'}",
     ]
 
     # A configured build directory already records the vcpkg toolchain file, and

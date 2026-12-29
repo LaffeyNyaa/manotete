@@ -1,40 +1,25 @@
-#ifndef MANOTETE_GAME_UI_MENU_SCENE_CHOICE_H
-#define MANOTETE_GAME_UI_MENU_SCENE_CHOICE_H
+#ifndef MANO_GAME_UI_MENU_SCENE_CHOICE_H
+#define MANO_GAME_UI_MENU_SCENE_CHOICE_H
 
-#include <optional>
-#include <random>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::play {
-struct room;
-}
+typedef struct mano_play_room mano_play_room_t;
 
-namespace manotete::game::ui {
-/// The camera's current scene and the scene of the on-screen line, each empty
-/// when there is none; bundled because two loose values at a call site can
-/// trade places.
-struct camera_scene_choice {
-    std::optional<int> current;
-    std::optional<int> speaking;
-};
+/// The camera's current scene and the scene of the on-screen line, each marked
+/// by `has_*` when present.
+typedef struct mano_camera_scene_choice {
+    bool has_current;
+    int current;
+    bool has_speaking;
+    int speaking;
+} mano_camera_scene_choice_t;
 
-/// The scene the camera should watch next. While a line is on screen it returns
-/// that line's scene, which is the watched one and so keeps the camera there,
-/// so two people talking never send the camera to an empty neighbour and
-/// straight back. Otherwise it returns a random scene where players stand, and
-/// only when nobody stands anywhere another scene. An empty answer stays on the
-/// current scene when the map has nothing better to offer.
-class scene_chooser {
-  public:
-    static std::optional<int> choose_scene(const play::room &state,
-                                           const camera_scene_choice &choice,
-                                           std::mt19937 &random);
+/// @return The scene the camera should watch next, or false to stay on the
+/// current one. `seed` is an in/out PRNG state owned by the caller.
+bool mano_menu_scene_choose(const mano_play_room_t *room,
+                            mano_camera_scene_choice_t choice, uint32_t *seed,
+                            int *out_scene);
 
-  private:
-    static std::optional<int> random_scene(const play::room &state,
-                                           std::optional<int> exclude,
-                                           bool require_player,
-                                           std::mt19937 &random);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_MENU_SCENE_CHOICE_H
+#endif // MANO_GAME_UI_MENU_SCENE_CHOICE_H

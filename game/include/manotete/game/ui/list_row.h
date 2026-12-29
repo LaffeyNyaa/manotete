@@ -1,23 +1,29 @@
-#ifndef MANOTETE_GAME_UI_LIST_ROW_H
-#define MANOTETE_GAME_UI_LIST_ROW_H
+#ifndef MANO_GAME_UI_LIST_ROW_H
+#define MANO_GAME_UI_LIST_ROW_H
+
+#include <stdbool.h>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/list_row_types.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
-using engine::ui::widget_id;
+/// The two toggles a selectable list row animates on: `selected` pins the
+/// selected tint, `enabled` gates press and selection.
+typedef struct mano_row_look {
+    bool selected;
+    bool enabled;
+} mano_row_look_t;
 
-struct list_row_helpers {
-    /// Paints one selectable list row face -- the control/selected colour
-    /// ladder every list in the game shares -- so a screen never redraws it
-    /// inline. The caller draws the row's text with the returned `blend`.
-    static row_paint list_row(frame &frame, const widget_id &id,
-                              const rect &box, const row_look &look,
-                              float opacity = 1.0F);
-};
-} // namespace manotete::game::ui
+/// What drawing a list row hands back for the caller's own text.
+typedef struct mano_row_paint {
+    bool pressed;
+    float blend;
+} mano_row_paint_t;
 
-#endif // MANOTETE_GAME_UI_LIST_ROW_H
+/// Paints the shared selectable-row face ladder and reports whether it was
+/// pressed; the caller tints its row text with `blend`.
+mano_row_paint_t mano_list_row_paint(mano_frame_t *frame, mano_widget_id_t id,
+                                     mano_rect_t box, mano_row_look_t look,
+                                     float opacity);
+
+#endif // MANO_GAME_UI_LIST_ROW_H

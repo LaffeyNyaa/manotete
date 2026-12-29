@@ -1,137 +1,139 @@
-#ifndef MANOTETE_GAME_DATA_SCRIPT_H
-#define MANOTETE_GAME_DATA_SCRIPT_H
+#ifndef MANO_GAME_DATA_SCRIPT_H
+#define MANO_GAME_DATA_SCRIPT_H
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/tone.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/data/script_types.h"
 
-namespace manotete::game::data {
-class store;
-struct map;
+typedef struct mano_store mano_store_t;
 
-/// The character and map state a script captured when it last saved. A
-/// receiving device plays the script from this snapshot even without the
-/// matching library entries, and a library edit never removes what the
-/// snapshot already holds.
-struct script_snapshot {
-    /// The captured speaking characters, keyed by the library ids they were
-    /// mirrored from.
-    std::vector<character> characters;
+/// Builds an empty script document.
+/// @param out Receives the document, replacing its contents.
+/// @return OK, or ERR_INVALID for a NULL `out`.
+mano_status_t mano_script_document_init(mano_script_document_t *out);
 
-    /// The captured bound map; empty while the script binds no map or none
-    /// could be captured.
-    std::optional<map> bound_map;
-};
+/// Releases every string and list `script` owns and clears it to the empty
+/// state.
+/// @param script Script document to clear; NULL is a no-op.
+void mano_script_document_destroy(mano_script_document_t *script);
 
-/// Speaking characters one dialogue can hold.
-inline constexpr std::size_t script_actor_limit = 3;
+/// Deep-copies `source`.
+/// @param source Document to copy; must not be NULL.
+/// @param out Receives the copy, replacing its contents.
+/// @return OK, ERR_INVALID for a NULL argument, or ERR_ALLOC, which leaves
+/// `out` empty.
+mano_status_t mano_script_document_clone(const mano_script_document_t *source,
+                                         mano_script_document_t *out);
 
-/// The integer script JSON stores for a scene entry bound to no map scene;
-/// in memory the entry keeps an empty optional instead.
-inline constexpr int no_map_scene_value = -1;
+/// Releases the captured characters and bound map of `snapshot`.
+/// @param snapshot Snapshot to clear; NULL is a no-op.
+void mano_script_snapshot_clear(mano_script_snapshot_t *snapshot);
 
-struct script_actor {
-    std::string character_id;
-    std::string expression;
-    int position = 0;
-};
+/// @param entry Script scene entry to inspect; may be NULL.
+/// @return True when the entry is bound to a map scene and carries its echo
+/// snapshot.
+bool mano_script_scene_echo(const mano_script_scene_entry_t *entry);
 
-/// One spoken line. The target language comes from the speaking character and
-/// the delivery tone is chosen for the line itself.
-struct script_line {
-    std::string text;
+/// @param bound_map Map to inspect; may be NULL.
+/// @param has_map_scene Whether `map_scene` holds a scene index.
+/// @param map_scene Bound scene index.
+/// @return The indoor echo of the bound map scene, false when unbound or out of
+/// range.
+bool mano_map_scene_echo(const mano_map_t *bound_map, bool has_map_scene,
+                         int map_scene);
 
-    /// Character id whose name the dialogue box shows; empty hides the name and
-    /// leaves voice selection to the first standing actor.
-    std::string speaker;
+/// Appends a scene bound to a map scene index; `has_map_scene` false leaves the
+/// entry unbound.
+/// @param script Document to extend; must not be NULL.
+/// @param name Borrowed scene name.
+/// @param name_size Byte count of `name`.
+/// @param has_map_scene Whether `map_scene` is set.
+/// @param map_scene Bound map scene index.
+/// @return The new entry's index, or -1 on NULL or allocation failure.
+int mano_script_document_scene_add(mano_script_document_t *script,
+                                   const char *name, size_t name_size,
+                                   bool has_map_scene, int map_scene);
 
-    std::string spoken_text;
-    std::string voice;
-    bool voice_ready = false;
-    data::tts_tone tone = data::tts_tone::Default;
+/// Removes the scene at `index`; out-of-range indices are ignored.
+/// @param script Document to shrink; may be NULL.
+/// @param index Scene position to drop.
+void mano_script_document_scene_remove(mano_script_document_t *script,
+                                       size_t index);
 
-    /// Music track id from the bound map; empty means no music.
-    std::string music_id;
+/// Moves the scene at `from` to `to`; out-of-range or equal indices are
+/// ignored.
+/// @param script Document to reorder; may be NULL.
+/// @param from Scene position to move.
+/// @param to Scene position it lands on.
+void mano_script_document_scene_move(mano_script_document_t *script,
+                                     size_t from, size_t to);
 
-    std::vector<script_actor> actors;
-};
+/// Adds a line to a scene.
+/// @param script Document to extend; must not be NULL.
+/// @param scene_index Scene to extend.
+/// @param text Borrowed line text.
+/// @param text_size Byte count of `text`.
+/// @return The new line's index, or -1 for an invalid scene or allocation
+/// failure.
+int mano_script_document_line_add(mano_script_document_t *script,
+                                  size_t scene_index, const char *text,
+                                  size_t text_size);
 
-struct script_scene_entry {
-    std::string name;
+/// Removes the line at `line_index` of `scene_index`; out-of-range values are
+/// ignored.
+/// @param script Document to shrink; may be NULL.
+/// @param scene_index Scene holding the line.
+/// @param line_index Line position to drop.
+void mano_script_document_line_remove(mano_script_document_t *script,
+                                      size_t scene_index, size_t line_index);
 
-    /// The bound map scene; empty while the entry binds no map scene.
-    std::optional<int> map_scene;
+/// Moves one line within `scene_index`; out-of-range or equal indices are
+/// ignored.
+/// @param script Document to reorder; may be NULL.
+/// @param scene_index Scene holding the line.
+/// @param from Line position to move.
+/// @param to Line position it lands on.
+void mano_script_document_line_move(mano_script_document_t *script,
+                                    size_t scene_index, size_t from, size_t to);
 
-    /// The bound scene's indoor echo captured when this entry was bound or the
-    /// scene's echo switch changed. Playback reads only this snapshot.
-    bool indoor_echo = false;
-
-    std::vector<script_line> lines;
-};
-
-/// The authoritative indoor echo for one script scene entry: only its stored
-/// snapshot counts, and an unbound entry never echoes.
-bool script_scene_echo(const script_scene_entry &entry);
-
-/// The indoor echo of a bound map scene, used to capture a script's snapshot.
-bool map_scene_echo(const map *bound_map, std::optional<int> map_scene);
-
-/// One line addressed through its scene. A struct because two indices in a
-/// row compile even when the caller swaps them.
-struct line_ref {
-    std::size_t scene = 0;
-    std::size_t line = 0;
-};
-
-struct script_document {
-    std::string id;
-    std::string name;
-    std::string map_id;
-    std::vector<script_scene_entry> scenes;
-
-    /// The snapshot the script resolves its cast and bound map from before
-    /// falling back to the library; synced on save, never cleared by one.
-    script_snapshot snapshot;
-
-    /// Adds a scene bound to a map scene index; an empty index leaves the
-    /// entry unbound. Returns the new entry's index.
-    int scene_add(std::string scene_name, std::optional<int> map_scene);
-
-    void scene_remove(std::size_t index);
-
-    void scene_move(std::size_t from, std::size_t to);
-
-    /// Adds a line to a scene; returns its index, or empty for an invalid
-    /// scene.
-    std::optional<int> line_add(std::size_t scene_index, std::string text);
-
-    void line_remove(const line_ref &line);
-
-    void line_move(const line_ref &from, std::size_t to);
-};
+/// Whether a non-empty name is unique after trimming and ASCII case folding.
+/// @param data Store holding the scripts; must not be NULL.
+/// @param name Borrowed name to test.
+/// @param name_size Byte count of `name`.
+/// @param skip True when `skip_index` excludes a script being renamed.
+/// @param skip_index Excluded script position, used only when `skip` is true.
+/// @return True when the name is usable and free.
+bool mano_script_name_available(const mano_store_t *data, const char *name,
+                                size_t name_size, bool skip, size_t skip_index);
 
 /// Stable voice file name for one line of one scene.
-std::string script_voice_name(std::size_t scene_index, std::size_t line_index);
+/// @param scene_index Scene position.
+/// @param line_index Line position.
+/// @return OK and the owned file name, which the caller frees; ERR_ALLOC.
+mano_text_result_t mano_script_voice_name(size_t scene_index,
+                                          size_t line_index);
 
 /// Default name for the scene about to be added, numbered from the script's
-/// current scene count so repeated additions stay distinct.
-std::string script_scene_name(const script_document &script);
-
-/// Whether a non-empty name is unique after trimming and ASCII case folding;
-/// `skip_index` excludes the script currently being renamed.
-/// @throws std::bad_alloc when folding stored names allocates.
-bool script_name_available(const store &data, std::string_view name,
-                           std::optional<std::size_t> skip_index = {});
+/// current scene count.
+/// @param script Document to inspect; must not be NULL.
+/// @return OK and the owned name, which the caller frees; ERR_ALLOC.
+mano_text_result_t mano_script_scene_name(const mano_script_document_t *script);
 
 /// Collects every asset path a script refers to, relative to the user dir.
-std::vector<std::string> script_assets(const script_document &script,
-                                       const store &data);
-} // namespace manotete::game::data
+/// @param script Document to inspect; must not be NULL.
+/// @param data Store holding the library; must not be NULL.
+/// @param out Receives the distinct paths, replacing its contents; release with
+/// `mano_asset_list_destroy`.
+/// @return OK, ERR_INVALID for a NULL argument, or ERR_ALLOC.
+mano_status_t mano_script_assets(const mano_script_document_t *script,
+                                 const mano_store_t *data,
+                                 mano_asset_list_t *out);
 
-#endif // MANOTETE_GAME_DATA_SCRIPT_H
+/// Releases the owned paths of `list`.
+/// @param list List to clear; NULL is a no-op.
+void mano_asset_list_destroy(mano_asset_list_t *list);
+
+#endif // MANO_GAME_DATA_SCRIPT_H

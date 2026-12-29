@@ -1,58 +1,68 @@
-#ifndef MANOTETE_ENGINE_INFERENCE_BRIDGE_H
-#define MANOTETE_ENGINE_INFERENCE_BRIDGE_H
+#ifndef MANO_ENGINE_INFERENCE_BRIDGE_H
+#define MANO_ENGINE_INFERENCE_BRIDGE_H
 
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/core/term.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/engine/inference/bridge_types.h"
+#include "manotete/engine/inference/module_abi_types.h"
 
-namespace manotete::engine::inference {
-using core::term;
+/// Reports whether the shared library and the translation model are present
+/// next to the executable.
+bool mano_bridge_translation_available(void);
 
-/// Translation backed by the shared inference library.
-class bridge {
-  public:
-    /// Reports whether the shared library and the translation model are
-    /// present.
-    static bool translation_available();
+/// Opens a session hosting only the translation model, loading it immediately.
+/// @param cancelled Polled while the model loads; may be NULL.
+/// @param cancelled_user Passed back unchanged to `cancelled`.
+/// @return OK with `bridge` set; ERR_NOT_FOUND when the module or the model is
+/// missing next to the executable; ERR_ALLOC when memory runs out; ERR_IO when
+/// the module fails to load; or ERR_STATE when the module lacks a required
+/// export or cannot create the session.
+mano_bridge_result_t mano_bridge_translation_only(mano_cancelled_fn_t cancelled,
+                                                  void *cancelled_user);
 
-    /// Opens a session hosting only the translation model.
-    /// @throws std::runtime_error or std::bad_alloc when the module or the
-    /// translation model is missing or the session cannot be created.
-    static std::unique_ptr<bridge>
-    translation_only(const std::function<bool()> &cancelled);
+/// Unloads the translation model when it is loaded, destroys the module's
+/// session and releases the module; NULL is a no-op.
+void mano_bridge_destroy(mano_bridge_t *bridge);
 
-    ~bridge();
-    bridge(const bridge &) = delete;
-    bridge &operator=(const bridge &) = delete;
-    bridge(bridge &&) = delete;
-    bridge &operator=(bridge &&) = delete;
+/// Loads the translation model into a session that released it earlier;
+/// repeated calls while it is loaded succeed without reloading.
+/// @param bridge Session handle.
+/// @param cancelled Polled while the model loads; may be NULL.
+/// @param cancelled_user Passed back unchanged to `cancelled`.
+/// @return True when the model is loaded; false when cancelled, on failure or
+/// for a NULL bridge.
+bool mano_bridge_load_translation(mano_bridge_t *bridge,
+                                  mano_cancelled_fn_t cancelled,
+                                  void *cancelled_user);
 
-    /// Loads the translation model; returns false when cancelled or on failure.
-    /// @throws std::bad_alloc when a container or string grows.
-    bool load_translation(const std::function<bool()> &cancelled);
+/// @return True when the translation model is loaded.
+bool mano_bridge_translation_ready(const mano_bridge_t *bridge);
 
-    [[nodiscard]] bool translation_ready() const;
+/// Translates `text` into `target_language`, preferring the supplied glossary
+/// terms.
+/// @param bridge Session handle.
+/// @param text Borrowed source text; NULL counts as empty when `text_size` is
+/// zero. The module receives a NUL-terminated copy.
+/// @param text_size Byte length of `text`.
+/// @param target_language Borrowed language name; an empty value fails.
+/// @param target_language_size Byte length of `target_language`.
+/// @param terms Borrowed glossary entries; NULL is allowed only when
+/// `term_count` is zero. Each text is truncated to the ABI field's capacity.
+/// @param term_count Number of entries in `terms`.
+/// @param cancelled Polled while translating; may be NULL.
+/// @param cancelled_user Passed back unchanged to `cancelled`.
+/// @return OK and the translated text, which the caller frees with `free` and
+/// which is empty when the module returned no text; ERR_INVALID for a NULL
+/// bridge or terms list, for an empty language, or when `text` is NULL and
+/// `text_size` is not zero; ERR_STATE when the model is not loaded or the
+/// module cancelled or failed the call; or ERR_ALLOC.
+mano_text_result_t
+mano_bridge_translate(mano_bridge_t *bridge, const char *text, size_t text_size,
+                      const char *target_language, size_t target_language_size,
+                      const mano_glossary_term_t *terms, size_t term_count,
+                      mano_cancelled_fn_t cancelled, void *cancelled_user);
 
-    /// Translates text using the glossary terms; returns false when cancelled
-    /// or on failure.
-    /// @throws std::bad_alloc when a container or string grows.
-    bool translate(const std::string &text, const std::string &target_language,
-                   const term *terms, std::size_t term_count,
-                   const std::function<bool()> &cancelled,
-                   std::string &out_text);
-
-  private:
-    struct impl;
-
-    /// Adopts a session this class opened itself. Private because a public
-    /// signature taking the state would hand `impl` out through the header.
-    explicit bridge(std::unique_ptr<impl> state);
-
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::inference
-
-#endif // MANOTETE_ENGINE_INFERENCE_BRIDGE_H
+#endif // MANO_ENGINE_INFERENCE_BRIDGE_H

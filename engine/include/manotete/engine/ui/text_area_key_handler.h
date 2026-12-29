@@ -1,33 +1,19 @@
-#ifndef MANOTETE_ENGINE_UI_TEXT_AREA_KEY_HANDLER_H
-#define MANOTETE_ENGINE_UI_TEXT_AREA_KEY_HANDLER_H
+#ifndef MANO_ENGINE_UI_TEXT_AREA_KEY_HANDLER_H
+#define MANO_ENGINE_UI_TEXT_AREA_KEY_HANDLER_H
 
-#include <memory>
+#include "manotete/engine/ui/text_area_session.h"
 
-namespace manotete::engine::ui {
-class frame;
-class surface_painter;
-class text_area_editor;
-struct text_area_session;
+/// The multi-line editor whose caret and undo history key presses drive.
+typedef struct mano_text_area_editor mano_text_area_editor_t;
 
-/// Single-TU component that consumes keys and committed text input
-/// for one text area editor, including caret motion and clipboard commands.
-class text_area_key_handler {
-  public:
-    text_area_key_handler(text_area_editor &editor, frame &target,
-                          surface_painter *painter, text_area_session &session);
+/// The shared drawing primitives of a frame; owned by the frame.
+typedef struct mano_surface_painter mano_surface_painter_t;
 
-    ~text_area_key_handler();
-    text_area_key_handler(const text_area_key_handler &) = delete;
-    text_area_key_handler &operator=(const text_area_key_handler &) = delete;
-    text_area_key_handler(text_area_key_handler &&) = delete;
-    text_area_key_handler &operator=(text_area_key_handler &&) = delete;
+/// Consumes keys and committed text input for one text area editor, including
+/// caret motion, clipboard commands and undo/redo.
+void mano_text_area_key_handler_run(mano_text_area_editor_t *editor,
+                                    mano_frame_t *frame,
+                                    mano_surface_painter_t *painter,
+                                    mano_text_area_session_t *session);
 
-    void handle_keys() const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
-
-#endif // MANOTETE_ENGINE_UI_TEXT_AREA_KEY_HANDLER_H
+#endif // MANO_ENGINE_UI_TEXT_AREA_KEY_HANDLER_H

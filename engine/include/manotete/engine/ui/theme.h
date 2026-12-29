@@ -1,134 +1,158 @@
-#ifndef MANOTETE_ENGINE_UI_THEME_H
-#define MANOTETE_ENGINE_UI_THEME_H
+#ifndef MANO_ENGINE_UI_THEME_H
+#define MANO_ENGINE_UI_THEME_H
 
-#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/color.h"
 
-namespace manotete::engine::ui::theme {
+// Every colour is a plain constant: C cannot initialise one with a function
+// call, so the values are built once in the translation unit owning the theme.
+
 /// Page background every screen paints on.
-const color backdrop = rgb(0x000000);
+extern const mano_color_t mano_theme_backdrop;
 
 /// Inset list and edit panels.
-const color panel = rgb(0x0D0E12);
+extern const mano_color_t mano_theme_panel;
 
 /// Card and control surface, painted flat.
-const color surface = rgb(0x14161B);
+extern const mano_color_t mano_theme_surface;
 
 /// Modal and dropdown bodies, painted flat as a single tone.
-const color dialog = rgb(0x17191F);
+extern const mano_color_t mano_theme_dialog;
 
 /// Full-screen dim layer under a modal.
-const color dim = rgb(0x000000, 0xB3);
+extern const mano_color_t mano_theme_dim;
 
 /// Button faces; hover brightens, press darkens.
-const color control = rgb(0x1C1F26);
+extern const mano_color_t mano_theme_control;
 
-const color control_hover = rgb(0x272B35);
-const color control_press = rgb(0x14161B);
-const color control_disabled = rgb(0x1C1F26, 0xAA);
+extern const mano_color_t mano_theme_control_hover;
+
+extern const mano_color_t mano_theme_control_press;
+
+extern const mano_color_t mano_theme_control_disabled;
 
 /// Text inputs.
-const color input = rgb(0x16181E);
+extern const mano_color_t mano_theme_input;
 
 /// Input face while the field holds focus.
-const color input_focus = rgb(0x1C1F26);
+extern const mano_color_t mano_theme_input_focus;
 
 /// Rest stroke of every widget.
-const color border = rgb(0x2A2E38);
+extern const mano_color_t mano_theme_border;
 
 /// Neutral stroke a clickable control lifts to on hover and press.
-const color border_hover = rgb(0x4A5060);
+extern const mano_color_t mano_theme_border_hover;
 
-const color border_press = rgb(0x3A3F4C);
+extern const mano_color_t mano_theme_border_press;
 
 /// Stroke for a control that must read as raised above the rest: an open
 /// dropdown, a selected row.
-const color border_strong = rgb(0x565D6E);
+extern const mano_color_t mano_theme_border_strong;
 
-/// The one step border_strong lifts to while a primary control is hovered.
-const color border_primary_hover = rgb(0x6B7385);
+/// The one step `border_strong` lifts to while a primary control is hovered.
+extern const mano_color_t mano_theme_border_primary_hover;
 
 /// Stroke a focused text input or text area eases to; a neutral bright step
-/// above border_strong so the active field reads apart from idle ones.
-const color border_focus = rgb(0x7A8296);
+/// above `border_strong` so the active field reads apart from idle ones.
+extern const mano_color_t mano_theme_border_focus;
 
-const color border_disabled = rgb(0x2A2E38, 0xAA);
+extern const mano_color_t mano_theme_border_disabled;
 
-const color body_text = rgb(0xE8EAF0);
-const color body_text_hover = rgb(0xFFFFFF);
+extern const mano_color_t mano_theme_body_text;
+
+extern const mano_color_t mano_theme_body_text_hover;
 
 /// Hints, captions and other de-emphasised text.
-const color secondary = rgb(0x9298A8);
+extern const mano_color_t mano_theme_secondary;
 
-const color disabled_text = rgb(0xE8EAF0, 0x80);
+extern const mano_color_t mano_theme_disabled_text;
 
 /// Emphasis fill: a lifted dark face that separates a primary button or
 /// checked box from ordinary controls without a bright slab.
-const color primary = rgb(0x2B303C);
+extern const mano_color_t mano_theme_primary;
 
-const color primary_hover = rgb(0x353B4A);
-const color primary_press = rgb(0x1E222B);
+extern const mano_color_t mano_theme_primary_hover;
+
+extern const mano_color_t mano_theme_primary_press;
 
 /// Text and marks drawn on primary fills.
-const color on_primary = rgb(0xFFFFFF);
+extern const mano_color_t mano_theme_on_primary;
 
 /// The accent family: meter fills only (slider, progress bar, replay timeline
-/// fill and cursor). Never a button, checkbox, focus stroke or selection tint —
-/// those stay neutral; blue appears nowhere outside these fills.
-const color blue = rgb(0x3D7BF7);
+/// fill and cursor). Never a button, checkbox, focus stroke or selection tint.
+extern const mano_color_t mano_theme_blue;
 
-const color blue_hover = rgb(0x5C90FF);
-const color blue_press = rgb(0x2E62D6);
+extern const mano_color_t mano_theme_blue_hover;
 
-/// Background tint of a selected row or panel, and the resting track a
-/// progress bar fills.
-const color selected = rgb(0x22252E);
+extern const mano_color_t mano_theme_blue_press;
+
+/// Background tint of a selected row or panel, and the resting track a progress
+/// bar fills.
+extern const mano_color_t mano_theme_selected;
 
 /// Highlight behind selected text inside editors; not a control tint.
-const color selection = rgb(0x3D4454);
+extern const mano_color_t mano_theme_selection;
 
 /// Scrollbar channel behind the thumb.
-const color scroll_track = rgb(0x2A2E38, 0x66);
+extern const mano_color_t mano_theme_scroll_track;
 
 /// Scrollbar thumb at rest; it brightens on hover and drag.
-const color scroll_bar = rgb(0x3F4450);
+extern const mano_color_t mano_theme_scroll_bar;
 
 /// Card name bar drawn over the image.
-const color card_bar = rgb(0x08090C, 0xA6);
+extern const mano_color_t mano_theme_card_bar;
 
-const color card_bar_line = rgb(0xFFFFFF, 0x14);
+extern const mano_color_t mano_theme_card_bar_line;
 
 /// Invalid input and failure messages, never decoration.
-const color error = rgb(0xE5484D);
+extern const mano_color_t mano_theme_error;
 
 /// Fill of a destructive control: the delete cross and its confirmation.
-const color danger = rgb(0xE5484D);
+extern const mano_color_t mano_theme_danger;
 
-const color danger_hover = rgb(0xF0606A);
-const color danger_press = rgb(0xC43A40);
+extern const mano_color_t mano_theme_danger_hover;
+
+extern const mano_color_t mano_theme_danger_press;
 
 /// Dark stroke framing a danger fill.
-const color danger_deep = rgb(0x8A2126);
+extern const mano_color_t mano_theme_danger_deep;
 
 /// Faint danger wash over a row, when a row only hints at destruction.
-const color danger_soft = rgb(0xE5484D, 0x33);
+extern const mano_color_t mano_theme_danger_soft;
 
 /// Text and marks on a danger fill.
-const color on_danger = rgb(0xFFFFFF);
+extern const mano_color_t mano_theme_on_danger;
 
-inline constexpr float control_radius = 8.0F;
-inline constexpr float input_radius = 8.0F;
-inline constexpr float card_radius = 12.0F;
-inline constexpr float panel_radius = 14.0F;
-inline constexpr float stroke = 1.0F;
+/// Corner radius of an ordinary control.
+#define MANO_THEME_CONTROL_RADIUS 8.0F
+
+/// Corner radius of a text input.
+#define MANO_THEME_INPUT_RADIUS 8.0F
+
+/// Corner radius of a card.
+#define MANO_THEME_CARD_RADIUS 12.0F
+
+/// Corner radius of a panel, dialog or dropdown body.
+#define MANO_THEME_PANEL_RADIUS 14.0F
+
+/// The one stroke width every framed surface uses.
+#define MANO_THEME_STROKE 1.0F
 
 /// Height of the Confirm/Cancel row every modal shares.
-inline constexpr float modal_footer_height = 40.0F;
+#define MANO_THEME_MODAL_FOOTER_HEIGHT 40.0F
 
-inline constexpr int body_size = 18;
-inline constexpr int small_size = 16;
-inline constexpr int section_size = 22;
-inline constexpr int title_size = 26;
-inline constexpr int card_name_size = 18;
-} // namespace manotete::engine::ui::theme
+/// Body text size in dp.
+#define MANO_THEME_BODY_SIZE 18
 
-#endif // MANOTETE_ENGINE_UI_THEME_H
+/// Caption and hint text size in dp.
+#define MANO_THEME_SMALL_SIZE 16
+
+/// Section heading size in dp.
+#define MANO_THEME_SECTION_SIZE 22
+
+/// Page and dialog title size in dp.
+#define MANO_THEME_TITLE_SIZE 26
+
+/// Card name size in dp.
+#define MANO_THEME_CARD_NAME_SIZE 18
+
+#endif // MANO_ENGINE_UI_THEME_H

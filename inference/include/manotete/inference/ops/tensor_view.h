@@ -1,61 +1,71 @@
-#ifndef MANOTETE_INFERENCE_OPS_TENSOR_VIEW_H
-#define MANOTETE_INFERENCE_OPS_TENSOR_VIEW_H
+#ifndef MANO_INFERENCE_OPS_TENSOR_VIEW_H
+#define MANO_INFERENCE_OPS_TENSOR_VIEW_H
 
-#include <memory>
+#include <stddef.h>
 
 #include "manotete/inference/ops/tensor_types.h"
 
-namespace manotete::inference::ops {
-/// Mutable float destination view for elementwise and normalization kernels;
-/// the view borrows a caller owned buffer and never allocates one.
-class tensor_view {
-  public:
-    tensor_view(float *data, int count);
-    ~tensor_view();
+/// A mutable float destination that borrows a caller owned buffer. Elementwise
+/// and normalization kernels write through it, so the caller decides where the
+/// result lands and the view never allocates.
+typedef struct mano_tensor_view mano_tensor_view_t;
 
-    tensor_view(const tensor_view &) = delete;
-    tensor_view &operator=(const tensor_view &) = delete;
-    tensor_view(tensor_view &&other) noexcept;
-    tensor_view &operator=(tensor_view &&other) noexcept;
+/// @param data Borrowed destination buffer of `count` floats.
+/// @param count How many floats the destination holds.
+/// @return The view, or NULL when it cannot be allocated.
+mano_tensor_view_t *mano_tensor_view_create(float *data, int count);
 
-    [[nodiscard]] float *data() const;
-    [[nodiscard]] int count() const;
+/// Releases the view; the buffer it borrowed is left to its owner. NULL is a
+/// no-op.
+void mano_tensor_view_destroy(mano_tensor_view_t *view);
 
-    /// @param src Source buffer; must not overlap the view.
-    void copy(const float *src, int count);
+/// Copies `count` floats from `src`, which must not overlap the view.
+void mano_tensor_view_copy(mano_tensor_view_t *view, const float *src,
+                           int count);
 
-    void fill(const fill_request &request);
+/// Writes one value into the first `request->count` elements.
+void mano_tensor_view_fill(mano_tensor_view_t *view,
+                           mano_fill_request_t request);
 
-    void add(const pair_inputs &inputs, int count);
+/// out = a + b over `count` elements.
+void mano_tensor_view_add(mano_tensor_view_t *view, mano_pair_inputs_t inputs,
+                          int count);
 
-    void mul(const pair_inputs &inputs, int count);
+/// out = a * b over `count` elements.
+void mano_tensor_view_mul(mano_tensor_view_t *view, mano_pair_inputs_t inputs,
+                          int count);
 
-    void silu(const float *x, int count);
+/// out = x * sigmoid(x) over `count` elements.
+void mano_tensor_view_silu(mano_tensor_view_t *view, const float *x, int count);
 
-    void sigmoid(const float *x, int count);
+/// out = 1 / (1 + exp(-x)) over `count` elements.
+void mano_tensor_view_sigmoid(mano_tensor_view_t *view, const float *x,
+                              int count);
 
-    /// out = silu(gate) * up.
-    void swiglu(const swiglu_inputs &inputs, int count);
+/// out = silu(gate) * up over `count` elements.
+void mano_tensor_view_swiglu(mano_tensor_view_t *view,
+                             mano_swiglu_inputs_t inputs, int count);
 
-    /// In-place normalization over the first `count` elements of the view.
-    void softmax(int count);
+/// In-place softmax over the first `count` elements.
+void mano_tensor_view_softmax(mano_tensor_view_t *view, int count);
 
-    /// @param shape Row and column extents; must not alias `inputs.x`.
-    void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape);
+/// Root mean square normalization over `shape->rows` rows of `shape->dim`
+/// elements, reading from `inputs->x` so the view and the source may differ.
+void mano_tensor_view_rms_norm(mano_tensor_view_t *view,
+                               mano_rms_norm_inputs_t inputs,
+                               mano_norm_shape_t shape);
 
-    /// @param shape Row and column extents; must not alias `inputs.x`.
-    void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape);
+/// Layer normalization over `shape->rows` rows of `shape->dim` elements.
+void mano_tensor_view_layer_norm(mano_tensor_view_t *view,
+                                 mano_layer_norm_inputs_t inputs,
+                                 mano_norm_shape_t shape);
 
-    /// Regroups [seq, n_head * head_dim] into [n_head, seq, head_dim].
-    void split_heads(const float *src, const head_layout &layout);
+/// Regroups [seq, n_head * head_dim] into [n_head, seq, head_dim].
+void mano_tensor_view_split_heads(mano_tensor_view_t *view, const float *src,
+                                  mano_head_layout_t layout);
 
-    /// Regroups [n_head, seq, head_dim] into [seq, n_head * head_dim].
-    void merge_heads(const float *src, const head_layout &layout);
+/// Regroups [n_head, seq, head_dim] into [seq, n_head * head_dim].
+void mano_tensor_view_merge_heads(mano_tensor_view_t *view, const float *src,
+                                  mano_head_layout_t layout);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::inference::ops
-
-#endif // MANOTETE_INFERENCE_OPS_TENSOR_VIEW_H
+#endif // MANO_INFERENCE_OPS_TENSOR_VIEW_H

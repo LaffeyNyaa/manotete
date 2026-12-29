@@ -1,47 +1,29 @@
-#ifndef MANOTETE_GAME_NET_SESSION_LOAD_MAP_H
-#define MANOTETE_GAME_NET_SESSION_LOAD_MAP_H
+#ifndef MANO_GAME_NET_SESSION_LOAD_MAP_H
+#define MANO_GAME_NET_SESSION_LOAD_MAP_H
 
-#include <memory>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include <nlohmann/json.hpp>
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/room_types.h"
 
-#include "manotete/game/net/session_context.h"
+/// Loads one map scene from its JSON object text.
+void mano_session_load_map_scene(mano_session_t *session, const char *text,
+                                 size_t size);
 
-namespace manotete::game::net {
-using json = nlohmann::ordered_json;
-class session;
+/// Loads the map's scene list from its JSON array text.
+void mano_session_load_map_scenes(mano_session_t *session, const char *text,
+                                  size_t size);
 
-/// Parses the room's map document and prefetches its scene images on the
-/// session's behalf.
-class session_load_map {
-  public:
-    explicit session_load_map(session &session_ref);
-    ~session_load_map();
+/// Loads one map music track from its JSON object text.
+void mano_session_load_map_music(mano_session_t *session, const char *text,
+                                 size_t size);
 
-    session_load_map(const session_load_map &) = delete;
-    session_load_map &operator=(const session_load_map &) = delete;
-    session_load_map(session_load_map &&) = delete;
-    session_load_map &operator=(session_load_map &&) = delete;
+/// Loads the map's music list from its JSON array text.
+void mano_session_load_map_musics(mano_session_t *session, const char *text,
+                                  size_t size);
 
-    void preload_map();
-    void load_map_scene(const json &item);
-    void load_map_scenes(const json &root);
-    void load_map_music(const json &item);
-    void load_map_musics(const json &root);
+/// @return True when the map and every required scene image are available.
+bool mano_session_map_load(mano_session_t *session);
 
-    /// Re-resolves music paths whose resource was unpublished when the map
-    /// first loaded.
-    void resolve_pending_music_paths();
-
-    /// @return True when the map document parsed and carries at least one
-    /// scene.
-    /// @throws std::bad_alloc on parsing or container growth.
-    [[nodiscard]] bool map_load();
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SESSION_LOAD_MAP_H
+#endif // MANO_GAME_NET_SESSION_LOAD_MAP_H

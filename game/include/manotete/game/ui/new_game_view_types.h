@@ -1,17 +1,16 @@
-#ifndef MANOTETE_GAME_UI_NEW_GAME_VIEW_TYPES_H
-#define MANOTETE_GAME_UI_NEW_GAME_VIEW_TYPES_H
+#ifndef MANO_GAME_UI_NEW_GAME_VIEW_TYPES_H
+#define MANO_GAME_UI_NEW_GAME_VIEW_TYPES_H
 
-namespace manotete::game::ui {
-/// Derived readiness and selection flags of the new-game page; bundled so
-/// adjacent booleans cannot trade places at a call site.
-struct new_game_page_flags {
-    bool modal_open = false;
-    bool assets_ready = false;
-    bool map_selected = false;
-    bool map_has_scenes = false;
-    bool ready = false;
-    float reveal = 0.0F;
-};
-} // namespace manotete::game::ui
+#include <stdbool.h>
 
-#endif // MANOTETE_GAME_UI_NEW_GAME_VIEW_TYPES_H
+/// Derived readiness and selection flags of the new-game page.
+typedef struct mano_new_game_page_flags {
+    bool modal_open;
+    bool assets_ready;
+    bool map_selected;
+    bool map_has_scenes;
+    bool ready;
+    float reveal;
+} mano_new_game_page_flags_t;
+
+#endif // MANO_GAME_UI_NEW_GAME_VIEW_TYPES_H

@@ -1,47 +1,33 @@
-#ifndef MANOTETE_GAME_RECORDING_RECORDING_IO_H
-#define MANOTETE_GAME_RECORDING_RECORDING_IO_H
+#ifndef MANO_GAME_RECORDING_RECORDING_IO_H
+#define MANO_GAME_RECORDING_RECORDING_IO_H
 
-#include <cstddef>
-#include <filesystem>
-#include <fstream>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <system_error>
-#include <utility>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/engine/platform/file.h"
-#include "manotete/game/recording/recording_text.h"
+#include "manotete/game/recording/recording_text_types.h"
 
-namespace manotete::game::recording {
-/// Line-level helpers shared by the recording journal and manifest writers.
-class recorder_io {
-  public:
-    /// Fills `error` with the localized text of `key`, so a caller can write
-    /// `return fail(error, key);`.
-    /// @throws std::bad_alloc when localizing the message allocates.
-    static bool fail(std::string &error, std::string_view key);
+/// Fills `*error` with the localized text of `key`; returns false so callers
+/// can return it directly.
+bool mano_recording_io_fail(char **error, const char *key, size_t key_size);
 
-    /// Reads a journal or definition log as lines; false when it cannot be
-    /// opened.
-    static bool read_lines(const std::string &path,
-                           std::vector<std::string> &out);
+/// Reads a journal or definition log as lines, replacing `out`.
+/// @return True when the file could be opened; false when it is missing or
+/// unreadable.
+bool mano_recording_io_read_lines(const char *path, size_t path_size,
+                                  mano_recording_text_list_t *out);
 
-    /// Index of the last non-empty line, or size() when the file is blank; a
-    /// torn final line left by a crash is skipped instead of rejecting the
-    /// whole file.
-    static std::size_t last_content_line(const std::vector<std::string> &lines);
+/// Index of the last non-empty line, or `count` when the file is blank; a torn
+/// final line left by a crash is skipped instead of rejecting the whole file.
+size_t
+mano_recording_io_last_content_line(const mano_recording_text_list_t *lines);
 
-    /// Appends encoded log lines as-is; on a failed write the file is rolled
-    /// back to its previous length, because a torn line left in the middle
-    /// would make every later append unreadable.
-    static bool append_lines(const std::string &path,
-                             const std::vector<std::string> &lines);
+/// Appends encoded log lines as-is, replacing the file atomically so a failed
+/// write cannot leave a torn line in the middle.
+bool mano_recording_io_append_lines(const char *path, size_t path_size,
+                                    const mano_recording_text_list_t *lines);
 
-    /// Appends one encoded log line; `line` must be terminated by the caller.
-    static bool append_line(const std::string &path, std::string_view line);
-};
-} // namespace manotete::game::recording
+/// Appends one encoded log line.
+bool mano_recording_io_append_line(const char *path, size_t path_size,
+                                   const char *line, size_t line_size);
 
-#endif // MANOTETE_GAME_RECORDING_RECORDING_IO_H
+#endif // MANO_GAME_RECORDING_RECORDING_IO_H

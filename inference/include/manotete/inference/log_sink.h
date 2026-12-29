@@ -1,64 +1,52 @@
-#ifndef MANOTETE_INFERENCE_LOG_SINK_H
-#define MANOTETE_INFERENCE_LOG_SINK_H
+#ifndef MANO_INFERENCE_LOG_SINK_H
+#define MANO_INFERENCE_LOG_SINK_H
 
-#include <cstdint>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/api.h"
+#include "manotete/inference/api_types.h"
 
-namespace manotete::inference {
-using log_callback = manotete_log_callback;
+/// Holds the one callback the game installed for the module's diagnostics and
+/// forwards every record to it. Records carry a stage and up to three numbers
+/// or one path, never a finished sentence: the game owns the wording.
+typedef struct mano_log_sink mano_log_sink_t;
 
-/// Holds the callback the inference library forwards log records to.
-class log_sink {
-  public:
-    static log_sink &instance();
+/// @return The process-wide sink; it is a zero-initialised static, so it always
+/// exists and never needs releasing.
+mano_log_sink_t *mano_log_sink_instance(void);
 
-    /// @param callback Callback receiving records, or null to disable logging.
-    /// @param userdata Opaque value passed to `callback`.
-    static void install(log_callback callback, void *userdata);
+/// Replaces the installed callback; a NULL callback drops every later record.
+/// @param sink Sink to configure.
+/// @param callback Sink receiving records, or NULL to silence them.
+/// @param userdata Opaque value handed back to `callback`.
+void mano_log_sink_install(mano_log_sink_t *sink, mano_log_callback_t callback,
+                           void *userdata);
 
-    /// @param level Importance of the record.
-    /// @param stage Stage identifying the localized sentence.
-    static void record(manotete_log_level level, manotete_log_stage stage);
+/// Reports a stage whose sentence carries no value.
+void mano_log_sink_record(mano_log_sink_t *sink, mano_log_level_t level,
+                          mano_log_stage_t stage);
 
-    /// @param level Importance of the record.
-    /// @param stage Stage identifying the localized sentence.
-    /// @param text Path or model part name carried by the record.
-    /// @throws std::bad_alloc when the message cannot be materialised.
-    static void record(manotete_log_level level, manotete_log_stage stage,
-                       std::string_view text);
+/// Reports a stage whose sentence prints a path or a model part name.
+/// @param text Borrowed text of `text_size` bytes; it is copied into a
+/// NUL-terminated buffer for the callback, and an empty text is reported as
+/// NULL.
+void mano_log_sink_record_text(mano_log_sink_t *sink, mano_log_level_t level,
+                               mano_log_stage_t stage, const char *text,
+                               size_t text_size);
 
-    /// @param level Importance of the record.
-    /// @param stage Stage identifying the localized sentence.
-    /// @param first First integer value carried by the record.
-    /// @param second Second integer value carried by the record.
-    /// @param third Third integer value carried by the record.
-    /// @throws std::bad_alloc when the message cannot be materialised.
-    static void record(manotete_log_level level, manotete_log_stage stage,
-                       std::int64_t first, std::int64_t second = 0,
-                       std::int64_t third = 0);
+/// Reports a stage whose sentence prints up to three integers; only the fields
+/// that sentence names are read, so a caller passes 0 for the rest.
+void mano_log_sink_record_values(mano_log_sink_t *sink, mano_log_level_t level,
+                                 mano_log_stage_t stage, int64_t first,
+                                 int64_t second, int64_t third);
 
-    /// @param level Importance of the record.
-    /// @param stage Stage identifying the localized sentence.
-    /// @param start_ms Monotonic start timestamp from `log_sink::now_ms()`.
-    /// @throws std::bad_alloc when the message cannot be materialised.
-    static void elapsed(manotete_log_level level, manotete_log_stage stage,
-                        std::uint64_t start_ms);
+/// Reports how long a step took, as the first integer of the stage.
+/// @param start_ms Timestamp taken with `mano_log_sink_now_ms`.
+void mano_log_sink_elapsed(mano_log_sink_t *sink, mano_log_level_t level,
+                           mano_log_stage_t stage, uint64_t start_ms);
 
-    /// @return Monotonic timestamp in milliseconds.
-    [[nodiscard]] static std::uint64_t now_ms();
+/// @return A monotonic timestamp in milliseconds.
+uint64_t mano_log_sink_now_ms(void);
 
-    /// @throws std::bad_alloc when the message cannot be materialised.
-    void dispatch(manotete_log_level level, manotete_log_stage stage,
-                  std::int64_t first, std::int64_t second, std::int64_t third,
-                  std::string_view text) const;
-
-  private:
-    log_sink() = default;
-    log_callback installed_callback_ = nullptr;
-    void *installed_userdata_ = nullptr;
-};
-} // namespace manotete::inference
-
-#endif // MANOTETE_INFERENCE_LOG_SINK_H
+#endif // MANO_INFERENCE_LOG_SINK_H

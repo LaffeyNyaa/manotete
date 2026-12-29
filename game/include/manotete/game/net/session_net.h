@@ -1,42 +1,35 @@
-#ifndef MANOTETE_GAME_NET_SESSION_NET_H
-#define MANOTETE_GAME_NET_SESSION_NET_H
+#ifndef MANO_GAME_NET_SESSION_NET_H
+#define MANO_GAME_NET_SESSION_NET_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/roles_types.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// Requests `role` as the local player's character and sends the claim once
+/// the room welcome has arrived.
+/// @return True when the request was accepted.
+bool mano_session_request_role(mano_session_t *session,
+                               const mano_playable_role_t *role);
 
-/// Single-TU component of a live session.
-class session_net {
-  public:
-    explicit session_net(session &owner);
-    ~session_net();
-    session_net(const session_net &) = delete;
-    session_net &operator=(const session_net &) = delete;
-    session_net(session_net &&) = delete;
-    session_net &operator=(session_net &&) = delete;
+/// Requests observer mode for the local player.
+/// @return True when the request was accepted.
+bool mano_session_request_observer(mano_session_t *session);
 
-    void try_send_claim();
+/// Resolves the pending character claim and sends `MANO_MSG_ENTER` once the
+/// Welcome has arrived and the local role is known.
+void mano_session_net_try_claim(mano_session_t *session);
 
-    [[nodiscard]] bool request_role(const playable_role &role);
-    [[nodiscard]] bool request_observer();
+/// @return True when the local client host is connected to the room.
+bool mano_session_net_connected(const mano_session_t *session);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+/// @return Monotonic ticks of the last received packet, or 0 when none.
+uint64_t mano_session_net_last_receive(const mano_session_t *session);
 
-#endif // MANOTETE_GAME_NET_SESSION_NET_H
+/// Updates the transfer speed counters from `received` and `sent` bytes.
+void mano_session_net_account_bytes(mano_session_t *session, uint64_t received,
+                                    uint64_t sent);
+
+#endif // MANO_GAME_NET_SESSION_NET_H

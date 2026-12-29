@@ -1,36 +1,31 @@
-#ifndef MANOTETE_GAME_NET_SERVER_ADDRESS_H
-#define MANOTETE_GAME_NET_SERVER_ADDRESS_H
+#ifndef MANO_GAME_NET_SERVER_ADDRESS_H
+#define MANO_GAME_NET_SERVER_ADDRESS_H
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::net {
-/// The port a join address uses when it does not carry one.
-inline constexpr std::uint16_t default_join_port = 13131U;
+#include "manotete/engine/core/text_result_types.h"
 
-/// Buffer capacity of a canonical `host:port`, terminator included; the join
-/// screen's address field holds exactly this much.
-inline constexpr std::size_t server_address_capacity = 64;
+/// Default port for joining a room.
+#define MANO_DEFAULT_JOIN_PORT 13131U
 
-/// Parses and canonicalizes user-supplied `host[:port]` addresses.
-class server_address_parser {
-  public:
-    /// Parses `host[:port]` from user input, writing the host and the port into
-    /// the caller's buffer; the port defaults when the text omits one.
-    static bool parse(std::string_view text, std::span<char> host,
-                      std::uint16_t &port);
+/// Largest rendered server address.
+#define MANO_SERVER_ADDRESS_CAPACITY 64U
 
-    /// Canonicalizes user input, returning an empty string when it is not a
-    /// valid address. The settings and the join list store only canonical
-    /// addresses.
-    static std::string canonical(std::string_view text);
-};
+/// Parses `host:port` into a host buffer and port. IPv6 literals in brackets
+/// are accepted; `out_host` must hold `MANO_SERVER_ADDRESS_CAPACITY` bytes.
+/// @return True when the address has a valid non-empty host and a port in
+/// 1..65535; `*out_port` receives `MANO_DEFAULT_JOIN_PORT` when omitted.
+bool mano_server_address_parse(const char *text, size_t size, char *out_host,
+                               size_t host_capacity, uint16_t *out_port);
 
-/// Builds the canonical `host:port` form from an already parsed address.
-std::string make_server_address(std::string_view host, std::uint16_t port);
-} // namespace manotete::game::net
+/// @return Canonical `host:port` rendering of `text`, caller frees; an empty
+/// string when unparsable.
+mano_text_result_t mano_server_address_canonical(const char *text, size_t size);
 
-#endif // MANOTETE_GAME_NET_SERVER_ADDRESS_H
+/// @return malloc'ed canonical `host:port` from its parts; caller frees.
+mano_text_result_t mano_make_server_address(const char *host, size_t host_size,
+                                            uint16_t port);
+
+#endif // MANO_GAME_NET_SERVER_ADDRESS_H

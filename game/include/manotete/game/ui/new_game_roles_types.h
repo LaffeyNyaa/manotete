@@ -1,19 +1,17 @@
-#ifndef MANOTETE_GAME_UI_NEW_GAME_ROLES_TYPES_H
-#define MANOTETE_GAME_UI_NEW_GAME_ROLES_TYPES_H
+#ifndef MANO_GAME_UI_NEW_GAME_ROLES_TYPES_H
+#define MANO_GAME_UI_NEW_GAME_ROLES_TYPES_H
 
-#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/rect.h"
 
-namespace manotete::game::ui {
 /// Boxes and metrics shared by the role list modal's rows and footer passes.
-struct role_modal_boxes {
-    engine::ui::rect content;
-    engine::ui::rect list_view;
-    float rows_top = 0.0F;
-    float rows_height = 0.0F;
-    float footer_top = 0.0F;
-    float name_width = 0.0F;
-    float list_width = 0.0F;
-};
-} // namespace manotete::game::ui
+typedef struct mano_role_modal_boxes {
+    mano_rect_t content;
+    mano_rect_t list_view;
+    float rows_top;
+    float rows_height;
+    float footer_top;
+    float name_width;
+    float list_width;
+} mano_role_modal_boxes_t;
 
-#endif // MANOTETE_GAME_UI_NEW_GAME_ROLES_TYPES_H
+#endif // MANO_GAME_UI_NEW_GAME_ROLES_TYPES_H

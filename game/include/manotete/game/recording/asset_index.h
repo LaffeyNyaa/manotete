@@ -1,30 +1,25 @@
-#ifndef MANOTETE_GAME_RECORDING_ASSET_INDEX_H
-#define MANOTETE_GAME_RECORDING_ASSET_INDEX_H
+#ifndef MANO_GAME_RECORDING_ASSET_INDEX_H
+#define MANO_GAME_RECORDING_ASSET_INDEX_H
 
-#include <string>
-#include <unordered_map>
+#include <stddef.h>
 
-namespace manotete::game::net {
-class session;
-}
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::recording {
 /// Where the session keeps each asset it holds: recording a scene, a character
 /// or a map asks it for the room-relative name to store a runtime path under.
-class asset_index {
-  public:
-    /// @param session Session whose resources and owned files are indexed.
-    /// @throws std::bad_alloc when the index allocates.
-    explicit asset_index(const net::session &session);
+typedef struct mano_asset_index mano_asset_index_t;
 
-    /// @param path Absolute path the session reports for an asset.
-    /// @return Room-relative name of that asset, or null when the session does
-    /// not hold it.
-    [[nodiscard]] const std::string *find(const std::string &path) const;
+/// Builds the path-to-rel index from `session`'s resource store and owned
+/// files; NULL on allocation failure.
+mano_asset_index_t *
+mano_asset_index_create(const mano_session_context_t *context);
 
-  private:
-    std::unordered_map<std::string, std::string> rel_by_path_;
-};
-} // namespace manotete::game::recording
+/// Releases the index; NULL is a no-op.
+void mano_asset_index_destroy(mano_asset_index_t *index);
 
-#endif // MANOTETE_GAME_RECORDING_ASSET_INDEX_H
+/// @return Borrowed room-relative name of `path`, or NULL when the session
+/// does not hold it.
+const char *mano_asset_index_find(const mano_asset_index_t *index,
+                                  const char *path, size_t path_size);
+
+#endif // MANO_GAME_RECORDING_ASSET_INDEX_H

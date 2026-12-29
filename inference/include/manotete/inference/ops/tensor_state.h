@@ -1,50 +1,37 @@
-#ifndef MANOTETE_INFERENCE_OPS_TENSOR_STATE_H
-#define MANOTETE_INFERENCE_OPS_TENSOR_STATE_H
+#ifndef MANO_INFERENCE_OPS_TENSOR_STATE_H
+#define MANO_INFERENCE_OPS_TENSOR_STATE_H
 
-#include <array>
-#include <cstdint>
+#include <stdint.h>
 
 #include "manotete/inference/ops/quant.h"
-#include "manotete/inference/ops/tensor.h"
 
-namespace manotete::inference::ops {
-inline constexpr int quant_scale_size = 12;
-inline constexpr int q4_k_block_bytes = 144;
-inline constexpr int q6_k_block_bytes = 210;
+/// Bytes one Q4_K super-block of 256 values occupies.
+#define MANO_Q4_K_BLOCK_BYTES 144
 
-struct q4_k_block {
-    std::uint16_t d;
-    std::uint16_t dmin;
-    std::array<std::uint8_t, quant_scale_size> scales;
-    std::array<std::uint8_t, quant_group_size / 2> qs;
-};
+/// Bytes one Q6_K super-block of 256 values occupies.
+#define MANO_Q6_K_BLOCK_BYTES 210
 
-struct q6_k_block {
-    std::array<std::uint8_t, quant_group_size / 2> ql;
-    std::array<std::uint8_t, quant_group_size / 4> qh;
-    std::array<std::int8_t, quant_group_size / 16> scales;
-    std::uint16_t d;
-};
+/// Bytes the packed scale-and-min array of one Q4_K block occupies.
+#define MANO_Q4_K_SCALE_BYTES 12
 
-static_assert(sizeof(q4_k_block) == q4_k_block_bytes, "wrong q4_K block size");
-static_assert(sizeof(q6_k_block) == q6_k_block_bytes, "wrong q6_K block size");
+/// Bundled so a Q4_K 6-bit scale can never land in the min slot.
+typedef struct mano_k4_scale_pair {
+    unsigned char *scale;
+    unsigned char *min;
+} mano_k4_scale_pair_t;
 
-/// Bundled so a Q4_K scale can never land in the min slot.
-struct k4_scale_pair {
-    std::uint8_t *scale;
-    std::uint8_t *min;
-};
+/// Bundled so a dequantization's first row and row count cannot be exchanged.
+typedef struct mano_row_window {
+    uint64_t row_begin;
+    uint64_t row_count;
+} mano_row_window_t;
 
-/// Unpacks the 6-bit scale and min values of Q4_K sub-block index from the
-/// packed 12-byte scale array.
-void quant_scale_min_k4(int index, const std::uint8_t *scales,
-                        const k4_scale_pair &out);
+/// Unpacks the 6-bit scale and min values of Q4_K sub-block `index` out of the
+/// packed per-block scale array.
+/// @param index Sub-block index, below 8.
+/// @param scales The 12 packed bytes of one block.
+/// @param out Receives the two unpacked bytes.
+void mano_quant_scale_min_k4(int index, const unsigned char *scales,
+                             mano_k4_scale_pair_t out);
 
-/// Bundled so a dequant's first row and row count cannot be exchanged.
-struct row_window {
-    std::uint64_t row_begin;
-    std::uint64_t row_count;
-};
-} // namespace manotete::inference::ops
-
-#endif // MANOTETE_INFERENCE_OPS_TENSOR_STATE_H
+#endif // MANO_INFERENCE_OPS_TENSOR_STATE_H

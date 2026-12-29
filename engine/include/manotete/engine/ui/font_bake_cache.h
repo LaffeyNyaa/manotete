@@ -1,79 +1,106 @@
-#ifndef MANOTETE_ENGINE_UI_FONT_BAKE_CACHE_H
-#define MANOTETE_ENGINE_UI_FONT_BAKE_CACHE_H
+#ifndef MANO_ENGINE_UI_FONT_BAKE_CACHE_H
+#define MANO_ENGINE_UI_FONT_BAKE_CACHE_H
 
-// Persisted results of the startup font bake, so a launch whose fonts and bake
-// parameters match an earlier one packs the atlas from disk instead of paying
-// FreeType again.
-
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <unordered_set>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/engine/core/background_task_set.h"
-#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/ui/font_set.h"
-#include "manotete/engine/ui/text_rasterizer.h"
+#include "manotete/engine/ui/text_rasterizer_types.h"
 
-namespace manotete::engine::ui {
 /// The whole life of one session's disk-backed glyph bake: which glyphs the
 /// startup set needs, which are already known with their texels, and the one
 /// background writer that saves what was newly baked when the set completes.
-/// A POD state struct reached by free functions, like the text engine's other
-/// shared state, because several sources of the engine feed it.
-struct font_bake_cache {
-    /// Baked glyphs keyed like the atlas cache, texels included: applied from
-    /// disk at startup and filled in by every fresh bake until the save.
-    std::unordered_map<std::uint64_t, baked_glyph> entries;
+/// The handle is opaque and owned by the text engine state.
+typedef struct mano_font_bake_cache mano_font_bake_cache_t;
 
-    /// Keys the startup prebake asked for; only these are kept, so glyphs a
-    /// player types later never grow the file.
-    std::unordered_set<std::uint64_t> wanted;
+/// Creates the cache a fresh session starts from, reading this fingerprint's
+/// file when it is usable; empty but usable when no user data directory exists.
+/// @param fonts The font set the bake fingerprint is computed from.
+/// @return The cache, or NULL when it cannot be allocated.
+mano_font_bake_cache_t *
+mano_font_bake_cache_create(const mano_font_set_t *fonts);
 
-    std::string directory;
-    std::string path;
-    std::uint64_t fingerprint = 0;
+/// Creates an empty cache with its background saver ready, for the store to
+/// fill in.
+/// @return The cache, or NULL when it cannot be allocated.
+mano_font_bake_cache_t *mano_font_bake_cache_create_empty(void);
 
-    /// A complete file for this fingerprint parsed at startup.
-    bool disk_hit = false;
+/// Waits for the background save and releases the cache; NULL is a no-op.
+void mano_font_bake_cache_destroy(mano_font_bake_cache_t *cache);
 
-    /// The startup set was served entirely from disk, so the loading screen
-    /// can be skipped once the shader cache hits too.
-    bool ready = false;
+/// @return The baked glyph table, texels included, applied from disk and filled
+/// in by every fresh bake until the save.
+mano_baked_glyph_table_t *
+mano_font_bake_cache_entries(mano_font_bake_cache_t *cache);
 
-    /// Something was baked fresh this session and belongs in the file.
-    bool dirty = false;
+/// @return True when the startup prebake asked for `key`.
+bool mano_font_bake_cache_wants(const mano_font_bake_cache_t *cache,
+                                uint64_t key);
 
-    /// The set completed; the cache is saved (or dropped) and frozen.
-    bool finalized = false;
+/// Marks `key` as part of the startup set, so only those glyphs are saved.
+/// @return True when `key` was newly added.
+bool mano_font_bake_cache_mark_wanted(mano_font_bake_cache_t *cache,
+                                      uint64_t key);
 
-    core::background_task_set saver;
-};
+/// Drops the wanted key set, which the startup save releases.
+void mano_font_bake_cache_clear_wanted(mano_font_bake_cache_t *cache);
 
-/// Everything that changes baked glyph output folded into one value: the font
-/// file contents, the game version, the FreeType version and the bake
-/// parameters. A mismatch names a different cache file, so an update retires
-/// the old entries instead of reading stale ones.
-std::uint64_t font_bake_fingerprint(const font_set &fonts,
-                                    std::string_view game_version);
+/// Drops every entry in the glyph table, keeping its slot array.
+void mano_font_bake_cache_clear_entries(mano_font_bake_cache_t *cache);
 
-/// The whole cache file for one fingerprint: a header and a compressed glyph
-/// stream, byte-deterministic for the same entries.
-/// @throws std::bad_alloc when a container or string grows.
-std::vector<std::uint8_t>
-font_bake_encode(std::uint64_t fingerprint,
-                 const std::unordered_map<std::uint64_t, baked_glyph> &entries);
+/// @return The cache directory, borrowed; may be empty.
+const char *mano_font_bake_cache_directory(const mano_font_bake_cache_t *cache);
 
-/// The entries a file holds, or nothing when the bytes are corrupt, truncated,
-/// not this fingerprint's, or claim more than a real bake could produce; a
-/// rejected file makes the caller bake normally instead of failing.
-/// @throws std::bad_alloc when a container or string grows.
-std::optional<std::unordered_map<std::uint64_t, baked_glyph>>
-font_bake_decode(std::uint64_t fingerprint, core::const_byte_span bytes);
-} // namespace manotete::engine::ui
+/// @return The cache file path, borrowed; may be empty.
+const char *mano_font_bake_cache_path(const mano_font_bake_cache_t *cache);
 
-#endif // MANOTETE_ENGINE_UI_FONT_BAKE_CACHE_H
+/// @return The fingerprint naming this cache's file.
+uint64_t
+mano_font_bake_cache_fingerprint_value(const mano_font_bake_cache_t *cache);
+
+/// @return True when a complete file for this fingerprint was parsed at
+/// startup.
+bool mano_font_bake_cache_disk_hit(const mano_font_bake_cache_t *cache);
+
+/// @return True when the startup set was served entirely from disk.
+bool mano_font_bake_cache_ready(const mano_font_bake_cache_t *cache);
+
+/// Records whether the startup set came entirely from disk.
+void mano_font_bake_cache_set_ready(mano_font_bake_cache_t *cache, bool value);
+
+/// @return True when something was baked fresh this session.
+bool mano_font_bake_cache_dirty(const mano_font_bake_cache_t *cache);
+
+/// Records that a fresh bake needs to be saved.
+void mano_font_bake_cache_set_dirty(mano_font_bake_cache_t *cache, bool value);
+
+/// @return True when the startup set completed and the cache was frozen.
+bool mano_font_bake_cache_finalized(const mano_font_bake_cache_t *cache);
+
+/// Freezes the cache once the startup set completed.
+void mano_font_bake_cache_set_finalized(mano_font_bake_cache_t *cache,
+                                        bool value);
+
+/// Saves the completed startup bake on one worker thread, moving the entries
+/// out of `cache` into the job.
+void mano_font_bake_cache_save(mano_font_bake_cache_t *cache);
+
+/// Sets the directory and file path the store resolved for this fingerprint.
+void mano_font_bake_cache_set_paths(mano_font_bake_cache_t *cache,
+                                    const char *directory, const char *path);
+
+/// Sets the fingerprint naming this cache's file.
+void mano_font_bake_cache_set_fingerprint(mano_font_bake_cache_t *cache,
+                                          uint64_t fingerprint);
+
+/// Records whether a complete file for this fingerprint was parsed at startup.
+void mano_font_bake_cache_set_disk_hit(mano_font_bake_cache_t *cache,
+                                       bool value);
+
+/// @return The background task set that owns the one save worker.
+mano_background_task_set_t *
+mano_font_bake_cache_saver(mano_font_bake_cache_t *cache);
+
+#endif // MANO_ENGINE_UI_FONT_BAKE_CACHE_H

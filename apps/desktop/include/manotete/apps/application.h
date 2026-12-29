@@ -1,31 +1,23 @@
-#ifndef MANOTETE_APPS_APPLICATION_H
-#define MANOTETE_APPS_APPLICATION_H
+#ifndef MANO_APPS_APPLICATION_H
+#define MANO_APPS_APPLICATION_H
 
-#include <memory>
-#include <span>
-
-namespace manotete::apps {
 /// Owns the whole launch sequence so startup, console setup, dispatch and
 /// shutdown stay in one place regardless of the selected run mode.
-class application {
-  public:
-    application();
-    ~application();
-    application(const application &) = delete;
-    application &operator=(const application &) = delete;
-    application(application &&) = delete;
-    application &operator=(application &&) = delete;
+typedef struct mano_application mano_application_t;
 
-    /// Runs the launch described by `argv`, logging and converting any
-    /// exception into a process exit code.
-    /// @param argv Argument vector including the program name.
-    /// @return One of `exit_code`.
-    int run(std::span<char *> argv);
+/// Creates the application; release it with `mano_application_destroy`.
+/// @return The new handle, or NULL on allocation failure.
+mano_application_t *mano_application_create(void);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::apps
+/// Releases `application`; NULL is a no-op.
+void mano_application_destroy(mano_application_t *application);
 
-#endif // MANOTETE_APPS_APPLICATION_H
+/// Runs the launch described by `argv`, logging failures and converting them
+/// into a process exit code.
+/// @param argc Argument count including the program name.
+/// @param argv Argument vector including the program name.
+/// @return One of `mano_exit_code_t`.
+int mano_application_run(mano_application_t *application, int argc,
+                         char *argv[]);
+
+#endif // MANO_APPS_APPLICATION_H

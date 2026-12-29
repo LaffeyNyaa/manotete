@@ -1,67 +1,41 @@
-#ifndef MANOTETE_GAME_UI_MENU_BACKGROUND_H
-#define MANOTETE_GAME_UI_MENU_BACKGROUND_H
+#ifndef MANO_GAME_UI_MENU_BACKGROUND_H
+#define MANO_GAME_UI_MENU_BACKGROUND_H
 
-#include <memory>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::engine::ui {
-class frame;
-}
+#include "manotete/game/ui/menu_background_subtitle.h"
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_game mano_game_t;
+typedef struct mano_frame mano_frame_t;
+typedef struct mano_menu_background mano_menu_background_t;
 
-namespace manotete::game::ui {
-struct menu_subtitle;
+/// Starts loading `directory` as the main menu's recording backdrop; release
+/// with `mano_menu_background_destroy`.
+mano_menu_background_t *mano_menu_background_create(mano_game_t *game,
+                                                    const char *directory,
+                                                    size_t directory_size);
 
-/// Plays one recording as the main menu backdrop: the scene, its standing
-/// sprites and a fading subtitle for the audible utterance. The recording's
-/// timeline advances in real time while the watched scene wanders on its own,
-/// preferring a scene somebody talks in, then one where people are or next to
-/// people, and only then an empty one. A switch of the watched scene never
-/// interrupts the subtitle, whose line fades on its own schedule.
-class menu_background {
-  public:
-    /// Starts loading `directory` on a worker thread.
-    menu_background(core::game &game, std::string directory);
+/// Releases `background` and its playback; NULL is a no-op.
+void mano_menu_background_destroy(mano_menu_background_t *background);
 
-    ~menu_background();
+/// Advances the recording, camera changes and subtitle.
+void mano_menu_background_update(mano_menu_background_t *background);
 
-    menu_background(const menu_background &) = delete;
-    menu_background &operator=(const menu_background &) = delete;
-    menu_background(menu_background &&) = delete;
-    menu_background &operator=(menu_background &&) = delete;
+/// Draws the watched stage behind the menu controls.
+void mano_menu_background_draw(const mano_menu_background_t *background,
+                               mano_frame_t *frame);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    /// Advances the recording, the camera changes and the subtitle.
-    void update();
+bool mano_menu_background_ready(const mano_menu_background_t *background);
+bool mano_menu_background_failed(const mano_menu_background_t *background);
+bool mano_menu_background_ended(const mano_menu_background_t *background);
 
-    void draw(engine::ui::frame &frame);
+/// @return Borrowed directory of the watched recording.
+const char *
+mano_menu_background_directory(const mano_menu_background_t *background);
 
-    /// True once the recording and its first random position are ready.
-    [[nodiscard]] bool ready() const;
+/// @return Borrowed subtitle of the watched recording.
+const mano_menu_subtitle_t *
+mano_menu_background_subtitle(const mano_menu_background_t *background);
 
-    /// True once the recording cannot serve as a backdrop: it failed to open
-    /// or holds less than the start margin the backdrop seeks past.
-    [[nodiscard]] bool failed() const;
-
-    /// True once the recording played to its end.
-    [[nodiscard]] bool ended() const;
-
-    /// The loaded recording, so the rotation can tell which directory is
-    /// playing and drop it from the bag even while its successor is still
-    /// loading.
-    [[nodiscard]] const std::string &directory() const;
-
-    /// The line the watched recording is saying, so the overlay can draw the
-    /// subtitle on the readout layer above every screen.
-    [[nodiscard]] const menu_subtitle &subtitle() const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_MENU_BACKGROUND_H
+#endif // MANO_GAME_UI_MENU_BACKGROUND_H

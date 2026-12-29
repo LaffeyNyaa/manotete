@@ -1,14 +1,21 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_MEMORY_H
-#define MANOTETE_ENGINE_PLATFORM_MEMORY_H
+#ifndef MANO_ENGINE_PLATFORM_MEMORY_H
+#define MANO_ENGINE_PLATFORM_MEMORY_H
 
-#include <cstddef>
-#include <optional>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::engine::platform {
-/// @return Resident bytes, or nullopt when the platform cannot report it.
-std::optional<std::size_t> resident_bytes();
+/// Reads the resident set size of this process from the platform.
+/// @param out Receives the byte count on success and is left untouched
+/// otherwise.
+/// @return True when the platform reports a value; Linux and Android read
+/// `/proc/self/status`, and every other platform answers false.
+bool mano_memory_resident_bytes(size_t *out);
 
-std::optional<std::size_t> peak_resident_bytes();
-} // namespace manotete::engine::platform
+/// Reads the peak resident set size of this process; the counterpart of
+/// `mano_memory_resident_bytes`.
+/// @param out Receives the byte count on success and is left untouched
+/// otherwise.
+/// @return True when the platform reports a value.
+bool mano_memory_peak_resident_bytes(size_t *out);
 
-#endif // MANOTETE_ENGINE_PLATFORM_MEMORY_H
+#endif // MANO_ENGINE_PLATFORM_MEMORY_H

@@ -1,82 +1,96 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_BAR_CONTROLS_H
-#define MANOTETE_GAME_UI_SCRIPT_BAR_CONTROLS_H
+#ifndef MANO_GAME_UI_SCRIPT_BAR_CONTROLS_H
+#define MANO_GAME_UI_SCRIPT_BAR_CONTROLS_H
 
-#include <array>
-#include <cstddef>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/theme.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/types.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::text_style;
+typedef struct mano_game mano_game_t;
+typedef struct mano_script_state mano_script_state_t;
 
-/// Measurement and drawing of the script editor's operation bars and top bar,
-/// so the host only decides when either bar is painted.
-struct script_bar_controls {
-    /// Pure horizontal measurements of one script edit bar row.
-    struct bar_row_layout {
-        float nav_width = 0.0F;
-        float readout_width = 0.0F;
-        float x = 0.0F;
-        std::array<float, 6> op_widths{};
-    };
+/// Number of operation buttons on each script edit bar row.
+#define MANO_SCRIPT_BAR_OPS 6U
 
-    /// Pure horizontal measurements of the top bar buttons and saved readout.
-    struct top_bar_layout {
-        float saved_width = 0.0F;
-        float saved_left = 0.0F;
-        float preview_width = 0.0F;
-        float stop_width = 0.0F;
-        float buttons_left = 0.0F;
-        bool export_supported = false;
-        bool preview = false;
-        bool export_ready = false;
-        bool preview_scene_ready = false;
-        bool preview_script_ready = false;
-    };
+/// Pure horizontal measurements of one script edit bar row.
+typedef struct mano_script_bar_row_layout {
+    float nav_width;
+    float readout_width;
+    float x;
+    float op_widths[MANO_SCRIPT_BAR_OPS];
+} mano_script_bar_row_layout_t;
 
-    /// The three horizontal anchors the top bar layout measures against,
-    /// bundled so adjacent floats cannot trade places at a call site.
-    struct top_bar_geometry {
-        float right_edge;
-        float saved_width;
-        float width;
-    };
+/// Pure horizontal measurements of the top bar buttons and saved readout.
+typedef struct mano_script_top_bar_layout {
+    float saved_width;
+    float saved_left;
+    float preview_width;
+    float stop_width;
+    float buttons_left;
+    bool export_supported;
+    bool preview;
+    bool export_ready;
+    bool preview_scene_ready;
+    bool preview_script_ready;
+} mano_script_top_bar_layout_t;
 
-    static bar_row_layout measure_bar_row(const frame &frame,
-                                          const text_style &readout_style,
-                                          std::string_view readout);
+/// The three horizontal anchors the top bar layout measures against, bundled
+/// so adjacent floats cannot trade places at a call site.
+typedef struct mano_script_top_bar_geometry {
+    float right_edge;
+    float saved_width;
+    float width;
+} mano_script_top_bar_geometry_t;
 
-    static void apply_nav_prev(core::game &game, script_state &state,
-                               bool scene_row);
+/// Measures the horizontal layout of one script edit bar row.
+mano_script_bar_row_layout_t mano_script_bar_controls_measure_bar_row(
+    mano_frame_t *frame, const mano_text_style_t *readout_style,
+    const char *readout, size_t readout_size);
 
-    static void apply_nav_next(core::game &game, script_state &state,
-                               bool scene_row);
+/// Moves the selection one scene or line backwards without changing the text.
+void mano_script_bar_controls_apply_nav_prev(mano_game_t *game,
+                                             mano_script_state_t *state,
+                                             bool scene_row);
 
-    static void draw_bar_ops(core::game &game, frame &frame,
-                             script_state &state, float alpha, float y,
-                             bool scene_row, const bar_row_layout &layout,
-                             const std::array<std::string_view, 6> &labels,
-                             const std::array<bool, 6> &enabled);
+/// Moves the selection one scene or line forwards without changing the text.
+void mano_script_bar_controls_apply_nav_next(mano_game_t *game,
+                                             mano_script_state_t *state,
+                                             bool scene_row);
 
-    static top_bar_layout measure_top_bar(const frame &frame, core::game &game,
-                                          const script_state &state,
-                                          const top_bar_geometry &geometry);
+/// Draws the operation buttons and the forward navigation arrow of one row.
+void mano_script_bar_controls_draw_bar_ops(
+    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
+    float alpha, float y, bool scene_row,
+    const mano_script_bar_row_layout_t *layout,
+    const char *const labels[MANO_SCRIPT_BAR_OPS],
+    const size_t label_sizes[MANO_SCRIPT_BAR_OPS],
+    const bool enabled[MANO_SCRIPT_BAR_OPS]);
 
-    static void draw_top_buttons(core::game &game, frame &frame, float alpha,
-                                 const top_bar_layout &layout);
+/// Measures the top bar buttons and saved readout.
+mano_script_top_bar_layout_t mano_script_bar_controls_measure_top_bar(
+    mano_frame_t *frame, mano_game_t *game, const mano_script_state_t *state,
+    mano_script_top_bar_geometry_t geometry);
 
-    static void draw_back_and_title(core::game &game, frame &frame, float alpha,
-                                    float &right_edge);
+/// Draws preview, export and stop buttons in the top bar.
+void mano_script_bar_controls_draw_top_buttons(
+    mano_game_t *game, mano_frame_t *frame, float alpha,
+    const mano_script_top_bar_layout_t *layout);
 
-    static void draw_bar_row(core::game &game, frame &frame,
-                             script_state &state, float alpha, float y,
-                             bool scene_row);
-};
-} // namespace manotete::game::ui
+/// Draws the back button and title, writing the title's right edge to
+/// `right_edge`.
+void mano_script_bar_controls_draw_back_and_title(mano_game_t *game,
+                                                  mano_frame_t *frame,
+                                                  float alpha,
+                                                  float *right_edge);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_BAR_CONTROLS_H
+/// Draws the navigation arrow, readout and operation buttons of one bar row.
+void mano_script_bar_controls_draw_bar_row(mano_game_t *game,
+                                           mano_frame_t *frame,
+                                           mano_script_state_t *state,
+                                           float alpha, float y,
+                                           bool scene_row);
+
+#endif // MANO_GAME_UI_SCRIPT_BAR_CONTROLS_H

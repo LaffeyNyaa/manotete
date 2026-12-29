@@ -1,72 +1,50 @@
-#ifndef MANOTETE_GAME_PLAY_MUSIC_H
-#define MANOTETE_GAME_PLAY_MUSIC_H
+#ifndef MANO_GAME_PLAY_MUSIC_H
+#define MANO_GAME_PLAY_MUSIC_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/protocol.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/play/music_types.h"
+#include "manotete/game/play/room_types.h"
 
-namespace manotete::engine::media {
-class audio;
-}
+typedef struct mano_play_music_arbitrator mano_play_music_arbitrator_t;
+typedef struct mano_play_music_director mano_play_music_director_t;
 
-namespace manotete::game::play {
-struct map;
-class music_arbitrator;
+/// Creates a director using `arbitrator` for per-game ownership of the audible
+/// track; release it with `mano_play_music_director_destroy`.
+/// @return The new handle, or NULL when it cannot be allocated.
+mano_play_music_director_t *
+mano_play_music_director_create(mano_play_music_arbitrator_t *arbitrator);
 
-/// The authoritative index after one update, and whether it was advanced here
-/// so the host can publish the change.
-struct music_update_result {
-    std::uint32_t index = net::no_music_index;
-    bool advanced = false;
-};
+/// Releases ownership of the audible track, then frees `director`; NULL is a
+/// no-op.
+void mano_play_music_director_destroy(mano_play_music_director_t *director);
 
-/// Selects and advances background music for the room.
-class music_director {
-  public:
-    /// @param arbitrator Per-game ownership of the audible track.
-    /// @throws std::bad_alloc when allocating the director's state.
-    explicit music_director(music_arbitrator &arbitrator);
+/// Reconciles the scene and the authoritative global index with playback.
+/// `scene` may be empty; `advance_at_end` is set only where this machine owns
+/// the playlist sequence. An unchanged selection keeps its progress instead of
+/// restarting, and every start, stop and switch fades.
+mano_play_music_update_result_t
+mano_play_music_director_update(mano_play_music_director_t *director,
+                                const mano_play_map_t *room_map, bool has_scene,
+                                int scene, mano_audio_t *audio,
+                                uint32_t global_index, bool advance_at_end);
 
-    ~music_director();
-    music_director(const music_director &) = delete;
-    music_director &operator=(const music_director &) = delete;
-    music_director(music_director &&) = delete;
-    music_director &operator=(music_director &&) = delete;
+/// Stops playback, e.g. when the session closes. A director that another one
+/// already replaced at the audio output leaves it alone.
+void mano_play_music_director_stop(mano_play_music_director_t *director,
+                                   mano_audio_t *audio);
 
-    /// Reconciles the scene and the authoritative global index with playback.
-    /// `scene` may be empty; `advance_at_end` is set only where this machine
-    /// owns the playlist sequence (the host, or a legacy replay that carries no
-    /// music journal). Without it the current track loops until another
-    /// instruction arrives, which is what a client, a replay, the menu backdrop
-    /// and the script editor need. An unchanged selection keeps its progress
-    /// instead of restarting, and every start, stop and switch fades.
-    /// @throws std::bad_alloc or std::runtime_error on allocation or audio I/O.
-    music_update_result update(const map &room_map, std::optional<int> scene,
-                               engine::media::audio &audio,
-                               std::uint32_t global_index, bool advance_at_end);
+/// @return The global playlist in map order, which the caller frees with
+/// `free`.
+mano_play_size_list_t
+mano_play_global_playlist(const mano_play_map_t *room_map);
 
-    /// Stops playback, e.g. when the session closes. A director that another
-    /// one already replaced at the audio output leaves it alone.
-    void stop(engine::media::audio &audio);
+/// Resolves the track the scene points at, setting `has_index` and `out_index`;
+/// false when the scene has no music or the index falls outside the map.
+bool mano_play_track_for_scene(const mano_play_map_t *room_map, bool has_scene,
+                               int scene, size_t *out_index);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-
-/// Returns the global playlist in map order.
-std::vector<std::size_t> global_playlist(const map &room_map);
-
-/// Resolves the track the scene points at; empty when the scene has no music,
-/// when its index falls outside the map, or when there is no scene at all.
-/// @throws std::out_of_range when a scene or music index is out of range;
-/// std::bad_alloc on allocation.
-std::optional<std::size_t> track_for_scene(const map &room_map,
-                                           std::optional<int> scene);
-} // namespace manotete::game::play
-
-#endif // MANOTETE_GAME_PLAY_MUSIC_H
+#endif // MANO_GAME_PLAY_MUSIC_H

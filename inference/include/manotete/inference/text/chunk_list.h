@@ -1,36 +1,26 @@
-#ifndef MANOTETE_INFERENCE_TEXT_CHUNK_LIST_H
-#define MANOTETE_INFERENCE_TEXT_CHUNK_LIST_H
+#ifndef MANO_INFERENCE_TEXT_CHUNK_LIST_H
+#define MANO_INFERENCE_TEXT_CHUNK_LIST_H
 
-#include <cstddef>
-#include <cstdint>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::inference::text {
-/// The pretokenizer's result: one half-open code point range per chunk. The two
-/// vectors advance together, so appending is the only way to add a chunk and a
-/// range can never arrive without its partner.
-class chunk_list {
-  public:
-    /// @param start First code point of the chunk.
-    /// @param end One past the last code point of the chunk.
-    /// @throws std::bad_alloc when a vector grows.
-    void push(std::uint64_t start, std::uint64_t end);
+#include "manotete/inference/status.h"
 
-    /// @return How many chunks the list holds.
-    [[nodiscard]] std::size_t count() const;
+/// One half-open code point range per pretokenization chunk. `starts` and
+/// `ends` advance together, so push is the only way to add a chunk.
+typedef struct mano_text_chunk_list {
+    uint64_t *starts;
+    uint64_t *ends;
+    size_t count;
+    size_t capacity;
+} mano_text_chunk_list_t;
 
-    /// @param index Chunk position, below count().
-    /// @return First code point of that chunk.
-    [[nodiscard]] std::uint64_t start(std::size_t index) const;
+/// Releases the arrays and zeroes the list.
+void mano_text_chunk_list_clear(mano_text_chunk_list_t *list);
 
-    /// @param index Chunk position, below count().
-    /// @return One past the last code point of that chunk.
-    [[nodiscard]] std::uint64_t end(std::size_t index) const;
+/// Appends one chunk range, growing the arrays as needed.
+/// @return OK, or ERR_ALLOC when the arrays cannot grow.
+mano_status_t mano_text_chunk_list_push(mano_text_chunk_list_t *list,
+                                        uint64_t start, uint64_t end);
 
-  private:
-    std::vector<std::uint64_t> starts_;
-    std::vector<std::uint64_t> ends_;
-};
-} // namespace manotete::inference::text
-
-#endif // MANOTETE_INFERENCE_TEXT_CHUNK_LIST_H
+#endif // MANO_INFERENCE_TEXT_CHUNK_LIST_H

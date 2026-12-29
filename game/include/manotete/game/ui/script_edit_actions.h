@@ -1,27 +1,15 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_ACTIONS_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_ACTIONS_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_ACTIONS_H
+#define MANO_GAME_UI_SCRIPT_EDIT_ACTIONS_H
 
-namespace manotete::engine::ui {
-class frame;
-}
+#include "manotete/engine/ui/frame.h"
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_game mano_game_t;
 
-namespace manotete::game::ui {
-/// The script editor's stage press and its modal dismissal, so the screen's
-/// frame function only decides when either runs.
-struct script_edit_actions {
-    /// Completes the typing line on the stage first, then advances the preview.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    static void handle_stage_click(core::game &game, engine::ui::frame &frame);
+/// Completes the typing line on the stage first, then advances the preview.
+void mano_script_edit_actions_handle_stage_click(mano_game_t *game,
+                                                 mano_frame_t *frame);
 
-    /// Closes the topmost modal, if one is open.
-    /// @param game Game services supplying state, settings and engine handles.
-    static void close_modal(core::game &game);
-};
-} // namespace manotete::game::ui
+/// Closes the topmost modal, if one is open.
+void mano_script_edit_actions_close_modal(mano_game_t *game);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_ACTIONS_H
+#endif // MANO_GAME_UI_SCRIPT_EDIT_ACTIONS_H

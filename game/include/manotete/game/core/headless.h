@@ -1,57 +1,41 @@
-#ifndef MANOTETE_GAME_CORE_HEADLESS_H
-#define MANOTETE_GAME_CORE_HEADLESS_H
+#ifndef MANO_GAME_CORE_HEADLESS_H
+#define MANO_GAME_CORE_HEADLESS_H
 
-#include <memory>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::core {
-class game;
+#include "manotete/game/core/game.h"
 
-/// A headless run owns its game through a unique pointer; game's destructor is
-/// out of line, so every owner includes its definition.
-using state_handle = std::unique_ptr<game>;
-
-/// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
 /// Creates the bare game a headless run owns: nothing but the user data, the
-/// saved options and the language, so no window, renderer, interface, audio
-/// device or inference module is created.
-/// @return The owned game instance.
-/// @throws std::bad_alloc when allocating the instance fails.
-state_handle open_headless_state();
+/// saved options and the language, with no window, renderer, interface, audio
+/// device or inference module. The caller releases it with `mano_game_destroy`.
+mano_game_t *mano_headless_state_create(void);
 
 /// A room served from the saved new-game options without a local client, so
 /// this machine only hosts and never plays: no window, renderer, interface or
 /// audio device is created.
-class headless_server {
-  public:
-    headless_server();
+typedef struct mano_headless_server mano_headless_server_t;
 
-    ~headless_server();
+/// Creates a bare headless server owning its own minimal game state.
+/// @return The new handle, or NULL on allocation failure.
+mano_headless_server_t *mano_headless_server_create(void);
 
-    headless_server(const headless_server &) = delete;
-    headless_server &operator=(const headless_server &) = delete;
-    headless_server(headless_server &&) = delete;
-    headless_server &operator=(headless_server &&) = delete;
+/// Releases the server and its room. NULL is a no-op.
+void mano_headless_server_destroy(mano_headless_server_t *server);
 
-    /// Resolves the saved options and the requested map, then starts the room.
-    /// @param map_query Display name or id of the map to host.
-    /// @return False after logging the localized reason when it cannot start.
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    bool open(std::string_view map_query);
+/// Resolves the saved options and the requested map, then starts the room.
+/// @param server Server to open.
+/// @param map_query Borrowed display name or id of the map to host.
+/// @param map_query_size Byte count of `map_query`.
+/// @return False after logging the localized reason when it cannot start.
+bool mano_headless_server_open(mano_headless_server_t *server,
+                               const char *map_query, size_t map_query_size);
 
-    /// Advances the room by one frame.
-    /// @return False once it closed or a quit arrived.
-    /// @throws std::bad_alloc when polling or flushing allocates.
-    bool tick();
+/// Advances the room by one frame.
+/// @return False once it closed or a quit arrived.
+bool mano_headless_server_tick(mano_headless_server_t *server);
 
-    /// Whether the room stopped on an error instead of a quit request.
-    /// @return True when the room ended on an error.
-    [[nodiscard]] bool failed() const;
+/// @return True when the room stopped on an error instead of a quit request.
+bool mano_headless_server_failed(const mano_headless_server_t *server);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::core
-
-#endif // MANOTETE_GAME_CORE_HEADLESS_H
+#endif // MANO_GAME_CORE_HEADLESS_H

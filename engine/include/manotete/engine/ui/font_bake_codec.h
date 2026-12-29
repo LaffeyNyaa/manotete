@@ -1,55 +1,44 @@
-#ifndef MANOTETE_ENGINE_UI_FONT_BAKE_CODEC_H
-#define MANOTETE_ENGINE_UI_FONT_BAKE_CODEC_H
+#ifndef MANO_ENGINE_UI_FONT_BAKE_CODEC_H
+#define MANO_ENGINE_UI_FONT_BAKE_CODEC_H
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <unordered_map>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/core/bytes.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/ui/font_set.h"
-#include "manotete/engine/ui/text_rasterizer.h"
+#include "manotete/engine/ui/text_rasterizer_types.h"
 
-namespace manotete::engine::ui {
-/// The font bake file's format: one fingerprint, the glyph table and the
-/// compressed stream behind it. Bytes are read and written exactly as a real
-/// bake produced them, because the file outlives the process that wrote it.
-class font_bake_codec {
-  public:
-    /// Everything that changes baked glyph output folded into one value: the
-    /// font file contents, the game version, anything the bake rule reads and
-    /// the tag that retires files written by a different layout.
-    /// @param fonts The font set the glyphs are baked from.
-    /// @param game_version The running game's version string.
-    /// @return The fingerprint naming this bake's cache file.
-    static std::uint64_t fingerprint(const font_set &fonts,
-                                     std::string_view game_version);
+/// Everything that changes baked glyph output folded into one value: the font
+/// file contents, the game version, the FreeType version and the bake
+/// parameters. A mismatch names a different cache file, so an update retires
+/// old entries instead of reading stale ones.
+/// @param fonts The font set the glyphs are baked from.
+/// @param version NUL-terminated game version string.
+/// @return The fingerprint naming this bake's cache file.
+uint64_t mano_font_bake_fingerprint(const mano_font_set_t *fonts,
+                                    const char *version);
 
-    /// The whole file for one fingerprint, byte-deterministic for the same
-    /// entries.
-    /// @param fingerprint The value the file's header carries.
-    /// @param entries The baked glyphs to store, texels included.
-    /// @return The file's bytes, or an empty vector when there is nothing
-    /// worth writing or a guard rail refuses the table.
-    /// @throws std::bad_alloc when a container or string grows.
-    static std::vector<std::uint8_t>
-    encode(std::uint64_t fingerprint,
-           const std::unordered_map<std::uint64_t, baked_glyph> &entries);
+/// Encodes the whole baked glyph table for one fingerprint, byte-deterministic
+/// for the same entries.
+/// @param fingerprint The value the file's header carries.
+/// @param entries Baked glyphs to store, texels included.
+/// @return OK and the owned file bytes, which the caller frees; ERR_INVALID for
+/// a NULL argument, ERR_RANGE when the table exceeds the format guard rails, or
+/// ERR_ALLOC.
+mano_bytes_result_t
+mano_font_bake_encode(uint64_t fingerprint,
+                      const mano_baked_glyph_table_t *entries);
 
-    /// The entries a file holds, or nothing when the bytes are corrupt,
-    /// truncated, not this fingerprint's, or claim more than a real bake could
-    /// produce, so a rejected file makes the caller bake normally.
-    /// @param fingerprint The value the file's header must carry.
-    /// @param bytes The whole file as read from disk.
-    /// @return The stored glyphs, or nullopt when the file is unusable.
-    /// @throws std::bad_alloc when a container or string grows.
-    static std::optional<std::unordered_map<std::uint64_t, baked_glyph>>
-    decode(std::uint64_t fingerprint, core::const_byte_span bytes);
+/// Decodes the entries a file holds.
+/// @param fingerprint The value the file's header must carry.
+/// @param data The whole file as read from disk.
+/// @param size Byte length of `data`.
+/// @param out Receives the decoded glyphs; released with
+/// `mano_baked_glyph_table_release`. Left untouched on failure.
+/// @return OK, ERR_INVALID for a NULL argument, ERR_PARSE for a corrupt,
+/// truncated or mismatched file, or ERR_ALLOC.
+mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
+                                    size_t size, mano_baked_glyph_table_t *out);
 
-  private:
-    struct impl;
-};
-} // namespace manotete::engine::ui
-
-#endif // MANOTETE_ENGINE_UI_FONT_BAKE_CODEC_H
+#endif // MANO_ENGINE_UI_FONT_BAKE_CODEC_H

@@ -1,67 +1,41 @@
-#ifndef MANOTETE_GAME_UI_ROLE_GRID_CACHE_H
-#define MANOTETE_GAME_UI_ROLE_GRID_CACHE_H
+#ifndef MANO_GAME_UI_ROLE_GRID_CACHE_H
+#define MANO_GAME_UI_ROLE_GRID_CACHE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/ui/cards_types.h"
-#include "manotete/game/ui/screen_types.h"
+#include "manotete/game/net/roles_types.h"
+#include "manotete/game/ui/card_list_page.h"
 
-namespace manotete::game::net {
-struct playable_role;
-class session;
-} // namespace manotete::game::net
+typedef struct mano_game mano_game_t;
+typedef struct mano_role_grid_cache mano_role_grid_cache_t;
 
-namespace manotete::game::core {
-class game;
-}
+/// Caches the role catalog and the card descriptors of the role grid, which
+/// change only when a room event rewrites the catalog or the library changes.
+mano_role_grid_cache_t *mano_role_grid_cache_create(void);
 
-namespace manotete::game::ui {
-/// The catalog behind the role grid changes only when a room event rewrites it,
-/// so the frame re-verifies a cached copy instead of rebuilding it, and the
-/// card descriptors live in storage the grid reuses.
-class role_grid_cache {
-  public:
-    static role_grid_cache &instance();
+/// Releases the roles and card descriptors held by `cache`. NULL is a no-op.
+void mano_role_grid_cache_destroy(mano_role_grid_cache_t *cache);
 
-    /// The catalog the grid should draw: the session's own copy on a host
-    /// client, otherwise a cached rebuild.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @return Borrowed role list that stays valid until the next refresh.
-    /// @throws std::bad_alloc when the role list is rebuilt.
-    const std::vector<net::playable_role> &synced_roles(core::game &game);
+/// Returns the catalog the grid should draw: `source` when the session owns an
+/// authoritative copy, otherwise a rebuilt copy refreshed when the library or
+/// the package revision changes.
+/// @param cache Cache owning the rebuilt copy.
+/// @param source Borrowed authoritative catalog, or NULL.
+/// @param game Game supplying the library and store revision.
+/// @return Borrowed role list valid until the next refresh.
+const mano_playable_role_list_t *
+mano_role_grid_cache_synced_roles(mano_role_grid_cache_t *cache,
+                                  const mano_playable_role_list_t *source,
+                                  const mano_game_t *game);
 
-    /// Rebuilds the card descriptors from `roles`.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param roles Borrowed role list the cards describe.
-    /// @return Borrowed vector of card descriptors rebuilt for the catalog.
-    /// @throws std::bad_alloc when the card list or its previews grow.
-    std::vector<card_view> &
-    refresh_cards(core::game &game,
-                  const std::vector<net::playable_role> &roles);
+/// Rebuilds the card descriptors from `roles`, sizing each preview from its
+/// uploaded texture and tinting its name with the role's configured color.
+/// @return Borrowed card list owned by `cache`.
+const mano_card_view_list_t *
+mano_role_grid_cache_refresh_cards(mano_role_grid_cache_t *cache,
+                                   const mano_game_t *game,
+                                   const mano_playable_role_list_t *roles);
 
-  private:
-    /// The texture of a role preview, empty until it is uploaded.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param role Role whose colour and permissions are resolved.
-    /// @throws std::bad_alloc when allocating, formatting or logging.
-    static image role_image(core::game &game, const net::playable_role &role);
-
-    /// A host client keeps the authoritative catalog on the session, where the
-    /// UI can read it without the by-value rebuild.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @return Borrowed result, or nullptr when none is available.
-    static const std::vector<net::playable_role> *
-    catalog_source(core::game &game);
-
-    const net::session *session = nullptr;
-    std::uint32_t owner = 0;
-    std::size_t characters = 0;
-    std::size_t revision = 0;
-    std::vector<net::playable_role> cached_roles;
-    std::vector<card_view> cards;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_ROLE_GRID_CACHE_H
+#endif // MANO_GAME_UI_ROLE_GRID_CACHE_H

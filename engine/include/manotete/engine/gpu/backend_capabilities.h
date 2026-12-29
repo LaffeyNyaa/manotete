@@ -1,14 +1,14 @@
-#ifndef MANOTETE_ENGINE_GPU_BACKEND_CAPABILITIES_H
-#define MANOTETE_ENGINE_GPU_BACKEND_CAPABILITIES_H
+#ifndef MANO_ENGINE_GPU_BACKEND_CAPABILITIES_H
+#define MANO_ENGINE_GPU_BACKEND_CAPABILITIES_H
 
-namespace manotete::engine::gpu {
+#include <stdbool.h>
+
 /// What the initialized backend reports to the renderer: its texture size
 /// ceiling and whether the shader cache still needs a warm-up pass.
-struct backend_capabilities {
-    bool created = false;
-    int max_texture_size = 0;
-    bool shader_cache_pending = false;
-};
-} // namespace manotete::engine::gpu
+typedef struct mano_backend_capabilities {
+    bool created;
+    int max_texture_size;
+    bool shader_cache_pending;
+} mano_backend_capabilities_t;
 
-#endif // MANOTETE_ENGINE_GPU_BACKEND_CAPABILITIES_H
+#endif // MANO_ENGINE_GPU_BACKEND_CAPABILITIES_H

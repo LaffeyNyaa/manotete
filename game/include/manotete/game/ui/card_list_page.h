@@ -1,90 +1,124 @@
-#ifndef MANOTETE_GAME_UI_CARD_LIST_PAGE_H
-#define MANOTETE_GAME_UI_CARD_LIST_PAGE_H
+#ifndef MANO_GAME_UI_CARD_LIST_PAGE_H
+#define MANO_GAME_UI_CARD_LIST_PAGE_H
 
-#include <cstddef>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/gpu/renderer.h"
-#include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/dialog_host.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/core/screen_router.h"
-#include "manotete/game/ui/cards_types.h"
+#include "manotete/engine/gpu/renderer_types.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/game/core/dialog_host_types.h"
+#include "manotete/game/core/game_types.h"
+#include "manotete/game/core/screen_router_types.h"
+#include "manotete/game/core/text_list_types.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/screen_types.h"
-#include "manotete/game/ui/state_edit.h"
 
-namespace manotete::engine::ui {
-class frame;
-}
+typedef struct mano_game mano_game_t;
+typedef struct mano_card_list_page mano_card_list_page_t;
 
-namespace manotete::game::core {
-class game;
-}
+/// A growable collection of card views, with `{items, count, capacity}`.
+typedef struct mano_card_view_list {
+    mano_card_view_t *items;
+    size_t count;
+    size_t capacity;
+} mano_card_view_list_t;
 
-namespace manotete::game::ui {
-/// The character and map list pages, which differ only in the `card_list_spec`
-/// they hand in: the shared page draws the chrome, the grid of cards and the
-/// modal dialogs, then routes the presses back into the game.
-struct card_list_page {
-    /// One card list's labels, widget ids and callbacks, so the character and
-    /// map pages share one draw path.
-    struct card_list_spec {
-        core::screen screen = core::screen::CharacterList;
-        std::string_view title;
-        std::string_view plus_label;
-        core::dialog_kind import_kind = core::dialog_kind::None;
-        std::string_view import_filter;
-        std::string_view import_extension;
-        engine::ui::widget_id import_id = 0;
-        std::string_view card_family;
-        engine::ui::widget_id scroll_id = 0;
-        card_grid_style style;
-        core::delete_kind delete_kind = core::delete_kind::None;
-        void (*collect)(core::game &, std::vector<card_view> &) = nullptr;
-        std::size_t (*create)(core::game &) = nullptr;
-        void (*open_edit)(core::game &, std::size_t) = nullptr;
-    };
+/// Releases a card view list and zeroes it.
+void mano_card_view_list_destroy(mano_card_view_list_t *list);
 
-    /// Draws one whole card list page and applies what the user did on it.
-    /// @throws std::bad_alloc when the page allocates its view or card list.
-    static void draw(core::game &game, const card_list_spec &spec);
+/// Appends a card view, growing the list when needed.
+/// @return True on success, false on allocation failure.
+bool mano_card_view_list_push(mano_card_view_list_t *list,
+                              const mano_card_view_t *view);
 
-    static void enter_character_edit(core::game &game, std::size_t index);
-    static void enter_map_edit(core::game &game, std::size_t index);
+/// One card list's labels, widget ids and callbacks, so the character and map
+/// pages share one draw path.
+typedef struct mano_card_list_spec {
+    mano_screen_t screen;
+    const char *title_key;
+    size_t title_key_size;
+    const char *plus_key;
+    size_t plus_key_size;
+    mano_dialog_kind_t import_kind;
+    const char *import_filter_key;
+    size_t import_filter_key_size;
+    const char *import_extension;
+    mano_widget_id_t import_id;
+    const char *card_family;
+    size_t card_family_size;
+    mano_widget_id_t scroll_id;
+    mano_card_grid_style_t style;
+    mano_delete_kind_t delete_kind;
+    void (*collect)(mano_game_t *game, mano_card_view_list_t *cards);
+    size_t (*create)(mano_game_t *game);
+    void (*open_edit)(mano_game_t *game, size_t index);
+} mano_card_list_spec_t;
 
-    static float image_aspect(core::game &game,
-                              engine::gpu::texture_id texture_id);
+/// Creates the view state holding the list's asset paths and modal fades.
+mano_card_list_page_t *mano_card_list_page_create(void);
 
-    static bool update_modal_fades(core::game &game, engine::ui::frame &frame,
-                                   card_list_state &view);
+/// Releases `view` and every path or latched text it owns. NULL is a no-op.
+void mano_card_list_page_destroy(mano_card_list_page_t *view);
 
-    static void update_delete_modal(core::game &game, engine::ui::frame &frame,
-                                    card_list_state &view);
+/// Draws one whole card list page and applies what the user did on it.
+void mano_card_list_page_draw(mano_game_t *game, mano_card_list_page_t *view,
+                              const mano_card_list_spec_t *spec);
 
-    static void update_package_modals(core::game &game,
-                                      engine::ui::frame &frame,
-                                      card_list_state &view);
+/// Draws only the `Loading` label while the page's images settle.
+void mano_card_list_page_draw_loading(mano_frame_t *frame,
+                                      const mano_page_boxes_t *boxes);
 
-    static void collect_character_cards(core::game &game,
-                                        std::vector<card_view> &cards);
+/// Enters the character edit screen for `index`, resetting its editor state.
+void mano_card_list_page_enter_character_edit(mano_game_t *game, size_t index);
 
-    static void collect_map_cards(core::game &game,
-                                  std::vector<card_view> &cards);
+/// Enters the map edit screen for `index`, keeping remembered floors.
+void mano_card_list_page_enter_map_edit(mano_game_t *game, size_t index);
 
-    static std::size_t create_character_card(core::game &game);
-    static std::size_t create_map_card(core::game &game);
+/// @return Width over height of `texture`, or 1 when it has no image.
+float mano_card_list_page_image_aspect(const mano_game_t *game,
+                                       mano_texture_id_t texture);
 
-    static void draw_loading(engine::ui::frame &frame, const page_boxes &boxes);
+/// Collects one card per stored character, using its first expression sprite.
+void mano_card_list_page_collect_character_cards(mano_game_t *game,
+                                                 mano_card_view_list_t *cards);
 
-    static void draw_chrome(core::game &game, engine::ui::frame &frame,
-                            const page_boxes &boxes,
-                            const card_list_spec &spec);
+/// Collects one card per stored map, using its thumbnail.
+void mano_card_list_page_collect_map_cards(mano_game_t *game,
+                                           mano_card_view_list_t *cards);
 
-    static void draw_grid(core::game &game, engine::ui::frame &frame,
-                          const page_boxes &boxes, const card_list_spec &spec,
-                          const std::vector<card_view> &cards, float reveal);
-};
-} // namespace manotete::game::ui
+/// Creates a new character and returns its index.
+size_t mano_card_list_page_create_character_card(mano_game_t *game);
 
-#endif // MANOTETE_GAME_UI_CARD_LIST_PAGE_H
+/// Creates a new map and returns its index.
+size_t mano_card_list_page_create_map_card(mano_game_t *game);
+
+/// Updates the four modal fades and reports whether any dialog blocks input.
+bool mano_card_list_page_update_modal_fades(mano_game_t *game,
+                                            mano_frame_t *frame,
+                                            mano_card_list_page_t *view);
+
+/// Draws and applies the delete confirmation modal.
+void mano_card_list_page_update_delete_modal(mano_game_t *game,
+                                             mano_frame_t *frame,
+                                             mano_card_list_page_t *view);
+
+/// Draws and applies the package import, overwrite and message modals.
+void mano_card_list_page_update_package_modals(mano_game_t *game,
+                                               mano_frame_t *frame,
+                                               mano_card_list_page_t *view);
+
+/// Draws the page header, right-aligned Import action and panel frame.
+void mano_card_list_page_draw_chrome(mano_game_t *game, mano_frame_t *frame,
+                                     const mano_page_boxes_t *boxes,
+                                     const mano_card_list_spec_t *spec);
+
+/// Draws the scrolling wrapped card grid and routes its presses.
+void mano_card_list_page_draw_grid(mano_game_t *game, mano_frame_t *frame,
+                                   const mano_page_boxes_t *boxes,
+                                   const mano_card_list_spec_t *spec,
+                                   const mano_card_view_list_t *cards,
+                                   float reveal);
+
+#endif // MANO_GAME_UI_CARD_LIST_PAGE_H

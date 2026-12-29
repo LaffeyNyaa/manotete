@@ -1,37 +1,35 @@
-#ifndef MANOTETE_GAME_ASSETS_VOICE_PIPELINE_H
-#define MANOTETE_GAME_ASSETS_VOICE_PIPELINE_H
+#ifndef MANO_GAME_ASSETS_VOICE_PIPELINE_H
+#define MANO_GAME_ASSETS_VOICE_PIPELINE_H
 
-#include <string>
+#include <stddef.h>
 
+#include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/inference/bridge.h"
-#include "manotete/game/assets/voice.h"
 #include "manotete/game/assets/voice_pipeline_types.h"
 #include "manotete/game/assets/voice_runtime.h"
+#include "manotete/game/assets/voice_types.h"
 
-namespace manotete::game::assets {
-/// Serializes online voice requests and their status updates for one runtime.
-class voice_pipeline {
-  public:
-    /// Reports one stage change of `request` to the public API.
-    static void emit_status(voice_runtime &runtime,
-                            const voice_request &request, voice_status status);
+/// Reports one stage change of `request` to the public API.
+void mano_asset_voice_pipeline_emit_status(
+    mano_asset_voice_runtime_t *runtime,
+    const mano_asset_voice_request_t *request,
+    mano_asset_voice_status_t status);
 
-    /// Counts one sample that never became usable and logs why, so a failure
-    /// the pipeline only works around still reaches the console and loading
-    /// screen.
-    static void record_failure(voice_runtime &runtime, const std::string &path,
-                               const std::string &reason);
+/// Counts one sample that never became usable and logs why.
+void mano_asset_voice_pipeline_record_failure(
+    mano_asset_voice_runtime_t *runtime, const char *path, size_t path_size,
+    const char *reason);
 
-    /// The cloned online voice id of `path`, enrolling the sample on first use.
-    static std::string ensure_cloned(voice_runtime &runtime,
-                                     const std::string &path);
+/// The cloned online voice id of `path`, enrolling the sample on first use.
+/// @return OK and the voice id, which the caller frees; empty text on refusal.
+mano_text_result_t
+mano_asset_voice_pipeline_ensure_cloned(mano_asset_voice_runtime_t *runtime,
+                                        const char *path);
 
-    /// Runs one request through translation and synthesis, always ending with
-    /// the closing chunk so a failed stage cannot strand the utterance.
-    static void run_request(voice_runtime &runtime,
-                            engine::inference::bridge *model,
-                            const voice_request &request);
-};
-} // namespace manotete::game::assets
+/// Runs one request through translation and synthesis, always ending with the
+/// closing chunk so a failed stage cannot strand the utterance.
+void mano_asset_voice_pipeline_run_request(
+    mano_asset_voice_runtime_t *runtime, mano_bridge_t *model,
+    const mano_asset_voice_request_t *request);
 
-#endif // MANOTETE_GAME_ASSETS_VOICE_PIPELINE_H
+#endif // MANO_GAME_ASSETS_VOICE_PIPELINE_H

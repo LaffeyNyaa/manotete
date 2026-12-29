@@ -1,40 +1,11 @@
-#ifndef MANOTETE_ENGINE_VIDEO_WINDOWS_ENCODER_H
-#define MANOTETE_ENGINE_VIDEO_WINDOWS_ENCODER_H
+#ifndef MANO_ENGINE_VIDEO_WINDOWS_ENCODER_H
+#define MANO_ENGINE_VIDEO_WINDOWS_ENCODER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
+#include "manotete/engine/video/platform_encoder.h"
 
-#include <mfidl.h>
-#include <mfreadwrite.h>
+/// The Media Foundation platform writer, defined in `windows_encoder.c`. The
+/// state it allocates is private to that file; the shared `encoder.c` reaches
+/// it only through these function pointers.
+extern const mano_t mano_windows_ops;
 
-#include "manotete/engine/video/encoder_base.h"
-
-namespace manotete::engine::video {
-/// Media Foundation MP4 writer using the shared encoder lifecycle.
-class windows_encoder final : public encoder_base {
-  public:
-    windows_encoder();
-    ~windows_encoder() override;
-
-    windows_encoder(const windows_encoder &) = delete;
-    windows_encoder &operator=(const windows_encoder &) = delete;
-    windows_encoder(windows_encoder &&) = delete;
-    windows_encoder &operator=(windows_encoder &&) = delete;
-
-  protected:
-    [[nodiscard]] std::int64_t time_base() const override;
-
-    bool do_open(const encoder::config &settings) override;
-    bool do_write_video(const video_frame_request &frame) override;
-    bool do_write_audio(const std::int16_t *pcm, std::size_t frames) override;
-    bool do_finish() override;
-    void do_cancel() override;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::video
-
-#endif // MANOTETE_ENGINE_VIDEO_WINDOWS_ENCODER_H
+#endif // MANO_ENGINE_VIDEO_WINDOWS_ENCODER_H

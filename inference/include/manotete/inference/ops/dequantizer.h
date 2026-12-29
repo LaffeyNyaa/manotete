@@ -1,43 +1,43 @@
-#ifndef MANOTETE_INFERENCE_OPS_DEQUANTIZER_H
-#define MANOTETE_INFERENCE_OPS_DEQUANTIZER_H
+#ifndef MANO_INFERENCE_OPS_DEQUANTIZER_H
+#define MANO_INFERENCE_OPS_DEQUANTIZER_H
 
-#include <cstdint>
-#include <memory>
+#include <stdint.h>
 
-#include "manotete/inference/ops/tensor_state.h"
-#include "manotete/inference/ops/tensor_view.h"
+#include "manotete/inference/ops/tensor_types.h"
+#include "manotete/inference/status.h"
 
-namespace manotete::inference::ops {
-/// Writes dequantized weights into a borrowed float output view.
-class dequantizer {
-  public:
-    explicit dequantizer(float *out);
-    ~dequantizer();
+/// Widens stored weight blocks into single precision values. One call writes
+/// one flat run of output, so the caller keeps its destination buffer and the
+/// dequantizer only ever reads its inputs.
+typedef struct mano_dequantizer mano_dequantizer_t;
 
-    dequantizer(const dequantizer &) = delete;
-    dequantizer &operator=(const dequantizer &) = delete;
-    dequantizer(dequantizer &&other) noexcept;
-    dequantizer &operator=(dequantizer &&other) noexcept;
+/// @return A decoder that has not been pointed at a destination yet, or NULL
+/// when it cannot be allocated.
+mano_dequantizer_t *mano_dequantizer_create(void);
 
-    int f32(const void *data, std::uint64_t element_count);
+/// Releases the handle; NULL is a no-op.
+void mano_dequantizer_destroy(mano_dequantizer_t *dequantizer);
 
-    int f16(const void *data, std::uint64_t element_count);
+/// Points every later call at `out`, which the caller owns and must keep large
+/// enough for the element count it passes.
+void mano_dequantizer_set_output(mano_dequantizer_t *dequantizer, float *out);
 
-    /// @param element_count Number of Q4_K values, a multiple of 256.
-    int q4_k(const void *blocks, std::uint64_t element_count);
+/// Decodes `element_count` values of `type` into the installed destination.
+/// @param blocks Raw stored blocks.
+/// @return OK, ERR_INVALID for a NULL argument or an element count that is not
+/// a whole number of blocks, or ERR_UNSUPPORTED for a format this build cannot
+/// decode.
+mano_status_t mano_dequantizer_run(mano_dequantizer_t *dequantizer,
+                                   mano_weight_type_t type, const void *blocks,
+                                   uint64_t element_count);
 
-    /// @param element_count Number of Q6_K values, a multiple of 256.
-    int q6_k(const void *blocks, std::uint64_t element_count);
+/// Decodes `row_count` consecutive rows of `row_elems` elements each, starting
+/// at `row_begin`, into the installed destination.
+/// @return OK, ERR_INVALID for a NULL argument, or ERR_RANGE on an out of range
+/// window.
+mano_status_t mano_dequantizer_run_rows(mano_dequantizer_t *dequantizer,
+                                        mano_weight_type_t type,
+                                        const void *weights, uint64_t row_elems,
+                                        uint64_t row_begin, uint64_t row_count);
 
-    /// Dequantizes rows.row_count consecutive rows of row_elems elements each,
-    /// starting at the flat row index rows.row_begin.
-    int rows(const void *weights, weight_type type, std::uint64_t row_elems,
-             const row_window &rows);
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::inference::ops
-
-#endif // MANOTETE_INFERENCE_OPS_DEQUANTIZER_H
+#endif // MANO_INFERENCE_OPS_DEQUANTIZER_H

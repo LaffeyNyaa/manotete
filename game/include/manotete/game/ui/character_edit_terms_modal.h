@@ -1,105 +1,67 @@
-#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_TERMS_MODAL_H
-#define MANOTETE_GAME_UI_CHARACTER_EDIT_TERMS_MODAL_H
+#ifndef MANO_GAME_UI_CHARACTER_EDIT_TERMS_MODAL_H
+#define MANO_GAME_UI_CHARACTER_EDIT_TERMS_MODAL_H
 
-#include <cstddef>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/data/model.h"
+#include "manotete/engine/ui/rect.h"
 #include "manotete/game/ui/modal_metrics.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
+typedef struct mano_game mano_game_t;
+typedef struct mano_character mano_character_t;
 
-/// The terminology modal: the pair rows it edits, the add and delete buttons
-/// around them, and the notice a full or empty list shows.
-struct character_edit_terms_modal {
-    /// The widths and fade of one term row, bundled because three adjacent
-    /// floats can silently trade places at a call site.
-    struct term_row_metrics {
-        float input_width;
-        float delete_width;
-        float alpha;
-    };
+/// Widths and fade of one term row.
+typedef struct mano_term_row_metrics {
+    float input_width;
+    float delete_width;
+    float alpha;
+} mano_term_row_metrics_t;
 
-    /// Pure layout measurements of the terms modal, reused by header, rows and
-    /// notice.
-    struct terms_layout {
-        float line = 0.0F;
-        float notice_height = 0.0F;
-        float header_row_height = 0.0F;
-        float row_pitch = 0.0F;
-        float rows_height = 0.0F;
-        float add_width = 0.0F;
-        float delete_width = 0.0F;
-        float row_width = 0.0F;
-        float input_width = 0.0F;
-        modal_list_layout list;
-        bool empty = false;
-        bool has_notice = false;
-    };
+/// Pure layout measurements of the terms modal.
+typedef struct mano_terms_layout {
+    float line;
+    float notice_height;
+    float header_row_height;
+    float row_pitch;
+    float rows_height;
+    float add_width;
+    float delete_width;
+    float row_width;
+    float input_width;
+    mano_modal_list_layout_t list;
+    bool empty;
+    bool has_notice;
+} mano_terms_layout_t;
 
-    /// Measures the row pitch, the button widths and the list layout.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param count Number of term rows the character holds.
-    /// @return The measured layout of the whole modal.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static terms_layout measure(const frame &frame, std::size_t count);
+/// Measures the row pitch, button widths and list layout.
+mano_terms_layout_t mano_character_edit_terms_modal_measure(mano_frame_t *frame,
+                                                            size_t count);
 
-    /// Draws the add button and the two column captions.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param content Inner content rectangle, excluding panel padding.
-    /// @param metrics The modal layout measured for this frame.
-    /// @param alpha Clamped alpha in 0 to 1.
-    /// @param at_capacity True when the list already holds the maximum.
-    /// @param entry Single element of the caller's collection, read only.
-    static void draw_header(frame &frame, const rect &content,
-                            const terms_layout &metrics, float alpha,
-                            bool at_capacity, data::character &entry);
+/// Draws the Add button and the two column captions.
+void mano_character_edit_terms_modal_draw_header(
+    mano_frame_t *frame, mano_rect_t content,
+    const mano_terms_layout_t *metrics, float alpha, bool at_capacity,
+    mano_character_t *entry);
 
-    /// Draws every term row and removes the one whose delete button answered.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param list_box Rectangle the scrolling row list occupies.
-    /// @param metrics The modal layout measured for this frame.
-    /// @param alpha Clamped alpha in 0 to 1.
-    static void draw_rows(frame &frame, core::game &game,
-                          data::character &entry, const rect &list_box,
-                          const terms_layout &metrics, float alpha);
+/// Draws every term row and removes the one whose delete button answered.
+void mano_character_edit_terms_modal_draw_rows(
+    mano_frame_t *frame, mano_game_t *game, mano_character_t *entry,
+    mano_rect_t list_box, const mano_terms_layout_t *metrics, float alpha);
 
-    /// Draws the hint a full or empty list shows under the rows.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param list_box Rectangle the scrolling row list occupies.
-    /// @param metrics The modal layout measured for this frame.
-    /// @param alpha Clamped alpha in 0 to 1.
-    static void draw_notice(frame &frame, const rect &list_box,
-                            const terms_layout &metrics, float alpha);
+/// Draws the hint a full or empty list shows under the rows.
+void mano_character_edit_terms_modal_draw_notice(
+    mano_frame_t *frame, mano_rect_t list_box,
+    const mano_terms_layout_t *metrics, float alpha);
 
-    /// Draws the footer and confirms or cancels the modal when it answers.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param content Inner content rectangle, excluding panel padding.
-    /// @param layout The list layout the footer hangs from.
-    /// @param alpha Clamped alpha in 0 to 1.
-    /// @param ready True when the action is enabled and acknowledged.
-    static void draw_footer(frame &frame, core::game &game, const rect &content,
-                            const modal_list_layout &layout, float alpha,
-                            bool ready);
+/// Draws the footer and confirms or cancels the modal when it answers.
+void mano_character_edit_terms_modal_draw_footer(
+    mano_frame_t *frame, mano_game_t *game, mano_rect_t content,
+    const mano_modal_list_layout_t *layout, float alpha, bool ready);
 
-    /// Draws one term row and reports whether its delete button answered.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param index Zero-based index into the surrounding list.
-    /// @param row Row rectangle in logical pixels.
-    /// @param metrics The widths and fade of this row.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    static bool draw_term_row(frame &frame, data::character &entry,
-                              std::size_t index, const rect &row,
-                              const term_row_metrics &metrics);
-};
-} // namespace manotete::game::ui
+/// Draws one term row; @return true when its delete button answered.
+bool mano_character_edit_terms_modal_draw_term_row(
+    mano_frame_t *frame, mano_character_t *entry, size_t index, mano_rect_t row,
+    const mano_term_row_metrics_t *metrics);
 
-#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_TERMS_MODAL_H
+#endif // MANO_GAME_UI_CHARACTER_EDIT_TERMS_MODAL_H

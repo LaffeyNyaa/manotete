@@ -1,43 +1,40 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_ZIP_WRITER_H
-#define MANOTETE_ENGINE_PLATFORM_ZIP_WRITER_H
+#ifndef MANO_ENGINE_PLATFORM_ZIP_WRITER_H
+#define MANO_ENGINE_PLATFORM_ZIP_WRITER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::engine::platform::archive {
-struct entry;
-}
+#include <SDL3/SDL.h>
 
-namespace manotete::engine::platform::archive {
-/// Sequential writer over one ZIP file on disk, tracking the byte offset each
-/// local header and data block starts at.
-class zip_writer {
-  public:
-    explicit zip_writer(const std::string &path);
-    ~zip_writer();
+/// Sequential writer over one ZIP stream, tracking the byte offset each local
+/// header and data block starts at. The stream is borrowed: opening, closing
+/// and replacing the file stays with the caller.
+typedef struct mano_zip_writer mano_zip_writer_t;
 
-    zip_writer(const zip_writer &) = delete;
-    zip_writer &operator=(const zip_writer &) = delete;
-    zip_writer(zip_writer &&) = delete;
-    zip_writer &operator=(zip_writer &&) = delete;
+/// Creates a writer over `stream`.
+/// @param stream An open binary stream that must outlive the writer and stays
+/// the caller's to close.
+/// @return The new handle, or NULL when it cannot be allocated.
+mano_zip_writer_t *mano_zip_writer_create(SDL_IOStream *stream);
 
-    [[nodiscard]] bool valid() const;
-    bool write(const void *data, std::size_t size);
-    [[nodiscard]] std::uint64_t position() const;
-    bool finish();
+/// Releases `writer`; NULL is a no-op. The borrowed stream stays open.
+void mano_zip_writer_destroy(mano_zip_writer_t *writer);
 
-    /// Writes all `entries` into one ZIP file at `path`.
-    /// @throws std::bad_alloc when buffers grow.
-    static bool write_zip(const std::string &path,
-                          const std::vector<archive::entry> &entries);
+/// @return True while the borrowed stream accepts writes.
+bool mano_zip_writer_valid(const mano_zip_writer_t *writer);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::platform::archive
+/// Appends `size` bytes and advances the tracked position.
+/// @param data The bytes to append; may be NULL only when `size` is zero.
+/// @return True when the whole block reached the stream.
+bool mano_zip_writer_write(mano_zip_writer_t *writer, const void *data,
+                           size_t size);
 
-#endif // MANOTETE_ENGINE_PLATFORM_ZIP_WRITER_H
+/// @return The number of bytes appended so far.
+uint64_t mano_zip_writer_position(const mano_zip_writer_t *writer);
+
+/// Flushes the borrowed stream without closing it.
+/// @return True when every buffered byte reached the file.
+bool mano_zip_writer_finish(mano_zip_writer_t *writer);
+
+#endif // MANO_ENGINE_PLATFORM_ZIP_WRITER_H

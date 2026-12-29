@@ -1,74 +1,63 @@
-#ifndef MANOTETE_GAME_UI_SERVER_LIST_PAGE_H
-#define MANOTETE_GAME_UI_SERVER_LIST_PAGE_H
+#ifndef MANO_GAME_UI_SERVER_LIST_PAGE_H
+#define MANO_GAME_UI_SERVER_LIST_PAGE_H
 
-#include <array>
-#include <cstddef>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/action_group.h"
-#include "manotete/game/ui/server_list_types.h"
+#include "manotete/game/ui/server_rows.h"
 #include "manotete/game/ui/state_join.h"
 
-namespace manotete::engine::ui {
-class frame;
-} // namespace manotete::engine::ui
+typedef struct mano_frame mano_frame_t;
+typedef struct mano_game mano_game_t;
 
-namespace manotete::game::core {
-class game;
-}
+#define MANO_SERVER_LIST_PANEL_GAP 12.0F
+#define MANO_SERVER_LIST_PADDING 16.0F
+#define MANO_SERVER_LIST_TOOLBAR_HEIGHT 40.0F
+#define MANO_SERVER_LIST_TOOLBAR_GAP 12.0F
+#define MANO_SERVER_LIST_ACTION_GAP 8.0F
+#define MANO_SERVER_LIST_ROW_HEIGHT 56.0F
+#define MANO_SERVER_LIST_ROW_GAP 6.0F
+#define MANO_SERVER_LIST_ROW_PADDING 13.0F
+#define MANO_SERVER_LIST_ROW_PADDING_Y 8.0F
+#define MANO_SERVER_LIST_NAME_HEIGHT 22.0F
+#define MANO_SERVER_LIST_DETAIL_GAP 2.0F
+#define MANO_SERVER_LIST_DETAIL_HEIGHT 18.0F
+#define MANO_SERVER_LIST_LATENCY_WIDTH 130.0F
+#define MANO_SERVER_LIST_PLAYERS_WIDTH 72.0F
+#define MANO_SERVER_LIST_COLUMN_GAP 8.0F
+#define MANO_SERVER_LIST_EMPTY_LINE 30.0F
+#define MANO_SERVER_LIST_MESSAGE_LINE 22.0F
+#define MANO_SERVER_LIST_MESSAGE_GAP 10.0F
+#define MANO_SERVER_LIST_DOUBLE_CLICK_WINDOW 0.35F
 
-namespace manotete::game::ui {
-/// The join screen's saved-server list: its toolbar actions, the add and delete
-/// dialogs they open, and one row's paint.
-class server_list_page {
-  public:
-    /// The four toolbar labels in draw order.
-    /// @return Localized labels of the add, refresh, delete and join actions.
-    static std::array<std::string_view, 4> toolbar_labels();
+/// Re-probes every saved server from the current settings.
+void mano_server_list_page_refresh(mano_game_t *game);
 
-    /// Clears the address field and opens the add dialog.
-    /// @param view Join view whose add state is updated.
-    static void open_add_dialog(join_state &view);
+/// Clears the address field and opens the add dialog.
+void mano_server_list_page_open_add_dialog(mano_join_state_t *view);
 
-    /// Opens the confirmation that deletes the selected server.
-    /// @param game Game whose saved servers are read.
-    /// @param view Join view whose delete state is updated.
-    /// @throws std::bad_alloc when the confirmation text is formatted.
-    static void open_delete_dialog(core::game &game, join_state &view);
+/// Opens the confirmation that deletes the selected server.
+void mano_server_list_page_open_delete_dialog(mano_game_t *game,
+                                              mano_join_state_t *view);
 
-    /// Joins the selected server unless its protocol is incompatible.
-    /// @param game Game whose session is opened.
-    /// @param view Join view whose selection is read.
-    /// @throws std::bad_alloc when the join request allocates.
-    static void join_selected(core::game &game, join_state &view);
+/// Joins the selected server unless its protocol is incompatible.
+void mano_server_list_page_join_selected(mano_game_t *game,
+                                         const mano_join_state_t *view);
 
-    /// Draws the four actions in one equal-width band above the list.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param area Screen rectangle in logical pixels.
-    /// @param group Read-only action_group borrowed for the call.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    /// @param interactive True to enable interactive; false to leave it off.
-    /// @throws std::exception when a called operation fails or allocates.
-    static void draw_toolbar(core::game &game, const engine::ui::rect &area,
-                             const action_group &group, float opacity,
-                             bool interactive);
+/// Draws the four toolbar actions in one equal-width band above the list.
+void mano_server_list_page_draw_toolbar(mano_game_t *game, mano_rect_t area,
+                                        float opacity, bool interactive);
 
-    /// Paints one server row and reports whether it was pressed.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param id Widget identifier carrying pressed state across frames.
-    /// @param box Rectangle the widget occupies in logical pixels.
-    /// @param labels Texts the row shows.
-    /// @param selected True when the row currently has selection.
-    /// @param incompatible True when the server's protocol cannot be joined.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    /// @return True when the row was pressed this frame.
-    /// @throws std::bad_alloc when eliding a text allocates.
-    static bool row_pressed(engine::ui::frame &frame, engine::ui::widget_id id,
-                            const engine::ui::rect &box,
-                            const server_row_labels &labels, bool selected,
-                            bool incompatible, float opacity);
-};
-} // namespace manotete::game::ui
+/// Paints one server row and reports whether it was pressed.
+bool mano_server_list_page_row_pressed(mano_frame_t *frame, mano_widget_id_t id,
+                                       mano_rect_t box,
+                                       const mano_server_row_labels_t *labels,
+                                       bool selected, bool incompatible,
+                                       float opacity);
 
-#endif // MANOTETE_GAME_UI_SERVER_LIST_PAGE_H
+/// Removes the saved server at `index` and saves the settings.
+void mano_server_list_page_remove_server(mano_game_t *game, size_t index);
+
+#endif // MANO_GAME_UI_SERVER_LIST_PAGE_H

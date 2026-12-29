@@ -1,67 +1,44 @@
-#ifndef MANOTETE_GAME_NET_SESSION_SCRIPTS_H
-#define MANOTETE_GAME_NET_SESSION_SCRIPTS_H
+#ifndef MANO_GAME_NET_SESSION_SCRIPTS_H
+#define MANO_GAME_NET_SESSION_SCRIPTS_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// @return Localized feedback key for `reason`.
+const char *mano_session_script_error_key(uint8_t reason);
 
-/// Single-TU component of a live session.
-class session_scripts {
-  public:
-    explicit session_scripts(session &owner);
-    ~session_scripts();
-    session_scripts(const session_scripts &) = delete;
-    session_scripts &operator=(const session_scripts &) = delete;
-    session_scripts(session_scripts &&) = delete;
-    session_scripts &operator=(session_scripts &&) = delete;
+/// @return Localized feedback key for a snapshot build `status`.
+const char *mano_session_script_build_key(uint8_t status);
 
-    [[nodiscard]] bool pending_upload(std::string_view name) const;
-    [[nodiscard]] bool listed_room_script(std::string_view name) const;
-    [[nodiscard]] std::size_t occupied_script_slots() const;
+/// Packs a self-contained snapshot archive for `name` from the local library
+/// and queues it for upload to the room.
+void mano_session_scripts_submit_add(mano_session_t *session, const char *name,
+                                     size_t name_size);
 
-    void handle_build_failure(std::string_view rel,
-                              script::room_snapshot_status status);
+/// Requests removal of `name` from the room.
+void mano_session_scripts_submit_remove(mano_session_t *session,
+                                        const char *name, size_t name_size);
 
-    void set_script_feedback(std::string_view key);
-    void submit_room_script_add(std::string_view name);
-    void pump_script_uploads();
-    void apply_room_script_list(const message_script_list &list);
-    void apply_room_script_result(const message_script_result &result);
-    void clear_script_uploads();
+/// Requests playback of `name`, optionally teleporting to `teleport_scene`.
+void mano_session_scripts_submit_play(mano_session_t *session, const char *name,
+                                      size_t name_size, bool has_teleport_scene,
+                                      int32_t teleport_scene);
 
-    [[nodiscard]] bool script_available() const;
-    [[nodiscard]] std::vector<std::string> script_library() const;
-    [[nodiscard]] std::vector<play::script_entry> script_added() const;
-    [[nodiscard]] std::vector<std::string> script_teleport_scenes() const;
-    [[nodiscard]] bool script_playing() const;
-    [[nodiscard]] std::string script_playing_name() const;
-    void submit_script_add(std::string_view name);
-    void submit_script_remove(std::string_view name);
+/// Requests stopping the active script playback.
+void mano_session_scripts_submit_stop(mano_session_t *session);
 
-    void submit_script_play(std::string_view name,
-                            std::optional<int> teleport_scene);
+/// Drains worker-built snapshots and offers their archives to the room.
+void mano_session_scripts_pump(mano_session_t *session);
 
-    void submit_script_stop();
-    [[nodiscard]] std::uint64_t script_feedback_generation() const;
-    [[nodiscard]] std::string script_feedback_text() const;
+/// Updates the room's script readiness from the latest peer reports.
+void mano_session_scripts_update(mano_session_t *session);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+/// @return Borrowed pending upload row for `name`, or NULL.
+mano_pending_script_upload_t *
+mano_session_scripts_pending_upload(mano_session_t *session, const char *name,
+                                    size_t name_size);
 
-#endif // MANOTETE_GAME_NET_SESSION_SCRIPTS_H
+#endif // MANO_GAME_NET_SESSION_SCRIPTS_H

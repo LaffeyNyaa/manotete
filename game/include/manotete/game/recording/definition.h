@@ -1,90 +1,63 @@
-#ifndef MANOTETE_GAME_RECORDING_DEFINITION_H
-#define MANOTETE_GAME_RECORDING_DEFINITION_H
+#ifndef MANO_GAME_RECORDING_DEFINITION_H
+#define MANO_GAME_RECORDING_DEFINITION_H
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/play/room.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/recording/definition_types.h"
 
-namespace manotete::game::recording {
-/// One scene of a recorded map; every asset path is relative to the
-/// recording's assets directory.
-struct scene_definition {
-    std::string name;
-    std::string image;
-    std::array<float, 3> position{};
-    float yaw = 0.0F;
-    bool indoor_echo = false;
-    std::vector<int> adjacent;
-    std::string music_id;
-};
+/// List of owned character definitions read from `characters.jsonl`.
+typedef struct mano_character_definition_list {
+    mano_recording_character_definition_t *items;
+    size_t count;
+    size_t capacity;
+} mano_character_definition_list_t;
 
-struct music_definition {
-    std::string id;
-    std::string name;
-    std::string rel;
-    float gain = 1.0F;
-    bool global = false;
-};
+/// Resolves a path relative to the recording's assets directory.
+/// @return OK and the owned path, which the caller frees.
+mano_text_result_t mano_definition_asset_path(const char *directory,
+                                              size_t directory_size,
+                                              const char *rel, size_t rel_size);
 
-/// The map a recording was played on, with asset paths relative to the
-/// recording's assets directory.
-struct map_definition {
-    std::string id;
-    std::string name;
-    std::string thumbnail;
-    std::optional<int> spawn_scene = 0;
-    std::vector<scene_definition> scenes;
-    std::vector<music_definition> musics;
-};
+/// Resolves a path relative to the recording's voices directory.
+/// @return OK and the owned path, which the caller frees.
+mano_text_result_t mano_definition_voice_path(const char *directory,
+                                              size_t directory_size,
+                                              const char *rel, size_t rel_size);
 
-/// One character seen during a recording. Expression sprites are relative to
-/// the recording's assets directory, and each expression carries its own
-/// framing. `humanoid` is the character-level legacy framing a package wrote
-/// before the flag moved per expression: it is still read so an old package
-/// replays as it recorded, and it serves as the fallback for an expression that
-/// names none.
-struct character_definition {
-    std::string id;
-    std::string name;
-    std::array<std::uint8_t, 3> color{};
+/// Initializes an empty map definition.
+void mano_recording_map_definition_init(mano_recording_map_definition_t *out);
 
-    bool humanoid = true;
+/// Releases the owned texts and lists of `value` and resets it.
+void mano_recording_map_definition_destroy(
+    mano_recording_map_definition_t *value);
 
-    std::vector<play::expression> expressions;
-};
+/// Releases every character in `list` and its item block; NULL is a no-op.
+void mano_character_definition_list_destroy(
+    mano_character_definition_list_t *list);
 
-/// Reads and writes the definition files of a recording package.
-class definition {
-  public:
-    /// Resolves a path relative to the recording's assets directory.
-    static std::string asset_path(const std::string &directory,
-                                  const std::string &rel);
+/// Reads `map.json` of `directory`, replacing `out`.
+bool mano_definition_read_map(const char *directory, size_t directory_size,
+                              mano_recording_map_definition_t *out,
+                              char **error);
 
-    static std::string voice_path(const std::string &directory,
-                                  const std::string &rel);
+/// Writes `map.json` of `directory`.
+bool mano_definition_write_map(const char *directory, size_t directory_size,
+                               const mano_recording_map_definition_t *value,
+                               char **error);
 
-    static bool read_map_definition(const std::string &directory,
-                                    map_definition &out, std::string &error);
+/// Appends one character definition to `characters.jsonl`; a failed append
+/// leaves the log unchanged.
+bool mano_definition_append_character(
+    const char *directory, size_t directory_size,
+    const mano_recording_character_definition_t *value, char **error);
 
-    static bool write_map_definition(const std::string &directory,
-                                     const map_definition &value,
-                                     std::string &error);
+/// Reads every character definition of `directory`, replacing `out`.
+bool mano_definition_read_characters(const char *directory,
+                                     size_t directory_size,
+                                     mano_character_definition_list_t *out,
+                                     char **error);
 
-    /// Appends one character definition to the recording's definition log; a
-    /// failed append leaves the log unchanged.
-    static bool append_character_definition(const std::string &directory,
-                                            const character_definition &value,
-                                            std::string &error);
-
-    static bool
-    read_character_definitions(const std::string &directory,
-                               std::vector<character_definition> &out,
-                               std::string &error);
-};
-} // namespace manotete::game::recording
-
-#endif // MANOTETE_GAME_RECORDING_DEFINITION_H
+#endif // MANO_GAME_RECORDING_DEFINITION_H

@@ -1,56 +1,63 @@
-#ifndef MANOTETE_INFERENCE_API_TYPES_H
-#define MANOTETE_INFERENCE_API_TYPES_H
+#ifndef MANO_INFERENCE_API_TYPES_H
+#define MANO_INFERENCE_API_TYPES_H
 
-#include <array>
-#include <cstdint>
+#include <stdbool.h>
+#include <stdint.h>
 
-struct manotete_inference;
+/// The session the module hands out. The module owns the definition; a caller
+/// only ever passes the pointer back to it.
+struct mano_inference;
 
 /// A phrase and the wording the game prefers instead of it. Both arrays are
 /// NUL-terminated C strings: the layout is pinned for the C ABI, so a reader
-/// must take their length from the terminator and not from a stored count.
-struct manotete_inference_term {
-    std::array<char, 256> source;
-    std::array<char, 256> target;
-};
-
-extern "C" {
+/// takes their length from the terminator and never from a stored count.
+typedef struct mano_term {
+    char source[256];
+    char target[256];
+} mano_term_t;
 
 /// How much a diagnostic record matters to the player.
-enum class manotete_log_level : std::int32_t { Info = 0, Warning, Error };
+typedef enum mano_log_level {
+    MANO_LOG_LEVEL_INFO = 0,
+    MANO_LOG_LEVEL_WARNING,
+    MANO_LOG_LEVEL_ERROR
+} mano_log_level_t;
 
 /// Identifies the record; the game maps it to the localized sentence it
-/// prints, together with the values and the text the record carries.
-enum class manotete_log_stage : std::int32_t {
-    ModelPathMissing = 0,
-    GgufParsed,
-    TranslationLoading,
-    TranslationWeightsLoaded,
-    TranslationGpuAttached,
-    TranslationModelReady,
-    TranslationLoadingCancelled,
-    TranslationLoadingFailed,
-    VramBudget,
-    GpuAttachError,
-    TranslationCancelled,
-    TranslationFailed,
-    ArenaOverflow,
-    DeviceLost,
-    /// Appended error categories so earlier numeric codes keep their meaning.
-    TranslationRequestInvalid,
-    TranslationGpuAttachFailed,
-    GpuDeviceCreateFailed,
-};
+/// prints, together with the values and the text the record carries. The
+/// numeric values are part of the C ABI, so an appended stage keeps every
+/// earlier code's meaning.
+typedef enum mano_log_stage {
+    MANO_LOG_STAGE_MODEL_PATH_MISSING = 0,
+    MANO_LOG_STAGE_GGUF_PARSED,
+    MANO_LOG_STAGE_TRANSLATION_LOADING,
+    MANO_LOG_STAGE_TRANSLATION_WEIGHTS_LOADED,
+    MANO_LOG_STAGE_TRANSLATION_GPU_ATTACHED,
+    MANO_LOG_STAGE_TRANSLATION_MODEL_READY,
+    MANO_LOG_STAGE_TRANSLATION_LOADING_CANCELLED,
+    MANO_LOG_STAGE_TRANSLATION_LOADING_FAILED,
+    MANO_LOG_STAGE_VRAM_BUDGET,
+    MANO_LOG_STAGE_GPU_ATTACH_ERROR,
+    MANO_LOG_STAGE_TRANSLATION_CANCELLED,
+    MANO_LOG_STAGE_TRANSLATION_FAILED,
+    MANO_LOG_STAGE_ARENA_OVERFLOW,
+    MANO_LOG_STAGE_DEVICE_LOST,
+    MANO_LOG_STAGE_TRANSLATION_REQUEST_INVALID,
+    MANO_LOG_STAGE_TRANSLATION_GPU_ATTACH_FAILED,
+    MANO_LOG_STAGE_GPU_DEVICE_CREATE_FAILED
+} mano_log_stage_t;
 
 /// Sink that receives one diagnostic record at a time. `stage` chooses the
 /// sentence the game prints; only the fields that sentence needs are filled.
-/// `text` carries a path or a model part name, never a sentence, and is null
+/// `text` carries a path or a model part name, never a sentence, and is NULL
 /// when unused.
-using manotete_log_callback = void (*)(void *userdata, manotete_log_level level,
-                                       manotete_log_stage stage,
-                                       std::int64_t first, std::int64_t second,
-                                       std::int64_t third, const char *text);
+typedef void (*mano_log_callback_t)(void *userdata, mano_log_level_t level,
+                                    mano_log_stage_t stage, int64_t first,
+                                    int64_t second, int64_t third,
+                                    const char *text);
 
-} // extern "C"
+/// Polled while the module works; returning true abandons the call. `userdata`
+/// is the value the caller installed with the call.
+typedef bool (*mano_cancelled_fn_t)(void *userdata);
 
-#endif // MANOTETE_INFERENCE_API_TYPES_H
+#endif // MANO_INFERENCE_API_TYPES_H

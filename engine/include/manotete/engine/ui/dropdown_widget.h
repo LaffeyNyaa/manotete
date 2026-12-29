@@ -1,57 +1,73 @@
-#ifndef MANOTETE_ENGINE_UI_DROPDOWN_WIDGET_H
-#define MANOTETE_ENGINE_UI_DROPDOWN_WIDGET_H
+#ifndef MANO_ENGINE_UI_DROPDOWN_WIDGET_H
+#define MANO_ENGINE_UI_DROPDOWN_WIDGET_H
 
-#include <cstddef>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/engine/ui/widget_base.h"
+#include "manotete/engine/ui/dropdown_widget_types.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::engine::ui {
-/// Dropdown value buttons, option panels and their hit testing.
-class dropdown_widget : public widget_base {
-  public:
-    dropdown_widget(frame &target, surface_painter &painter);
-    ~dropdown_widget() override;
+/// Dropdown value buttons, option panels and their hit testing. The handle is
+/// opaque and belongs to the frame that owns it.
+typedef struct mano_dropdown_widget mano_dropdown_widget_t;
 
-    dropdown_widget(const dropdown_widget &) = delete;
-    dropdown_widget &operator=(const dropdown_widget &) = delete;
-    dropdown_widget(dropdown_widget &&) = delete;
-    dropdown_widget &operator=(dropdown_widget &&) = delete;
+/// The per-frame input and painting state; owned by the UI context.
+typedef struct mano_frame mano_frame_t;
 
-    /// Draws the value button of a dropdown and toggles its open flag;
-    /// `opacity` fades it with the panel around it.
-    /// @throws std::bad_alloc when a container grows.
-    bool dropdown_button(widget_id id, const rect &box, std::string_view label,
-                         bool &open, bool enabled = true, float opacity = 1.0F);
+/// The shared drawing primitives of a frame; owned by the frame.
+typedef struct mano_surface_painter mano_surface_painter_t;
 
-    /// Draws the option panel of a dropdown below its value button; `reveal`
-    /// fades and slides the panel in from 0 (closed) to 1 (open).
-    /// @throws std::bad_alloc when a container grows.
-    void dropdown_panel(widget_id id, const rect &value_box,
-                        const std::vector<std::string> &options, float reveal,
-                        float opacity = 1.0F,
-                        std::optional<std::size_t> current = std::nullopt,
-                        bool appear = false);
+/// Creates the dropdown widget bound to `frame` and `painter`, which must
+/// outlive it.
+/// @return The new widget, or NULL when it cannot be allocated.
+mano_dropdown_widget_t *
+mano_dropdown_widget_create(mano_frame_t *frame,
+                            mano_surface_painter_t *painter);
 
-    /// @return Picked option index, or -1 while nothing was picked.
-    int dropdown_panel_pick(widget_id id, const rect &value_box,
-                            std::size_t option_count);
+/// Releases `widget`; NULL is a no-op.
+void mano_dropdown_widget_destroy(mano_dropdown_widget_t *widget);
 
-    /// The area the option panel of a dropdown takes; callers that block or
-    /// dismiss it need the same box the panel is drawn in, slide included.
-    [[nodiscard]] rect dropdown_panel_box(const rect &value_box,
-                                          std::size_t option_count,
-                                          float reveal = 1.0F) const;
+/// Draws the value button of a dropdown and toggles its open flag.
+/// @param label Value text shown in the box; a NULL `label` draws none.
+/// @param open Open flag: read, flipped on a click, and written back.
+/// @param enabled False paints it dimmed and stops its hover and press.
+/// @param opacity Opacity of the whole button, clamped to [0, 1].
+/// @return True on the frame the press completes inside `box`.
+bool mano_dropdown_widget_button(mano_dropdown_widget_t *widget,
+                                 mano_widget_id_t id, mano_rect_t box,
+                                 const char *label, size_t label_size,
+                                 bool *open, bool enabled, float opacity);
 
-  private:
-    friend struct impl;
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Draws the option panel of a dropdown below its value button.
+/// @param options Borrowed option list; a NULL list with a non-zero
+/// `option_count` draws none.
+/// @param reveal Fades and slides the panel in from 0 (closed) to 1 (open).
+/// @param opacity Fades the panel with the chrome around it.
+/// @param has_current Whether `current` names the selected option at all.
+/// @param current Selected option index, meaningful only with `has_current`.
+/// @param appear True on the frame the panel opens, so a row never inherits the
+/// hover animation of the option that sat at its index before.
+void mano_dropdown_widget_panel(mano_dropdown_widget_t *widget,
+                                mano_widget_id_t id, mano_rect_t value_box,
+                                const mano_dropdown_option_t *options,
+                                size_t option_count, float reveal,
+                                float opacity, bool has_current, size_t current,
+                                bool appear);
 
-#endif // MANOTETE_ENGINE_UI_DROPDOWN_WIDGET_H
+/// Runs the option panel's hit testing while the screen is drawn, so the picked
+/// index reaches the screen with its widget state still valid.
+/// @param option_count Number of options the panel shows.
+/// @return Picked option index, or -1 while nothing was picked.
+int mano_dropdown_widget_panel_pick(mano_dropdown_widget_t *widget,
+                                    mano_widget_id_t id, mano_rect_t value_box,
+                                    size_t option_count);
+
+/// The area the option panel of a dropdown takes; callers that block or dismiss
+/// it need the same box the panel is drawn in, slide included.
+mano_rect_t mano_dropdown_widget_panel_box(const mano_dropdown_widget_t *widget,
+                                           mano_rect_t value_box,
+                                           size_t option_count, float reveal);
+
+#endif // MANO_ENGINE_UI_DROPDOWN_WIDGET_H

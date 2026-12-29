@@ -1,8 +1,15 @@
-#ifndef MANOTETE_GAME_DATA_MIGRATION_H
-#define MANOTETE_GAME_DATA_MIGRATION_H
+#ifndef MANO_GAME_DATA_MIGRATION_H
+#define MANO_GAME_DATA_MIGRATION_H
 
-#include "manotete/game/data/model.h"
+#include "manotete/game/data/store_types.h"
 
-namespace manotete::game::data {} // namespace manotete::game::data
+typedef struct mano_store mano_store_t;
 
-#endif // MANOTETE_GAME_DATA_MIGRATION_H
+/// Brings a just-loaded library onto the id-is-display-name layout, moving
+/// folders through a journal that rolls back on failure.
+/// @param data Store holding the in-memory library and its documents.
+/// @return The folder renames that were applied; empty when nothing changed or
+/// the migration rolled back. The caller releases every pair in `characters`.
+mano_startup_renames_t mano_migration_migrate_store(mano_store_t *data);
+
+#endif // MANO_GAME_DATA_MIGRATION_H

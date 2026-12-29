@@ -1,38 +1,24 @@
-#ifndef MANOTETE_ENGINE_CORE_BYTES_H
-#define MANOTETE_ENGINE_CORE_BYTES_H
+#ifndef MANO_ENGINE_CORE_BYTES_H
+#define MANO_ENGINE_CORE_BYTES_H
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+#include <stdint.h>
 
-namespace manotete::engine::core {
-std::uint16_t get_u16_le(const std::uint8_t *in);
+/// @return The little-endian 16-bit word at `in`.
+uint16_t mano_bytes_get_u16_le(const uint8_t *in);
 
-std::uint32_t get_u32_le(const std::uint8_t *in);
+/// @return The little-endian 32-bit word at `in`.
+uint32_t mano_bytes_get_u32_le(const uint8_t *in);
 
-std::uint64_t get_u64_le(const std::uint8_t *in);
+/// @return The little-endian 64-bit word at `in`.
+uint64_t mano_bytes_get_u64_le(const uint8_t *in);
 
-/// A borrowed byte buffer of any length, so a producer and a consumer of raw
-/// bytes share one view type instead of a pointer-and-count pair. Owned
-/// fixed-length values such as digests and color components stay
-/// `std::array`; these aliases name only what the callee neither owns nor
-/// sizes at compile time.
-using byte_span = std::span<std::byte>;
+/// Stores `value` little-endian at `out`.
+void mano_bytes_put_u16_le(uint8_t *out, uint16_t value);
 
-using const_byte_span = std::span<const std::byte>;
+/// Stores `value` little-endian at `out`.
+void mano_bytes_put_u32_le(uint8_t *out, uint32_t value);
 
-/// The same buffer read as characters, for the interfaces that carry borrowed
-/// bytes through a `std::string_view`: the wire field helpers and the archive
-/// readers. Borrows, never copies, so the caller keeps owning the storage.
-std::string_view bytes_text(const_byte_span bytes);
+/// Stores `value` little-endian at `out`.
+void mano_bytes_put_u64_le(uint8_t *out, uint64_t value);
 
-class bytes {
-  public:
-    static void put_u16_le(std::uint8_t *out, std::uint16_t value);
-    static void put_u32_le(std::uint8_t *out, std::uint32_t value);
-    static void put_u64_le(std::uint8_t *out, std::uint64_t value);
-};
-} // namespace manotete::engine::core
-
-#endif // MANOTETE_ENGINE_CORE_BYTES_H
+#endif // MANO_ENGINE_CORE_BYTES_H

@@ -1,60 +1,29 @@
-#ifndef MANOTETE_GAME_NET_SESSION_LOAD_OWNED_H
-#define MANOTETE_GAME_NET_SESSION_LOAD_OWNED_H
+#ifndef MANO_GAME_NET_SESSION_LOAD_OWNED_H
+#define MANO_GAME_NET_SESSION_LOAD_OWNED_H
 
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/core/bytes.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// Registers a local resource, replacing a previous row for the same digest.
+/// @return True when added or refreshed, false on invalid path or allocation.
+bool mano_session_owned_add(mano_session_t *session,
+                            const uint8_t hash[MANO_HASH_SIZE], uint32_t size,
+                            uint8_t kind, uint32_t owner, const char *rel,
+                            size_t rel_size, const char *path,
+                            size_t path_size);
 
-/// Owns the digest and relative-path indexes for a session's published files,
-/// and drops a player's loaded character assets when its identity changes.
-class session_load_owned {
-  public:
-    explicit session_load_owned(session &owner);
-    ~session_load_owned();
+/// @return Index of the owned row carrying `hash`, or -1.
+int mano_session_owned_find_hash(const mano_session_t *session,
+                                 const uint8_t hash[MANO_HASH_SIZE]);
 
-    session_load_owned(const session_load_owned &) = delete;
-    session_load_owned &operator=(const session_load_owned &) = delete;
-    session_load_owned(session_load_owned &&) = delete;
-    session_load_owned &operator=(session_load_owned &&) = delete;
+/// @return Index of the owned row with `rel`, or -1.
+int mano_session_owned_find_rel(const mano_session_t *session, const char *rel,
+                                size_t rel_size);
 
-    /// @param hash Digest of the resource contents.
-    /// @param rel Relative path the resource is catalogued under.
-    /// @param path Local file path serving the resource.
-    /// @param kind Resource category recorded for the owner.
-    /// @param owner Index of the player owning the resource.
-    /// @return The inserted or refreshed owned row.
-    /// @throws std::bad_alloc on index or vector growth.
-    [[nodiscard]] owned_resource *
-    owned_add(engine::core::const_byte_span hash, std::string_view rel,
-              std::string_view path, resource_kind kind, std::uint32_t owner);
+/// Releases owned rows belonging only to `player_id`.
+void mano_session_owned_release(mano_session_t *session, uint32_t player_id);
 
-    /// @param hash Digest to look up.
-    /// @return The matching owned row, or nullptr when absent.
-    /// @throws std::bad_alloc when the digest index is repaired.
-    [[nodiscard]] const owned_resource *
-    owned_find_hash(engine::core::const_byte_span hash) const;
-
-    /// @param rel Relative path to look up.
-    /// @return The matching owned row, or nullptr when absent.
-    /// @throws std::bad_alloc when the relative-path index is repaired.
-    [[nodiscard]] const owned_resource *
-    owned_find_rel(std::string_view rel) const;
-
-    /// @param player Player whose character textures are released.
-    void release_character(session_player &player);
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SESSION_LOAD_OWNED_H
+#endif // MANO_GAME_NET_SESSION_LOAD_OWNED_H

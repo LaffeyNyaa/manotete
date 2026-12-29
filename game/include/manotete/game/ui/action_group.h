@@ -1,51 +1,36 @@
-#ifndef MANOTETE_GAME_UI_ACTION_GROUP_H
-#define MANOTETE_GAME_UI_ACTION_GROUP_H
+#ifndef MANO_GAME_UI_ACTION_GROUP_H
+#define MANO_GAME_UI_ACTION_GROUP_H
 
-#include <cstddef>
-#include <span>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/engine/ui/widgets.h"
-#include "manotete/game/ui/screen.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/screen_types.h"
 
-namespace manotete::game::ui {
 /// A band of equal-width action buttons that fills its column and folds onto
-/// more rows rather than clipping or spilling when that column narrows. The
-/// recording manager's library actions and the lobby toolbar's server actions
-/// share this one rule so the fold never drifts between them.
-struct action_group {
-    float width = 0.0F;
+/// more rows rather than clipping when that column narrows.
+typedef struct mano_action_group {
+    float width;
+    size_t columns;
+    float gap;
+    float row_height;
+} mano_action_group_t;
 
-    /// How many buttons share one row before the band folds.
-    std::size_t columns = 1;
+/// @return A one-column group initialized to `MANO_ROW_HEIGHT`.
+mano_action_group_t mano_action_group_default(void);
 
-    /// Space between buttons and between the folded rows.
-    float gap = 8.0F;
+/// Computes the shared button width and fold column count for `count` labels
+/// laid out across `content`.
+mano_action_group_t mano_measure_action_group(
+    mano_frame_t *frame, mano_rect_t content, const char *const *labels,
+    size_t count, mano_button_metrics_t metrics, float gap, float row_height);
 
-    float row_height = engine::ui::row_height;
-};
+/// @return The vertical space a `group` holding `count` buttons needs folded.
+float mano_action_group_band(const mano_action_group_t *group, size_t count);
 
-/// The shared width and fold column count for `labels` laid out across
-/// `content`: the band fills the width, and once the widest current-language
-/// label no longer fits at `columns` it drops to fewer columns rather than
-/// clipping or overflowing the column. A one-column band keeps at least the
-/// measured width so a huge label still reads.
-action_group measure_action_group(const engine::ui::frame &frame,
-                                  const engine::ui::rect &content,
-                                  std::span<const std::string_view> labels,
-                                  const button_metrics &metrics, float gap,
-                                  float row_height);
+/// @return The box of the button at `index` anchored at `origin`.
+mano_rect_t mano_action_group_cell(const mano_action_group_t *group,
+                                   mano_point_t origin, size_t index);
 
-/// The vertical space a `group` holding `count` buttons needs once folded.
-float action_group_band(const action_group &group, std::size_t count);
-
-/// The box of the button at `index` inside a `group` anchored at `origin`: it
-/// steps across its row and folds to the next once the row's columns are spent.
-engine::ui::rect action_group_cell(const action_group &group,
-                                   const engine::ui::point &origin,
-                                   std::size_t index);
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_ACTION_GROUP_H
+#endif // MANO_GAME_UI_ACTION_GROUP_H

@@ -1,10 +1,11 @@
-#ifndef MANOTETE_ENGINE_UI_FRAME_H
-#define MANOTETE_ENGINE_UI_FRAME_H
+#ifndef MANO_ENGINE_UI_FRAME_H
+#define MANO_ENGINE_UI_FRAME_H
 
-#include <cstdint>
-#include <memory>
+#include <stdbool.h>
+#include <stdint.h>
 
-#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/core/anim_types.h"
+#include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame_metrics.h"
 #include "manotete/engine/ui/frame_types.h"
@@ -13,93 +14,140 @@
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::engine::ui {
-class button_widget;
-class deferred_layers;
-class draw_list;
-class dropdown_widget;
-class focus_state;
-class frame_metrics;
-class keyboard_input;
-class layout_engine;
-class pointer_input;
-class scroll_widget;
-class surface_painter;
-class tab_strip_widget;
-class text_area_widget;
-class text_edit_buffer;
-class text_engine;
-class text_field_widget;
-class widget_registry;
-
 /// The per-frame drawing and input state every widget reads and writes. State
-/// is split by responsibility into composable sub-objects.
-class frame {
-  public:
-    frame();
-    ~frame();
-    frame(const frame &) = delete;
-    frame &operator=(const frame &) = delete;
-    frame(frame &&) = delete;
-    frame &operator=(frame &&) = delete;
+/// is split by responsibility into composable sub-objects. The handle is opaque
+/// and owned by the UI context.
+typedef struct mano_frame mano_frame_t;
 
-    /// Binds the render targets for the lifetime of the context that owns this
-    /// frame, and wires the surface painter to them.
-    /// @throws std::bad_alloc when a container or string grows.
-    void attach(const render_targets &targets);
+/// The shared drawing primitives of a frame; owned by the frame.
+typedef struct mano_surface_painter mano_surface_painter_t;
 
-    /// Resets the per-frame input and scroll depth from the platform queue.
-    void begin(const frame_begin &input);
+/// The button widget of a frame; owned by the frame.
+typedef struct mano_button_widget mano_button_widget_t;
 
-    /// Whether the pointer is over an interactive area. The hit is narrowed to
-    /// the draw list's active clip, so a control a scroll region has already
-    /// painted past cannot answer the pointer from where it is no longer shown;
-    /// with no clip in effect the whole viewport is live.
-    [[nodiscard]] bool hot(const rect &area) const;
+/// The single-line text field widget of a frame; owned by the frame.
+typedef struct mano_text_field_widget mano_text_field_widget_t;
 
-    /// Advances a hover or press animation toward its target; reports whether
-    /// the value still changes.
-    bool approach(float &value, const glide &goal) const;
+/// The multi-line text area widget of a frame; owned by the frame.
+typedef struct mano_text_area_widget mano_text_area_widget_t;
 
-    /// @return True for the first non-repeated press of `keycode`.
-    bool consume_key(std::uint32_t keycode);
+/// The scroll widget of a frame; owned by the frame.
+typedef struct mano_scroll_widget mano_scroll_widget_t;
 
-    /// Whether the pointer sits in a scrollbar's hit band of a surface that
-    /// takes input this frame.
-    [[nodiscard]] bool scrollbar_hot(const scroll_metrics &metrics,
-                                     bool enabled = true) const;
+/// The dropdown widget of a frame; owned by the frame.
+typedef struct mano_dropdown_widget mano_dropdown_widget_t;
 
-    widget_state &state(widget_id id);
+/// The tab strip widget of a frame; owned by the frame.
+typedef struct mano_tab_strip_widget mano_tab_strip_widget_t;
 
-    void clear_widgets();
+/// The layout and scroll-depth helper of a frame; owned by the frame.
+typedef struct mano_layout_engine mano_layout_engine_t;
 
-    [[nodiscard]] surface_painter &surfaces();
-    [[nodiscard]] button_widget &buttons();
-    [[nodiscard]] text_field_widget &text_fields();
-    [[nodiscard]] text_area_widget &text_areas();
-    [[nodiscard]] scroll_widget &scrolling();
-    [[nodiscard]] dropdown_widget &dropdowns();
-    [[nodiscard]] tab_strip_widget &tab_strips();
-    [[nodiscard]] layout_engine &layout();
-    [[nodiscard]] text_edit_buffer &buffer();
+/// The per-widget state store of a frame; owned by the frame.
+typedef struct mano_widget_registry mano_widget_registry_t;
 
-    [[nodiscard]] frame_metrics &metrics();
-    [[nodiscard]] pointer_input &pointer();
-    [[nodiscard]] keyboard_input &keys();
-    [[nodiscard]] focus_state &focus();
-    [[nodiscard]] widget_registry &registry();
-    [[nodiscard]] deferred_layers &deferred();
+/// The deferred popup and readout queues of a frame; owned by the frame.
+typedef struct mano_deferred_layers mano_deferred_layers_t;
 
-    [[nodiscard]] const surface_painter &surfaces() const;
-    [[nodiscard]] const frame_metrics &metrics() const;
-    [[nodiscard]] const pointer_input &pointer() const;
-    [[nodiscard]] const keyboard_input &keys() const;
-    [[nodiscard]] const focus_state &focus() const;
+/// @return An empty frame with no render targets bound, or NULL when it cannot
+/// be allocated.
+mano_frame_t *mano_frame_create(void);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Releases `frame` and every sub-object it owns; NULL is a no-op.
+void mano_frame_destroy(mano_frame_t *frame);
 
-#endif // MANOTETE_ENGINE_UI_FRAME_H
+/// Binds the render targets for the lifetime of the context that owns this
+/// frame, and wires the surface painter and every widget family to them.
+void mano_frame_attach(mano_frame_t *frame, mano_render_targets_t targets);
+
+/// Resets the per-frame input and scroll depth from the platform queue.
+void mano_frame_start(mano_frame_t *frame, mano_frame_begin_t input);
+
+/// Whether the pointer is over an interactive area. The hit is narrowed to the
+/// draw list's active clip, so a control a scroll region has already painted
+/// past cannot answer the pointer from where it is no longer shown; with no
+/// clip in effect the whole viewport is live.
+bool mano_frame_hot(const mano_frame_t *frame, mano_rect_t area);
+
+/// Advances a hover or press animation toward its target; reports whether the
+/// value still changes.
+bool mano_frame_approach(mano_frame_t *frame, float *value,
+                         mano_anim_glide_t goal);
+
+/// @return True for the first non-repeated press of `keycode`.
+bool mano_frame_consume_key(mano_frame_t *frame, uint32_t keycode);
+
+/// Whether the pointer sits in a scrollbar's hit band of a surface that takes
+/// input this frame.
+bool mano_frame_scrollbar_hot(const mano_frame_t *frame,
+                              mano_scroll_metrics_t metrics, bool enabled);
+
+/// @return The persistent state of widget `id`, zeroed on its first frame.
+mano_widget_state_t *mano_frame_state(mano_frame_t *frame, mano_widget_id_t id);
+
+/// Drops every widget state, the press, focus and touch owners, the queued
+/// popups, the scroll depth and the claimed wheel areas, as a screen switch
+/// does.
+void mano_frame_clear_widgets(mano_frame_t *frame);
+
+/// @return The shared drawing primitives.
+mano_surface_painter_t *mano_frame_surfaces(mano_frame_t *frame);
+
+/// @return The button widget.
+mano_button_widget_t *mano_frame_buttons(mano_frame_t *frame);
+
+/// @return The single-line text field widget.
+mano_text_field_widget_t *mano_frame_text_fields(mano_frame_t *frame);
+
+/// @return The multi-line text area widget.
+mano_text_area_widget_t *mano_frame_text_areas(mano_frame_t *frame);
+
+/// @return The scroll widget.
+mano_scroll_widget_t *mano_frame_scrolling(mano_frame_t *frame);
+
+/// @return The dropdown widget.
+mano_dropdown_widget_t *mano_frame_dropdowns(mano_frame_t *frame);
+
+/// @return The tab strip widget.
+mano_tab_strip_widget_t *mano_frame_tab_strips(mano_frame_t *frame);
+
+/// @return The layout and scroll-depth helper.
+mano_layout_engine_t *mano_frame_layout(mano_frame_t *frame);
+
+/// @return The geometry and timing of this frame. Named `_metrics_of` because
+/// the type `mano_frame_metrics_t` already owns the plain name.
+mano_frame_metrics_t *mano_frame_metrics_of(mano_frame_t *frame);
+
+/// @return The pointer and touch input of this frame.
+mano_pointer_input_t *mano_frame_pointer(mano_frame_t *frame);
+
+/// @return The keyboard and input-method text of this frame.
+mano_keyboard_input_t *mano_frame_keys(mano_frame_t *frame);
+
+/// @return The interaction gates and owners of this frame.
+mano_focus_state_t *mano_frame_focus(mano_frame_t *frame);
+
+/// @return The per-widget state store.
+mano_widget_registry_t *mano_frame_registry(mano_frame_t *frame);
+
+/// @return The deferred popup and readout queues.
+mano_deferred_layers_t *mano_frame_deferred(mano_frame_t *frame);
+
+/// @return The shared drawing primitives; NULL before `attach`.
+const mano_surface_painter_t *
+mano_frame_surfaces_const(const mano_frame_t *frame);
+
+/// @return The geometry and timing of this frame.
+const mano_frame_metrics_t *
+mano_frame_metrics_of_const(const mano_frame_t *frame);
+
+/// @return The pointer and touch input of this frame.
+const mano_pointer_input_t *mano_frame_pointer_const(const mano_frame_t *frame);
+
+/// @return The keyboard and input-method text of this frame.
+const mano_keyboard_input_t *mano_frame_keys_const(const mano_frame_t *frame);
+
+/// @return The interaction gates and owners of this frame.
+const mano_focus_state_t *mano_frame_focus_const(const mano_frame_t *frame);
+
+#endif // MANO_ENGINE_UI_FRAME_H

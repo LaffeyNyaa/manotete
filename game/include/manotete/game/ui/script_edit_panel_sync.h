@@ -1,21 +1,12 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_PANEL_SYNC_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_PANEL_SYNC_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_PANEL_SYNC_H
+#define MANO_GAME_UI_SCRIPT_EDIT_PANEL_SYNC_H
 
-namespace manotete::game::data {
-struct script_line;
-}
+#include "manotete/game/data/script_types.h"
 
-namespace manotete::game::ui {
-struct script_state;
+typedef struct mano_script_state mano_script_state_t;
 
-/// Keeps the dialogue text area's buffer on the line the panels show, so a
-/// selection change never leaves the previous line's text behind.
-class script_edit_panel_sync {
-  public:
-    /// Reloads the editable text when the selection moved since the last frame.
-    /// @param state Mutable state updated during the call.
-    /// @param line Selected line, or nullptr when the scene holds none.
-    static void sync_line_text(script_state &state, data::script_line *line);
-};
-} // namespace manotete::game::ui
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_PANEL_SYNC_H
+/// Reloads the editable text when the selection moved since the last frame.
+void mano_script_edit_panel_sync_line_text(mano_script_state_t *state,
+                                           const mano_script_line_t *line);
+
+#endif // MANO_GAME_UI_SCRIPT_EDIT_PANEL_SYNC_H

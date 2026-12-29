@@ -1,46 +1,59 @@
-#ifndef MANOTETE_GAME_PLAY_ROOM_VIEW_H
-#define MANOTETE_GAME_PLAY_ROOM_VIEW_H
+#ifndef MANO_GAME_PLAY_ROOM_VIEW_H
+#define MANO_GAME_PLAY_ROOM_VIEW_H
 
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/play/room.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/play/room_types.h"
 
-namespace manotete::game::play {
-/// The live room state owned by a network session. It wraps the shared POD
-/// room model so that room data and its queries stay outside the session's
+/// The live room state owned by a network session. It wraps the shared room
+/// model so that room data and its queries stay outside the session's
 /// inheritance chain and can be handed to the play screen directly.
-class room_view {
-  public:
-    room_view();
-    ~room_view();
-    room_view(const room_view &) = delete;
-    room_view &operator=(const room_view &) = delete;
-    room_view(room_view &&) = delete;
-    room_view &operator=(room_view &&) = delete;
+typedef struct mano_play_room_view mano_play_room_view_t;
 
-    [[nodiscard]] room &data();
-    [[nodiscard]] const room &data() const;
+/// Creates a view holding an empty room; release it with
+/// `mano_play_room_view_destroy`.
+/// @return The new handle, or NULL when it cannot be allocated.
+mano_play_room_view_t *mano_play_room_view_create(void);
 
-    [[nodiscard]] player *player_by_id(std::uint32_t id);
-    [[nodiscard]] const player *player_by_id(std::uint32_t id) const;
-    [[nodiscard]] player *self();
-    [[nodiscard]] const player *self() const;
-    [[nodiscard]] std::optional<std::int32_t> current_scene() const;
-    [[nodiscard]] std::uint32_t people_count() const;
+/// Releases the view and the room it owns; NULL is a no-op.
+void mano_play_room_view_destroy(mano_play_room_view_t *view);
 
-    [[nodiscard]] std::string_view
-    scene_image(std::optional<int> scene_index) const;
+/// @return The mutable shared room model, borrowed for the lifetime of `view`.
+mano_play_room_t *mano_play_room_view_data(mano_play_room_view_t *view);
 
-    [[nodiscard]] std::size_t group_size(std::uint32_t key) const;
-    [[nodiscard]] std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
+/// @return The shared room model, borrowed for the lifetime of `view`.
+const mano_play_room_t *
+mano_play_room_view_data_const(const mano_play_room_view_t *view);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::play
+mano_play_player_t *
+mano_play_room_view_player_by_id(mano_play_room_view_t *view, uint32_t id);
 
-#endif // MANOTETE_GAME_PLAY_ROOM_VIEW_H
+const mano_play_player_t *
+mano_play_room_view_player_by_id_const(const mano_play_room_view_t *view,
+                                       uint32_t id);
+
+mano_play_player_t *mano_play_room_view_self(mano_play_room_view_t *view);
+
+const mano_play_player_t *
+mano_play_room_view_self_const(const mano_play_room_view_t *view);
+
+bool mano_play_room_view_current_scene(const mano_play_room_view_t *view,
+                                       int32_t *out_scene);
+
+uint32_t mano_play_room_view_people_count(const mano_play_room_view_t *view);
+
+mano_text_result_t
+mano_play_room_view_scene_image(const mano_play_room_view_t *view,
+                                bool has_scene, int scene_index);
+
+size_t mano_play_room_view_group_size(const mano_play_room_view_t *view,
+                                      uint32_t key);
+
+uint32_t
+mano_play_room_view_cooldown_remaining(const mano_play_room_view_t *view,
+                                       uint64_t now_ms);
+
+#endif // MANO_GAME_PLAY_ROOM_VIEW_H

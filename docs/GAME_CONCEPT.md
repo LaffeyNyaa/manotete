@@ -11,7 +11,7 @@
 
 - Every game entry is recorded automatically. A recording is self-contained and keeps the whole room, not only what the recording client could perceive, so it can be replayed from any observer position and handed to other players. See [RECORDING.md](RECORDING.md).
 - The main menu can play a recording as its background, using the same playback data and audio attenuation as a replay. Recording media, the journal, package I/O, playback loading and seeking run on worker threads; recordings under three minutes are pruned on launch and on returning to the menu before the menu becomes visible, never while in use or still finalizing. Several instances may share one recordings folder: an activity lock marks what another instance is writing or reading, a blocked deletion moves the directory to a trash instead of half-removing it, and a new directory name is claimed atomically.
-- The play screen draws from one shared room model fed either by the live network session or by recording playback, so new room state and play rules belong in that shared model rather than in the session. The play screen reaches its source only through `play::driver`; a capability added there must be forwarded by the network adapter as well as implemented by the session.
+- The play screen draws from one shared room model fed either by the live network session or by recording playback, so new room state and play rules belong in that shared model rather than in the session. The play screen reaches its source only through the play driver (`mano_play_driver_*` in `game/include/manotete/game/play/driver.h`); a capability added there must be forwarded by the network adapter as well as implemented by the session.
 
 ## Music
 
@@ -28,7 +28,7 @@
 
 ## Architecture
 
-- `engine` holds base functionality, landing there first before the game calls it; `game` holds game-specific code. `engine::online` never exposes inference types, `engine::core` never depends on `engine::online`, and shared types belong in `core`.
-- The engine never names a game concept: the settings schema lives in `game::core`, `engine::media::audio` runs the audible rule installed with `audio::set_rule`, and the scene, floor and carry-distance logic lives in the game's shared room model.
+- `engine` holds base functionality, landing there first before the game calls it; `game` holds game-specific code. `engine online` never exposes inference types, `engine core` never depends on `engine online`, and shared types belong in `core`.
+- The engine never names a game concept: the settings schema lives in `game core`, `engine media audio` runs the audible rule installed with `mano_audio_set_rule`, and the scene, floor and carry-distance logic lives in the game's shared room model.
 - `game/src/net` holds the host's server and the clients. A serving room stays within a small resident footprint: stream a resource from its cached file instead of buffering the whole file, bound each peer's outbound queue and the shared partial-upload buffers, and keep the five-minute `Server memory` log line meaningful; sync mechanics live in [SCREENS.md](SCREENS.md). The play-script window serves every logged-in admin by packing a script from their own library into a self-contained room snapshot whose files the host's server catalogs and resolves, while the server owns playback timing; see [PLAY_SCRIPT.md](PLAY_SCRIPT.md).
 - `apps` holds per-platform entry points, including the desktop headless `--import` and `--map` modes ([COMMAND_LINE.md](COMMAND_LINE.md)); `inference` ships as a dynamic library loaded when both the library and model file are present ([INFERENCE.md](INFERENCE.md)); `third_party` holds upstream files verbatim and is never modified.

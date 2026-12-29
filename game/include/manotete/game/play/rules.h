@@ -1,61 +1,42 @@
-#ifndef MANOTETE_GAME_PLAY_RULES_H
-#define MANOTETE_GAME_PLAY_RULES_H
+#ifndef MANO_GAME_PLAY_RULES_H
+#define MANO_GAME_PLAY_RULES_H
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/core/game.h"
-#include "manotete/game/play/room.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/game/play/room_types.h"
+#include "manotete/game/play/rules_types.h"
 
-namespace manotete::game::play {
-/// Current scene of the local listener; empty when it stands in no scene.
-std::optional<std::int32_t> current_scene(const room &target);
+/// @return The scene of the local listener, setting `has_scene`, or false when
+/// it stands in no scene.
+bool mano_play_rules_current_scene(const mano_play_room_t *room,
+                                   int32_t *out_scene);
 
 /// Expression index of a player clamped to the available range.
-std::uint32_t current_expression(const player &target);
+uint32_t mano_play_rules_current_expression(const mano_play_player_t *target);
 
-/// Sprite path of an expression, clamped to the available range. The path
-/// lives in the player's character data, so the reference costs no copy and
-/// stays valid as long as that player is part of the room.
-const std::string &expression_path(const player &target,
-                                   std::uint32_t expression);
+/// Sprite path of an expression, clamped to the available range. The result is
+/// borrowed from the player's character data, or NULL when there is none.
+const char *mano_play_rules_expression_path(const mano_play_player_t *target,
+                                            uint32_t expression);
 
-/// Whether the sprite drawn for one expression keeps the humanoid full-height
-/// framing: the expression's own flag decides, and an index the character no
-/// longer has — a stale fade against a reloaded list — reads the entry the
-/// stage actually draws, while an empty list falls back to the legacy
+/// Whether the sprite drawn for one expression keeps humanoid full-height
+/// framing. The expression's own flag decides; an out-of-range index reads the
+/// entry the stage actually draws, and an empty list falls back to the legacy
 /// character-level flag.
-bool expression_humanoid(const player &target, std::uint32_t expression);
-
-/// Where a group of `members` standing sprites places its `slot`-th member.
-/// A struct so a caller can never hand the slot count where the slot is
-/// meant.
-struct standing_layout {
-    std::size_t members = 0;
-    std::size_t slot = 0;
-};
-
-/// How a stored script position stands among `members` actors. A struct so
-/// the member count and the stored position never trade places.
-struct actor_placement {
-    std::size_t members = 0;
-    int position = 0;
-};
+bool mano_play_rules_expression_humanoid(const mano_play_player_t *target,
+                                         uint32_t expression);
 
 /// Horizontal center of one standing sprite among `members`, whose slots run
 /// from left to right. A lone sprite stands centered, a pair takes the closer
 /// inner sides and a trio spreads wider.
-float standing_x(const standing_layout &group);
+float mano_play_rules_standing_x(const mano_play_standing_layout_t *group);
 
 /// The standing slot a script actor's stored position takes among `members`
 /// actors: the script stores a center as `0`, a left as `1` and a right as `2`,
 /// while a pair has no center slot, so a stored center reads as its left side.
-/// The editor preview and the playback both stand actors through this mapping,
-/// so a script plays with the picture it was written with.
-std::size_t script_actor_slot(const actor_placement &placement);
-} // namespace manotete::game::play
+size_t
+mano_play_rules_script_actor_slot(const mano_play_actor_placement_t *placement);
 
-#endif // MANOTETE_GAME_PLAY_RULES_H
+#endif // MANO_GAME_PLAY_RULES_H

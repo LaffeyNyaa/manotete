@@ -1,22 +1,25 @@
-#ifndef MANOTETE_ENGINE_VIDEO_CODEC_INPUT_LAYOUT_H
-#define MANOTETE_ENGINE_VIDEO_CODEC_INPUT_LAYOUT_H
+#ifndef MANO_ENGINE_VIDEO_CODEC_INPUT_LAYOUT_H
+#define MANO_ENGINE_VIDEO_CODEC_INPUT_LAYOUT_H
+
+#include "manotete/engine/video/codec_input_layout_types.h"
+
+#if defined(__ANDROID__)
 
 #include <media/NdkMediaCodec.h>
 
-namespace manotete::engine::video {
-/// Luma row stride and slice height the codec expects for its raw video
-/// input; the frame dimensions stand in when the codec reports no layout.
-struct codec_input_layout {
-    int stride = 0;
-    int slice_height = 0;
-};
+/// Reads the stride and slice height the encoder configured for its input
+/// buffers; from Android 12 on a codec may read back padded rows, so writing
+/// a tightly packed frame into the buffer can shift every row. The input
+/// format query and the slice-height key both arrived in API 28, so each is
+/// looked up at run time and the plain frame layout stands when either is
+/// absent.
+/// @param codec Configured encoder, or NULL for the plain frame layout.
+/// @param frame Frame dimensions the codec was configured with.
+/// @return The layout the codec expects, never smaller than `frame`.
+mano_codec_input_layout_t
+mano_codec_input_layout_query(AMediaCodec *codec,
+                              mano_codec_frame_size_t frame);
 
-/// The frame dimensions one codec input is configured for; bundled because
-/// two adjacent ints let width and height swap.
-struct codec_frame_size {
-    int width = 0;
-    int height = 0;
-};
-} // namespace manotete::engine::video
+#endif // defined(__ANDROID__)
 
-#endif // MANOTETE_ENGINE_VIDEO_CODEC_INPUT_LAYOUT_H
+#endif // MANO_ENGINE_VIDEO_CODEC_INPUT_LAYOUT_H

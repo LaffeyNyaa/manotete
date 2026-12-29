@@ -1,23 +1,10 @@
-#ifndef MANOTETE_GAME_UI_MENU_BACKGROUND_STAGE_H
-#define MANOTETE_GAME_UI_MENU_BACKGROUND_STAGE_H
+#ifndef MANO_GAME_UI_MENU_BACKGROUND_STAGE_H
+#define MANO_GAME_UI_MENU_BACKGROUND_STAGE_H
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <unordered_map>
+typedef struct mano_frame mano_frame_t;
 
-#include "manotete/engine/ui/frame.h"
-#include "manotete/game/play/room.h"
-#include "manotete/game/ui/menu_background_stage_types.h"
-#include "manotete/game/ui/state.h"
+/// Covers the stage with a watched-scene switch mask; a non-positive alpha
+/// draws nothing.
+void mano_menu_background_draw_stage_mask(mano_frame_t *frame, float alpha);
 
-namespace manotete::game::ui {
-struct menu_background_stage_helpers {
-    /// Covers the stage with a watched-scene switch mask; a non-positive alpha
-    /// draws nothing.
-    static void draw_menu_stage_mask(engine::ui::frame &frame, float alpha);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_MENU_BACKGROUND_STAGE_H
+#endif // MANO_GAME_UI_MENU_BACKGROUND_STAGE_H

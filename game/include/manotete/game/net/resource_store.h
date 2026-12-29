@@ -1,170 +1,128 @@
-#ifndef MANOTETE_GAME_NET_RESOURCE_STORE_H
-#define MANOTETE_GAME_NET_RESOURCE_STORE_H
+#ifndef MANO_GAME_NET_RESOURCE_STORE_H
+#define MANO_GAME_NET_RESOURCE_STORE_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/core/bytes.h"
-#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/net_collections.h"
+#include "manotete/game/net/protocol_core_types.h"
+#include "manotete/game/net/resource_store_state.h"
 
-namespace manotete::engine::core {
-class task_pool;
-} // namespace manotete::engine::core
+/// Client-side content-addressed cache of room resources, verifying cached
+/// files by SHA-256 before they may count as available and storing received
+/// chunks only when their finished bytes match the announced digest.
+typedef struct mano_resource_store mano_resource_store_t;
 
-namespace manotete::game::net {
-struct resource_entry {
-    std::array<std::uint8_t, hash_size> hash{};
-    std::uint32_t size = 0;
-    std::uint32_t owner = 0;
-    std::uint8_t kind = 0;
-    bool available = false;
+/// Creates a store rooted at `user_dir`. `user_dir` is copied.
+mano_resource_store_t *mano_resource_store_create(const char *user_dir,
+                                                  size_t user_dir_size);
 
-    /// The room's server already holds these bytes, so they may be requested;
-    /// set from the catalog and updated by the server's readiness notice.
-    bool fetchable = false;
+void mano_resource_store_destroy(mano_resource_store_t *store);
 
-    std::string rel;
-    std::string path;
+/// @return Index of the row, or -1 when the rel is unsafe, the digest invalid
+/// or the store is full.
+int mano_resource_store_add(mano_resource_store_t *store,
+                            const uint8_t hash[MANO_HASH_SIZE], uint32_t size,
+                            uint8_t kind, uint32_t owner, const char *rel,
+                            size_t rel_size);
 
-    /// A partial transfer lives on disk in a `.part` sibling of the cache
-    /// file, never here: a host mirrors whole libraries and clients sync
-    /// multi-megabyte files, so the buffer that used to hold the announced
-    /// length is exactly what a serving room must not carry. The counters
-    /// below describe the transfer; the bytes are on disk.
-    std::uint32_t incoming_chunks = 0;
+/// @return Index of the (owner, rel) row, or -1.
+int mano_resource_store_find(const mano_resource_store_t *store, uint32_t owner,
+                             const char *rel, size_t rel_size);
 
-    std::uint32_t incoming_chunk_count = 0;
-    std::uint32_t incoming_bytes = 0;
-};
+/// @return Index of the row carrying `hash`, or -1.
+int mano_resource_store_find_hash(const mano_resource_store_t *store,
+                                  const uint8_t hash[MANO_HASH_SIZE]);
 
-/// Tracks which shared resources are cached locally and downloads the rest.
-class resource_store {
-  public:
-    /// `workers` re-hashes cache files before they may count as content; it
-    /// must outlive the store, because a check still running reads its sink.
-    resource_store(std::string_view user_dir, engine::core::task_pool *workers);
+/// @return Borrowed row at `index`, or NULL.
+const mano_resource_entry_t *
+mano_resource_store_at(const mano_resource_store_t *store, size_t index);
 
-    ~resource_store();
-    resource_store(const resource_store &) = delete;
-    resource_store &operator=(const resource_store &) = delete;
-    resource_store(resource_store &&) = delete;
-    resource_store &operator=(resource_store &&) = delete;
+/// @return Mutable row at `index`, or NULL.
+mano_resource_entry_t *mano_resource_store_at_mut(mano_resource_store_t *store,
+                                                  size_t index);
 
-    std::optional<int> add(engine::core::const_byte_span hash,
-                           std::uint32_t size, resource_kind kind,
-                           std::uint32_t owner, std::string_view rel);
+/// @return All catalogued rows in insertion order.
+const mano_resource_entry_list_t *
+mano_resource_store_entries(const mano_resource_store_t *store);
 
-    [[nodiscard]] std::optional<int> find(std::uint32_t owner,
-                                          std::string_view rel) const;
+/// @return malloc'ed cache file path for `hash` and `rel`; caller frees.
+char *mano_resource_store_cache_file(const mano_resource_store_t *store,
+                                     const uint8_t hash[MANO_HASH_SIZE],
+                                     const char *rel, size_t rel_size);
 
-    [[nodiscard]] std::optional<int>
-    find_hash(engine::core::const_byte_span hash) const;
+/// Starts or checks a cache verification for `hash` and `rel`, promoting the
+/// row to available once the cached file's SHA-256 matches `size` bytes.
+/// @return True when the cache already holds exactly this content.
+bool mano_resource_store_cache_hit(mano_resource_store_t *store,
+                                   const uint8_t hash[MANO_HASH_SIZE],
+                                   const char *rel, size_t rel_size,
+                                   uint32_t size);
 
-    resource_entry *at(std::size_t index);
+/// Applies completed verifications; call once per frame before availability.
+void mano_resource_store_pump(mano_resource_store_t *store);
 
-    /// The catalogued entries in the order add() produced them, which is also
-    /// the index every caller hands in; the vector itself stays inside the
-    /// store, so inspecting the catalog cannot reorder or extend it.
-    [[nodiscard]] std::span<const resource_entry> entries() const;
+/// Records a digest already verified elsewhere so it is not hashed again.
+void mano_resource_store_note_verified(mano_resource_store_t *store,
+                                       const uint8_t hash[MANO_HASH_SIZE],
+                                       const char *rel, size_t rel_size,
+                                       uint32_t size);
 
-    [[nodiscard]] const resource_entry *find_rel(std::uint32_t owner,
-                                                 std::string_view rel) const;
+/// Verifies `bytes` against `hash` and writes them to the cache file.
+/// @return malloc'ed stored path on match, or NULL.
+char *mano_resource_store_store_verified(mano_resource_store_t *store,
+                                         const uint8_t hash[MANO_HASH_SIZE],
+                                         const char *rel, size_t rel_size,
+                                         const uint8_t *bytes, size_t size);
 
-    [[nodiscard]] std::string cache_file(engine::core::const_byte_span hash,
-                                         std::string_view rel) const;
+/// @return True while any cache verification is still running.
+bool mano_resource_store_checking(const mano_resource_store_t *store);
 
-    /// Whether the cache already holds exactly this content. A file that
-    /// merely has the announced length is not trusted: a worker re-hashes it
-    /// before the entry may count, so the first call starts that check and
-    /// answers false, and pump() promotes the entry once the digest matches.
-    /// A damaged file of the right size therefore stays a miss and is replaced
-    /// by the download.
-    bool cache_hit(engine::core::const_byte_span hash, std::string_view rel,
-                   std::uint32_t size);
+/// @return True while this row's cache file is being verified.
+bool mano_resource_store_cache_check_pending(const mano_resource_store_t *store,
+                                             const uint8_t hash[MANO_HASH_SIZE],
+                                             const char *rel, size_t rel_size);
 
-    /// Applies the cache checks the workers finished; call once per frame
-    /// before availability is consulted.
-    void pump();
+bool mano_resource_store_downloading(const mano_resource_store_t *store,
+                                     int index);
 
-    /// Records that the cache file for this content was verified elsewhere, so
-    /// a fresh verdict replaces a damaged one and the file is not hashed a
-    /// second time.
-    void note_verified(engine::core::const_byte_span hash, std::string_view rel,
-                       std::uint32_t size);
+/// @return Index of the first row receiving chunks, or -1.
+int mano_resource_store_first_downloading(const mano_resource_store_t *store);
 
-    /// Writes bytes that were just hashed against `hash` into this content's
-    /// cache file and records the verdict, returning its path, or an empty
-    /// string when the digest does not match or the write fails. A downloaded
-    /// file and the serving room's received upload both land here, so neither
-    /// path can start trusting a file the other one would have rejected.
-    std::string store_verified(engine::core::const_byte_span hash,
-                               std::string_view rel,
-                               const std::vector<std::uint8_t> &bytes);
+/// Drops the partial download of `index` so a retry starts over.
+void mano_resource_store_reset_download(mano_resource_store_t *store,
+                                        int index);
 
-    /// Whether a cache file is still being verified, so a miss may not be
-    /// final yet.
-    [[nodiscard]] bool checking() const;
+void mano_resource_store_set_path(mano_resource_store_t *store, int index,
+                                  const char *path, size_t path_size);
 
-    /// Whether this resource's cache file is the one a running check covers,
-    /// so a client can wait for the verdict instead of downloading bytes that
-    /// are already present.
-    [[nodiscard]] bool cache_check_pending(engine::core::const_byte_span hash,
-                                           std::string_view rel) const;
+void mano_resource_store_remove_owner(mano_resource_store_t *store,
+                                      uint32_t owner);
 
-    [[nodiscard]] bool downloading(int index) const;
+void mano_resource_store_clear(mano_resource_store_t *store);
+void mano_resource_store_refresh(mano_resource_store_t *store);
 
-    /// The first entry receiving chunks right now, or nothing: one pass over
-    /// the catalog, because the loading screens ask which download to show
-    /// every frame and an index-by-index probe scans just as long.
-    [[nodiscard]] std::optional<std::size_t> first_downloading() const;
+/// @return Number of rows still missing; peers must report zero to enter.
+uint32_t mano_resource_store_missing_count(const mano_resource_store_t *store);
 
-    /// Drops a partial download, so a rejected or restarted transfer starts
-    /// over instead of being skipped as still in progress.
-    void reset_download(int index);
+uint64_t mano_resource_store_total_bytes(const mano_resource_store_t *store);
 
-    void set_path(int index, std::string_view path);
-    void remove_owner(std::uint32_t owner);
-    void clear();
+uint64_t
+mano_resource_store_available_bytes(const mano_resource_store_t *store);
 
-    /// Recomputes availability from the cache directory.
-    void refresh();
+uint64_t mano_resource_store_received_bytes(const mano_resource_store_t *store);
 
-    /// How many resources are still missing; the room only accepts peers
-    /// whose report of this count reaches zero, and nothing is exempt.
-    [[nodiscard]] std::uint32_t missing_count() const;
+/// Allocates the `.part` sibling for `index` and starts a chunked download.
+bool mano_resource_store_begin_download(mano_resource_store_t *store, int index,
+                                        uint32_t chunk_count,
+                                        uint32_t total_size);
 
-    [[nodiscard]] std::uint64_t total_bytes() const;
-    [[nodiscard]] std::uint64_t available_bytes() const;
+/// Appends one chunk at its exact expected offset, finalizing the file on the
+/// last chunk and setting `*out_completed` when finished.
+bool mano_resource_store_receive_chunk(
+    mano_resource_store_t *store, int index,
+    const mano_resource_chunk_header_t *chunk, uint32_t offset,
+    const uint8_t *data, size_t size, bool *out_completed);
 
-    /// Bytes present so far, counting the received part of a chunked download
-    /// as it arrives, so the sync progress advances continuously instead of
-    /// jumping once per finished file.
-    [[nodiscard]] std::uint64_t received_bytes() const;
-
-    bool begin_download(int index, std::uint32_t chunk_count,
-                        std::uint32_t total_size);
-
-    bool receive_chunk(int index, const resource_chunk_header &chunk,
-                       std::uint32_t offset, engine::core::const_byte_span data,
-                       bool *out_completed);
-
-  private:
-    std::unique_ptr<struct resource_state> impl_;
-};
-
-bool hash_equals(engine::core::const_byte_span left,
-                 engine::core::const_byte_span right);
-
-/// A content digest as a lookup key: the raw bytes, so neither side of a
-/// catalog index has to hex-encode a digest it already holds.
-std::string digest_key(engine::core::const_byte_span hash);
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_RESOURCE_STORE_H
+#endif // MANO_GAME_NET_RESOURCE_STORE_H

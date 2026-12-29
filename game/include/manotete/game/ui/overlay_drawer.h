@@ -1,45 +1,38 @@
-#ifndef MANOTETE_GAME_UI_OVERLAY_DRAWER_H
-#define MANOTETE_GAME_UI_OVERLAY_DRAWER_H
+#ifndef MANO_GAME_UI_OVERLAY_DRAWER_H
+#define MANO_GAME_UI_OVERLAY_DRAWER_H
 
-#include <stdexcept>
+#include <stdbool.h>
 
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/game/ui/state_types.h"
 
-namespace manotete::engine::ui {
-class frame;
-}
+typedef struct mano_game mano_game_t;
+typedef struct mano_frame mano_frame_t;
 
-namespace manotete::game::core {
-class game;
-}
-
-namespace manotete::game::ui {
 /// The hud readout, the busy progress dialog and the error dialog the game
 /// draws over every screen, all from the one overlay state.
-struct overlay_drawer {
-    /// @throws std::bad_alloc when the fps label is formatted.
-    static void draw_hud(core::game &game, overlay_state &state);
+void mano_overlay_drawer_draw_hud(mano_game_t *game,
+                                  mano_overlay_state_t *state);
 
-    /// @throws std::bad_alloc when the dialog measures or allocates its text.
-    static void draw_busy(core::game &game, overlay_state &state);
+void mano_overlay_drawer_draw_busy(mano_game_t *game,
+                                   mano_overlay_state_t *state);
 
-    /// @throws std::bad_alloc when the dialog measures or allocates its text.
-    static void draw_error(core::game &game, overlay_state &state,
-                           bool interactive);
+void mano_overlay_drawer_draw_error(mano_game_t *game,
+                                    mano_overlay_state_t *state,
+                                    bool interactive);
 
-    static void draw_error_text(engine::ui::frame &frame,
-                                const overlay_state &state,
-                                const engine::ui::rect &content,
-                                engine::ui::text_style &style,
-                                float &text_width, float &text_height,
-                                float alpha);
+void mano_overlay_drawer_draw_error_text(mano_frame_t *frame,
+                                         const mano_overlay_state_t *state,
+                                         mano_rect_t content,
+                                         mano_text_style_t *style,
+                                         float *text_width, float *text_height,
+                                         float alpha);
 
-    static void draw_error_button(core::game &game, engine::ui::frame &frame,
-                                  const engine::ui::rect &content,
-                                  bool interactive, float alpha);
-};
-} // namespace manotete::game::ui
+void mano_overlay_drawer_draw_error_button(mano_game_t *game,
+                                           mano_frame_t *frame,
+                                           mano_rect_t content,
+                                           bool interactive, float alpha);
 
-#endif // MANOTETE_GAME_UI_OVERLAY_DRAWER_H
+#endif // MANO_GAME_UI_OVERLAY_DRAWER_H

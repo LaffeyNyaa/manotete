@@ -1,52 +1,35 @@
-#ifndef MANOTETE_GAME_UI_BAR_READOUTS_H
-#define MANOTETE_GAME_UI_BAR_READOUTS_H
+#ifndef MANO_GAME_UI_BAR_READOUTS_H
+#define MANO_GAME_UI_BAR_READOUTS_H
 
-#include <cstddef>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/game/ui/label_cache.h"
 
-namespace manotete::game::data {
-struct script_document;
-struct script_scene_entry;
-} // namespace manotete::game::data
+typedef struct mano_script_document mano_script_document_t;
+typedef struct mano_script_scene_entry mano_script_scene_entry_t;
+typedef struct mano_script_state mano_script_state_t;
 
-namespace manotete::game::ui {
-struct script_state;
-}
-
-namespace manotete::game::ui {
 /// The "3 / 12" captions of the two bar rows, kept between frames because they
 /// repeat the same text until navigation moves or the language changes.
-class bar_readouts {
-  public:
-    static bar_readouts &instance();
+typedef struct mano_bar_readouts mano_bar_readouts_t;
 
-    /// The caption of one bar row.
-    /// @param scene_row True to enable scene row; false to leave it off.
-    /// @param index Zero-based index into the surrounding list.
-    /// @param total Total count of the surrounding list.
-    /// @return UTF-8 text produced by the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    const std::string &text(bool scene_row, std::size_t index,
-                            std::size_t total);
+/// @return The process-wide readout cache, created on first use.
+mano_bar_readouts_t *mano_bar_readouts_instance(void);
 
-    /// The caption of the row the editor currently shows.
-    /// @param state Read-only state consulted for this frame.
-    /// @param script Script document being edited or exported.
-    /// @param scene Scene identifier selecting the displayed scene.
-    /// @param scene_row True to enable scene row; false to leave it off.
-    /// @return UTF-8 text produced by the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static const std::string &readout(const script_state &state,
-                                      const data::script_document *script,
-                                      const data::script_scene_entry *scene,
+/// Releases `readouts` and its cached labels; NULL is a no-op.
+void mano_bar_readouts_destroy(mano_bar_readouts_t *readouts);
+
+/// @return The borrowed NUL-terminated caption of one bar row, or NULL on
+/// failure. `scene_row` selects the scene row over the line row.
+const char *mano_bar_readouts_text(mano_bar_readouts_t *readouts,
+                                   bool scene_row, size_t index, size_t total);
+
+/// @return The borrowed NUL-terminated caption of the row the editor currently
+/// shows, or NULL on failure.
+const char *mano_bar_readouts_readout(const mano_script_state_t *state,
+                                      const mano_script_document_t *script,
+                                      const mano_script_scene_entry_t *scene,
                                       bool scene_row);
 
-  private:
-    label_cache scene_;
-    label_cache line_;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_BAR_READOUTS_H
+#endif // MANO_GAME_UI_BAR_READOUTS_H

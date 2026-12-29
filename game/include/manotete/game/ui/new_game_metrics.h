@@ -1,27 +1,16 @@
-#ifndef MANOTETE_GAME_UI_NEW_GAME_METRICS_H
-#define MANOTETE_GAME_UI_NEW_GAME_METRICS_H
+#ifndef MANO_GAME_UI_NEW_GAME_METRICS_H
+#define MANO_GAME_UI_NEW_GAME_METRICS_H
 
-namespace manotete::game::ui {
 /// Metrics the new-game page and its host role windows share.
-inline constexpr float wide_button_padding = 16.0F;
+#define MANO_NEW_GAME_WIDE_BUTTON_PADDING 16.0F
+#define MANO_NEW_GAME_CHECKBOX_SIZE 24.0F
+#define MANO_NEW_GAME_CONTENT_GAP 16.0F
+#define MANO_NEW_GAME_PANEL_GAP 20.0F
+#define MANO_NEW_GAME_PANEL_PADDING 16.0F
+#define MANO_NEW_GAME_LEFT_SHARE 0.42F
+#define MANO_NEW_GAME_WIDE_LABEL_SHARE 0.56F
+#define MANO_NEW_GAME_START_WIDTH 210.0F
+#define MANO_NEW_GAME_MAP_CARD_SIZE 148.0F
+#define MANO_NEW_GAME_MAP_CARD_GAP 12.0F
 
-inline constexpr float checkbox_size = 24.0F;
-
-inline constexpr float content_gap = 16.0F;
-
-inline constexpr float panel_gap = 20.0F;
-
-inline constexpr float new_game_panel_padding = 16.0F;
-
-inline constexpr float left_share = 0.42F;
-
-inline constexpr float wide_label_share = 0.56F;
-
-inline constexpr float start_width = 210.0F;
-
-inline constexpr float map_card_size = 148.0F;
-
-inline constexpr float map_card_gap = 12.0F;
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_NEW_GAME_METRICS_H
+#endif // MANO_GAME_UI_NEW_GAME_METRICS_H

@@ -1,15 +1,13 @@
-#ifndef MANOTETE_ENGINE_VIDEO_ENCODER_BASE_TYPES_H
-#define MANOTETE_ENGINE_VIDEO_ENCODER_BASE_TYPES_H
+#ifndef MANO_ENGINE_VIDEO_ENCODER_BASE_TYPES_H
+#define MANO_ENGINE_VIDEO_ENCODER_BASE_TYPES_H
 
-#include <cstdint>
+#include <stdint.h>
 
-namespace manotete::engine::video {
 /// One video frame and its presentation timing in the platform's tick base.
-struct video_frame_request {
-    const std::uint8_t *rgba = nullptr;
-    std::int64_t timestamp = 0;
-    std::int64_t duration = 0;
-};
-} // namespace manotete::engine::video
+typedef struct mano_frame_request {
+    const uint8_t *rgba;
+    int64_t timestamp;
+    int64_t duration;
+} mano_frame_request_t;
 
-#endif // MANOTETE_ENGINE_VIDEO_ENCODER_BASE_TYPES_H
+#endif // MANO_ENGINE_VIDEO_ENCODER_BASE_TYPES_H

@@ -1,55 +1,50 @@
-#ifndef MANOTETE_ENGINE_CORE_BACKGROUND_TASK_SET_H
-#define MANOTETE_ENGINE_CORE_BACKGROUND_TASK_SET_H
+#ifndef MANO_ENGINE_CORE_BACKGROUND_TASK_SET_H
+#define MANO_ENGINE_CORE_BACKGROUND_TASK_SET_H
 
-#include <cstddef>
-#include <functional>
-#include <memory>
+#include <stddef.h>
 
-namespace manotete::engine::core {
+#include "manotete/engine/core/status.h"
+
+/// One callback and the context it receives. `run` is required; `context` is
+/// borrowed for the whole lifetime of the job and is never dereferenced by
+/// the set itself.
+typedef struct mano_background_task {
+    void (*run)(void *context);
+    void *context;
+} mano_background_task_t;
+
 /// A set of joinable threads an owner starts for one-off background jobs. The
-/// owner keeps the work off the main thread but still has a deterministic place
-/// to close the threads: reap joins and frees the workers that already
-/// finished, and the destructor joins every worker still in flight, so nothing
-/// touches the owner's state after it is destroyed. Holding a member of this
-/// type instead of detaching a thread is what makes that teardown point
-/// explicit; only join_all and the destructor wait for a running job.
-///
-/// This is not `task_pool`: a decode or a stream pump may run for the whole
-/// life of a track, and a job that blocks that long must not hold one of a
-/// pool's shared workers.
-class background_task_set {
-  public:
-    using job = std::function<void()>;
+/// owner keeps the work off the main thread but still has a deterministic
+/// place to close the threads: reap joins and frees the workers that already
+/// finished, and destroy joins every worker still in flight, so nothing
+/// touches the owner's state after it is gone.
+typedef struct mano_background_task_set mano_background_task_set_t;
 
-    background_task_set();
+/// Creates an empty set.
+/// @param out Receives the new handle on success; left untouched otherwise.
+/// @return OK or ERR_ALLOC when memory runs out; ERR_INVALID when `out` is
+/// NULL, or ERR_STATE when the lock cannot be created.
+mano_status_t mano_background_task_set_create(mano_background_task_set_t **out);
 
-    ~background_task_set();
+/// Joins every worker still in flight and releases the set. NULL is a no-op.
+void mano_background_task_set_destroy(mano_background_task_set_t *set);
 
-    background_task_set(const background_task_set &) = delete;
-    background_task_set &operator=(const background_task_set &) = delete;
-    background_task_set(background_task_set &&) = delete;
-    background_task_set &operator=(background_task_set &&) = delete;
+/// Starts `job` on its own thread. The job is taken by value and runs without
+/// any further reference from the set until its thread is reaped or joined.
+/// @return OK, ERR_INVALID when `set` or `job.run` is NULL, or ERR_STATE when
+/// the thread cannot be created, in which case the job never runs.
+mano_status_t mano_background_task_set_start(mano_background_task_set_t *set,
+                                             mano_background_task_t job);
 
-    /// Starts `work` on its own thread; returns false when the thread cannot be
-    /// created, in which case `work` never runs.
-    /// @throws std::system_error or std::bad_alloc on failure.
-    bool start(job work);
+/// Joins and frees every worker that already finished without waiting for one
+/// still running, which is the cleanup a per-frame owner needs.
+void mano_background_task_set_reap(mano_background_task_set_t *set);
 
-    /// Joins and frees every worker that already finished without waiting for
-    /// one still running, which is the cleanup a per-frame owner needs.
-    void reap();
+/// Joins every worker still in flight, blocking until each job returns.
+void mano_background_task_set_join_all(mano_background_task_set_t *set);
 
-    /// Joins every worker still in flight, blocking until each job returns. The
-    /// destructor calls it, so an owner destroys the state its jobs reach only
-    /// after this point.
-    void join_all();
+/// @return Number of tracked workers, both running and finished but not yet
+/// reaped; 0 when `set` is NULL.
+size_t mano_background_task_set_size(const mano_background_task_set_t *set);
 
-    [[nodiscard]] std::size_t size() const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::core
-
-#endif // MANOTETE_ENGINE_CORE_BACKGROUND_TASK_SET_H
+#endif // MANO_ENGINE_CORE_BACKGROUND_TASK_SET_H

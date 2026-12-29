@@ -1,22 +1,24 @@
-#ifndef MANOTETE_GAME_NET_BOT_BRAIN_TONE_H
-#define MANOTETE_GAME_NET_BOT_BRAIN_TONE_H
+#ifndef MANO_GAME_NET_BOT_BRAIN_TONE_H
+#define MANO_GAME_NET_BOT_BRAIN_TONE_H
 
-#include <string>
-#include <string_view>
+#include <stddef.h>
 
-#include "manotete/game/data/model.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/data/tone.h"
 
-namespace manotete::game::net {
-/// One delivery tone the model may name: the English token the tool accepts,
-/// in the order the schema lists it, and the tone it selects.
-struct tone_token_entry {
-    std::string_view token;
-    data::tts_tone tone;
-};
+/// One delivery tone the model may name: the English tool token and the tone.
+typedef struct mano_tone_token_entry {
+    const char *token;
+    size_t token_size;
+    mano_tts_tone_t tone;
+} mano_tone_token_entry_t;
 
-std::string tone_token_list();
+/// @return malloc'ed comma-separated list of accepted tone tokens; caller
+/// frees.
+char *mano_tone_token_list(void);
 
-const tone_token_entry *tone_token_find(std::string_view token);
-} // namespace manotete::game::net
+/// @return The entry naming `token`, or NULL when unknown.
+const mano_tone_token_entry_t *mano_tone_token_find(const char *token,
+                                                    size_t token_size);
 
-#endif // MANOTETE_GAME_NET_BOT_BRAIN_TONE_H
+#endif // MANO_GAME_NET_BOT_BRAIN_TONE_H

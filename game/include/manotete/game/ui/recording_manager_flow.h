@@ -1,40 +1,25 @@
-#ifndef MANOTETE_GAME_UI_RECORDING_MANAGER_FLOW_H
-#define MANOTETE_GAME_UI_RECORDING_MANAGER_FLOW_H
+#ifndef MANO_GAME_UI_RECORDING_MANAGER_FLOW_H
+#define MANO_GAME_UI_RECORDING_MANAGER_FLOW_H
 
-#include <vector>
+#include <stddef.h>
 
-#include "manotete/game/core/game.h"
-#include "manotete/game/recording/library.h"
-#include "manotete/game/ui/recording_manager_shared.h"
+#include "manotete/game/recording/library_types.h"
+#include "manotete/game/ui/recording_manager.h"
 
-namespace manotete::game::ui {
-/// The recording manager's per-frame flow: the details transition, the report
-/// of a finished library operation, and the thumbnail the details panel
-/// prefetches for the recording it shows.
-struct recording_manager_flow {
-    /// Routes the details transition, swapping the painted entry only while the
-    /// panel is transparent; returning to the outgoing entry reverses the fade.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param state Mutable state updated during the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void update_details(const recording::recording_info *entry,
-                               recording_manager_state &state);
+typedef struct mano_game mano_game_t;
 
-    /// Reports a finished library operation under the dialog that asked for it.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param state Mutable state updated during the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void report_result(core::game &game, recording_manager_state &state);
+/// Routes the details transition, swapping the painted entry only while the
+/// panel is transparent; returning to the outgoing entry reverses the fade.
+void mano_recording_manager_update_details(
+    const mano_recording_info_t *entry, mano_recording_manager_state_t *state);
 
-    /// Point the details thumbnail at the shown recording and prefetch it.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param entries Caller-owned list of entries to inspect or extend.
-    /// @param state Mutable state updated during the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void sync_details_thumbnail(
-        core::game &game, const std::vector<recording::recording_info> &entries,
-        recording_manager_state &state);
-};
-} // namespace manotete::game::ui
+/// Reports a finished library operation under the dialog that asked for it.
+void mano_recording_manager_report_result(
+    mano_game_t *game, mano_recording_manager_state_t *state);
 
-#endif // MANOTETE_GAME_UI_RECORDING_MANAGER_FLOW_H
+/// Point the details thumbnail at the shown recording and prefetch it.
+void mano_recording_manager_sync_details_thumbnail(
+    mano_game_t *game, const mano_recording_info_list_t *entries,
+    mano_recording_manager_state_t *state);
+
+#endif // MANO_GAME_UI_RECORDING_MANAGER_FLOW_H

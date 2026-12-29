@@ -1,22 +1,14 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_MODAL_H
-#define MANOTETE_GAME_UI_SCRIPT_MODAL_H
+#ifndef MANO_GAME_UI_SCRIPT_MODAL_H
+#define MANO_GAME_UI_SCRIPT_MODAL_H
 
-namespace manotete::game::core {
-class game;
-}
+#include <stdbool.h>
 
-namespace manotete::engine::ui {
-class frame;
-}
+#include "manotete/engine/ui/frame.h"
 
-namespace manotete::game::ui {
-struct script_state;
+typedef struct mano_script_state mano_script_state_t;
 
-struct script_modal_helpers {
-    /// Closes the topmost confirmation, if one is open; reports whether it
-    /// closed one so an Escape handler knows the press was handled.
-    static bool close_script_dialogs(script_state &state);
-};
-} // namespace manotete::game::ui
+/// Closes the topmost confirmation, if one is open; reports whether it closed
+/// one so an Escape handler knows the press was handled.
+bool mano_script_close_dialogs(mano_script_state_t *state);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_MODAL_H
+#endif // MANO_GAME_UI_SCRIPT_MODAL_H

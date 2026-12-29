@@ -3,17 +3,17 @@
 This document describes the prompt structure of the computer players (bots): what
 the host's brain sends to the online chat model on every call, in what format,
 and when a call happens. The code is the single source of truth:
-`game/src/net/bot_brain.cpp` builds the static parts (system prompt, situational
-prompt and tool definitions) and folds entries; `server_bot_brain*.cpp` drive
-calls, context preparation and reply application; `bot_context_trim.cpp` and
-`bot_reply_transcript.cpp` handle retention and compression; and
-`game/src/net/server_bots_speech.cpp` schedules the triggers. Keep this document
+`game/src/net/bot_brain.c` builds the static parts (system prompt, situational
+prompt and tool definitions) and folds entries; `server_bot_brain*.c` drive
+calls, context preparation and reply application; `bot_context_trim.c` and
+`bot_reply_transcript.c` handle retention and compression; and
+`game/src/net/server_bots_speech.c` schedules the triggers. Keep this document
 in sync when those change.
 
 ## One call
 
 Every call is one non-streaming OpenAI-compatible POST:
-`chat_client::complete(options, messages, tools, cancelled)` reads the whole
+`mano_chat_client_complete` reads the whole
 answer before it returns. The request body carries `model` and `messages`, an
 always explicit `enable_thinking`, `thinking_budget` only when it is greater
 than zero, and `tools` when the round offers any. `tools` is a separate
@@ -290,7 +290,7 @@ transcript never remembers an utterance nobody heard:
 | `do_nothing`                 | `You do nothing.`                                                                                       |
 | Unknown tool                 | `Unknown tool.`                                                                                         |
 
-Item tools execute against the authoritative `server_state::item_action` with the
+Item tools execute against the authoritative `mano_server_handle_item_action` with the
 bot's own player id, so the server validates ownership, the current scene and
 the give target; a give target may be a current-scene player, another bot, or an
 unclaimed unique role, and occupied unique roles stay unavailable. Item actions

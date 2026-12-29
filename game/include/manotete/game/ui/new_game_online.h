@@ -1,17 +1,15 @@
-#ifndef MANOTETE_GAME_UI_NEW_GAME_ONLINE_H
-#define MANOTETE_GAME_UI_NEW_GAME_ONLINE_H
+#ifndef MANO_GAME_UI_NEW_GAME_ONLINE_H
+#define MANO_GAME_UI_NEW_GAME_ONLINE_H
 
-#include "manotete/game/core/game.h"
 #include "manotete/game/ui/new_game_online_types.h"
-#include "manotete/game/ui/online_api_dialog.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/game/ui/online_api_dialog_types.h"
 
-namespace manotete::game::ui {
-struct new_game_online_helpers {
-    /// Drops the cloned voice and online API dialogs at once, for leaving the
-    /// screen.
-    static void close_online_voices(new_game_state &state);
-};
-} // namespace manotete::game::ui
+typedef struct mano_lobby_host mano_lobby_host_t;
+typedef struct mano_new_game_state mano_new_game_state_t;
 
-#endif // MANOTETE_GAME_UI_NEW_GAME_ONLINE_H
+/// Drops the cloned voice and online API dialogs at once, for leaving the
+/// screen.
+void mano_new_game_online_close_voices(const mano_lobby_host_t *host,
+                                       mano_new_game_state_t *state);
+
+#endif // MANO_GAME_UI_NEW_GAME_ONLINE_H

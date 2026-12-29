@@ -1,53 +1,26 @@
-#ifndef MANOTETE_GAME_UI_PLAY_HISTORY_VOICE_H
-#define MANOTETE_GAME_UI_PLAY_HISTORY_VOICE_H
+#ifndef MANO_GAME_UI_PLAY_HISTORY_VOICE_H
+#define MANO_GAME_UI_PLAY_HISTORY_VOICE_H
 
-#include <string_view>
+#include <stdbool.h>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/play/driver.h"
-#include "manotete/game/play/room.h"
-#include "manotete/game/ui/play_layout.h"
-#include "manotete/game/ui/play_view_types.h"
+typedef struct mano_play_history_line mano_play_history_line_t;
+typedef struct mano_play_history_paint mano_play_history_paint_t;
+typedef struct mano_play_history_layout_entry mano_play_history_layout_entry_t;
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
+/// Paints one history row's voice button and reports the press.
+bool mano_play_history_voice_draw(mano_frame_t *frame, mano_rect_t body,
+                                  mano_widget_id_t id, mano_rect_t box,
+                                  const char *label, size_t label_size,
+                                  bool enabled, float opacity);
 
-/// The voice control of one history row: the small Play/Stop button that plays
-/// a single utterance, and the disabled placeholder a restored line keeps
-/// because its recording is no longer here.
-class play_history_voice {
-  public:
-    /// Paints one voice control and reports the press, so the caller decides
-    /// what playing it means for the row.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param body Inner body rectangle in logical pixels.
-    /// @param id Widget identifier carrying pressed state across frames.
-    /// @param box Rectangle the widget occupies in logical pixels.
-    /// @param label Display label drawn for the control.
-    /// @param enabled True when the control accepts input.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    /// @return True when the button was pressed this frame.
-    /// @throws std::bad_alloc when drawing allocates cached text.
-    static bool draw(frame &frame, const rect &body, engine::ui::widget_id id,
-                     const rect &box, std::string_view label, bool enabled,
-                     float opacity);
+/// Draws the disabled control of a restored line whose voice is gone.
+void mano_play_history_voice_draw_restored(
+    mano_frame_t *frame, mano_rect_t body,
+    const mano_play_history_paint_t *paint,
+    const mano_play_history_line_t *entry,
+    const mano_play_history_layout_entry_t *measured, float y);
 
-    /// Draws the disabled control of a line whose recording did not survive,
-    /// so the row still shows that the voice existed.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param body Inner body rectangle in logical pixels.
-    /// @param paint Precomputed colours and geometry for the row.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param measured Read-only history_layout_entry borrowed for the call.
-    /// @param y Vertical cursor in logical pixels, advanced by the call.
-    /// @throws std::bad_alloc when drawing allocates cached text.
-    static void draw_restored(frame &frame, const rect &body,
-                              const history_paint &paint,
-                              const play::history_line &entry,
-                              const history_layout_entry &measured, float y);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_PLAY_HISTORY_VOICE_H
+#endif // MANO_GAME_UI_PLAY_HISTORY_VOICE_H

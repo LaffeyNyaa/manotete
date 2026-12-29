@@ -1,51 +1,37 @@
-#ifndef MANOTETE_GAME_NET_SESSION_VOICE_H
-#define MANOTETE_GAME_NET_SESSION_VOICE_H
+#ifndef MANO_GAME_NET_SESSION_VOICE_H
+#define MANO_GAME_NET_SESSION_VOICE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// @return Borrowed retained utterance clip for `utterance`, or NULL.
+mano_retained_voice_t *mano_session_voice_find(const mano_session_t *session,
+                                               uint32_t utterance);
 
-/// Single-TU component of a live session.
-class session_voice {
-  public:
-    explicit session_voice(session &owner);
-    ~session_voice();
-    session_voice(const session_voice &) = delete;
-    session_voice &operator=(const session_voice &) = delete;
-    session_voice(session_voice &&) = delete;
-    session_voice &operator=(session_voice &&) = delete;
+/// Appends decoded float PCM to the retained clip of `utterance`, capping its
+/// size and dropping the oldest clip when the retention limit is reached.
+void mano_session_voice_retain(mano_session_t *session, uint32_t utterance,
+                               int sample_rate, const int16_t *samples,
+                               size_t frame_count, bool last);
 
-    [[nodiscard]] const retained_voice *
-    find_retained_voice(std::uint32_t utterance) const;
+/// @return True when a complete clip for `utterance` can be replayed.
+bool mano_session_voice_available(const mano_session_t *session,
+                                  uint32_t utterance);
 
-    [[nodiscard]] bool start_history_clip();
+/// Starts replaying a retained history utterance under its own playback token.
+void mano_session_voice_play(mano_session_t *session, uint32_t utterance);
 
-    [[nodiscard]] bool retain_voice_chunk(std::uint32_t utterance,
-                                          std::span<const float> samples,
-                                          int sample_rate, bool last);
+/// Stops the active history voice replay.
+void mano_session_voice_stop(mano_session_t *session);
 
-    [[nodiscard]] bool history_voice_available(std::uint32_t utterance) const;
-    void play_history_voice(std::uint32_t utterance);
-    void stop_history_voice();
-    [[nodiscard]] bool history_voice_playing() const;
+/// @return True while a history utterance replay is active.
+bool mano_session_voice_playing(const mano_session_t *session);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+/// Queues voice preparation for a player's sample and preset voices.
+void mano_session_voice_prepare(mano_session_t *session, uint32_t player_id,
+                                const char *sample_path, size_t sample_size);
 
-#endif // MANOTETE_GAME_NET_SESSION_VOICE_H
+#endif // MANO_GAME_NET_SESSION_VOICE_H

@@ -1,15 +1,20 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_PREF_MIGRATION_TYPES_H
-#define MANOTETE_ENGINE_PLATFORM_PREF_MIGRATION_TYPES_H
+#ifndef MANO_ENGINE_PLATFORM_PREF_MIGRATION_TYPES_H
+#define MANO_ENGINE_PLATFORM_PREF_MIGRATION_TYPES_H
 
-#include <string>
+#include <stddef.h>
 
-namespace manotete::engine::platform {
 /// One directory entry the migration moves out of the nested pre-0.3.3 layout.
-struct migration_entry {
-    std::string name;
-    std::string source;
-    std::string destination;
-};
-} // namespace manotete::engine::platform
+/// The three NUL-terminated texts stay owned by the plan that holds the entry.
+typedef struct mano_migration_entry {
+    char *name;
+    char *source;
+    char *destination;
+} mano_migration_entry_t;
 
-#endif // MANOTETE_ENGINE_PLATFORM_PREF_MIGRATION_TYPES_H
+/// How far a migration has walked its plan.
+typedef struct mano_migration_progress {
+    size_t step;
+    size_t total;
+} mano_migration_progress_t;
+
+#endif // MANO_ENGINE_PLATFORM_PREF_MIGRATION_TYPES_H

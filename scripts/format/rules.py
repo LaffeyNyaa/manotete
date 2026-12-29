@@ -1,19 +1,19 @@
+import format.c
 import format.cmake
-import format.cpp
 import format.lexer
 import format.model
 import format.python
 
-CPP_RULES: format.model._Rules = format.model._Rules(
-    read=format.cpp._read_cpp,
-    units=format.cpp._scan_cpp_units,
-    top=format.cpp._cpp_top,
-    tail=format.cpp._cpp_tail,
-    open_edge=format.cpp._cpp_open_edge,
-    close_edge=format.cpp._cpp_close_edge,
-    list_gap=format.cpp._cpp_list_gap,
-    row_gap=format.cpp._cpp_row_gap,
-    flat_bodies=format.cpp._cpp_flat_bodies,
+C_RULES: format.model._Rules = format.model._Rules(
+    read=format.c._read_c,
+    units=format.c._scan_c_units,
+    top=format.c._c_top,
+    tail=format.c._c_tail,
+    open_edge=format.c._c_open_edge,
+    close_edge=format.c._c_close_edge,
+    list_gap=format.c._c_list_gap,
+    row_gap=format.c._c_row_gap,
+    flat_bodies=format.c._c_flat_bodies,
 )
 
 
@@ -38,7 +38,7 @@ PYTHON_RULES: format.model._Rules = format.model._Rules(
 
 
 _RULES_BY_KEY: dict[str, format.model._Rules] = {
-    "cpp": CPP_RULES,
+    "c": C_RULES,
     "cmake": CMAKE_RULES,
     "python": PYTHON_RULES,
 }

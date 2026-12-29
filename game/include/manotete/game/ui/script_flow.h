@@ -1,12 +1,18 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_FLOW_H
-#define MANOTETE_GAME_UI_SCRIPT_FLOW_H
+#ifndef MANO_GAME_UI_SCRIPT_FLOW_H
+#define MANO_GAME_UI_SCRIPT_FLOW_H
 
-#include <cstddef>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/core/game.h"
+typedef struct mano_game mano_game_t;
 
-namespace manotete::game::ui::script_flow {
+/// Leaves the main menu for the script list, creating the view on first use.
+void mano_script_enter_list(mano_game_t *game);
 
-} // namespace manotete::game::ui::script_flow
+/// Opens one script from the list, or a new one when the index is out of range.
+void mano_script_enter_edit(mano_game_t *game, size_t index);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_FLOW_H
+/// Handles Esc inside the script screens; returns true when consumed.
+bool mano_script_escape(mano_game_t *game);
+
+#endif // MANO_GAME_UI_SCRIPT_FLOW_H

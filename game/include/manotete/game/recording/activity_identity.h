@@ -1,23 +1,11 @@
-#ifndef MANOTETE_GAME_RECORDING_ACTIVITY_IDENTITY_H
-#define MANOTETE_GAME_RECORDING_ACTIVITY_IDENTITY_H
+#ifndef MANO_GAME_RECORDING_ACTIVITY_IDENTITY_H
+#define MANO_GAME_RECORDING_ACTIVITY_IDENTITY_H
 
-#include <string>
-#include <string_view>
+#include <stddef.h>
 
-namespace manotete::game::recording {
-/// This process's lock identity, created once: every activity lock is named
-/// after it, so two instances sharing one recordings folder never believe they
-/// hold each other's recording.
-class activity_identity {
-  public:
-    /// @return The token naming every activity lock this process holds.
-    /// @throws std::bad_alloc when the first call creates the token.
-    static std::string_view token();
+/// The token naming every activity lock this process holds. Created once per
+/// process and borrowed; valid until the process ends. Empty on allocation
+/// failure.
+const char *mano_activity_identity_token(size_t *token_size);
 
-  private:
-    activity_identity();
-    std::string identity_token_;
-};
-} // namespace manotete::game::recording
-
-#endif // MANOTETE_GAME_RECORDING_ACTIVITY_IDENTITY_H
+#endif // MANO_GAME_RECORDING_ACTIVITY_IDENTITY_H

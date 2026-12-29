@@ -1,78 +1,71 @@
-#ifndef MANOTETE_GAME_UI_ROLE_SELECT_PAGE_H
-#define MANOTETE_GAME_UI_ROLE_SELECT_PAGE_H
+#ifndef MANO_GAME_UI_ROLE_SELECT_PAGE_H
+#define MANO_GAME_UI_ROLE_SELECT_PAGE_H
 
-#include "manotete/engine/ui/types.h"
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::net {
-struct playable_role;
-class session;
-} // namespace manotete::game::net
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/net/roles_types.h"
+#include "manotete/game/ui/role_grid_cache.h"
 
-namespace manotete::game::core {
-class game;
-}
+#define MANO_ROLE_SUMMARY_GAP 14.0F
+#define MANO_ROLE_SUMMARY_LINE 26.0F
+#define MANO_ROLE_SUMMARY_SPACING 24.0F
+#define MANO_ROLE_SCROLL_GAP 16.0F
+#define MANO_ROLE_SCROLL_PADDING 16.0F
+#define MANO_ROLE_SCROLL_RADIUS 12.0F
+#define MANO_ROLE_CARD_WIDTH 160.0F
+#define MANO_ROLE_CARD_HEIGHT 240.0F
+#define MANO_ROLE_CARD_MARGIN 12.0F
+#define MANO_ROLE_EMPTY_GAP 24.0F
+#define MANO_ROLE_OBSERVER_BUTTON_HEIGHT 46.0F
+#define MANO_ROLE_OBSERVER_BUTTON_GAP 12.0F
 
-namespace manotete::engine::ui {
-class frame;
-} // namespace manotete::engine::ui
+/// The outer page box and the inner scroll viewport of the role picker.
+typedef struct mano_role_select_boxes {
+    mano_rect_t scroll;
+    mano_rect_t body;
+} mano_role_select_boxes_t;
 
-namespace manotete::game::ui {
-/// The role picker's room summary, role cards and observer button.
-class role_select_page {
-  public:
-    /// The outer page box and the inner scroll viewport of the role picker.
-    struct role_select_boxes {
-        engine::ui::rect scroll;
-        engine::ui::rect body;
-    };
+/// Actions the screen host wires to the live session when a role is claimed or
+/// the observer button is pressed.
+typedef struct mano_role_select_actions {
+    void (*claim)(void *user, const mano_playable_role_t *role);
+    bool (*observe)(void *user);
+    void *user;
+} mano_role_select_actions_t;
 
-    static constexpr float role_summary_gap = 14.0F;
-    static constexpr float role_summary_line = 26.0F;
-    static constexpr float role_summary_spacing = 24.0F;
-    static constexpr float role_scroll_gap = 16.0F;
-    static constexpr float role_scroll_padding = 16.0F;
-    static constexpr float role_scroll_radius = 12.0F;
-    static constexpr float role_card_width = 160.0F;
-    static constexpr float role_card_height = 240.0F;
-    static constexpr float role_card_margin = 12.0F;
-    static constexpr int role_empty_gap = 24;
-    static constexpr float role_observer_button_height = 46.0F;
-    static constexpr float role_observer_button_gap = 12.0F;
+/// Draws the room name, map name and player count line above the grid.
+void mano_role_select_page_draw_summary(mano_frame_t *frame,
+                                        const char *room_name,
+                                        const char *map_name, unsigned present,
+                                        unsigned limit, mano_point_t at);
 
-    /// Claims the picked role and enters the room through the loading screen.
-    /// @param game Game whose session is updated.
-    /// @param role Role whose colour and permissions are resolved.
-    /// @throws std::bad_alloc when the screen change allocates.
-    static void claim(core::game &game, const net::playable_role &role);
+/// Draws the role grid followed by the observer button.
+/// @param game Game supplying the renderer and screen transition.
+/// @param cache Cache holding the card descriptors for `roles`.
+/// @param roles Borrowed role catalog.
+/// @param actions Callbacks taking the claim or observer action.
+/// @param leaving True while the screen is fading out.
+void mano_role_select_page_draw_cards(mano_game_t *game, mano_frame_t *frame,
+                                      mano_role_grid_cache_t *cache,
+                                      const mano_playable_role_list_t *roles,
+                                      const mano_role_select_boxes_t *boxes,
+                                      const mano_role_select_actions_t *actions,
+                                      bool leaving);
 
-    /// Draws the room name, map and player count line above the grid.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param current Session whose room metadata is read.
-    /// @param at Top-left corner the summary starts from.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_summary(engine::ui::frame &frame,
-                             const net::session &current,
-                             const engine::ui::point &at);
+/// Draws the role grid alone inside the scroll region.
+void mano_role_select_page_draw_grid(mano_game_t *game, mano_frame_t *frame,
+                                     mano_role_grid_cache_t *cache,
+                                     const mano_playable_role_list_t *roles,
+                                     const mano_role_select_boxes_t *boxes,
+                                     const mano_role_select_actions_t *actions);
 
-    /// Draws the role grid followed by the observer button.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param boxes Measured page and viewport boxes.
-    /// @param leaving True while the screen is fading out.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_role_select_cards(core::game &game,
-                                       engine::ui::frame &frame,
-                                       const role_select_boxes &boxes,
-                                       bool leaving);
+/// Draws the bottom-right `Enter as Observer` button.
+void mano_role_select_page_draw_observer_button(
+    mano_game_t *game, mano_frame_t *frame,
+    const mano_role_select_boxes_t *boxes,
+    const mano_role_select_actions_t *actions, bool leaving);
 
-  private:
-    static void draw_role_grid(core::game &game, engine::ui::frame &frame,
-                               const role_select_boxes &boxes);
-
-    static void draw_observer_button(core::game &game, engine::ui::frame &frame,
-                                     const role_select_boxes &boxes,
-                                     bool leaving);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_ROLE_SELECT_PAGE_H
+#endif // MANO_GAME_UI_ROLE_SELECT_PAGE_H

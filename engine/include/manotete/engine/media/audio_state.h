@@ -1,9 +1,8 @@
-#ifndef MANOTETE_ENGINE_MEDIA_AUDIO_STATE_H
-#define MANOTETE_ENGINE_MEDIA_AUDIO_STATE_H
+#ifndef MANO_ENGINE_MEDIA_AUDIO_STATE_H
+#define MANO_ENGINE_MEDIA_AUDIO_STATE_H
 
-namespace manotete::engine::media {
-inline constexpr int audio_rate = 48000;
-inline constexpr int audio_channels = 2;
-} // namespace manotete::engine::media
+// Output format the live mixer and the offline export share: 48 kHz stereo.
+#define MANO_AUDIO_RATE 48000
+#define MANO_AUDIO_CHANNELS 2
 
-#endif // MANOTETE_ENGINE_MEDIA_AUDIO_STATE_H
+#endif // MANO_ENGINE_MEDIA_AUDIO_STATE_H

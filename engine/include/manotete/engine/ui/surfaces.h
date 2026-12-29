@@ -1,27 +1,31 @@
-#ifndef MANOTETE_ENGINE_UI_SURFACES_H
-#define MANOTETE_ENGINE_UI_SURFACES_H
+#ifndef MANO_ENGINE_UI_SURFACES_H
+#define MANO_ENGINE_UI_SURFACES_H
 
+#include "manotete/engine/ui/color.h"
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui {
 /// The flat colours and the corner radius of a panel: its fill and the 1dp
 /// border framing it. Bundled because a fill and a border handed over as two
 /// adjacent colours can silently trade places and paint a framed fill with a
 /// coloured frame.
-struct panel_look {
-    color face;
-    color line;
+typedef struct mano_panel_look {
+    mano_color_t face;
+    mano_color_t line;
 
     /// Panels share one radius by default; a notice or a modal frame that
-    /// rounds like a card overrides it instead of re-deriving the pair.
-    float radius = theme::panel_radius;
-};
+    /// rounds like a card overrides it instead of re-deriving the pair. C has
+    /// no default arguments, so every caller spells the radius.
+    float radius;
+} mano_panel_look_t;
 
 /// The box an image of `aspect` fills inside `content` without being cropped,
 /// snapped to whole dp so a contained image never lands on a fractional edge.
 /// A non-positive aspect leaves the box untouched.
-[[nodiscard]] rect contain_rect(const rect &content, float aspect);
-} // namespace manotete::engine::ui
+/// @param content Box the image is fitted into.
+/// @param aspect Image width divided by its height.
+/// @return The contained, centered box in dp.
+mano_rect_t mano_contain_rect(mano_rect_t content, float aspect);
 
-#endif // MANOTETE_ENGINE_UI_SURFACES_H
+#endif // MANO_ENGINE_UI_SURFACES_H

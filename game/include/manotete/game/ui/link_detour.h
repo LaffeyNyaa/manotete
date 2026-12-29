@@ -1,76 +1,40 @@
-#ifndef MANOTETE_GAME_UI_LINK_DETOUR_H
-#define MANOTETE_GAME_UI_LINK_DETOUR_H
+#ifndef MANO_GAME_UI_LINK_DETOUR_H
+#define MANO_GAME_UI_LINK_DETOUR_H
 
-#include <cstddef>
-#include <span>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/game/ui/map_links.h"
 
-namespace manotete::game::ui {
-/// The routing that bends a link around the cards it would cross, keeping every
-/// endpoint port where it was; the caller decides when a same-row link may stay
-/// straight.
-struct link_detour {
-    /// Appends an anchor, folding it into the previous leg when it continues
-    /// the same straight run so two collinear segments never stay on the route.
-    /// @param route Computed route carrying its anchors and cost.
-    /// @param point Read-only link_anchor borrowed for the call.
-    static void append_anchor(link_route &route, const link_anchor &point);
+/// Appends an anchor, folding it into the previous leg when it continues the
+/// same straight run so two collinear segments never stay on the route.
+void mano_link_detour_append_anchor(mano_link_route_t *route,
+                                    mano_link_anchor_t point);
 
-    /// Appends a detour path; the shared first anchor is already on the route.
-    /// @param route Computed route carrying its anchors and cost.
-    /// @param path Detour anchors in draw order.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void append_detour(link_route &route,
-                              const std::vector<link_anchor> &path);
+/// Appends a detour path; the shared first anchor is already on the route.
+void mano_link_detour_append_detour(mano_link_route_t *route,
+                                    const mano_link_anchor_t *path,
+                                    size_t count);
 
-    /// Applies the early hop and moves the shared endpoint onto its side lane.
-    /// @param route Computed route carrying its anchors and cost.
-    /// @param original State before the operation, kept for rollback.
-    /// @param i Count or index used by i.
-    /// @param start Starting position or index, inclusive.
-    /// @param end Ending position or index, exclusive where half-open.
-    /// @param shift Scalar value in shift, in the units of the surrounding
-    /// layout.
-    /// @param hit Cards a segment crosses, used to compute detours.
-    /// @param obstacles Boxes a route must clear.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static bool apply_hop(link_route &route, std::vector<link_anchor> &original,
-                          std::size_t i, const link_anchor &start,
-                          const link_anchor &end, float shift,
-                          std::span<const link_card> hit,
-                          const std::vector<link_card> &obstacles);
+/// Applies the early hop and moves the shared endpoint onto its side lane.
+/// @return True when a clear hop was found.
+bool mano_link_detour_apply_hop(
+    mano_link_route_t *route, mano_link_anchor_t *original,
+    size_t original_count, size_t i, mano_link_anchor_t start,
+    mano_link_anchor_t end, float shift, const mano_link_card_t *hit,
+    size_t hit_count, const mano_link_card_t *obstacles, size_t obstacle_count);
 
-    /// Whether the bend shared with the next segment could be routed around.
-    /// @param route Computed route carrying its anchors and cost.
-    /// @param original State before the operation, kept for rollback.
-    /// @param i Count or index used by i.
-    /// @param start Starting position or index, inclusive.
-    /// @param end Ending position or index, exclusive where half-open.
-    /// @param hit Cards a segment crosses, used to compute detours.
-    /// @param obstacles Boxes a route must clear.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static bool corner_route(link_route &route,
-                             const std::vector<link_anchor> &original,
-                             std::size_t i, const link_anchor &start,
-                             const link_anchor &end,
-                             std::span<const link_card> hit,
-                             const std::vector<link_card> &obstacles);
+/// Whether the bend shared with the next segment could be routed around.
+/// @return True when a clear corner route was found.
+bool mano_link_detour_corner_route(
+    mano_link_route_t *route, const mano_link_anchor_t *original,
+    size_t original_count, size_t i, mano_link_anchor_t start,
+    mano_link_anchor_t end, const mano_link_card_t *hit, size_t hit_count,
+    const mano_link_card_t *obstacles, size_t obstacle_count);
 
-    /// Detours only around cards actually hit, without changing the route
-    /// ports.
-    /// @param route Computed route carrying its anchors and cost.
-    /// @param cards Laid-out link cards whose boxes are considered.
-    /// @param from Starting position or state of the transition.
-    /// @param to Ending position or state of the transition.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static void avoid_cards(link_route &route,
-                            const std::vector<link_card> &cards,
-                            std::size_t from, std::size_t to);
-};
-} // namespace manotete::game::ui
+/// Detours only around cards actually hit, without changing the route ports.
+void mano_link_detour_avoid_cards(mano_link_route_t *route,
+                                  const mano_link_card_t *cards,
+                                  size_t card_count, size_t from, size_t to);
 
-#endif // MANOTETE_GAME_UI_LINK_DETOUR_H
+#endif // MANO_GAME_UI_LINK_DETOUR_H

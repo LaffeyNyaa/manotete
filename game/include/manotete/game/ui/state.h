@@ -1,63 +1,43 @@
-#ifndef MANOTETE_GAME_UI_STATE_H
-#define MANOTETE_GAME_UI_STATE_H
+#ifndef MANO_GAME_UI_STATE_H
+#define MANO_GAME_UI_STATE_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/engine/gpu/renderer.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/script.h"
-#include "manotete/game/ui/dialogue.h"
-#include "manotete/game/ui/fade.h"
-#include "manotete/game/ui/map_links.h"
-#include "manotete/game/ui/online_api_dialog.h"
-#include "manotete/game/ui/play_view.h"
-#include "manotete/game/ui/state_edit.h"
-#include "manotete/game/ui/state_join.h"
-#include "manotete/game/ui/state_script.h"
-#include "manotete/game/ui/state_settings.h"
+#include "manotete/game/core/screen_router_types.h"
 #include "manotete/game/ui/state_types.h"
 
-namespace manotete::game::core {
-class game;
-}
+/// Initializes `state` with the shared fade speeds; release owned texts with
+/// `mano_overlay_state_destroy`.
+void mano_overlay_state_init(mano_overlay_state_t *state);
 
-namespace manotete::game::ui {
-/// The About page's view state; its fields are defined in `ui/about.h`.
-struct about_state;
+/// Releases the owned error texts and queue of `state`.
+void mano_overlay_state_destroy(mano_overlay_state_t *state);
+
+/// Queues a copy of `title` and `message` behind the visible error dialog;
+/// returns false when the queue is full or allocation fails.
+bool mano_overlay_state_push_error(mano_overlay_state_t *state,
+                                   const char *title, size_t title_size,
+                                   const char *message, size_t message_size);
 
 /// Decides where a new error goes: the dialog on screen keeps its text until it
 /// is dismissed, an error arriving while it fades out waits in the queue, and
 /// anything beyond the capacity is dropped.
-error_admission admit_error(bool visible, bool fading, std::size_t queued);
+mano_error_admission_t mano_admit_error(bool visible, bool fading,
+                                        size_t queued);
 
 /// Whether the error dialog shows nothing and its fade fully closed, so its
 /// snapshot can be released and the next queued error may take over.
-bool error_dialog_idle(bool open, const fade &error);
+bool mano_error_dialog_idle(bool open, const mano_fade_t *error);
 
 /// Whether a closed dialog has fully faded out, so its snapshot text may be
 /// released without shrinking a panel that is still visible.
-bool dialog_released(const fade &value);
+bool mano_dialog_released(const mano_fade_t *value);
 
-struct state_helpers {
-    /// Captures the kind the busy dialog reports on the frame it opens, storing
-    /// the latched flags in `state`: the panel outlives its job while it fades
-    /// out, and by then a job of the other kind may already be running behind
-    /// it.
-    static void latch_busy_kind(overlay_state &state, bool busy,
-                                bool exporting);
-};
-} // namespace manotete::game::ui
+/// Captures the kind the busy dialog reports on the frame it opens, storing
+/// the latched flags in `state`: the panel outlives its job while it fades out,
+/// and by then a job of the other kind may already be running behind it.
+void mano_overlay_state_latch_busy_kind(mano_overlay_state_t *state, bool busy,
+                                        bool exporting);
 
-#include "manotete/game/ui/about.h"
-
-#endif // MANOTETE_GAME_UI_STATE_H
+#endif // MANO_GAME_UI_STATE_H

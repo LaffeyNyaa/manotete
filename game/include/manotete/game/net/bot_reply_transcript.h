@@ -1,51 +1,33 @@
-#ifndef MANOTETE_GAME_NET_BOT_REPLY_TRANSCRIPT_H
-#define MANOTETE_GAME_NET_BOT_REPLY_TRANSCRIPT_H
+#ifndef MANO_GAME_NET_BOT_REPLY_TRANSCRIPT_H
+#define MANO_GAME_NET_BOT_REPLY_TRANSCRIPT_H
 
-#include <cstddef>
-#include <string_view>
+#include <stddef.h>
 
-#include "manotete/game/net/bot_brain.h"
-#include "manotete/game/net/server_bots.h"
+#include "manotete/engine/online/chat_types.h"
+#include "manotete/game/net/bot_brain_types.h"
+#include "manotete/game/net/server_bots_types.h"
 
-namespace manotete::game::net {
-/// The transcript bookkeeping of one finished bot call: the reported usage is
-/// recorded, the assistant turn is opened before its tools run, and a turn the
-/// room refused is dropped again so the model never reads a line that was
-/// never spoken.
-class bot_reply_transcript {
-  public:
-    /// @param bot Bot player state that receives the reported usage.
-    /// @param usage The usage the finished call reported.
-    static void record_usage(server_bot &bot,
-                             const engine::online::chat_usage &usage);
+/// Records the reported token usage of a finished call on `bot`.
+void mano_bot_record_usage(mano_server_bot_t *bot,
+                           const mano_chat_usage_t *usage);
 
-    /// Releases the strings of a finished call result, keeping its capacity out
-    /// of the bot's next round.
-    /// @param result The finished call whose payload is dropped.
-    static void release_call_result(bot_call_result &result);
+/// Releases the payload strings of a finished call result.
+void mano_bot_release_call_result(mano_bot_call_result_t *result);
 
-    /// Folds the pending entries and appends the assistant turn carrying the
-    /// reply and its tool calls.
-    /// @param bot Bot player state whose transcript is extended.
-    /// @param result The finished call that produced the reply.
-    /// @param reply_text The cleaned body the round speaks.
-    /// @return The index of the assistant turn inside `bot.messages`.
-    /// @throws std::bad_alloc when the transcript grows.
-    [[nodiscard]] static std::size_t open_reply(server_bot &bot,
-                                                const bot_call_result &result,
-                                                std::string_view reply_text);
+/// Folds pending entries and opens the assistant turn for `reply_text`; returns
+/// its index in the provider transcript.
+size_t mano_bot_open_reply(mano_server_bot_t *bot,
+                           const mano_bot_call_result_t *result,
+                           const char *reply_text, size_t reply_size);
 
-    /// Drops a reply the room refused to speak.
-    /// @param bot Bot player state whose transcript is trimmed.
-    /// @param assistant_index The index opened by `open_reply`.
-    static void drop_refused_reply(server_bot &bot,
-                                   std::size_t assistant_index);
+/// Drops a reply the room refused to speak.
+void mano_bot_drop_refused_reply(mano_server_bot_t *bot,
+                                 size_t assistant_index);
 
-    /// Counts a failed compression, rebuilding the transcript from the system
-    /// prompt once two fail in a row.
-    /// @param bot Bot player state whose compression streak is advanced.
-    static void note_compression_failure(server_bot &bot);
-};
-} // namespace manotete::game::net
+/// Counts a compression failure; two in a row rebuild the transcript from the
+/// system prompt and clear the context watermark.
+void mano_bot_note_compression_failure(mano_server_bot_t *bot,
+                                       const char *system_prompt,
+                                       size_t system_size);
 
-#endif // MANOTETE_GAME_NET_BOT_REPLY_TRANSCRIPT_H
+#endif // MANO_GAME_NET_BOT_REPLY_TRANSCRIPT_H

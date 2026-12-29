@@ -1,56 +1,49 @@
-#ifndef MANOTETE_GAME_UI_MAP_EDIT_LAYOUT_H
-#define MANOTETE_GAME_UI_MAP_EDIT_LAYOUT_H
+#ifndef MANO_GAME_UI_MAP_EDIT_LAYOUT_H
+#define MANO_GAME_UI_MAP_EDIT_LAYOUT_H
 
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/theme.h"
-#include "manotete/engine/ui/types.h"
 
-namespace manotete::game::ui {
-using engine::ui::color;
-using engine::ui::rect;
+#define MANO_MAP_FLOOR_LEFT 8.0F
+#define MANO_MAP_FLOOR_TOP 8.0F
+#define MANO_MAP_FLOOR_WIDTH 180.0F
+#define MANO_MAP_FLOOR_RIGHT_GAP 8.0F
+#define MANO_MAP_COORDINATES_TOP 8.0F
+#define MANO_MAP_COORDINATES_RIGHT 12.0F
+#define MANO_MAP_COORDINATES_HEIGHT 38.0F
+#define MANO_MAP_COORDINATES_WIDTH 400.0F
 
-struct map_layout {
-    rect meta;
-    rect meta_scroll;
-    rect meta_content;
-    rect canvas;
-    rect canvas_inner;
-    rect canvas_hot;
-};
+/// Fixed boxes of the map editor split between its metadata column and canvas.
+typedef struct mano_map_layout {
+    mano_rect_t meta;
+    mano_rect_t meta_scroll;
+    mano_rect_t meta_content;
+    mano_rect_t canvas;
+    mano_rect_t canvas_inner;
+    mano_rect_t canvas_hot;
+} mano_map_layout_t;
 
-struct canvas_camera {
-    rect origin;
-    float pan_x = 0.0F;
-    float pan_y = 0.0F;
-    float ratio = 1.0F;
-    float opacity = 1.0F;
-};
+/// World-to-screen transform of the map canvas.
+typedef struct mano_canvas_camera {
+    mano_rect_t origin;
+    float pan_x;
+    float pan_y;
+    float ratio;
+    float opacity;
+} mano_canvas_camera_t;
 
-/// The canvas overlays must sit in the boxes the pointer handling tests, so the
-/// screen and the overlay drawing read the same offsets.
-inline constexpr float floor_left = 8.0F;
+/// @return The storey dropdown box, clamped to `canvas_inner`.
+mano_rect_t mano_map_floor_overlay_box(mano_rect_t canvas_inner);
 
-inline constexpr float floor_top = 8.0F;
-inline constexpr float floor_width = 180.0F;
+/// @return The coordinate readout box, clamped to `canvas_inner`.
+mano_rect_t mano_map_coordinates_overlay_box(mano_rect_t canvas_inner);
 
-inline constexpr float coordinates_top = 8.0F;
-inline constexpr float coordinates_right = 12.0F;
-inline constexpr float coordinates_height = 38.0F;
-inline constexpr float coordinates_width = 400.0F;
+/// Projects a world-space card corner to screen coordinates.
+mano_point_t mano_map_camera_project(const mano_canvas_camera_t *camera,
+                                     float x, float y);
 
-/// The gap the storey dropdown keeps from the canvas' right edge once its
-/// wanted width no longer fits.
-inline constexpr float floor_right_gap = 8.0F;
+/// Unprojects screen coordinates back to world space.
+mano_point_t mano_map_camera_unproject(const mano_canvas_camera_t *camera,
+                                       mano_point_t point);
 
-/// The storey dropdown's box: the pointer handling and the overlay drawing
-/// read one rect, and a canvas narrower than the wanted width clamps it
-/// instead of letting the control reach past the panel.
-rect floor_overlay_box(const rect &canvas_inner);
-
-/// The coordinate readout's box, clamped to the canvas the same way.
-rect coordinates_overlay_box(const rect &canvas_inner);
-
-/// The fill the metadata panel and the canvas panel share.
-const color canvas_face = engine::ui::theme::panel;
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_MAP_EDIT_LAYOUT_H
+#endif // MANO_GAME_UI_MAP_EDIT_LAYOUT_H

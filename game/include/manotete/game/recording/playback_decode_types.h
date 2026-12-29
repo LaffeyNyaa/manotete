@@ -1,42 +1,29 @@
-#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_DECODE_TYPES_H
-#define MANOTETE_GAME_RECORDING_PLAYBACK_DECODE_TYPES_H
+#ifndef MANO_GAME_RECORDING_PLAYBACK_DECODE_TYPES_H
+#define MANO_GAME_RECORDING_PLAYBACK_DECODE_TYPES_H
 
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <memory>
-#include <mutex>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::engine::media {
-struct clip;
-} // namespace manotete::engine::media
-
-namespace manotete::game::recording {
-class voice_clip_cache;
+#include "manotete/engine/media/clip.h"
 
 /// One finished voice decode; the timeline and the history panel both collect
 /// these from the shared sink.
-struct voice_decode_result {
-    bool ok = false;
+typedef struct mano_voice_decode_result {
+    bool ok;
+    bool for_seek;
+    bool history;
+    size_t event;
+    uint64_t epoch;
+    uint32_t utterance;
+    mano_clip_t *clip;
+} mano_voice_decode_result_t;
 
-    /// The clip was trimmed for playback at the seek target already.
-    bool for_seek = false;
+/// List of owned decode results.
+typedef struct mano_voice_decode_result_list {
+    mano_voice_decode_result_t *items;
+    size_t count;
+    size_t capacity;
+} mano_voice_decode_result_list_t;
 
-    /// This decode serves the history panel rather than the timeline.
-    bool history = false;
-
-    std::size_t event = 0;
-    std::uint64_t epoch = 0;
-    std::uint32_t utterance = 0;
-    std::shared_ptr<const engine::media::clip> clip;
-};
-
-/// What the workers deposit and the main thread collects.
-struct voice_decode_sink {
-    std::mutex mutex;
-    std::deque<std::shared_ptr<voice_decode_result>> results;
-    std::shared_ptr<voice_clip_cache> cache;
-};
-} // namespace manotete::game::recording
-
-#endif // MANOTETE_GAME_RECORDING_PLAYBACK_DECODE_TYPES_H
+#endif // MANO_GAME_RECORDING_PLAYBACK_DECODE_TYPES_H

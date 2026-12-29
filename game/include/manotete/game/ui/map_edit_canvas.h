@@ -1,34 +1,34 @@
-#ifndef MANOTETE_GAME_UI_MAP_EDIT_CANVAS_H
-#define MANOTETE_GAME_UI_MAP_EDIT_CANVAS_H
+#ifndef MANO_GAME_UI_MAP_EDIT_CANVAS_H
+#define MANO_GAME_UI_MAP_EDIT_CANVAS_H
 
-#include <cstddef>
-#include <optional>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
+#include "manotete/engine/ui/frame.h"
 #include "manotete/game/ui/map_edit_layout.h"
+#include "manotete/game/ui/map_edit_page.h"
 
-namespace manotete::engine::ui {
-class frame;
-} // namespace manotete::engine::ui
+typedef struct mano_game mano_game_t;
+typedef struct mano_map mano_map_t;
+typedef struct mano_map_editor_state mano_map_editor_state_t;
 
-namespace manotete::game::core {
-class game;
-struct map_editor_state;
-} // namespace manotete::game::core
+/// Syncs the metadata buffers and the sorted storey list.
+void mano_map_edit_sync_meta(mano_game_t *game, mano_map_state_t *view,
+                             mano_map_editor_state_t *editor,
+                             const mano_map_t *map_data);
 
-namespace manotete::game::data {
-struct map;
-} // namespace manotete::game::data
+/// Rebuilds the card and link state the canvas draws from the edited map.
+void mano_map_edit_canvas_sync_canvas(mano_frame_t *frame,
+                                      mano_map_state_t *view,
+                                      const mano_map_editor_state_t *editor,
+                                      const mano_map_t *map_data);
 
-namespace manotete::game::ui {
-struct map_state;
+/// Draws the canvas panel, its clipped cards and links, and the loading cover.
+void mano_map_edit_canvas_draw_body(mano_game_t *game, mano_frame_t *frame,
+                                    mano_map_state_t *view,
+                                    const mano_map_layout_t *layout,
+                                    const mano_canvas_camera_t *camera,
+                                    bool assets_ready, bool has_hovered,
+                                    size_t hovered, bool card_pressed);
 
-struct map_edit_canvas_helpers {
-    /// Rebuilds the card and link state the canvas draws from the edited map.
-    static void sync_canvas(engine::ui::frame &frame, map_state &view,
-                            const core::map_editor_state &editor,
-                            const data::map &map_data);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_MAP_EDIT_CANVAS_H
+#endif // MANO_GAME_UI_MAP_EDIT_CANVAS_H

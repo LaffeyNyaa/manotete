@@ -69,20 +69,20 @@ resolved_key() {
     esac
 }
 
-: "${MANOTETE_MAP:?MANOTETE_MAP must name the map the room serves}"
+: "${MANO_MAP:?MANO_MAP must name the map the room serves}"
 
-port="${MANOTETE_PORT:-13131}"
-capacity="${MANOTETE_CAPACITY:-13}"
+port="${MANO_PORT:-13131}"
+capacity="${MANO_CAPACITY:-13}"
 
-whole_number MANOTETE_PORT "$port"
-whole_number MANOTETE_CAPACITY "$capacity"
+whole_number MANO_PORT "$port"
+whole_number MANO_CAPACITY "$capacity"
 
 if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
-    log "MANOTETE_PORT must be between 1 and 65535, got '${port}'"
+    log "MANO_PORT must be between 1 and 65535, got '${port}'"
     exit 1
 fi
 
-roles="${MANOTETE_ROLES:-[]}"
+roles="${MANO_ROLES:-[]}"
 
 if ! printf '%s' "$roles" |
     jq -e 'type == "array" and all(.[];
@@ -90,37 +90,37 @@ if ! printf '%s' "$roles" |
         and ((.character_id | type) == "string")
         and (((.unique | type) == "null") or ((.unique | type) == "boolean"))
     )' > /dev/null 2>&1; then
-    log 'MANOTETE_ROLES must be a JSON array of objects such as [{"character_id":"char1","unique":true}]'
+    log 'MANO_ROLES must be a JSON array of objects such as [{"character_id":"char1","unique":true}]'
     exit 1
 fi
 
 roles_count="$(printf '%s' "$roles" | jq 'length')"
 
 if ! mkdir -p "$prefs" 2> /dev/null; then
-    log "cannot write the user data directory ${prefs}; fix its owner on the host or set MANOTETE_UID/MANOTETE_GID"
+    log "cannot write the user data directory ${prefs}; fix its owner on the host or set MANO_UID/MANO_GID"
     exit 1
 fi
 
-synthesis="$(as_bool "${MANOTETE_VOICE_SYNTHESIS:-false}")"
-translation="$(as_bool "${MANOTETE_VOICE_TRANSLATION:-false}")"
-host_roles="$(as_bool "${MANOTETE_HOST_ROLES:-false}")"
-bots="$(as_bool "${MANOTETE_BOTS:-false}")"
+synthesis="$(as_bool "${MANO_VOICE_SYNTHESIS:-false}")"
+translation="$(as_bool "${MANO_VOICE_TRANSLATION:-false}")"
+host_roles="$(as_bool "${MANO_HOST_ROLES:-false}")"
+bots="$(as_bool "${MANO_BOTS:-false}")"
 
-tts_provider="${MANOTETE_ONLINE_TTS_PROVIDER:-dashscope-cn-beijing}"
-tts_model="${MANOTETE_ONLINE_TTS_MODEL:-}"
-tts_key="${MANOTETE_ONLINE_TTS_KEY:-}"
-mt_provider="${MANOTETE_ONLINE_MT_PROVIDER:-dashscope-cn-beijing}"
-mt_model="${MANOTETE_ONLINE_MT_MODEL:-}"
-mt_key="${MANOTETE_ONLINE_MT_KEY:-}"
-bots_provider="${MANOTETE_BOTS_PROVIDER:-dashscope-cn-beijing}"
-bots_model="${MANOTETE_BOTS_MODEL:-}"
-bots_key="${MANOTETE_BOTS_KEY:-}"
+tts_provider="${MANO_TTS_PROVIDER:-dashscope-cn-beijing}"
+tts_model="${MANO_TTS_MODEL:-}"
+tts_key="${MANO_TTS_KEY:-}"
+mt_provider="${MANO_MT_PROVIDER:-dashscope-cn-beijing}"
+mt_model="${MANO_MT_MODEL:-}"
+mt_key="${MANO_MT_KEY:-}"
+bots_provider="${MANO_BOTS_PROVIDER:-dashscope-cn-beijing}"
+bots_model="${MANO_BOTS_MODEL:-}"
+bots_key="${MANO_BOTS_KEY:-}"
 
 jq -n \
-    --arg language "${MANOTETE_LANGUAGE:-en}" \
-    --arg room_name "${MANOTETE_ROOM_NAME:-}" \
+    --arg language "${MANO_LANGUAGE:-en}" \
+    --arg room_name "${MANO_ROOM_NAME:-}" \
     --argjson capacity "$capacity" \
-    --arg admin_password "${MANOTETE_ADMIN_PASSWORD:-}" \
+    --arg admin_password "${MANO_ADMIN_PASSWORD:-}" \
     --argjson port "$port" \
     --argjson host_roles "$host_roles" \
     --argjson roles "$roles" \
@@ -160,7 +160,7 @@ jq -n \
     }' > "$prefs/settings.json"
 
 if [ "$translation" = true ] && [ "$synthesis" = false ]; then
-    log 'MANOTETE_VOICE_TRANSLATION needs MANOTETE_VOICE_SYNTHESIS; the room will not translate'
+    log 'MANO_VOICE_TRANSLATION needs MANO_VOICE_SYNTHESIS; the room will not translate'
 fi
 
 if [ "$synthesis" = true ] && [ -z "$(resolved_key "$tts_key" "$tts_provider")" ]; then
@@ -173,15 +173,15 @@ if [ "$synthesis" = true ] && [ "$translation" = true ] &&
 fi
 
 if [ "$host_roles" = true ] && [ "$roles_count" = 0 ]; then
-    log 'MANOTETE_HOST_ROLES is on but MANOTETE_ROLES is empty; the room will list no characters'
+    log 'MANO_HOST_ROLES is on but MANO_ROLES is empty; the room will list no characters'
 fi
 
 if [ "$bots" = true ] && [ -z "$(resolved_key "$bots_key" "$bots_provider")" ]; then
     log 'computer players are on but no online key is set; the room cannot run them'
 fi
 
-if [ "$bots" = true ] && [ -z "${MANOTETE_ADMIN_PASSWORD:-}" ]; then
-    log 'computer players are on but MANOTETE_ADMIN_PASSWORD is empty; nobody can log in as admin to add them'
+if [ "$bots" = true ] && [ -z "${MANO_ADMIN_PASSWORD:-}" ]; then
+    log 'computer players are on but MANO_ADMIN_PASSWORD is empty; nobody can log in as admin to add them'
 fi
 
 [ -f "$state" ] || printf '{"maps":{},"characters":{}}\n' > "$state"
@@ -267,4 +267,4 @@ import_packages() {
 import_packages /maps .manotetemap map maps
 import_packages /characters .manotetecharacter character characters
 
-exec "$binary" --map "$MANOTETE_MAP"
+exec "$binary" --map "$MANO_MAP"

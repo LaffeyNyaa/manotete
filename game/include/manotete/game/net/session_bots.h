@@ -1,46 +1,32 @@
-#ifndef MANOTETE_GAME_NET_SESSION_BOTS_H
-#define MANOTETE_GAME_NET_SESSION_BOTS_H
+#ifndef MANO_GAME_NET_SESSION_BOTS_H
+#define MANO_GAME_NET_SESSION_BOTS_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// Handles a `MANO_MSG_BOT_LIST` from the server.
+void mano_session_bot_apply_list(mano_session_t *session, const void *data,
+                                 size_t size);
 
-/// Single-TU component of a live session.
-class session_bots {
-  public:
-    explicit session_bots(session &owner);
-    ~session_bots();
-    session_bots(const session_bots &) = delete;
-    session_bots &operator=(const session_bots &) = delete;
-    session_bots(session_bots &&) = delete;
-    session_bots &operator=(session_bots &&) = delete;
+/// Handles a `MANO_MSG_BOT_STATE` from the server.
+void mano_session_bot_apply_state(mano_session_t *session, const void *data,
+                                  size_t size);
 
-    void offer_bot_character();
-    void send_bot_add(const message_claim &claim);
-    void send_bot_list_request();
-    void send_bot_history_request(const play::bot_history_ref &request);
-    void handle_bot_list(const message_bot_list &list);
-    void handle_bot_state(const message_bot_state &bot);
-    void handle_bot_entry(const message_bot_entry &entry);
-    void handle_bot_result(const message_bot_result &result);
+/// Handles a `MANO_MSG_BOT_ENTRY` from the server.
+void mano_session_bot_apply_entry(mano_session_t *session, const void *data,
+                                  size_t size);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+/// Handles a `MANO_MSG_BOT_RESULT` from the server.
+void mano_session_bot_apply_result(mano_session_t *session, const void *data,
+                                   size_t size);
 
-#endif // MANOTETE_GAME_NET_SESSION_BOTS_H
+/// Offers the local character chosen for a bot add when the room has no role
+/// list of its own.
+void mano_session_bot_offer_character(mano_session_t *session);
+
+/// Drains bot info and conversation entries into the admin window's lists.
+void mano_session_bot_pump(mano_session_t *session);
+
+#endif // MANO_GAME_NET_SESSION_BOTS_H

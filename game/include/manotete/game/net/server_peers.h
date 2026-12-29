@@ -1,61 +1,29 @@
-#ifndef MANOTETE_GAME_NET_SERVER_PEERS_H
-#define MANOTETE_GAME_NET_SERVER_PEERS_H
+#ifndef MANO_GAME_NET_SERVER_PEERS_H
+#define MANO_GAME_NET_SERVER_PEERS_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <memory>
-#include <mutex>
-#include <optional>
-#include <string>
-#include <unordered_map>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/core/bytes.h"
-#include "manotete/engine/core/task_pool.h"
-#include "manotete/engine/online/chat.h"
-#include "manotete/engine/online/chat_client.h"
-#include "manotete/engine/platform/file.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/script.h"
-#include "manotete/game/net/boot_digests.h"
-#include "manotete/game/net/bot_brain.h"
-#include "manotete/game/net/protocol.h"
-#include "manotete/game/net/protocol_wire.h"
-#include "manotete/game/net/script_host.h"
-#include "manotete/game/net/server_bots.h"
-#include "manotete/game/net/server_limits.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session.h"
-#include "manotete/game/play/room.h"
+#include "manotete/game/net/server_state.h"
 
-namespace manotete::game::net {
-/// The peers, admission wait and ping bookkeeping of a serving room.
-class server_peers {
-  public:
-    server_peers();
-    ~server_peers();
-    server_peers(const server_peers &) = delete;
-    server_peers &operator=(const server_peers &) = delete;
-    server_peers(server_peers &&) = delete;
-    server_peers &operator=(server_peers &&) = delete;
+/// @return True when `peer` may publish a room-wide state change now, and
+/// records `now` as the last accepted change.
+bool mano_server_peer_state_change_due(mano_server_peer_t *peer, uint64_t now);
 
-    std::vector<server_peer> &peers();
-    [[nodiscard]] const std::vector<server_peer> &peers() const;
+/// @return True when `peer`'s offer token bucket grants another offer now,
+/// refilling the burst based on elapsed time.
+bool mano_server_peer_offer_due(mano_server_peer_t *peer, uint64_t now);
 
-    /// The last time the log reported why a peer is still held outside.
-    std::uint64_t &accept_log_ticks();
+/// Drops peers that never completed the Hello handshake within the timeout,
+/// and sends heartbeats to connected peers.
+void mano_server_peers_heartbeat(mano_server_state_t *state);
 
-    [[nodiscard]] const std::uint64_t &accept_log_ticks() const;
+/// Adds a newly accepted connection and returns its borrowed peer, or NULL.
+mano_server_peer_t *mano_server_peers_add(mano_server_state_t *state,
+                                          uint32_t peer_id, void *enet_peer);
 
-    std::uint64_t &ping_ticks();
-    [[nodiscard]] const std::uint64_t &ping_ticks() const;
+/// Removes the peer with `id` and returns its stored disconnect grace deadline.
+uint64_t mano_server_peers_drop(mano_server_state_t *state, uint32_t id);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SERVER_PEERS_H
+#endif // MANO_GAME_NET_SERVER_PEERS_H

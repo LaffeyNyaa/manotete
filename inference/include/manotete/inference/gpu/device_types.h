@@ -1,43 +1,48 @@
-#ifndef MANOTETE_INFERENCE_GPU_DEVICE_TYPES_H
-#define MANOTETE_INFERENCE_GPU_DEVICE_TYPES_H
+#ifndef MANO_INFERENCE_GPU_DEVICE_TYPES_H
+#define MANO_INFERENCE_GPU_DEVICE_TYPES_H
 
-#include <cstdint>
+#include <stdint.h>
 
-namespace manotete::inference::gpu {
 /// Handle of a device buffer; 0 is the invalid sentinel.
-using buffer_id = std::uint32_t;
+typedef uint32_t mano_buffer_id_t;
 
-/// Weight buffers are read only constants; storage buffers back activations.
-enum class buffer_kind : std::uint8_t { Storage = 0, Weight = 1 };
+/// Whether a buffer holds immutable weights or mutable activations.
+typedef enum mano_buffer_kind {
+    MANO_BUFFER_KIND_STORAGE = 0,
+    MANO_BUFFER_KIND_WEIGHT = 1
+} mano_buffer_kind_t;
 
-/// Which model owns a device buffer; one device serves both models.
-enum class buffer_owner : std::uint8_t { Translation = 0 };
+/// Which model owns a device buffer; one device serves every model.
+typedef enum mano_buffer_owner {
+    MANO_BUFFER_OWNER_TRANSLATION = 0
+} mano_buffer_owner_t;
 
-/// 64 byte std140 parameter block submitted with every dispatch.
-struct param_block {
-    std::uint32_t rows;
-    std::uint32_t dim;
-    std::uint32_t out;
-    std::uint32_t aux0;
-    std::uint32_t aux1;
-    std::uint32_t aux2;
-    std::uint32_t aux3;
-    std::uint32_t aux4;
-    std::uint32_t aux5;
-    std::uint32_t flags;
-    std::uint32_t aux6;
-    std::uint32_t aux7;
+/// The 64 byte std140 parameter block submitted with every dispatch. The
+/// vector kernels read it as sixteen 32-bit cells, so the float and integer
+/// members share one storage cell and never overlap.
+typedef struct mano_param_block {
+    uint32_t rows;
+    uint32_t dim;
+    uint32_t out;
+    uint32_t aux0;
+    uint32_t aux1;
+    uint32_t aux2;
+    uint32_t aux3;
+    uint32_t aux4;
+    uint32_t aux5;
+    uint32_t flags;
+    uint32_t aux6;
+    uint32_t aux7;
     float eps;
     float scale;
     float f0;
     float f1;
-};
+} mano_param_block_t;
 
-/// Binds a buffer to one shader binding slot from 1 to 7.
-struct binding {
-    std::uint32_t slot;
-    buffer_id buffer;
-};
-} // namespace manotete::inference::gpu
+/// Binds one device buffer to one shader binding slot, from 1 to 7.
+typedef struct mano_binding {
+    uint32_t slot;
+    mano_buffer_id_t buffer;
+} mano_binding_t;
 
-#endif // MANOTETE_INFERENCE_GPU_DEVICE_TYPES_H
+#endif // MANO_INFERENCE_GPU_DEVICE_TYPES_H

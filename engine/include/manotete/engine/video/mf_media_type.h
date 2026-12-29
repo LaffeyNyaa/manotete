@@ -1,39 +1,49 @@
-#ifndef MANOTETE_ENGINE_VIDEO_MF_MEDIA_TYPE_H
-#define MANOTETE_ENGINE_VIDEO_MF_MEDIA_TYPE_H
+#ifndef MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_H
+#define MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_H
 
-#include <memory>
+#include <stdbool.h>
 
 #include <mfidl.h>
 
 #include "manotete/engine/video/mf_media_type_types.h"
 
-namespace manotete::engine::video {
 /// Builds the input and output media types the Media Foundation sink writer
-/// needs for H.264 video and AAC audio.
-class mf_media_type {
-  public:
-    mf_media_type();
-    ~mf_media_type();
+/// needs for H.264 video and AAC audio. The handle owns one COM media type and
+/// releases it on destroy.
+typedef struct mano_mf_media_type mano_mf_media_type_t;
 
-    mf_media_type(const mf_media_type &) = delete;
-    mf_media_type &operator=(const mf_media_type &) = delete;
-    mf_media_type(mf_media_type &&) = delete;
-    mf_media_type &operator=(mf_media_type &&) = delete;
+/// @return A handle owning no type yet, or NULL when it cannot be allocated.
+mano_mf_media_type_t *mano_mf_media_type_create(void);
 
-    [[nodiscard]] bool create_video(const GUID &subtype,
-                                    const video_mode &mode);
+/// Releases the owned media type and the handle; NULL is a no-op.
+void mano_mf_media_type_destroy(mano_mf_media_type_t *media_type);
 
-    [[nodiscard]] bool create_video_input(const video_mode &mode);
-    [[nodiscard]] bool create_audio_output();
-    [[nodiscard]] bool create_audio_input();
+/// Creates a video output type for `subtype` at the given geometry.
+/// @return False when the type cannot be created.
+bool mano_mf_media_type_create_video(mano_mf_media_type_t *media_type,
+                                     const GUID *subtype,
+                                     mano_mf_video_mode_t mode);
 
-    [[nodiscard]] bool set_uint32(REFGUID key, UINT32 value);
-    [[nodiscard]] IMFMediaType *get() const;
+/// Creates the RGB32 input type with the frame stride the sink writer reads.
+/// @return False when the type cannot be created.
+bool mano_mf_media_type_create_video_input(mano_mf_media_type_t *media_type,
+                                           mano_mf_video_mode_t mode);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::video
+/// Creates the AAC output type: 48 kHz stereo, 16 kHz average rate.
+/// @return False when the type cannot be created.
+bool mano_mf_media_type_create_audio_output(mano_mf_media_type_t *media_type);
 
-#endif // MANOTETE_ENGINE_VIDEO_MF_MEDIA_TYPE_H
+/// Creates the 48 kHz stereo 16-bit PCM input type.
+/// @return False when the type cannot be created.
+bool mano_mf_media_type_create_audio_input(mano_mf_media_type_t *media_type);
+
+/// Sets one `UINT32` attribute on the owned type.
+/// @return False when no type exists yet or the attribute is rejected.
+bool mano_mf_media_type_set_uint32(mano_mf_media_type_t *media_type,
+                                   const GUID *key, UINT32 value);
+
+/// @return The borrowed COM type, or NULL before one is created; the handle
+/// keeps ownership.
+IMFMediaType *mano_mf_media_type_get(const mano_mf_media_type_t *media_type);
+
+#endif // MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_H

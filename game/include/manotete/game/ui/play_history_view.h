@@ -1,33 +1,12 @@
-#ifndef MANOTETE_GAME_UI_PLAY_HISTORY_VIEW_H
-#define MANOTETE_GAME_UI_PLAY_HISTORY_VIEW_H
+#ifndef MANO_GAME_UI_PLAY_HISTORY_VIEW_H
+#define MANO_GAME_UI_PLAY_HISTORY_VIEW_H
 
-#include "manotete/game/ui/play_view.h"
+#include "manotete/game/ui/play_view_types.h"
 
-namespace manotete::game::ui {
-class play_history_view {
-  public:
-    play_history_view();
-    ~play_history_view();
-    play_history_view(const play_history_view &) = delete;
-    play_history_view &operator=(const play_history_view &) = delete;
-    play_history_view(play_history_view &&) = delete;
-    play_history_view &operator=(play_history_view &&) = delete;
+/// Hides the history panel and lets its fade run out.
+void mano_play_history_view_hide(mano_play_history_view_state_t *view);
 
-    void hide();
+/// Releases the strings owned by the history layout.
+void mano_play_history_view_release(mano_play_history_view_state_t *view);
 
-    history_layout_view &history_layout();
-    [[nodiscard]] const history_layout_view &history_layout() const;
-    std::uint32_t &history_voice_utterance();
-    [[nodiscard]] const std::uint32_t &history_voice_utterance() const;
-    fade &history();
-    [[nodiscard]] const fade &history() const;
-    bool &history_open();
-    [[nodiscard]] const bool &history_open() const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_PLAY_HISTORY_VIEW_H
+#endif // MANO_GAME_UI_PLAY_HISTORY_VIEW_H

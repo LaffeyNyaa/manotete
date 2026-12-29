@@ -1,38 +1,24 @@
-#ifndef MANOTETE_GAME_UI_SERVER_ADDRESS_DIALOG_H
-#define MANOTETE_GAME_UI_SERVER_ADDRESS_DIALOG_H
+#ifndef MANO_GAME_UI_SERVER_ADDRESS_DIALOG_H
+#define MANO_GAME_UI_SERVER_ADDRESS_DIALOG_H
 
-#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/net/server_browser.h"
 #include "manotete/game/ui/state_join.h"
 
-namespace manotete::engine::ui {
-class frame;
-} // namespace manotete::engine::ui
+typedef struct mano_frame mano_frame_t;
+typedef struct mano_game mano_game_t;
 
-namespace manotete::game::core {
-class game;
-}
+/// Draws the hint line under the add-server address field, or the error when
+/// present.
+void mano_server_address_dialog_draw_add_error(mano_frame_t *frame,
+                                               const mano_join_state_t *view,
+                                               mano_rect_t box, float opacity);
 
-namespace manotete::game::ui {
-/// The add-server dialog's address form: its hint or error line and the submit
-/// that saves the typed address.
-class server_address_dialog {
-  public:
-    /// Draws the hint line under the address field, or the error when present.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view Join view whose error or hint text is read.
-    /// @param box Rectangle the line occupies in logical pixels.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    /// @throws std::bad_alloc when drawing or formatting allocates.
-    static void draw_add_error(engine::ui::frame &frame, const join_state &view,
-                               const engine::ui::rect &box, float opacity);
+/// Validates and saves the typed address, closing the dialog on success or
+/// recording the rejection on `view`.
+/// @return The server edit outcome.
+mano_server_edit_t
+mano_server_address_dialog_submit_address(mano_game_t *game,
+                                          mano_join_state_t *view);
 
-    /// Saves the typed address, closing the dialog on success or recording the
-    /// rejection on the view.
-    /// @param game Game whose saved servers are updated.
-    /// @param view Join view whose add dialog and error are updated.
-    /// @throws std::bad_alloc when saving allocates.
-    static void submit_address(core::game &game, join_state &view);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_SERVER_ADDRESS_DIALOG_H
+#endif // MANO_GAME_UI_SERVER_ADDRESS_DIALOG_H

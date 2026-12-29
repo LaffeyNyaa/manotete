@@ -1,72 +1,64 @@
-#ifndef MANOTETE_INFERENCE_TRANSLATE_GPU_KERNEL_SHAPES_H
-#define MANOTETE_INFERENCE_TRANSLATE_GPU_KERNEL_SHAPES_H
+#ifndef MANO_INFERENCE_TRANSLATE_GPU_KERNEL_SHAPES_H
+#define MANO_INFERENCE_TRANSLATE_GPU_KERNEL_SHAPES_H
 
-#include <cstddef>
-#include <cstdint>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/gpu/device.h"
+#include "manotete/inference/gpu/device_types.h"
 #include "manotete/inference/translate/gpu_pipeline_types.h"
 
-namespace manotete::inference::translate {
-/// The stage results `begin`, `layer` and `end` return: continue on the device,
-/// hand the stage back to the host, or report a failure.
-inline constexpr int ok = 0;
+/// Stage outcomes: continue on the device, hand the stage to the host, or fail.
+typedef enum mano_gpu_stage {
+    MANO_GPU_STAGE_OK = 0,
+    MANO_GPU_STAGE_FALLBACK = 1,
+    MANO_GPU_STAGE_ERROR = 2
+} mano_gpu_stage_t;
 
-inline constexpr int fallback = 1;
-inline constexpr int error = -1;
+/// @return Workgroup count covering `count` flat elements.
+uint32_t mano_gpu_groups(uint32_t count);
 
-/// @param count Number of elements a flat kernel covers.
-/// @return The workgroup count needed for `count` elements.
-std::uint32_t groups(std::uint32_t count);
-
-/// @param model Model dimensions the key and value caches use.
 /// @return Device bytes one layer's key or value cache takes.
-std::size_t kv_cache_bytes(const model_view &model);
+size_t mano_gpu_kv_cache_bytes(const mano_model_view_t *model);
 
-/// Packed so a norm launch cannot trade its row count or width for the
-/// epsilon or the source offset feeding the same kernel.
-struct norm_launch {
-    std::uint32_t rows;
-    std::uint32_t dim;
+/// Launch parameters for one normalisation kernel.
+typedef struct mano_norm_launch {
+    uint32_t rows;
+    uint32_t dim;
     float eps;
-    std::uint32_t src_off;
-};
+    uint32_t src_off;
+} mano_norm_launch_t;
 
-/// Packed so the three extents of a GEMM stay in their own slots.
-struct matmul_shape {
-    std::uint32_t rows;
-    std::uint32_t in_dim;
-    std::uint32_t out_dim;
-};
+/// Extents of one GEMM launch.
+typedef struct mano_matmul_shape {
+    uint32_t rows;
+    uint32_t in_dim;
+    uint32_t out_dim;
+} mano_matmul_shape_t;
 
-/// Packed so a head kernel can never mistake the row count, the head width
-/// or the head count for one another.
-struct head_geometry {
-    std::uint32_t rows;
-    std::uint32_t head_dim;
-    std::uint32_t heads;
-};
+/// Extents of one attention head kernel.
+typedef struct mano_head_geometry {
+    uint32_t rows;
+    uint32_t head_dim;
+    uint32_t heads;
+} mano_head_geometry_t;
 
-/// Packed so an elementwise kernel's write target and element count cannot be
-/// exchanged with each other.
-struct elementwise_write {
-    gpu::buffer_id out;
-    std::uint32_t count;
-};
+/// Target and element count of one elementwise kernel.
+typedef struct mano_elementwise_write {
+    mano_buffer_id_t out;
+    uint32_t count;
+} mano_elementwise_write_t;
 
-/// The buffers the projection half hands the mix half: the normalised query
-/// and key the gather reads, and the rotated key and value to append.
-struct attention_projection {
-    gpu::buffer_id qn = 0;
-    gpu::buffer_id kn = 0;
-    gpu::buffer_id v = 0;
-};
+/// Buffers handed from the projection half to the mix half.
+typedef struct mano_attention_projection {
+    mano_buffer_id_t qn;
+    mano_buffer_id_t kn;
+    mano_buffer_id_t v;
+} mano_attention_projection_t;
 
-/// Packed so the layer a mix stage touches cannot be taken for its row count.
-struct mix_launch {
-    std::uint32_t index;
-    std::uint32_t rows;
-};
-} // namespace manotete::inference::translate
+/// Layer index and row count of one mix launch.
+typedef struct mano_mix_launch {
+    uint32_t index;
+    uint32_t rows;
+} mano_mix_launch_t;
 
-#endif // MANOTETE_INFERENCE_TRANSLATE_GPU_KERNEL_SHAPES_H
+#endif // MANO_INFERENCE_TRANSLATE_GPU_KERNEL_SHAPES_H

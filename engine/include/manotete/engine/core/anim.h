@@ -1,29 +1,19 @@
-#ifndef MANOTETE_ENGINE_CORE_ANIM_H
-#define MANOTETE_ENGINE_CORE_ANIM_H
+#ifndef MANO_ENGINE_CORE_ANIM_H
+#define MANO_ENGINE_CORE_ANIM_H
 
 #include "manotete/engine/core/anim_types.h"
 
-namespace manotete::engine::core {
-/// Moves a value toward a target at a constant speed without overshooting. The
-/// frame step sits after the goal so the two loose floats never sit side by
-/// side.
-float approach(float current, const glide &goal, float delta_time);
+/// Moves `current` toward the goal at a constant speed without overshooting.
+float mano_anim_approach(float current, mano_anim_glide_t goal,
+                         float delta_time);
 
-/// Eases a value toward `motion.target` with a frame-rate-independent
-/// exponential curve, so motion slows down smoothly as it settles.
-float ease(float current, const ease_motion &motion);
+/// Eases `current` toward the target with a frame-rate-independent exponential
+/// curve.
+float mano_anim_ease(float current, mano_anim_ease_motion_t motion);
 
-class anim {
-  public:
-    /// Advances a critically damped spring one frame and returns the new value.
-    /// `omega` is the undamped angular frequency: one step follows the same
-    /// curve at any frame rate, never overshoots, and snaps exactly onto the
-    /// target once it is indistinguishable from rest. The state stays in the
-    /// caller's own fields rather than in a struct here, because the callers
-    /// keep the animated position and velocity as part of their existing data.
-    static float spring_step(float &value, float &velocity, float target,
-                             const spring_timing &timing);
-};
-} // namespace manotete::engine::core
+/// Advances a critically damped spring one frame and returns the new value,
+/// writing the updated velocity through `velocity`.
+float mano_anim_spring_step(float value, float *velocity, float target,
+                            mano_anim_spring_timing_t timing);
 
-#endif // MANOTETE_ENGINE_CORE_ANIM_H
+#endif // MANO_ENGINE_CORE_ANIM_H

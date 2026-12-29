@@ -1,16 +1,12 @@
-#ifndef MANOTETE_GAME_UI_LOBBY_LIST_H
-#define MANOTETE_GAME_UI_LOBBY_LIST_H
+#ifndef MANO_GAME_UI_LOBBY_LIST_H
+#define MANO_GAME_UI_LOBBY_LIST_H
 
-#include "manotete/game/ui/state.h"
+#include <stdbool.h>
 
-namespace manotete::game::core {
-class game;
-}
+#include "manotete/game/ui/state_join.h"
 
-namespace manotete::game::ui {
 /// Whether the add or delete dialog is open or still fading, so the page behind
 /// it must not take input.
-bool server_dialogs_open(const join_state &view);
-} // namespace manotete::game::ui
+bool mano_server_dialogs_open(const mano_join_state_t *view);
 
-#endif // MANOTETE_GAME_UI_LOBBY_LIST_H
+#endif // MANO_GAME_UI_LOBBY_LIST_H

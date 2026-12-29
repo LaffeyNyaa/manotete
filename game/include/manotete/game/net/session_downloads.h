@@ -1,47 +1,36 @@
-#ifndef MANOTETE_GAME_NET_SESSION_DOWNLOADS_H
-#define MANOTETE_GAME_NET_SESSION_DOWNLOADS_H
+#ifndef MANO_GAME_NET_SESSION_DOWNLOADS_H
+#define MANO_GAME_NET_SESSION_DOWNLOADS_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// @return True when `index` names one of this session's preview resources.
+bool mano_session_downloads_is_preview(const mano_session_t *session,
+                                       size_t index);
 
-/// Single-TU component of a live session.
-class session_downloads {
-  public:
-    explicit session_downloads(session &owner);
-    ~session_downloads();
-    session_downloads(const session_downloads &) = delete;
-    session_downloads &operator=(const session_downloads &) = delete;
-    session_downloads(session_downloads &&) = delete;
-    session_downloads &operator=(session_downloads &&) = delete;
+/// @return Index of the currently active resource download, or -1.
+int mano_session_downloads_active(const mano_session_t *session);
 
-    [[nodiscard]] bool is_preview_resource(const resource_entry &entry) const;
-    [[nodiscard]] bool download_active() const;
-    [[nodiscard]] std::optional<int> active_download_index() const;
-    [[nodiscard]] bool need_pending(engine::core::const_byte_span hash) const;
-    void prune_pending_downloads();
-    void retry_pending_downloads(std::uint64_t now);
-    void resolve_library_entries();
-    void request_downloads(bool preview_only);
-    void report_catalog_state();
+/// @return True when a ResourceNeed for `hash` is already outstanding.
+bool mano_session_downloads_need_pending(const mano_session_t *session,
+                                         const uint8_t hash[MANO_HASH_SIZE]);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+/// Drops needs that have been answered and caps the outstanding list.
+void mano_session_downloads_prune(mano_session_t *session);
 
-#endif // MANOTETE_GAME_NET_SESSION_DOWNLOADS_H
+/// Repeats unanswered needs after the retry interval.
+void mano_session_downloads_retry(mano_session_t *session, uint64_t now);
+
+/// Matches new catalog rows against the local library, adding owned entries.
+void mano_session_downloads_resolve_library(mano_session_t *session);
+
+/// Sends ResourceNeed messages for missing catalog entries.
+void mano_session_downloads_request(mano_session_t *session, bool preview_only);
+
+/// Reports the missing count back to the server when the catalog changes.
+void mano_session_downloads_report_state(mano_session_t *session);
+
+#endif // MANO_GAME_NET_SESSION_DOWNLOADS_H

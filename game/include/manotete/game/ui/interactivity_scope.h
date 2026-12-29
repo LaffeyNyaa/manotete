@@ -1,26 +1,23 @@
-#ifndef MANOTETE_GAME_UI_INTERACTIVITY_SCOPE_H
-#define MANOTETE_GAME_UI_INTERACTIVITY_SCOPE_H
+#ifndef MANO_GAME_UI_INTERACTIVITY_SCOPE_H
+#define MANO_GAME_UI_INTERACTIVITY_SCOPE_H
+
+#include <stdbool.h>
 
 #include "manotete/engine/ui/frame.h"
 
-namespace manotete::game::ui {
-/// Turns the frame's interactivity off for one scope and restores it on exit,
-/// so every screen that opens a modal or full-screen panel closes the layers
-/// beneath it through the same guard, and a call that throws before restoring
-/// cannot leave every later frame non-interactive.
-struct interactivity_scope {
-    engine::ui::frame &frame;
+/// Turns the frame's interactivity off or on for one scope and restores it on
+/// exit, so every screen that opens a modal closes the layers beneath it
+/// through the same guard.
+typedef struct mano_interactivity_scope {
+    mano_frame_t *frame;
     bool restore;
+} mano_interactivity_scope_t;
 
-    interactivity_scope(engine::ui::frame &target, bool value);
+/// Sets `frame`'s interactivity to `value` and saves the previous state.
+mano_interactivity_scope_t mano_interactivity_scope_begin(mano_frame_t *frame,
+                                                          bool value);
 
-    ~interactivity_scope();
+/// Restores the interactivity state saved by `scope`.
+void mano_interactivity_scope_end(mano_interactivity_scope_t *scope);
 
-    interactivity_scope(const interactivity_scope &) = delete;
-    interactivity_scope &operator=(const interactivity_scope &) = delete;
-    interactivity_scope(interactivity_scope &&) = delete;
-    interactivity_scope &operator=(interactivity_scope &&) = delete;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_INTERACTIVITY_SCOPE_H
+#endif // MANO_GAME_UI_INTERACTIVITY_SCOPE_H

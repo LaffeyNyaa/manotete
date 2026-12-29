@@ -1,47 +1,32 @@
-#ifndef MANOTETE_ENGINE_UI_PROGRESS_DRAW_H
-#define MANOTETE_ENGINE_UI_PROGRESS_DRAW_H
+#ifndef MANO_ENGINE_UI_PROGRESS_DRAW_H
+#define MANO_ENGINE_UI_PROGRESS_DRAW_H
 
-#include <string_view>
+#include "manotete/engine/ui/progress_draw_types.h"
+#include "manotete/engine/ui/rect.h"
 
-#include "manotete/engine/ui/draw_list.h"
-#include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/types.h"
+/// The collected triangles of one frame; owned by the frame that draws.
+typedef struct mano_draw_list mano_draw_list_t;
 
-namespace manotete::engine::ui {
-/// The look of a progress bar, so the loading splash and the generic widget
-/// paint the same track, fill and percentage label.
-struct progress_bar_style {
-    corners radius;
-    color track;
-    color border;
-    color fill;
-    color text;
+/// The glyph atlas and layout cache that paints text; owned by the frame.
+typedef struct mano_text_engine mano_text_engine_t;
 
-    /// Inset of the percentage label; the line height shrinks by twice this.
-    float label_inset = 0.0F;
+/// The style with every option at the value the sharing screens expect: no
+/// rounding radii, cleared colours, no label inset, a one-opacity bar and a
+/// rounded percentage the widget derives itself.
+/// @return The default style.
+mano_progress_bar_style_t mano_progress_bar_style_default(void);
 
-    /// The narrowest fill that still reads as a rounded nub.
-    float fill_floor = 0.0F;
+/// Paints the shared progress bar used by the loading splash and widgets: a
+/// track filled to `fraction` with a percentage centred inside it. A NULL
+/// `style` paints nothing, because a bar without colours has no look to fall
+/// back on.
+/// @param draw Draw list the bar is recorded into.
+/// @param text Text engine painting the label.
+/// @param box Box the bar fills.
+/// @param fraction How much of the track is filled, clamped to [0, 1].
+/// @param style Track, fill and label colours; may be NULL.
+void mano_progress_bar_paint(mano_draw_list_t *draw, mano_text_engine_t *text,
+                             mano_rect_t box, float fraction,
+                             const mano_progress_bar_style_t *style);
 
-    /// Fades the whole bar; a bar outside a fade leaves this at one.
-    float opacity = 1.0F;
-
-    /// The percentage label the caller already formatted, so a screen whose
-    /// label comes from its locale keeps that text; empty derives it here.
-    std::string_view percent_text;
-
-    bool round_percent = true;
-};
-
-/// Paints the shared progress bar used by the loading splash and widgets.
-class progress_draw {
-  public:
-    /// Paints a track filled to `fraction` with a percentage centred inside it.
-    /// @throws std::bad_alloc when a container or string grows.
-    static void draw_progress_bar(draw_list &draw, text_engine &text,
-                                  const rect &box, float fraction,
-                                  const progress_bar_style &style);
-};
-} // namespace manotete::engine::ui
-
-#endif // MANOTETE_ENGINE_UI_PROGRESS_DRAW_H
+#endif // MANO_ENGINE_UI_PROGRESS_DRAW_H

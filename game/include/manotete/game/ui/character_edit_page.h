@@ -1,61 +1,38 @@
-#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_PAGE_H
-#define MANOTETE_GAME_UI_CHARACTER_EDIT_PAGE_H
+#ifndef MANO_GAME_UI_CHARACTER_EDIT_PAGE_H
+#define MANO_GAME_UI_CHARACTER_EDIT_PAGE_H
+
+#include <stdbool.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/ui/character_edit_layout.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/character_edit_fields.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
+typedef struct mano_game mano_game_t;
+typedef struct mano_character mano_character_t;
 
-/// The character editor page itself: the persona box, the modal latch that
-/// freezes each dialog's fade target, and the input the open dialogs hold.
-struct character_edit_page {
-    /// The fixed height of the persona editor: exactly `persona_box_lines`
-    /// wrapped rows of the body font the shared editor paints, so a text that
-    /// fits that many rows needs no scrolling.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @return Computed value in the units of the surrounding layout.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static float persona_box_height(const frame &frame);
+/// @return Height of the fixed persona editor box in dp.
+float mano_character_edit_persona_box_height(mano_frame_t *frame);
 
-    /// Draws the persona row: the localized label left and the fixed height
-    /// editor box bound to the character right, saving on every edit like the
-    /// other directly bound fields.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param entry Single element of the caller's collection, read only.
-    /// @param content Inner content rectangle, excluding panel padding.
-    /// @param metrics Read-only edit_metrics borrowed for the call.
-    static void draw_persona_field(core::game &game, frame &frame,
-                                   data::character &entry, const rect &content,
-                                   const edit_metrics &metrics);
+/// Draws the persona label and the multi-line box bound to the character.
+void mano_character_edit_draw_persona_field(
+    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
+    mano_character_t *entry, mano_rect_t content,
+    const mano_character_edit_metrics_t *metrics);
 
-    /// Whether any dialog still holds this screen's input: open, or fading out.
-    /// @param editor Editor state owning the current selection.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param view Read-only view state consulted for this frame.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    static bool dialog_blocking(core::character_editor_state &editor,
-                                core::game &game, const character_state &view);
+/// @return True when any character dialog or overlay holds this screen's input.
+bool mano_character_edit_dialog_blocking(mano_game_t *game,
+                                         const mano_character_state_t *view);
 
-    /// Escape leaves a focused field first, then the open dropdowns.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    static void handle_edit_escape(frame &frame, character_state &view);
+/// Escape leaves a focused field first, then the open dropdowns.
+void mano_character_edit_handle_escape(mano_frame_t *frame,
+                                       mano_character_state_t *view);
 
-    /// Freezes each dialog's fade target from this frame's open flags.
-    /// @param editor Editor state owning the current selection.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param view View state read and updated for this frame.
-    static void latch_modal_targets(const core::character_editor_state &editor,
-                                    const core::game &game,
-                                    character_state &view);
-};
-} // namespace manotete::game::ui
+/// Freezes each dialog's fade target from this frame's open flags.
+void mano_character_edit_latch_modal_targets(mano_game_t *game,
+                                             mano_character_state_t *view);
 
-#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_PAGE_H
+/// Advances the fade of every character dialog one frame.
+void mano_character_edit_advance_modals(mano_frame_t *frame,
+                                        mano_character_state_t *view);
+
+#endif // MANO_GAME_UI_CHARACTER_EDIT_PAGE_H

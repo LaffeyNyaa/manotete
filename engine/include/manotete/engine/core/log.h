@@ -1,115 +1,32 @@
-#ifndef MANOTETE_ENGINE_CORE_LOG_H
-#define MANOTETE_ENGINE_CORE_LOG_H
+#ifndef MANO_ENGINE_CORE_LOG_H
+#define MANO_ENGINE_CORE_LOG_H
 
-#include <cstdint>
-#include <exception>
-#include <format>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stddef.h>
 
-#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/core/log_types.h"
 
-namespace manotete::engine::core {
-enum class log_level : std::uint8_t {
-    Info = 0,
-    Warning,
-    Error,
-};
+/// @return The bracketed tag for `level` in console and log-file records.
+const char *mano_log_level_name(mano_log_level_t level);
 
-/// Owns the console and rotating file sinks for engine records.
-class log {
-  public:
-    /// @return The bracketed tag for `level` in console and log-file records.
-    static std::string_view level_name(log_level level);
+/// @return The current wall-clock time split into calendar fields.
+mano_log_calendar_t mano_log_now_calendar(void);
 
-    /// Composes `[YYYY-MM-DD HH:MM:SS.mmm] [TAG] text` records out of a level
-    /// and its text; text spanning several lines yields one record per line.
-    /// @throws std::bad_alloc or std::format_error on allocation or formatting
-    /// failure.
-    static std::vector<std::string> format_lines(log_level level,
-                                                 std::string_view text);
+/// Writes `size` bytes at `text` to the console and the current log file,
+/// tagging every line with its timestamp and level; a multi-line body yields
+/// one record per line. A NULL sink state leaves the call a no-op.
+void mano_log_write(mano_log_level_t level, const char *text, size_t size);
 
-    /// Writes `text` to the console and the current log file, tagging every
-    /// line with its timestamp and level.
-    /// @throws std::bad_alloc when a container or string grows.
-    static void write(log_level level, std::string_view text);
+/// Flushes and closes the log file; later writes stay console-only.
+void mano_log_close(void);
 
-    /// Flushes and closes the log file; later writes stay console-only.
-    static void close();
+/// Writes the localized text of `key` at `level`. `key` is a NUL-terminated
+/// catalog key, never a format template.
+void mano_log_message(mano_log_level_t level, const char *key);
 
-    /// Writes the localized text of `key` at `level`, with no arguments to
-    /// format.
-    /// @throws std::bad_alloc when the localized text cannot be allocated.
-    static void message(log_level level, std::string_view key);
+/// Writes the localized text of `key` at `level`, rendered through the
+/// catalog template with the `printf` arguments that follow. A template whose
+/// conversions do not match the arguments degrades to its own text instead of
+/// failing.
+void mano_log_message_args(mano_log_level_t level, const char *key, ...);
 
-    /// Writes the localized text of `key` at `level`. Each argument must be
-    /// format-compatible with that text.
-    /// @throws std::bad_alloc or std::format_error on allocation or formatting
-    /// failure.
-    template <typename... arg_types>
-    static void message(log_level level, std::string_view key,
-                        const arg_types &...args) {
-        const std::string text(i18n::tr(key));
-
-        try {
-            write(level, std::vformat(text, std::make_format_args(args...)));
-        } catch (const std::exception &) {
-            write(level, text);
-        }
-    }
-
-    template <typename... arg_types>
-    static void info(std::string_view key, const arg_types &...args) {
-        message(log_level::Info, key, args...);
-    }
-
-    template <typename... arg_types>
-    static void warning(std::string_view key, const arg_types &...args) {
-        message(log_level::Warning, key, args...);
-    }
-
-    template <typename... arg_types>
-    static void error(std::string_view key, const arg_types &...args) {
-        message(log_level::Error, key, args...);
-    }
-
-    /// Callable alias for the level-specific message dispatchers, kept so
-    /// callers can spell `log_info(...)` without a free function.
-    struct info_fn {
-        template <typename... arg_types>
-        void operator()(std::string_view key, const arg_types &...args) const {
-            info(key, args...);
-        }
-    };
-
-    struct warning_fn {
-        template <typename... arg_types>
-        void operator()(std::string_view key, const arg_types &...args) const {
-            warning(key, args...);
-        }
-    };
-
-    struct error_fn {
-        template <typename... arg_types>
-        void operator()(std::string_view key, const arg_types &...args) const {
-            error(key, args...);
-        }
-    };
-
-    struct message_fn {
-        template <typename... arg_types>
-        void operator()(log_level level, std::string_view key,
-                        const arg_types &...args) const {
-            message(level, key, args...);
-        }
-    };
-};
-
-inline constexpr log::message_fn log_message{};
-inline constexpr log::info_fn log_info{};
-inline constexpr log::warning_fn log_warning{};
-inline constexpr log::error_fn log_error{};
-} // namespace manotete::engine::core
-
-#endif // MANOTETE_ENGINE_CORE_LOG_H
+#endif // MANO_ENGINE_CORE_LOG_H

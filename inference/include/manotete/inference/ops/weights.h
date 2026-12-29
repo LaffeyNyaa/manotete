@@ -1,50 +1,54 @@
-#ifndef MANOTETE_INFERENCE_OPS_WEIGHTS_H
-#define MANOTETE_INFERENCE_OPS_WEIGHTS_H
+#ifndef MANO_INFERENCE_OPS_WEIGHTS_H
+#define MANO_INFERENCE_OPS_WEIGHTS_H
 
-#include <cstddef>
-#include <cstdint>
+#include <stdint.h>
 
 #include "manotete/inference/ops/tensor_types.h"
 #include "manotete/inference/ops/weights_types.h"
+#include "manotete/inference/status.h"
 
-namespace manotete::inference::ops {
-/// A packed weight tensor in its stored form; owns its byte buffer.
-class packed_weight {
-  public:
-    packed_weight() = default;
-    ~packed_weight();
+/// A packed weight tensor in the form the file stores it. The handle owns its
+/// byte buffer, so a caller can drop the container it was read from.
+typedef struct mano_packed_weight mano_packed_weight_t;
 
-    packed_weight(packed_weight &&other) noexcept;
-    packed_weight &operator=(packed_weight &&other) noexcept;
+/// @return A weight with no buffer, or NULL when it cannot be allocated.
+mano_packed_weight_t *mano_packed_weight_create(void);
 
-    packed_weight(const packed_weight &) = delete;
-    packed_weight &operator=(const packed_weight &) = delete;
+/// Releases the handle and its buffer; NULL is a no-op.
+void mano_packed_weight_destroy(mano_packed_weight_t *weight);
 
-    /// Takes ownership of a raw weight buffer, releasing any previous one.
-    /// @param data Owning buffer allocated with new unsigned char[].
-    /// @param type Storage format of the buffer.
-    void reset(void *data, weight_type type);
+/// Takes ownership of a buffer, releasing the previous one.
+/// @param data Buffer the handle later frees with `free`.
+/// @param type Storage format of the buffer.
+void mano_packed_weight_reset(mano_packed_weight_t *weight, void *data,
+                              mano_weight_type_t type);
 
-    /// Releases the owned buffer and resets the storage type to F32.
-    void destroy();
+/// Releases the buffer and resets the format to F32.
+void mano_packed_weight_clear(mano_packed_weight_t *weight);
 
-    [[nodiscard]] void *data() const;
-    [[nodiscard]] weight_type type() const;
+void *mano_packed_weight_data(const mano_packed_weight_t *weight);
 
-    /// @return Device bytes one row span of this weight occupies.
-    [[nodiscard]] std::size_t bytes(std::uint64_t row_elems,
-                                    std::uint64_t rows) const;
+mano_weight_type_t mano_packed_weight_type(const mano_packed_weight_t *weight);
 
-    void row(std::uint64_t row_elems, std::uint64_t row, float *dst) const;
+/// Device bytes a row span of this weight occupies.
+/// @param row_elems Elements per row.
+/// @param rows How many rows the span covers.
+uint64_t mano_packed_weight_bytes(const mano_packed_weight_t *weight,
+                                  uint64_t row_elems, uint64_t rows);
 
-  private:
-    void *data_ = nullptr;
-    weight_type type_ = weight_type::F32;
-};
+/// Dequantizes one row into `dst`, which holds `row_elems` floats.
+/// @param row Row index.
+/// @return OK, ERR_INVALID for a NULL argument, or ERR_RANGE when the row lies
+/// outside the buffer.
+mano_status_t mano_packed_weight_row(const mano_packed_weight_t *weight,
+                                     uint64_t row_elems, uint64_t row,
+                                     float *dst);
 
-std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems);
+/// @return Bytes the row span at `span` starts at.
+size_t mano_weight_row_offset(mano_weight_type_t type,
+                              mano_weight_row_span_t span);
 
-std::size_t weight_row_offset(weight_type type, const weight_row_span &span);
-} // namespace manotete::inference::ops
+/// @return Bytes one row of `row_elems` elements occupies in `type`.
+size_t mano_weight_row_bytes(mano_weight_type_t type, uint64_t row_elems);
 
-#endif // MANOTETE_INFERENCE_OPS_WEIGHTS_H
+#endif // MANO_INFERENCE_OPS_WEIGHTS_H

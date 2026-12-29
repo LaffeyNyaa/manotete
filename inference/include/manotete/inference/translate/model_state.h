@@ -1,86 +1,73 @@
-#ifndef MANOTETE_INFERENCE_TRANSLATE_MODEL_STATE_H
-#define MANOTETE_INFERENCE_TRANSLATE_MODEL_STATE_H
+#ifndef MANO_INFERENCE_TRANSLATE_MODEL_STATE_H
+#define MANO_INFERENCE_TRANSLATE_MODEL_STATE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <string_view>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/ops/sampler.h"
+#include "manotete/inference/gpu/device_types.h"
+#include "manotete/inference/ops/sampler_types.h"
+#include "manotete/inference/status.h"
 #include "manotete/inference/translate/gpu_pipeline_types.h"
 
-namespace manotete::inference::gpu {
-class device;
-}
+/// Context and batch limits of the translation model.
+#define MANO_TRANSLATE_CONTEXT_TOKENS 1024U
+#define MANO_TRANSLATE_BATCH_TOKENS 256U
 
-namespace manotete::inference::translate {
-inline constexpr std::uint32_t context_tokens = 1024U;
-inline constexpr std::uint32_t batch_tokens = 256U;
+/// State one loaded translation model owns.
+typedef struct mano_model_state mano_model_state_t;
 
-/// State one loaded translation model owns. The class pimpl holds it so the
-/// loading and forward passes live in one translation unit while the pimpl
-/// itself stays defined in exactly one place.
-class model_state {
-  public:
-    model_state();
-    ~model_state();
+/// @return NULL when the model cannot be allocated.
+mano_model_state_t *mano_model_state_create(void);
 
-    model_state(const model_state &) = delete;
-    model_state(model_state &&) = delete;
-    model_state &operator=(const model_state &) = delete;
-    model_state &operator=(model_state &&) = delete;
+void mano_model_state_destroy(mano_model_state_t *state);
 
-    /// Releases all weights, caches and device buffers owned by the model.
-    void release();
+/// Releases all weights, caches and device buffers owned by the model.
+void mano_model_state_release(mano_model_state_t *state);
 
-    /// The path reaches the C open call unchanged, so the view must be
-    /// NUL-terminated: only views of whole strings or literals are usable.
-    /// @throws std::runtime_error on IO or format errors, std::invalid_argument
-    /// on invalid dimensions, or manotete::inference::cancelled_error.
-    void load(std::string_view path);
+/// @param path NUL-terminated GGUF file path.
+/// @return OK, ERR_CANCELLED when cancellation is requested, or a load error.
+mano_status_t mano_model_state_load(mano_model_state_t *state,
+                                    const char *path);
 
-    /// @return A borrowed view of the model's dimensions and weights.
-    [[nodiscard]] model_view device_view();
+/// @return A borrowed view of the model's dimensions and weights.
+mano_model_view_t mano_model_state_device_view(mano_model_state_t *state);
 
-    /// @return Sampling parameters derived from the model's metadata.
-    [[nodiscard]] ops::sampler_params default_params() const;
+/// @return Sampling parameters derived from the model's metadata.
+mano_sampler_params_t
+mano_model_state_default_params(const mano_model_state_t *state);
 
-    /// @param tokens Input token ids.
-    /// @param seq Number of tokens to run.
-    /// @return 0 on success, or a negative error code.
-    int forward(const std::uint32_t *tokens, std::size_t seq);
+/// Runs `seq` tokens from `tokens` through the model.
+mano_status_t mano_model_state_forward(mano_model_state_t *state,
+                                       const uint32_t *tokens, size_t seq);
 
-    /// Teacher forces a prompt after the longest KV prefix shared with the
-    /// previous prompt, so a repeated instruction block is not run again.
-    /// @param tokens Prompt token ids.
-    /// @throws std::runtime_error when a forward pass fails.
-    void prefill_prompt(std::span<const std::uint32_t> tokens);
+/// Teacher forces a prompt after the longest KV prefix shared with the previous
+/// prompt, so a repeated instruction block is not run again.
+mano_status_t mano_model_state_prefill_prompt(mano_model_state_t *state,
+                                              const uint32_t *tokens,
+                                              size_t token_count);
 
-    [[nodiscard]] std::uint32_t vocab_size() const;
-    [[nodiscard]] std::uint32_t context_size() const;
-    [[nodiscard]] const float *logits() const;
-    [[nodiscard]] gpu_state &gpu();
-    [[nodiscard]] const gpu_state &gpu() const;
+uint32_t mano_model_state_vocab_size(const mano_model_state_t *state);
+uint32_t mano_model_state_context_size(const mano_model_state_t *state);
+const float *mano_model_state_logits(const mano_model_state_t *state);
+mano_gpu_state_t *mano_model_state_gpu(mano_model_state_t *state);
 
-    /// @param device Device to upload onto; must outlive the model.
-    /// @param requested_layers Upper bound on resident layers.
-    /// @return How many layers became resident.
-    /// @throws manotete::inference::cancelled_error or any exception from the
-    /// GPU device.
-    std::uint32_t attach_gpu(gpu::device &device,
-                             std::uint32_t requested_layers);
+const mano_gpu_state_t *
+mano_model_state_gpu_const(const mano_model_state_t *state);
 
-    void detach_gpu();
-    [[nodiscard]] std::size_t gpu_fixed_bytes() const;
+/// @param requested_layers Upper bound on resident layers.
+/// @param out_layers Receiver for the count that became resident.
+/// @return OK, ERR_CANCELLED, or a device error.
+mano_status_t mano_model_state_attach_gpu(mano_model_state_t *state,
+                                          uint32_t requested_layers,
+                                          uint32_t *out_layers);
 
-    [[nodiscard]] std::size_t gpu_plan_layers(std::size_t budget_bytes,
-                                              std::size_t *out_bytes) const;
+void mano_model_state_detach_gpu(mano_model_state_t *state);
+size_t mano_model_state_gpu_fixed_bytes(const mano_model_state_t *state);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::inference::translate
+/// @param out_bytes Optional receiver for the weight bytes of the planned
+/// layers.
+/// @return How many layers fit `budget_bytes`.
+size_t mano_model_state_gpu_plan_layers(const mano_model_state_t *state,
+                                        size_t budget_bytes, size_t *out_bytes);
 
-#endif // MANOTETE_INFERENCE_TRANSLATE_MODEL_STATE_H
+#endif // MANO_INFERENCE_TRANSLATE_MODEL_STATE_H

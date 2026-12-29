@@ -1,124 +1,59 @@
-#ifndef MANOTETE_GAME_UI_LOBBY_JOIN_PANEL_H
-#define MANOTETE_GAME_UI_LOBBY_JOIN_PANEL_H
+#ifndef MANO_GAME_UI_LOBBY_JOIN_PANEL_H
+#define MANO_GAME_UI_LOBBY_JOIN_PANEL_H
 
-#include <cstdint>
+#include <stdbool.h>
 
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/screen_types.h"
+#include "manotete/engine/ui/rect.h"
 
-namespace manotete::engine::ui {
-class frame;
-} // namespace manotete::engine::ui
+typedef struct mano_frame mano_frame_t;
+typedef struct mano_game mano_game_t;
+typedef struct mano_join_state mano_join_state_t;
+typedef struct mano_session mano_session_t;
 
-namespace manotete::game::core {
-class game;
-} // namespace manotete::game::core
+/// Which panel the join screen shows while a session is pending.
+typedef enum mano_lobby_join_variant {
+    MANO_LOBBY_JOIN_VARIANT_FORM = 0,
+    MANO_LOBBY_JOIN_VARIANT_CONNECTING,
+    MANO_LOBBY_JOIN_VARIANT_PREVIEW,
+    MANO_LOBBY_JOIN_VARIANT_FAILED
+} mano_lobby_join_variant_t;
 
-namespace manotete::game::net {
-class session;
-} // namespace manotete::game::net
+/// Two side-by-side button boxes, bundled because two adjacent rects can
+/// silently trade places at a call site.
+typedef struct mano_lobby_join_button_pair {
+    mano_rect_t first;
+    mano_rect_t second;
+} mano_lobby_join_button_pair_t;
 
-namespace manotete::game::ui {
-struct join_state;
+/// Falls a stale join view back to the list.
+void mano_lobby_join_panel_reset_view(mano_join_state_t *view);
 
-/// The pending-session panel of the join screen: the connecting, room preview
-/// and failure views, the fades between them and the server dialogs above.
-struct lobby_join_panel {
-    /// The join screen shows the server list or a panel over a pending session.
-    enum class join_variant : std::uint8_t {
-        Form = 0,
-        Connecting,
-        Preview,
-        Failed,
-    };
+/// Draws the waiting status of a connecting session.
+void mano_lobby_join_panel_draw_connecting(mano_frame_t *frame,
+                                           mano_rect_t content, float opacity);
 
-    /// Two side-by-side button boxes, bundled because two adjacent rects can
-    /// silently trade places at a call site.
-    struct button_pair {
-        engine::ui::rect first;
-        engine::ui::rect second;
-    };
+/// Draws why the session closed and the button that returns to the list.
+void mano_lobby_join_panel_draw_failed(mano_game_t *game,
+                                       mano_join_state_t *view,
+                                       mano_session_t *current,
+                                       mano_rect_t content, float opacity);
 
-    /// Falls a stale join view back to the list. The view outlives the session,
-    /// because the screen keeps drawing its panel through the fade out and the
-    /// session is released only once the cover reaches the next screen; a
-    /// preview or failed panel left behind would otherwise read a session that
-    /// is gone.
-    /// @param view View state read and updated for this frame.
-    static void reset_join_view(join_state &view);
+/// Keeps the join panel faded with the desired variant, switching views only
+/// between frames where it is fully transparent.
+void mano_lobby_join_panel_advance_view(mano_game_t *game,
+                                        mano_join_state_t *view, int wanted,
+                                        float delta);
 
-    /// Draws the waiting status of a connecting session.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param content Box the panel content occupies in logical pixels.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    static void draw_connecting(engine::ui::frame &frame,
-                                const engine::ui::rect &content, float opacity);
+/// Draws the connecting, preview or failure panel over the join screen.
+void mano_lobby_join_panel_draw_joined_panel(mano_game_t *game,
+                                             mano_join_state_t *view,
+                                             mano_frame_t *frame,
+                                             mano_lobby_join_variant_t shown,
+                                             float opacity);
 
-    /// Draws why the session closed and the button that returns to the list.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param view View state read and updated for this frame.
-    /// @param current Currently selected value or position.
-    /// @param content Box the panel content occupies in logical pixels.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    static void draw_failed(core::game &game, join_state &view,
-                            const net::session &current,
-                            const engine::ui::rect &content, float opacity);
+/// Draws the add and delete server dialogs the join view carries.
+void mano_lobby_join_panel_draw_server_dialogs(mano_game_t *game,
+                                               mano_frame_t *frame,
+                                               mano_join_state_t *view);
 
-    /// Keeps the join panel faded with the desired variant, switching views
-    /// only between frames where it is fully transparent.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    /// @param wanted Count or index used by wanted.
-    /// @throws std::exception when a called operation fails or allocates.
-    static void advance_join_view(core::game &game, engine::ui::frame &frame,
-                                  join_state &view, int wanted);
-
-    /// The pending-session panel: connecting, the room preview or the failure.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param view View state read and updated for this frame.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param shown Borrowed join_variant supplied by the caller.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_joined_panel(core::game &game, join_state &view,
-                                  engine::ui::frame &frame, join_variant shown,
-                                  float opacity);
-
-    /// Draws the add and delete server dialogs the join view carries.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param view View state read and updated for this frame.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_server_dialogs(core::game &game, engine::ui::frame &frame,
-                                    join_state &view);
-
-  private:
-    /// The thumbnail the room offers, empty until its texture is uploaded.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param current Currently selected value or position.
-    /// @throws std::bad_alloc when allocating, formatting or logging.
-    static image preview_thumbnail(core::game &game,
-                                   const net::session &current);
-
-    /// Draws the room thumbnail or the placeholder while it uploads.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param current Currently selected value or position.
-    /// @param box Box the picture fills in logical pixels.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    static void draw_thumbnail(core::game &game, const net::session &current,
-                               const engine::ui::rect &box, float opacity);
-
-    /// Draws the room preview with its two buttons.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param view View state read and updated for this frame.
-    /// @param current Currently selected value or position.
-    /// @param content Box the panel content occupies in logical pixels.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    static void draw_preview(core::game &game, join_state &view,
-                             const net::session &current,
-                             const engine::ui::rect &content, float opacity);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_LOBBY_JOIN_PANEL_H
+#endif // MANO_GAME_UI_LOBBY_JOIN_PANEL_H

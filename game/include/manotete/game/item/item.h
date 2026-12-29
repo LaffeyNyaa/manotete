@@ -1,191 +1,138 @@
-#ifndef MANOTETE_GAME_ITEM_ITEM_H
-#define MANOTETE_GAME_ITEM_ITEM_H
+#ifndef MANO_GAME_ITEM_ITEM_H
+#define MANO_GAME_ITEM_ITEM_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::item {
-inline constexpr std::size_t max_items = 256;
-inline constexpr std::size_t item_name_capacity = 64;
-inline constexpr std::size_t item_description_capacity = 1024;
-inline constexpr std::size_t item_image_limit = 102400;
-inline constexpr std::size_t hash_size = 32;
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/item/item_types.h"
 
-/// Where one item currently sits. A scene location names a map scene, a
-/// unique-role location outlives whoever plays that role, and a player location
-/// keeps the identity pair plus character name of a person or computer player.
-enum class location_kind : std::uint8_t {
-    Scene = 0,
-    UniqueRole,
-    Player,
-};
+/// Most items one server keeps in memory at once.
+#define MANO_ITEM_MAX_ITEMS 256U
 
-/// The unique role one item location hangs on: the role's character id and the
-/// display name it currently carries.
-struct role_key {
-    std::string_view character_id;
-    std::string_view name;
-};
+/// Largest stored item name, in bytes.
+#define MANO_ITEM_NAME_CAPACITY 64U
 
-/// The identity of one person or computer player as an item location keys it:
-/// the persistent UUID, the nickname and the character currently played. The
-/// UUID is empty where this machine cannot know it.
-struct player_key {
-    std::string_view uuid;
-    std::string_view nickname;
-    std::string_view character_name;
-};
+/// Largest stored item description, in bytes.
+#define MANO_ITEM_DESCRIPTION_CAPACITY 1024U
 
-struct location {
-    location_kind kind = location_kind::Scene;
-    std::int32_t scene = 0;
-    std::string character_id;
-    std::string player_uuid;
-    std::string nickname;
-    std::string character_name;
+/// Largest item image, in bytes, the server accepts and the normalizer emits.
+#define MANO_ITEM_IMAGE_LIMIT 102400U
 
-    /// @throws std::bad_alloc when copying strings fails.
-    [[nodiscard]] static location at_scene(std::int32_t index);
+/// Size of an item image content hash, in bytes.
+#define MANO_ITEM_HASH_SIZE 32U
 
-    /// @throws std::bad_alloc when copying the id or name fails.
-    [[nodiscard]] static location at_role(const role_key &role);
+/// The indices of `items` that `holder` holds, in list order, so a backpack
+/// view filters without repeating the location matching.
+typedef struct mano_item_index_list {
+    size_t *items;
+    size_t count;
+    size_t capacity;
+} mano_item_index_list_t;
 
-    /// @throws std::bad_alloc when copying the identity strings fails.
-    [[nodiscard]] static location at_player(const player_key &who);
-};
+/// Builds a scene location. The text members start empty (NULL).
+/// @param out Receives the location, replacing its contents.
+/// @param index Map scene index.
+/// @return OK, or ERR_INVALID for a NULL `out`.
+mano_status_t mano_item_location_at_scene(mano_item_location_t *out,
+                                          int32_t index);
 
-struct definition {
-    std::uint32_t id = 0;
-    std::string name;
-    std::string description;
-    bool has_image = false;
-    std::array<std::uint8_t, hash_size> image_hash{};
-    std::uint32_t image_size = 0;
-    location where;
-};
+/// Builds a unique-role location, copying the role's id and name.
+/// @param out Receives the location, replacing its contents.
+/// @param role Borrowed role key; copied into the location.
+/// @return OK, ERR_INVALID for a NULL argument or a NULL text with a non-zero
+/// size, or ERR_ALLOC.
+mano_status_t mano_item_location_at_role(mano_item_location_t *out,
+                                         const mano_item_role_key_t *role);
 
-/// The server-authoritative item actions a player may ask the room to run.
-enum class action_kind : std::uint8_t {
-    Show = 0,
-    Give,
-    Drop,
-    Search,
-};
+/// Builds a player location, copying the UUID, nickname and character name.
+/// @param out Receives the location, replacing its contents.
+/// @param who Borrowed identity; copied into the location.
+/// @return OK, ERR_INVALID for a NULL argument or a NULL text with a non-zero
+/// size, or ERR_ALLOC.
+mano_status_t mano_item_location_at_player(mano_item_location_t *out,
+                                           const mano_item_player_key_t *who);
 
-/// One requested action's targets: the item it names, zero for a scene-wide
-/// search, and the receiver player id a give names, zero otherwise. One struct
-/// because two bare ids would compile swapped and move the wrong item.
-struct action_request {
-    std::uint32_t item = 0;
-    std::uint32_t target = 0;
-};
+/// Releases the texts `location` owns; NULL is a no-op.
+void mano_item_location_destroy(mano_item_location_t *location);
 
-/// Whose view an action line renders for. Room is the public scene line,
-/// Actor the initiating player's own line, and Target the receiver's line.
-enum class action_view : std::uint8_t {
-    Room = 0,
-    Actor,
-    Target,
-};
+/// Releases the texts `definition` owns; NULL is a no-op.
+void mano_item_definition_destroy(mano_item_definition_t *definition);
 
-/// One action outcome the server turns into a room system line. `found` tells a
-/// search that picked something up from one that found nothing; the name and
-/// description carry everything a receiver needs without looking up the item.
-struct action_event {
-    action_kind kind = action_kind::Show;
-    action_view view = action_view::Room;
-    std::uint32_t actor = 0;
-    std::uint32_t item = 0;
-    std::uint32_t target = 0;
-    std::int32_t scene = 0;
-    bool found = true;
-    bool has_image = false;
-    std::array<std::uint8_t, hash_size> image_hash{};
-    std::uint32_t image_size = 0;
-    std::string item_name;
-    std::string item_description;
-    std::string actor_name;
-    std::string actor_nickname;
-    std::string target_name;
-};
+/// Releases the texts `event` owns; NULL is a no-op.
+void mano_item_action_event_destroy(mano_item_action_event_t *event);
+
+/// Releases the text `result` owns; NULL is a no-op.
+void mano_item_admin_result_destroy(mano_item_admin_result_t *result);
+
+/// Releases the text `upload` owns; NULL is a no-op.
+void mano_item_image_upload_destroy(mano_item_image_upload_t *upload);
 
 /// True when `where` is the exact identity key of one person or computer
 /// player: UUID, nickname and current character name all participate.
-[[nodiscard]] bool same_player_identity(const location &where,
-                                        std::string_view uuid,
-                                        std::string_view nick,
-                                        std::string_view character);
+/// @param where Borrowed location; must not be NULL.
+/// @param uuid Borrowed player UUID.
+/// @param uuid_size Byte count of `uuid`.
+/// @param nick Borrowed nickname.
+/// @param nick_size Byte count of `nick`.
+/// @param character Borrowed character name.
+/// @param character_size Byte count of `character`.
+/// @return True when all three match a player location.
+bool mano_item_same_player_identity(const mano_item_location_t *where,
+                                    const char *uuid, size_t uuid_size,
+                                    const char *nick, size_t nick_size,
+                                    const char *character,
+                                    size_t character_size);
 
 /// True when `where` names the same unique role id and display name.
-[[nodiscard]] bool same_role_identity(const location &where,
-                                      std::string_view role_id,
-                                      std::string_view role_name);
+/// @param where Borrowed location; must not be NULL.
+/// @param role_id Borrowed role id.
+/// @param role_id_size Byte count of `role_id`.
+/// @param role_name Borrowed role display name.
+/// @param role_name_size Byte count of `role_name`.
+/// @return True when both match a unique-role location.
+bool mano_item_same_role_identity(const mano_item_location_t *where,
+                                  const char *role_id, size_t role_id_size,
+                                  const char *role_name, size_t role_name_size);
 
 /// True when both locations carry the same kind and complete location key.
-[[nodiscard]] bool same_location(const location &left, const location &right);
-
-/// Who may hold an item: the persistent UUID when this machine knows it, plus
-/// the nickname and the character currently played. The UUID is empty for
-/// another player in the room, which carries no UUID on the wire, so the shared
-/// identity then falls back to the nickname and character pair.
-struct holder_identity {
-    std::string_view uuid;
-    std::string_view nickname;
-    std::string_view character_id;
-    std::string_view character_name;
-};
+/// @param left Borrowed location; must not be NULL.
+/// @param right Borrowed location; must not be NULL.
+/// @return True when both describe the same place.
+bool mano_item_same_location(const mano_item_location_t *left,
+                             const mano_item_location_t *right);
 
 /// True when `where` is held by `holder`: a Player location matches the UUID
 /// when both sides know it, or the nickname and character otherwise, while a
 /// UniqueRole location matches the character the holder currently plays.
-[[nodiscard]] bool held_by(const location &where,
-                           const holder_identity &holder);
+/// @param where Borrowed location; must not be NULL.
+/// @param holder Borrowed holder identity; must not be NULL.
+/// @return True when the holder owns the location.
+bool mano_item_held_by(const mano_item_location_t *where,
+                       const mano_item_holder_identity_t *holder);
 
-/// The indices of `items` that `holder` holds, in list order, so a backpack
-/// view filters without repeating the location matching.
-/// @throws std::bad_alloc when the result vector grows.
-[[nodiscard]] std::vector<std::size_t>
-held_indices(std::span<const definition> items, const holder_identity &holder);
+/// Collects the indices of `items` that `holder` holds, in list order.
+/// @param items Borrowed array of `count` definitions; may be NULL when
+/// `count` is zero.
+/// @param count Number of definitions in `items`.
+/// @param holder Borrowed holder identity; must not be NULL.
+/// @param out Receives the indices, replacing its contents; the caller frees
+/// `out->items` with `free`.
+/// @return OK, ERR_INVALID for a NULL `items` with a non-zero `count`, a NULL
+/// `holder` or `out`, or ERR_ALLOC, which leaves `out` empty.
+mano_status_t mano_item_held_indices(const mano_item_definition_t *items,
+                                     size_t count,
+                                     const mano_item_holder_identity_t *holder,
+                                     mano_item_index_list_t *out);
 
-/// The admin request one item outcome answers, so the item screen matches a
-/// result to the dialog or row that asked for it.
-enum class admin_action : std::uint8_t {
-    Create = 0,
-    Update,
-    Delete,
-    Action,
-};
+/// The relative name an item image takes in the content-addressed catalog:
+/// `item/item-<hex>.webp`.
+/// @param hash The image content digest.
+/// @return OK and the relative name, which the caller frees; ERR_ALLOC when it
+/// cannot be allocated.
+mano_text_result_t mano_item_image_rel(mano_sha256_digest_t hash);
 
-/// One authoritative admin item outcome the client keeps for the item screen:
-/// the item it changed, whether the room accepted it and the localization key
-/// of the reason it refused.
-struct admin_result {
-    std::uint64_t sequence = 0;
-    bool ok = false;
-    admin_action action = admin_action::Action;
-    std::uint32_t item_id = 0;
-    std::string reason_key;
-};
-
-/// One prepared item image the client offers to the room: the content hash,
-/// its size and the catalog relative name an item definition carries.
-struct image_upload {
-    std::uint64_t sequence = 0;
-    bool ok = false;
-    std::array<std::uint8_t, hash_size> hash{};
-    std::uint32_t size = 0;
-    std::string rel;
-};
-
-/// The relative name an item image takes in the content-addressed catalog.
-/// @throws std::bad_alloc when the string grows.
-[[nodiscard]] std::string
-image_rel(const std::array<std::uint8_t, hash_size> &hash);
-} // namespace manotete::game::item
-
-#endif // MANOTETE_GAME_ITEM_ITEM_H
+#endif // MANO_GAME_ITEM_ITEM_H

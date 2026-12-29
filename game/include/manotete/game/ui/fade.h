@@ -1,44 +1,45 @@
-#ifndef MANOTETE_GAME_UI_FADE_H
-#define MANOTETE_GAME_UI_FADE_H
+#ifndef MANO_GAME_UI_FADE_H
+#define MANO_GAME_UI_FADE_H
 
-namespace manotete::game::ui {
+#include <stdbool.h>
+
 /// Linear opacity approach every screen uses to fade a view in and out.
-struct fade {
-    float current = 0.0F;
-    float target = 0.0F;
-    float speed = 6.0F;
+typedef struct mano_fade {
+    float current;
+    float target;
+    float speed;
+} mano_fade_t;
 
-    [[nodiscard]] bool settled() const;
+/// @return True when `fade` reached its target.
+bool mano_fade_settled(const mano_fade_t *fade);
 
-    /// Pins the reveal target from whether the view is wanted, so a call site
-    /// declares only its open flag instead of rewriting `? 1.0F : 0.0F`.
-    void sync(bool open);
+/// Pins the reveal target from whether the view is wanted, so a call site
+/// declares only its open flag instead of rewriting `? 1.0F : 0.0F`.
+void mano_fade_sync(mano_fade_t *fade, bool open);
 
-    /// The clamped alpha the view paints with this frame.
-    [[nodiscard]] float alpha() const;
+/// @return The clamped alpha the view paints with this frame.
+float mano_fade_alpha(const mano_fade_t *fade);
 
-    /// Whether anything is still on screen, open or fading out, so a panel that
-    /// keeps its text through the fade-out is still drawn.
-    [[nodiscard]] bool visible() const;
+/// @return True while anything is still on screen, open or fading out.
+bool mano_fade_visible(const mano_fade_t *fade);
 
-    /// Whether the view is wanted or still on screen, so a dialog may keep its
-    /// captured title and body until it has fully faded away.
-    [[nodiscard]] bool alive() const;
+/// @return True while the view is wanted or still on screen, so a dialog may
+/// keep its captured title and body until it has fully faded away.
+bool mano_fade_alive(const mano_fade_t *fade);
 
-    /// Whether the view is fully revealed and staying, so it may take input; a
-    /// view already closing has lost its target even while still opaque.
-    [[nodiscard]] bool revealed() const;
+/// @return True when the view is fully revealed and staying, so it may take
+/// input; a view already closing has lost its target even while still opaque.
+bool mano_fade_revealed(const mano_fade_t *fade);
 
-    /// Whether a closed view has fully faded out, so its snapshot text may be
-    /// released without shrinking a panel that is still visible.
-    [[nodiscard]] bool released() const;
+/// @return True when a closed view has fully faded out, so its snapshot text
+/// may be released without shrinking a panel that is still visible.
+bool mano_fade_released(const mano_fade_t *fade);
 
-    /// Snaps the view shut, dropping both its opacity and its target so the
-    /// next opening fades in from black instead of resuming a stale reveal.
-    void reset();
+/// Snaps `fade` shut, dropping both its opacity and its target so the next
+/// opening fades in from black instead of resuming a stale reveal.
+void mano_fade_reset(mano_fade_t *fade);
 
-    void advance(float delta);
-};
-} // namespace manotete::game::ui
+/// Advances `fade` by `delta` seconds toward its target.
+void mano_fade_advance(mano_fade_t *fade, float delta);
 
-#endif // MANOTETE_GAME_UI_FADE_H
+#endif // MANO_GAME_UI_FADE_H

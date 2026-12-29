@@ -1,64 +1,53 @@
-#ifndef MANOTETE_ENGINE_CORE_LOG_STATE_H
-#define MANOTETE_ENGINE_CORE_LOG_STATE_H
+#ifndef MANO_ENGINE_CORE_LOG_STATE_H
+#define MANO_ENGINE_CORE_LOG_STATE_H
 
-#include <memory>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include <SDL3/SDL.h>
+#include "manotete/engine/core/log_types.h"
 
-#include "manotete/engine/core/log.h"
+/// Resolves a catalog key to the template text of the active language.
+/// `context` is the value registered with the state. A NULL return means the
+/// key is unknown and the caller keeps the key as its own text.
+typedef const char *(*mano_log_localizer_t)(const char *key, size_t key_size,
+                                            void *context);
 
-namespace manotete::engine::core {
-/// The one sink every record reaches: it routes SDL's own logging, keeps the
-/// open log file and decides when that file is flushed.
-class log_state {
-  public:
-    /// @return The process's sink, opened on first use.
-    static log_state &instance();
+/// Owns the console and the rotating log file a process writes its records to.
+/// The handle is opaque; it holds the open stream, the written-byte counter and
+/// every flag the rotation policy needs.
+typedef struct mano_log_state mano_log_state_t;
 
-    log_state(const log_state &) = delete;
-    log_state &operator=(const log_state &) = delete;
-    log_state(log_state &&) = delete;
-    log_state &operator=(log_state &&) = delete;
+/// Creates a sink that has not opened a file yet; the first record opens it.
+/// @return The new handle, or NULL when it cannot be allocated.
+mano_log_state_t *mano_log_state_create(void);
 
-    ~log_state();
+/// Releases `state`, closing its file; NULL is a no-op.
+void mano_log_state_destroy(mano_log_state_t *state);
 
-    /// One record's wall-clock time, split into the fields the log head prints.
-    struct calendar {
-        int year = 1970;
-        int month = 1;
-        int day = 1;
-        int hour = 0;
-        int minute = 0;
-        int second = 0;
-        int millisecond = 0;
-    };
+/// @return The process-wide sink every record goes through, created on first
+/// use, or NULL when it cannot be allocated.
+mano_log_state_t *mano_log_state_instance(void);
 
-    /// @return The current wall-clock time split into calendar fields.
-    static calendar now_calendar();
+/// Registers the translation used by the message entry points. Passing a NULL
+/// function restores untranslated keys.
+void mano_log_state_set_localizer(mano_log_state_t *state,
+                                  mano_log_localizer_t localizer,
+                                  void *context);
 
-    /// @return The `[time] [LEVEL] ` prefix every line of one record carries.
-    /// @throws std::bad_alloc when the prefix cannot be allocated.
-    static std::string log_head(log_level level, const calendar &stamp);
+/// Translates `key` through the registered localizer.
+/// @return The borrowed, NUL-terminated template text, or NULL when no
+/// localizer is registered or it does not know `key`.
+const char *mano_log_state_localize(const mano_log_state_t *state,
+                                    const char *key, size_t key_size);
 
-    /// Writes one record to the console and to the log file, opening that file
-    /// on the first record; a failed open leaves the sink console-only.
-    void write(log_level level, std::string_view text);
+/// Writes `size` bytes at `text` to the console and to the current file, one
+/// prefixed record per line. A failed write never surfaces to the caller: the
+/// file sink is dropped and later records stay console-only.
+void mano_log_state_write(mano_log_state_t *state, mano_log_level_t level,
+                          const char *text, size_t size);
 
-    /// Flushes and closes the log file, so later records stay console-only.
-    void close();
+/// Flushes and closes the file; later records stay console-only. NULL is a
+/// no-op.
+void mano_log_state_close(mano_log_state_t *state);
 
-  private:
-    log_state();
-
-    static void SDLCALL sdl_log_output(void *userdata, int category,
-                                       SDL_LogPriority priority,
-                                       const char *message);
-
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::core
-
-#endif // MANOTETE_ENGINE_CORE_LOG_STATE_H
+#endif // MANO_ENGINE_CORE_LOG_STATE_H

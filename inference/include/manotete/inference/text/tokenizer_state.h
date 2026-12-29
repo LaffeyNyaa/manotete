@@ -1,40 +1,52 @@
-#ifndef MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H
-#define MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H
+#ifndef MANO_INFERENCE_TEXT_TOKENIZER_STATE_H
+#define MANO_INFERENCE_TEXT_TOKENIZER_STATE_H
 
-#include <cstdint>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::inference::text {
-inline constexpr std::uint32_t unicode_flag_undefined = 0x0001U;
-inline constexpr std::uint32_t unicode_flag_number = 0x0002U;
-inline constexpr std::uint32_t unicode_flag_letter = 0x0004U;
-inline constexpr std::uint32_t unicode_flag_separator = 0x0008U;
-inline constexpr std::uint32_t unicode_flag_accent_mark = 0x0010U;
-inline constexpr std::uint32_t unicode_flag_punctuation = 0x0020U;
-inline constexpr std::uint32_t unicode_flag_symbol = 0x0040U;
-inline constexpr std::uint32_t unicode_flag_control = 0x0080U;
-inline constexpr std::uint32_t unicode_flag_whitespace = 0x0100U;
+/// Unicode class bits the pretokenizer tests while it splits a word.
+#define MANO_TEXT_UNICODE_FLAG_UNDEFINED 0x0001U
+#define MANO_TEXT_UNICODE_FLAG_NUMBER 0x0002U
+#define MANO_TEXT_UNICODE_FLAG_LETTER 0x0004U
+#define MANO_TEXT_UNICODE_FLAG_SEPARATOR 0x0008U
+#define MANO_TEXT_UNICODE_FLAG_ACCENT_MARK 0x0010U
+#define MANO_TEXT_UNICODE_FLAG_PUNCTUATION 0x0020U
+#define MANO_TEXT_UNICODE_FLAG_SYMBOL 0x0040U
+#define MANO_TEXT_UNICODE_FLAG_CONTROL 0x0080U
+#define MANO_TEXT_UNICODE_FLAG_WHITESPACE 0x0100U
 
-enum class pre : std::uint8_t { Qwen2 = 0, HunyuanDense = 1 };
+/// The pretokenizer split a model's metadata names.
+typedef enum mano_text_pre {
+    MANO_TEXT_PRE_QWEN2 = 0,
+    MANO_TEXT_PRE_HUNYUAN_DENSE = 1
+} mano_text_pre_t;
 
-std::uint16_t unicode_cpt_flags(std::uint32_t cpt);
-std::uint32_t unicode_tolower(std::uint32_t cpt);
+/// @return The class bits of one code point, zero when the tables do not know
+/// it.
+uint16_t mano_text_unicode_cpt_flags(uint32_t cpt);
 
-std::uint32_t unicode_byte_to_cpt(std::uint8_t byte);
+/// @return The lower case form of one code point, or the code point itself when
+/// it has none.
+uint32_t mano_text_unicode_tolower(uint32_t cpt);
 
-/// Stateless UTF-8 and byte-pair codec shared by the tokenizer's encoder and
-/// decoder.
-class unicode_codec {
-  public:
-    /// Decodes the unit at *offset inside the bounded window; the view carries
-    /// the end, so a truncated tail can never be read past.
-    static bool cpt_from_utf8(std::string_view text, std::uint64_t *offset,
-                              std::uint32_t *out);
+/// @return The code point the byte-level BPE alphabet maps one raw byte to.
+uint32_t mano_text_unicode_byte_to_cpt(uint8_t byte);
 
-    static std::uint64_t cpt_to_utf8(std::uint32_t cpt, char *out);
+/// Decodes one UTF-8 sequence at `*offset` inside `text`, which is bounded by
+/// `text_size`, and advances the offset past it.
+/// @param out Receives the code point when this returns true.
+/// @return False when the sequence is truncated or malformed, leaving the
+/// offset untouched.
+bool mano_text_unicode_cpt_from_utf8(const char *text, size_t text_size,
+                                     size_t *offset, uint32_t *out);
 
-    static bool cpt_to_byte(std::uint32_t cpt, std::uint8_t *out);
-};
-} // namespace manotete::inference::text
+/// Encodes one code point as UTF-8 into `out`, which holds four bytes.
+/// @return How many bytes were written.
+size_t mano_text_unicode_cpt_to_utf8(uint32_t cpt, char *out);
 
-#endif // MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H
+/// @param out Receives the raw byte the code point stands for.
+/// @return False when the code point is outside the byte alphabet.
+bool mano_text_unicode_cpt_to_byte(uint32_t cpt, uint8_t *out);
+
+#endif // MANO_INFERENCE_TEXT_TOKENIZER_STATE_H

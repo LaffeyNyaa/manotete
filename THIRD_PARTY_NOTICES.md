@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Manotete (the "Game") is C++20 multiplayer visual-novel software that incorporates the
+Manotete (the "Game") is C17 multiplayer visual-novel software that incorporates the
 third-party work listed below. This document states, for each component: the resolved version,
 the SPDX license identifier (or the license's own name where no SPDX id applies), the upstream
 project, the copyright or notice line exactly as it appears in the upstream license file, and
@@ -63,13 +63,11 @@ Two display notes, neither of which changes a stored byte:
 - Linked into the shipped binaries: on Windows the libraries are static (triplet
   `x64-windows-static-md`), on Linux they are static too (`x64-linux-static`), and on Android
   they are dynamic, from a custom triplet. The set is SDL 3,
-  FreeType, zlib, miniz, libWebP, libyuv, dr_mp3 (vendored header), libvorbis, libogg, SpeexDSP,
-  ENet, libcurl, nlohmann-json, stb, PicoSHA2, cpp-base64, utf8cpp, spdlog, scope-guard
-  (header-only),
-  plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside Windows and Android.
+  FreeType, zlib, miniz, libWebP, dr_mp3 (vendored header), libvorbis, libogg, SpeexDSP,
+  ENet, libcurl, stb, plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside Windows and Android.
 - Every one of them has its own text in `licenses/`, and each binary compiles the texts of the components that actually ship inside it on its
-  platform — never a build-time tool's, the test framework's, a TLS library another platform links, or a component whose license needs no
-  notice in a binary distribution (dr_mp3, scope-guard) — stored deflate-compressed and shown
+  platform — never a build-time tool's, a test executable's, a TLS library another platform links, or a component whose license needs no
+  notice in a binary distribution (dr_mp3) — stored deflate-compressed and shown
   byte for byte; no package — desktop or Android — carries separate license files, and each release publishes the complete source of the same
   tag alongside the packages.
 - The complete corresponding source of the game is offered in
@@ -87,13 +85,15 @@ Two display notes, neither of which changes a stored byte:
   `ibus` feature (`dbus`, `expat`, `libsystemd`, `libcap`, `liblzma`, `libmount`, `libxcrypt`,
   `lz4`, `zstd`). SDL loads the system's D-Bus at runtime, so none of it is linked into or
   distributed with the game; no text is stored for them.
-- Not shipped (test-only, same target triplet): Catch2, likewise without an About row.
+- The test suite uses no third-party framework: one plain C executable with CTest, built only
+  when `MANOTETE_BUILD_TESTS` is on, so no test-only dependency reaches `licenses/` or the About
+  screen.
 - Distributed as the headless server image `ghcr.io/laffeynyaa/manotete`, built in `docker/`
   from `ubuntu:24.04`; the runtime layer installs Ubuntu's `ca-certificates`, `jq` and `unzip`.
   The image carries the same game binary as the desktop archives, whose About screen holds the texts of the components that
   binary ships with, and each Ubuntu package's own license text travels inside the image under `/usr/share/doc`.
 - The About screen lists exactly the components whose texts ship inside the binary: everything
-  above under "linked into the shipped binaries" except the public-domain decoder and scope-guard, the Octicon
+  above under "linked into the shipped binaries" except the public-domain decoder, the Octicon
   image asset and, in builds that include inference, the translation model; its `Source Offer` row
   additionally carries the written offer of `SOURCE_OFFER.md` instead of a component's text.
 - Downloaded on demand by `--inference` from <https://huggingface.co/LaffeyNyaa/manotete>, which
@@ -196,31 +196,6 @@ Two display notes, neither of which changes a stored byte:
   ships next to the license because the port's resolved copyright file carries both.
 - Used for: character sprite, map thumbnail and scene image decoding and encoding in the editors.
 
-## libyuv 1916 — direct dependency
-
-- Upstream: <https://chromium.googlesource.com/libyuv/libyuv>
-- SPDX: `BSD-3-Clause` — the Google-flavoured three-clause text, whose third clause names Google
-  rather than the project. vcpkg's port metadata declares no license at all.
-- License file: [licenses/libyuv.txt](licenses/libyuv.txt) — 1506 bytes, SHA-256
-  `2B2CC1180C7E6988328AD2033B04B80117419DB9C4C584918BBB3CFEC7E9364F`, the `LICENSE` of the
-  revision vcpkg resolves (`d98915a654d3564e4802a0004add46221c4e4348`, the tree whose
-  `include/libyuv/version.h` reads `LIBYUV_VERSION 1916`), fetched from
-  <https://chromium.googlesource.com/libyuv/libyuv/+/d98915a654d3564e4802a0004add46221c4e4348/LICENSE>;
-  identical to the resolved tree in vcpkg's build tree.
-- Copyright line, as it appears in `LICENSE`:
-
-  > `Copyright 2011 The LibYuv Project Authors. All rights reserved.`
-
-- Used for: YUV colour conversion and plane scaling of captured frames, which no longer go
-  through a hand-written conversion path.
-- Transitive JPEG codec, deliberately not carried as a row: vcpkg's port links `JPEG::JPEG` when
-  the triplet provides libjpeg-turbo (3.2.1), and libyuv then compiles its MJPEG decoder against
-  it. That decoder is a separate object file in libyuv's static archive and reaches the binary
-  only if the game calls libyuv's MJPEG entry points, which it does not, so no libjpeg-turbo
-  object is in any shipped binary and no text is stored for it. A build that ever calls those
-  entry points must add `licenses/libjpeg-turbo.txt` (libjpeg-turbo's `LICENSE.md`, SPDX
-  `IJG AND BSD-3-Clause AND Zlib`) and its About row first.
-
 ## dr_mp3 v0.7.4 (vendored) — direct dependency
 
 - Upstream: <https://github.com/mackron/dr_libs>
@@ -228,7 +203,7 @@ Two display notes, neither of which changes a stored byte:
   SHA-256 `f5c8020eeebb79877184432efdd2651f24869f5bb8f379d45450fd0aed1ee915` — from upstream commit
   [`aec2dd20667f54acfdb66031217df6d240f56c52`](https://github.com/mackron/dr_libs/commit/aec2dd20667f54acfdb66031217df6d240f56c52),
   the release commit of dr_mp3 v0.7.4 (2026-10-31). It is a header-only library: the implementation
-  is compiled exactly once, from `engine/src/media/audio_mp3.cpp`, which is the only file that
+  is compiled exactly once, from `engine/src/media/audio_mp3.c`, which is the only file that
   defines `DR_MP3_IMPLEMENTATION`.
 - SPDX: `Unlicense` — upstream offers the choice of public domain or MIT-0; this project uses
   dr_mp3 under the public-domain grant.
@@ -356,20 +331,6 @@ Two display notes, neither of which changes a stored byte:
 - Used for: HTTPS transport for the online speech synthesis, translation and voice
   enrollment services.
 
-## nlohmann-json 3.12.0 — direct dependency
-
-- Upstream: <https://github.com/nlohmann/json>
-- SPDX: `MIT`
-- License file: [licenses/nlohmann-json.txt](licenses/nlohmann-json.txt) — 1076 bytes, SHA-256
-  `46a65cffd1ea955132d95a8dd921640714a8d6b537d2e4e482d31145ae95b603`, from
-  <https://raw.githubusercontent.com/nlohmann/json/v3.12.0/LICENSE.MIT> (tag `v3.12.0`);
-  identical to the resolved tree in vcpkg's build tree.
-- Copyright line, as it appears in `LICENSE.MIT`:
-
-  > `Copyright (c) 2013-2025 Niels Lohmann`
-
-- Used for: settings, character, map and script data, and the network protocol payloads.
-
 ## stb (vcpkg port, upstream commit `2c980bb`) — direct dependency
 
 - Upstream: <https://github.com/nothings/stb>
@@ -393,89 +354,6 @@ Two display notes, neither of which changes a stored byte:
   reproduced above rather than reconciled.
 - Used for: image decoding and writing for imported art, thumbnails and atlases
   (`stb_image`, `stb_image_write`).
-
-## PicoSHA2 1.0.1 — direct dependency
-
-- Upstream: <https://github.com/okdshin/PicoSHA2>
-- SPDX: `MIT`
-- License file: [licenses/picosha2.txt](licenses/picosha2.txt) — 1064 bytes, SHA-256
-  `6c30eb1f37554ec4199cb82a8c86d9e7a852da78a757832bebb03ac9ddc44ff1`, from
-  the `LICENSE` of tag `v1.0.1` resolved by vcpkg; identical to the port's
-  `share/picosha2/copyright`.
-- Copyright line, as it appears in `LICENSE`:
-
-  > `Copyright (c) 2017 okdshin`
-
-- Used for: SHA-256 hashing of challenge data and cached model files
-  (`engine/src/core/sha256.cpp`, header-only `picosha2.h`).
-
-## spdlog 1.17.0 — direct dependency
-
-- Upstream: <https://github.com/gabime/spdlog>
-- SPDX: `MIT`
-- License file: [licenses/spdlog.txt](licenses/spdlog.txt) — 1323 bytes, SHA-256
-  `d678c20826e1392578508e1c78649a1e3c31bda05ef4388d967dbd654461b140`, from
-  the `LICENSE` of tag `v1.17.0` resolved by vcpkg; identical to the port's
-  `share/spdlog/copyright`.
-- Copyright line, as it appears in `LICENSE`:
-
-  > `Copyright (c) 2016 - present, Gabi Melman and spdlog contributors.`
-
-- Used for: console and log-file records of the engine logger
-  (`engine/src/core/log_state.cpp`), linked without the external `fmt` feature
-  (`SPDLOG_USE_STD_FORMAT`).
-
-## cpp-base64 V2.rc.08 — direct dependency
-
-- Upstream: <https://github.com/ReneNyffenegger/cpp-base64/>
-- SPDX: none — the upstream `LICENSE` is a bespoke three-clause permissive text,
-  not mapped to an SPDX identifier.
-- License file: [licenses/cpp-base64.txt](licenses/cpp-base64.txt) — 1191 bytes,
-  SHA-256 `aa85a4b425bd0ffe295c08efddc253296c50afdabb39b8fe3f1ece0325266b2a`,
-  from the `LICENSE` of tag `V2.rc.08` resolved by vcpkg; identical to the
-  port's `share/cpp-base64/copyright`.
-- Copyright line, as it appears in `LICENSE`:
-
-  > `Copyright © 2004-2017 by René Nyffenegger`
-
-- Used for: base64 encoding and decoding of online API payloads
-  (`engine/src/online/base64.cpp`, compiling the port's `base64.cpp`).
-
-## utf8cpp 4.2.1 — direct dependency
-
-- Upstream: <https://github.com/nemtrif/utfcpp>
-- SPDX: `BSL-1.0`
-- License file: [licenses/utfcpp.txt](licenses/utfcpp.txt) — 1338 bytes, SHA-256
-  `C9BFF75738922193E67FA726FA225535870D2AA1059F91452C411736284AD566`, from
-  <https://raw.githubusercontent.com/nemtrif/utfcpp/v4.2.1/LICENSE> (tag `v4.2.1`); identical to
-  the resolved tree in vcpkg's build tree.
-- Copyright: the stored `LICENSE` is the bare Boost Software License text and carries no
-  copyright line; the copyright statement sits in the headers instead, e.g. `utf8.h` opens with
-
-  > `// Copyright 2006 Nemanja Trifunovic`
-
-- Byte-identical to [licenses/catch2.txt](licenses/catch2.txt): both components publish the same
-  Boost Software License 1.0 text, and the two files are kept apart because each names its own
-  component.
-- Used for: UTF-8 decoding, validation and iteration in the text layer, replacing the hand-written
-  code-point walkers.
-
-## scope-guard 1.1.0 — direct dependency
-
-- Upstream: <https://github.com/ricab/scope_guard>
-- SPDX: `Unlicense` (public-domain dedication)
-- License file: [licenses/scope-guard.txt](licenses/scope-guard.txt) — 1210 bytes,
-  SHA-256 `88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd`,
-  from the `LICENSE` of tag `v1.1.0` resolved by vcpkg; identical to the port's
-  `share/scope-guard/copyright`.
-- Notice line, as it appears in `LICENSE`:
-
-  > `This is free and unencumbered software released into the public domain.`
-
-- Used for: scope-exit cleanup in the OGG encoder, snapshot extraction and
-  recording job settlement (`scope_guard.hpp`). Like dr_mp3, the upstream
-  dedicates the software to the public domain, so no notice has to travel with
-  the binary and its text is excluded from the About screen.
 
 ## Mbed TLS 3.6.5 — Android only, transitive (via `curl[mbedtls]`)
 
@@ -647,23 +525,12 @@ here; the generated DXBC is this project's own build output. The About page does
 
 ---
 
-# 3. Test-only (not shipped)
+# 3. Test executable (not shipped)
 
-## Catch2 3.16.1
-
-- Upstream: <https://github.com/catchorg/Catch2>
-- SPDX: `BSL-1.0` (vcpkg port metadata records `BSL-1.0 AND BSD-3-Clause`)
-- License file: [licenses/catch2.txt](licenses/catch2.txt) — 1338 bytes, SHA-256
-  `c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566`, from
-  <https://raw.githubusercontent.com/catchorg/Catch2/v3.16.1/LICENSE.txt> (tag `v3.16.1`);
-  identical to the resolved tree in vcpkg's build tree. It is the standard Boost Software
-  License 1.0 text.
-- Copyright line: upstream `LICENSE.txt` contains none (the BSL text only), so none is quoted.
-  The `BSD-3-Clause` part of the port metadata covers the Kitware `cmake-license` document the port
-  also publishes in its `copyright` file, for the CMake modules Catch2 vendors for its own build;
-  no such code is compiled into the test binaries, and neither is distributed with the game.
-- Used for: unit tests of pure logic in `tests/`, built only when `MANOTETE_BUILD_TESTS` is on; the
-  test binaries and Catch2 are not distributed with the game.
+The test suite is plain C with CTest and no third-party test framework: one executable with
+lightweight assertion macros, each case selected by a command-line argument and registered with
+`add_test`. It is built only when `MANOTETE_BUILD_TESTS` is on, and no test binary or test-only
+dependency is distributed with the game, so no test-only license text is stored in `licenses/`.
 
 ---
 

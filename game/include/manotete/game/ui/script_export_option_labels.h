@@ -1,35 +1,20 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EXPORT_OPTION_LABELS_H
-#define MANOTETE_GAME_UI_SCRIPT_EXPORT_OPTION_LABELS_H
+#ifndef MANO_GAME_UI_SCRIPT_EXPORT_OPTION_LABELS_H
+#define MANO_GAME_UI_SCRIPT_EXPORT_OPTION_LABELS_H
 
-#include <cstdint>
-#include <string>
-#include <vector>
+#include "manotete/engine/core/status.h"
+#include "manotete/game/core/text_list_types.h"
 
-namespace manotete::game::ui::script_export {
-/// Holds the formatted dropdown labels because the settings dialog reads them
-/// on every frame; they are rebuilt only when the language changes.
-class script_export_option_labels {
-  public:
-    /// One formatted resolution list and one formatted frame rate list, kept
-    /// together because the settings dialog always asks for both at once.
-    struct export_option_labels {
-        std::uint64_t key = 0;
-        std::vector<std::string> resolutions;
-        std::vector<std::string> frame_rates;
-    };
+/// The two formatted dropdown label lists, kept together because the settings
+/// dialog always asks for both at once. The caller releases both lists with
+/// `mano_text_list_destroy`.
+typedef struct mano_script_export_option_labels {
+    mano_text_list_t resolutions;
+    mano_text_list_t frame_rates;
+} mano_script_export_option_labels_t;
 
-    /// The resolution and frame rate labels in the current language.
-    /// @return Borrowed result, or nullptr when none is available.
-    /// @throws std::bad_alloc when allocating, formatting or logging.
-    static const export_option_labels &labels();
+/// Formats the resolution and frame rate labels in the current language.
+/// @return OK and the owned labels, or ERR_ALLOC.
+mano_status_t
+mano_script_export_option_labels(mano_script_export_option_labels_t *out);
 
-  private:
-    /// The one cache the dialog reads from.
-    /// @return Borrowed result, or nullptr when none is available.
-    static script_export_option_labels &instance();
-
-    export_option_labels cached;
-};
-} // namespace manotete::game::ui::script_export
-
-#endif // MANOTETE_GAME_UI_SCRIPT_EXPORT_OPTION_LABELS_H
+#endif // MANO_GAME_UI_SCRIPT_EXPORT_OPTION_LABELS_H

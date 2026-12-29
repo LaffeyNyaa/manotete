@@ -1,7 +1,7 @@
 if(CMAKE_ARGC LESS 8)
     message(
         FATAL_ERROR
-            "usage: cmake -P cmake/EmbedBinary.cmake <output.h> <output.cpp|-> <namespace> <suffix> <blob>..."
+            "usage: cmake -P cmake/EmbedBinary.cmake <output.h> <output.c|-> <prefix> <suffix> <blob>..."
     )
 endif()
 
@@ -11,7 +11,7 @@ endif()
 # only live in one of them.
 set(output_header "${CMAKE_ARGV3}")
 set(output_source "${CMAKE_ARGV4}")
-set(embed_namespace "${CMAKE_ARGV5}")
+set(symbol_prefix "${CMAKE_ARGV5}")
 set(symbol_suffix "${CMAKE_ARGV6}")
 math(EXPR last_argument_index "${CMAKE_ARGC} - 1")
 
@@ -26,8 +26,8 @@ endif()
 # included by its bare file name.
 string(REPLACE "\\" "/" guard_header_path "${output_header}")
 
-if(guard_header_path MATCHES ".*/generated/(manotete/.*)$")
-    set(guard_include_path "${CMAKE_MATCH_1}")
+if(guard_header_path MATCHES ".*/generated/manotete/(.*)$")
+    set(guard_include_path "MANO_${CMAKE_MATCH_1}")
 else()
     get_filename_component(guard_include_path "${guard_header_path}" NAME)
 endif()
@@ -35,15 +35,16 @@ endif()
 string(TOUPPER "${guard_include_path}" guard_macro)
 string(REGEX REPLACE "[^A-Z0-9]" "_" guard_macro "${guard_macro}")
 
+if(NOT guard_macro MATCHES "^MANO_")
+    set(guard_macro "MANO_${guard_macro}")
+endif()
+
 set(content
-    "#ifndef ${guard_macro}\n#define ${guard_macro}\n\n#include <cstdint>\n\nnamespace ${embed_namespace} {\n"
-)
+    "#ifndef ${guard_macro}\n#define ${guard_macro}\n\n#include <stdint.h>\n\n")
 
 get_filename_component(header_name "${output_header}" NAME)
 
-set(definitions
-    "#include \"${header_name}\"\n\n#include <cstdint>\n\nnamespace ${embed_namespace} {\n"
-)
+set(definitions "#include \"${header_name}\"\n\n#include <stdint.h>\n\n")
 
 set(block_separator "")
 
@@ -66,7 +67,7 @@ foreach(argument_index RANGE 7 ${last_argument_index})
         )
     endif()
     get_filename_component(source_stem "${source_file}" NAME_WE)
-    set(symbol_name "${source_stem}${symbol_suffix}")
+    set(symbol_name "${symbol_prefix}_${source_stem}${symbol_suffix}")
 
     file(READ "${source_file}" source_hex HEX)
     string(LENGTH "${source_hex}" hex_length)
@@ -94,26 +95,25 @@ foreach(argument_index RANGE 7 ${last_argument_index})
         string(
             APPEND
             content
-            "${block_separator}\nextern const unsigned char ${symbol_name}[];\nextern const std::uint32_t ${symbol_name}_size;"
+            "${block_separator}\nextern const unsigned char ${symbol_name}[];\nextern const uint32_t ${symbol_name}_size;"
         )
 
         string(
             APPEND
             definitions
-            "${block_separator}\nconst unsigned char ${symbol_name}[] = {\n${bytes}};\nconst std::uint32_t ${symbol_name}_size = static_cast<std::uint32_t>(sizeof(${symbol_name}));"
+            "${block_separator}\nconst unsigned char ${symbol_name}[] = {\n${bytes}};\nconst uint32_t ${symbol_name}_size = (uint32_t)sizeof(${symbol_name});"
         )
     else()
         string(
             APPEND
             content
-            "${block_separator}\nconst unsigned char ${symbol_name}[] = {\n${bytes}};\nconst std::uint32_t ${symbol_name}_size = static_cast<std::uint32_t>(sizeof(${symbol_name}));"
+            "${block_separator}\nstatic const unsigned char ${symbol_name}[] = {\n${bytes}};\nstatic const uint32_t ${symbol_name}_size = (uint32_t)sizeof(${symbol_name});"
         )
     endif()
     set(block_separator "\n")
 endforeach()
 
-string(APPEND content "\n}\n\n#endif // ${guard_macro}\n")
-string(APPEND definitions "\n}\n")
+string(APPEND content "\n\n#endif // ${guard_macro}\n")
 
 get_filename_component(output_directory "${output_header}" DIRECTORY)
 

@@ -1,104 +1,96 @@
-#ifndef MANOTETE_INFERENCE_MODEL_GGUF_TYPES_H
-#define MANOTETE_INFERENCE_MODEL_GGUF_TYPES_H
+#ifndef MANO_INFERENCE_GGUF_TYPES_H
+#define MANO_INFERENCE_GGUF_TYPES_H
 
-#include <array>
-#include <cstdint>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::inference::model {
-enum class gguf_type : std::uint8_t {
-    Uint8 = 0,
-    Int8 = 1,
-    Uint16 = 2,
-    Int16 = 3,
-    Uint32 = 4,
-    Int32 = 5,
-    Float32 = 6,
-    Bool = 7,
-    String = 8,
-    Array = 9,
-    Uint64 = 10,
-    Int64 = 11,
-    Float64 = 12,
-};
+/// The value of one GGUF metadata entry. The file format tags every value with
+/// a type: a number lands in `scalar`/`real`, a string in `text`, and an array
+/// keeps its elements in one of two shapes — a chain of values when they are
+/// strings, the raw little-endian bytes in `packed` when they are numbers,
+/// because dequantization wants the bytes, not a per-element node.
+typedef struct mano_gguf_value mano_gguf_value_t;
 
-// Enumerator names mirror upstream ggml type ids; PascalCase is intentionally
-// waived here.
-/// Tensor storage types, using the GGML type ids found in GGUF files.
-enum class ggml_type : std::uint8_t {
-    F32 = 0,
-    F16 = 1,
-    Q4_0 = 2,
-    Q4_1 = 3,
-    Q5_0 = 6,
-    Q5_1 = 7,
-    Q8_0 = 8,
-    Q8_1 = 9,
-    Q2_K = 10,
-    Q3_K = 11,
-    Q4_K = 12,
-    Q5_K = 13,
-    Q6_K = 14,
-    Q8_K = 15,
-    I8 = 24,
-    I16 = 25,
-    I32 = 26,
-    I64 = 27,
-    F64 = 28,
-    BF16 = 30,
-    TQ1_0 = 34,
-    TQ2_0 = 35,
-    MXFP4 = 39,
-    NVFP4 = 40,
-    Q1_0 = 41,
-    Q2_0 = 42,
-};
+/// A metadata value's type tag, in the order the file format numbers them.
+typedef enum mano_gguf_type {
+    MANO_GGUF_TYPE_UINT8 = 0,
+    MANO_GGUF_TYPE_INT8,
+    MANO_GGUF_TYPE_UINT16,
+    MANO_GGUF_TYPE_INT16,
+    MANO_GGUF_TYPE_UINT32,
+    MANO_GGUF_TYPE_INT32,
+    MANO_GGUF_TYPE_FLOAT32,
+    MANO_GGUF_TYPE_BOOL,
+    MANO_GGUF_TYPE_STRING,
+    MANO_GGUF_TYPE_ARRAY,
+    MANO_GGUF_TYPE_UINT64,
+    MANO_GGUF_TYPE_INT64,
+    MANO_GGUF_TYPE_FLOAT64
+} mano_gguf_type_t;
 
-/// A GGUF metadata value. Multi-byte array elements keep the little-endian byte
-/// order of the file.
-// The tagged scalar storage of the file format. gguf_type names the active
-// member.
-// NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
-struct gguf_value {
-    gguf_type type = gguf_type::Uint8;
+/// The tensor storage types, using the GGML type ids found in GGUF files.
+typedef enum mano_ggml_type {
+    MANO_GGML_TYPE_F32 = 0,
+    MANO_GGML_TYPE_F16 = 1,
+    MANO_GGML_TYPE_Q4_0 = 2,
+    MANO_GGML_TYPE_Q4_1 = 3,
+    MANO_GGML_TYPE_Q5_0 = 6,
+    MANO_GGML_TYPE_Q5_1 = 7,
+    MANO_GGML_TYPE_Q8_0 = 8,
+    MANO_GGML_TYPE_Q8_1 = 9,
+    MANO_GGML_TYPE_Q2_K = 10,
+    MANO_GGML_TYPE_Q3_K = 11,
+    MANO_GGML_TYPE_Q4_K = 12,
+    MANO_GGML_TYPE_Q5_K = 13,
+    MANO_GGML_TYPE_Q6_K = 14,
+    MANO_GGML_TYPE_Q8_K = 15,
+    MANO_GGML_TYPE_I8 = 24,
+    MANO_GGML_TYPE_I16 = 25,
+    MANO_GGML_TYPE_I32 = 26,
+    MANO_GGML_TYPE_I64 = 27,
+    MANO_GGML_TYPE_F64 = 28,
+    MANO_GGML_TYPE_BF16 = 30,
+    MANO_GGML_TYPE_TQ1_0 = 34,
+    MANO_GGML_TYPE_TQ2_0 = 35,
+    MANO_GGML_TYPE_MXFP4 = 39,
+    MANO_GGML_TYPE_NVFP4 = 40,
+    MANO_GGML_TYPE_Q1_0 = 41,
+    MANO_GGML_TYPE_Q2_0 = 42
+} mano_ggml_type_t;
 
-    union {
-        std::uint8_t u8;
-        std::int8_t i8;
-        std::uint16_t u16;
-        std::int16_t i16;
-        std::uint32_t u32;
-        std::int32_t i32;
-        float f32;
-        std::uint8_t boolean;
-        std::uint64_t u64;
-        std::int64_t i64;
-        double f64;
-    } scalar = {};
+/// One tensor of the file's directory: the payload stays in the file until it
+/// is read, and `offset` is relative to the first payload byte.
+typedef struct mano_gguf_tensor {
+    char *name;
+    size_t name_size;
+    uint32_t dim_count;
+    uint64_t dims[4];
+    uint32_t type;
+    uint64_t offset;
+    uint64_t byte_size;
+    uint64_t element_count;
+} mano_gguf_tensor_t;
 
-    // NOLINTEND(cppcoreguidelines-pro-type-union-access)
-    gguf_type elem_type = gguf_type::Uint8;
-    std::string string;
-    std::vector<std::string> strings;
-    std::vector<gguf_value> elements;
-    std::vector<std::uint8_t> packed;
-};
+/// How one tensor storage type packs its elements into blocks.
+typedef struct mano_ggml_type_info {
+    uint64_t block_elements;
+    uint64_t block_bytes;
+} mano_ggml_type_info_t;
 
-struct gguf_tensor {
-    std::string name;
-    std::uint32_t dim_count = 0;
-    std::array<std::uint64_t, 4> dims{};
-    std::uint32_t type = 0;
-    std::uint64_t offset = 0;
-    std::uint64_t byte_size = 0;
-    std::uint64_t element_count = 0;
-};
+/// One metadata value. `elements` chains the elements of a string array in file
+/// order and is NULL for every other kind; `packed` holds the raw bytes of a
+/// numeric array, also in file order.
+typedef struct mano_gguf_value {
+    mano_gguf_type_t type;
+    mano_gguf_type_t element_type;
+    int64_t scalar;
+    double real;
+    char *text;
+    size_t text_size;
+    mano_gguf_value_t *elements;
+    unsigned char *packed;
+    size_t packed_size;
+} mano_gguf_value_t;
 
-struct ggml_type_info {
-    std::uint64_t block_elements;
-    std::uint64_t block_bytes;
-};
-} // namespace manotete::inference::model
-
-#endif // MANOTETE_INFERENCE_MODEL_GGUF_TYPES_H
+#endif // MANO_INFERENCE_GGUF_TYPES_H

@@ -1,33 +1,21 @@
-#ifndef MANOTETE_ENGINE_MEDIA_WAV_DECODER_H
-#define MANOTETE_ENGINE_MEDIA_WAV_DECODER_H
+#ifndef MANO_ENGINE_MEDIA_WAV_DECODER_H
+#define MANO_ENGINE_MEDIA_WAV_DECODER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-#include <SDL3/SDL.h>
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/media/clip.h"
 
-#include "manotete/engine/core/io_stream_closer.h"
+/// Decodes a whole WAV blob into mono floats by averaging every channel of
+/// each frame, so the caller divides by nothing.
+/// @param bytes Borrowed whole WAV file contents.
+/// @param size Byte count of `bytes`.
+/// @param out Receives the decoded mono clip at the WAV's own rate; the caller
+/// owns it and must release it with `mano_clip_destroy`.
+/// @return OK, ERR_INVALID for invalid arguments, ERR_PARSE when the blob is
+/// not a WAV this decoder accepts, ERR_ALLOC, or ERR_RANGE.
+mano_status_t mano_wav_decoder_decode(const uint8_t *bytes, size_t size,
+                                      mano_clip_t **out);
 
-namespace manotete::engine::media {
-/// Decodes a whole WAV blob into mono floats by averaging every channel of each
-/// frame, so the caller divides by nothing.
-struct wav_decoder {
-    /// Releases the decoded PCM buffer SDL_LoadWAV_IO hands out.
-    struct wav_buffer_closer {
-        /// @param buffer Buffer to free.
-        void operator()(std::uint8_t *buffer) const;
-    };
-
-    /// @param data Whole WAV file contents.
-    /// @param size Byte count of `data`.
-    /// @param out_rate Receives the WAV's own sample rate.
-    /// @return Mono samples on the -1..1 scale.
-    /// @throws std::runtime_error when the blob cannot be opened, decoded, or
-    /// carries a sample format this decoder does not accept.
-    static std::vector<float> decode(const void *data, std::size_t size,
-                                     int *out_rate);
-};
-} // namespace manotete::engine::media
-
-#endif // MANOTETE_ENGINE_MEDIA_WAV_DECODER_H
+#endif // MANO_ENGINE_MEDIA_WAV_DECODER_H

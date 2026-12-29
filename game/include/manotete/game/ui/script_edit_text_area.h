@@ -1,22 +1,18 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H
+#define MANO_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H
+
+#include <stdbool.h>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::script_edit {
-using engine::ui::frame;
-using engine::ui::rect;
-using engine::ui::widget_id;
+typedef struct mano_script_state mano_script_state_t;
 
-struct script_edit_text_area_helpers {
-    /// Draws the multi line dialogue editor of the editor state; reports
-    /// whether the text changed.
-    static bool chrome_text_area(frame &frame, widget_id id, const rect &box,
-                                 script_state &editor, bool enabled,
-                                 float alpha);
-};
-} // namespace manotete::game::ui::script_edit
+/// Draws the multi-line dialogue editor of the editor state; reports whether
+/// the text changed.
+bool mano_script_edit_chrome_text_area(mano_frame_t *frame, mano_widget_id_t id,
+                                       mano_rect_t box,
+                                       mano_script_state_t *editor,
+                                       bool enabled, float alpha);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H
+#endif // MANO_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H

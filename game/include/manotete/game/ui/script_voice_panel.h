@@ -1,19 +1,14 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_VOICE_PANEL_H
-#define MANOTETE_GAME_UI_SCRIPT_VOICE_PANEL_H
+#ifndef MANO_GAME_UI_SCRIPT_VOICE_PANEL_H
+#define MANO_GAME_UI_SCRIPT_VOICE_PANEL_H
 
-namespace manotete::engine::ui {
-class frame;
-}
+#include <stdbool.h>
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_game mano_game_t;
 
-namespace manotete::game::ui {
-struct script_state;
-}
+/// @return True when the configured online speech model accepts a tone prompt.
+bool mano_script_voice_panel_tone_supported(const mano_game_t *game);
 
-namespace manotete::game::ui::script_edit {
-} // namespace manotete::game::ui::script_edit
+/// @return Number of tone choices the editor offers.
+int mano_script_voice_panel_tone_count(void);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_VOICE_PANEL_H
+#endif // MANO_GAME_UI_SCRIPT_VOICE_PANEL_H

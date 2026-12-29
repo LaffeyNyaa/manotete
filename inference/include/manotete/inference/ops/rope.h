@@ -1,34 +1,27 @@
-#ifndef MANOTETE_INFERENCE_OPS_ROPE_H
-#define MANOTETE_INFERENCE_OPS_ROPE_H
+#ifndef MANO_INFERENCE_OPS_ROPE_H
+#define MANO_INFERENCE_OPS_ROPE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/inference/ops/tensor.h"
+#include "manotete/inference/status.h"
 
-namespace manotete::inference::ops {
-std::size_t rope_workspace_size(int head_dim);
+/// @param head_dim Head extent the rotation covers.
+/// @return Bytes the arena must hold for one rotation call, or zero when
+/// `head_dim` is not positive.
+size_t mano_rope_workspace_size(int head_dim);
 
-/// Rotary position embedding kernels over an arena-provided scratch buffer.
-class rope_kernel {
-  public:
-    /// @param x In-place tensor laid out as [n_head, seq, head_dim].
-    static int rope_1d(float *x, const std::int32_t *positions, int n_head,
-                       int seq, int head_dim, float freq_base, arena &arena);
+/// Rotates `x`, laid out as [n_head, seq, head_dim], in place by its position
+/// in `positions`.
+/// @param x Borrowed tensor of `n_head * seq * head_dim` floats.
+/// @param positions Borrowed position of each sequence row, `seq` entries.
+/// @param freq_base Base frequency of the rotation, positive.
+/// @param arena Workspace for the cosine and sine table.
+/// @return OK, ERR_INVALID for a NULL argument or an extent the rotation does
+/// not admit, or ERR_ALLOC when the arena cannot hold the table.
+mano_status_t mano_rope_1d(float *x, const int32_t *positions, int n_head,
+                           int seq, int head_dim, float freq_base,
+                           mano_arena_t *arena);
 
-  private:
-    struct rope_shape {
-        int n_head;
-        int seq;
-        int head_dim;
-    };
-
-    static int rope_apply(float *x, std::span<const std::int32_t *const> pos,
-                          std::span<const int> sections,
-                          const rope_shape &shape, float freq_base,
-                          arena &arena);
-};
-} // namespace manotete::inference::ops
-
-#endif // MANOTETE_INFERENCE_OPS_ROPE_H
+#endif // MANO_INFERENCE_OPS_ROPE_H

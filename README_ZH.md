@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-Manotete 是一款使用 C++20 编写的多人在线视觉小说游戏。所有创作都在游戏内完成：玩家创建带语音样本的角色、绘制地图与场景、在脚本编辑器里撰写台词，然后进入联网房间一起游玩——声音以 3D 空间播放，每一场游戏都会被自动录制并可回放。
+Manotete 是一款使用 C17 编写的多人在线视觉小说游戏。所有创作都在游戏内完成：玩家创建带语音样本的角色、绘制地图与场景、在脚本编辑器里撰写台词，然后进入联网房间一起游玩——声音以 3D 空间播放，每一场游戏都会被自动录制并可回放。
 
 ## 特性
 
@@ -18,7 +18,7 @@ Manotete 是一款使用 C++20 编写的多人在线视觉小说游戏。所有�
 
 ## 构建
 
-需要已配置好 `VCPKG_ROOT` 的 vcpkg，以及 Python 3、CMake 和 C++20 工具链（MSVC、Clang 或 GCC；代码使用了 C++20 指定初始化器，因此 GCC 必须为 15 或更新版本）。然后执行：
+需要已配置好 `VCPKG_ROOT` 的 vcpkg，以及 Python 3、CMake 和 C17 编译器（MSVC、Clang 或 GCC）。然后执行：
 
 ```
 python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release|--minsizerel] [--inference] [--no-tests]

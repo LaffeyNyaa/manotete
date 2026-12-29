@@ -1,27 +1,33 @@
-#ifndef MANOTETE_GAME_NET_SNAPSHOT_ARCHIVE_LOADER_TYPES_H
-#define MANOTETE_GAME_NET_SNAPSHOT_ARCHIVE_LOADER_TYPES_H
+#ifndef MANO_GAME_NET_SNAPSHOT_ARCHIVE_LOADER_TYPES_H
+#define MANO_GAME_NET_SNAPSHOT_ARCHIVE_LOADER_TYPES_H
 
-#include <cstdint>
-#include <string>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/engine/platform/archive.h"
 
-namespace manotete::game::net {
-/// One `data/` member of an admin snapshot archive, borrowing the bytes the
-/// archive read left alive until extraction finishes.
-struct snapshot_member {
-    std::string rel;
-    const std::vector<std::uint8_t> *bytes = nullptr;
-};
+/// One `data/` member of an admin snapshot archive.
+typedef struct mano_snapshot_member {
+    char *rel;
+    const uint8_t *bytes;
+    size_t bytes_size;
+} mano_snapshot_member_t;
 
-/// Everything one scan of an admin snapshot archive collected: the raw entries,
-/// the `data/` files to extract and the script id its manifest named.
-struct snapshot_archive_scan {
-    std::vector<engine::platform::archive::entry> entries;
-    std::vector<snapshot_member> data_files;
-    std::string script_id;
-};
-} // namespace manotete::game::net
+typedef struct mano_snapshot_member_list {
+    mano_snapshot_member_t *items;
+    size_t count;
+    size_t capacity;
+} mano_snapshot_member_list_t;
 
-#endif // MANOTETE_GAME_NET_SNAPSHOT_ARCHIVE_LOADER_TYPES_H
+/// Everything one scan of an admin snapshot archive collected.
+typedef struct mano_snapshot_archive_scan {
+    const mano_archive_entry_list_t *entries;
+    mano_snapshot_member_list_t data_files;
+    char *script_id;
+    uint64_t total_bytes;
+} mano_snapshot_archive_scan_t;
+
+/// Releases the strings, list and scan state owned by `scan`.
+void mano_snapshot_archive_scan_destroy(mano_snapshot_archive_scan_t *scan);
+
+#endif // MANO_GAME_NET_SNAPSHOT_ARCHIVE_LOADER_TYPES_H

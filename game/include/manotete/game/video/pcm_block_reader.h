@@ -1,32 +1,28 @@
-#ifndef MANOTETE_GAME_VIDEO_PCM_BLOCK_READER_H
-#define MANOTETE_GAME_VIDEO_PCM_BLOCK_READER_H
+#ifndef MANO_GAME_VIDEO_PCM_BLOCK_READER_H
+#define MANO_GAME_VIDEO_PCM_BLOCK_READER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <iosfwd>
-#include <memory>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::video {
-/// Reads one interleaved PCM block from a stream and zero-fills the tail when
-/// the stream ends before the block is complete.
-class pcm_block_reader {
-  public:
-    explicit pcm_block_reader(std::istream &pcm);
-    pcm_block_reader(const pcm_block_reader &) = delete;
-    pcm_block_reader &operator=(const pcm_block_reader &) = delete;
-    pcm_block_reader(pcm_block_reader &&) = delete;
-    pcm_block_reader &operator=(pcm_block_reader &&) = delete;
-    ~pcm_block_reader();
+#include <SDL3/SDL.h>
 
-    /// Reads `frames * 2` samples into `buffer` and returns how many samples
-    /// actually came from the stream; the rest of `buffer` is zeroed.
-    std::size_t read(std::vector<std::int16_t> &buffer, std::size_t frames);
+/// Reads one interleaved PCM block from an SDL_IOStream and zero-fills the tail
+/// when the stream ends before the block is complete.
+typedef struct mano_video_pcm_block_reader mano_video_pcm_block_reader_t;
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::video
+/// Creates a reader over `pcm`; the stream must outlive the reader. Release it
+/// with `mano_video_pcm_block_reader_destroy`.
+/// @return The new handle, or NULL when it cannot be allocated.
+mano_video_pcm_block_reader_t *
+mano_video_pcm_block_reader_create(SDL_IOStream *pcm);
 
-#endif // MANOTETE_GAME_VIDEO_PCM_BLOCK_READER_H
+/// Releases `reader`; NULL is a no-op.
+void mano_video_pcm_block_reader_destroy(mano_video_pcm_block_reader_t *reader);
+
+/// Reads `frames * 2` samples into `buffer` and returns how many samples
+/// actually came from the stream; the rest of `buffer` is zeroed.
+/// @param buffer Caller buffer of at least `frames * 2` int16 samples.
+size_t mano_video_pcm_block_reader_read(mano_video_pcm_block_reader_t *reader,
+                                        int16_t *buffer, size_t frames);
+
+#endif // MANO_GAME_VIDEO_PCM_BLOCK_READER_H

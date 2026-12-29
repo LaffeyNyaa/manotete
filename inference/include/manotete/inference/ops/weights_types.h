@@ -1,14 +1,13 @@
-#ifndef MANOTETE_INFERENCE_OPS_WEIGHTS_TYPES_H
-#define MANOTETE_INFERENCE_OPS_WEIGHTS_TYPES_H
+#ifndef MANO_INFERENCE_WEIGHTS_TYPES_H
+#define MANO_INFERENCE_WEIGHTS_TYPES_H
 
-#include <cstdint>
+#include <stdint.h>
 
-namespace manotete::inference::ops {
-/// Packed so a row span's element count and row count cannot be swapped.
-struct weight_row_span {
-    std::uint64_t row_elems;
-    std::uint64_t row_offset;
-};
-} // namespace manotete::inference::ops
+/// Bundled so a row span's element count and row offset can never be swapped at
+/// a call.
+typedef struct mano_weight_row_span {
+    uint64_t row_elems;
+    uint64_t row_offset;
+} mano_weight_row_span_t;
 
-#endif // MANOTETE_INFERENCE_OPS_WEIGHTS_TYPES_H
+#endif // MANO_INFERENCE_WEIGHTS_TYPES_H

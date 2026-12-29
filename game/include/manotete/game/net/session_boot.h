@@ -1,57 +1,29 @@
-#ifndef MANOTETE_GAME_NET_SESSION_BOOT_H
-#define MANOTETE_GAME_NET_SESSION_BOOT_H
+#ifndef MANO_GAME_NET_SESSION_BOOT_H
+#define MANO_GAME_NET_SESSION_BOOT_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// Advances the host's boot state machine: hashes boot files, binds the server,
+/// prepares roles, starts voice cloning and finally connects locally.
+void mano_session_boot_advance(mano_session_t *session);
 
-/// Single-TU component of a live session.
-class session_boot {
-  public:
-    explicit session_boot(session &owner);
-    ~session_boot();
-    session_boot(const session_boot &) = delete;
-    session_boot &operator=(const session_boot &) = delete;
-    session_boot(session_boot &&) = delete;
-    session_boot &operator=(session_boot &&) = delete;
+/// Hashes the next queued boot file on a worker; returns true when submitted.
+bool mano_session_boot_hash_next(mano_session_t *session);
 
-    [[nodiscard]] std::vector<std::string> snapshot_boot_paths() const;
-    void submit_boot_hash(std::string_view path);
-    void queue_boot_hashes();
-    void start_voice();
+/// Drains completed boot hashes into the server's digests table.
+void mano_session_boot_collect(mano_session_t *session);
 
-    [[nodiscard]] bool publish_room_file(resource_kind kind,
-                                         std::string_view rel);
+/// @return Boot hash paths the room needs to verify before accepting peers.
+char **mano_session_boot_paths(const mano_session_t *session,
+                               size_t *out_count);
 
-    void publish_character_files(const data::character &character_data);
-    void publish_prepared_roles();
-    void publish_local_room();
-    void bind_server();
-    void prepare_roles();
-    void connect_local();
-    void wait_ready();
-    void clone_host_voices();
-    void advance_boot();
-    [[nodiscard]] float boot_progress() const;
-    [[nodiscard]] std::string_view boot_detail_key() const;
+/// Publishes the local room's catalog entries before serving.
+void mano_session_boot_publish_local(mano_session_t *session);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+/// Starts the local voice model when synthesis is enabled.
+void mano_session_boot_start_voice(mano_session_t *session);
 
-#endif // MANOTETE_GAME_NET_SESSION_BOOT_H
+#endif // MANO_GAME_NET_SESSION_BOOT_H

@@ -1,31 +1,18 @@
-#ifndef MANOTETE_ENGINE_ONLINE_CURL_RUNTIME_H
-#define MANOTETE_ENGINE_ONLINE_CURL_RUNTIME_H
+#ifndef MANO_ENGINE_ONLINE_CURL_RUNTIME_H
+#define MANO_ENGINE_ONLINE_CURL_RUNTIME_H
 
-namespace manotete::engine::online {
+#include <stdbool.h>
+
 /// Process-wide curl runtime: one global init whose outcome every client
-/// records, so a failed init never reaches an uninitialized transfer.
-class curl_runtime {
-  public:
-    static const curl_runtime &instance();
+/// records, so a failed init never reaches an uninitialized transfer. The
+/// handle is opaque and its outcome is frozen when it is created.
+typedef struct mano_curl_runtime mano_curl_runtime_t;
 
-    ~curl_runtime() = default;
+/// @return The one runtime every client shares, initialized on first use, or
+/// NULL when it cannot be allocated.
+mano_curl_runtime_t *mano_curl_runtime_instance(void);
 
-    curl_runtime(const curl_runtime &) = delete;
-    curl_runtime &operator=(const curl_runtime &) = delete;
-    curl_runtime(curl_runtime &&) = delete;
-    curl_runtime &operator=(curl_runtime &&) = delete;
+/// @return True when `curl_global_init` succeeded; false for a NULL handle.
+bool mano_curl_runtime_initialized(const mano_curl_runtime_t *runtime);
 
-    /// Whether curl_global_init succeeded; the constructor freezes this value.
-    /// @return True when libcurl was initialized.
-    [[nodiscard]] bool initialized() const;
-
-  private:
-    curl_runtime();
-    // initialized freezes the one global-init outcome: only the constructor
-    // writes it; every later user only reads it and no second instance is ever
-    // built.
-    bool initialized_;
-};
-} // namespace manotete::engine::online
-
-#endif // MANOTETE_ENGINE_ONLINE_CURL_RUNTIME_H
+#endif // MANO_ENGINE_ONLINE_CURL_RUNTIME_H

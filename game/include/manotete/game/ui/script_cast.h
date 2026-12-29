@@ -1,19 +1,38 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_CAST_H
-#define MANOTETE_GAME_UI_SCRIPT_CAST_H
+#ifndef MANO_GAME_UI_SCRIPT_CAST_H
+#define MANO_GAME_UI_SCRIPT_CAST_H
 
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stddef.h>
 
-#include "manotete/game/core/game.h"
+#include "manotete/engine/core/status.h"
 
-namespace manotete::game::ui::script_cast {
-/// One character a script editor's dropdown offers: the id a change stores and
-/// the name it shows.
-struct character_choice {
-    std::string id;
-    std::string name;
-};
-} // namespace manotete::game::ui::script_cast
+/// One character a script editor's dropdown offers: the id a change stores
+/// and the name it shows.
+typedef struct mano_script_character_choice {
+    char *id;
+    char *name;
+} mano_script_character_choice_t;
 
-#endif // MANOTETE_GAME_UI_SCRIPT_CAST_H
+/// The cast choices one editor's dropdown lists.
+typedef struct mano_script_character_choice_list {
+    mano_script_character_choice_t *items;
+    size_t count;
+    size_t capacity;
+} mano_script_character_choice_list_t;
+
+/// Releases every owned id and name in `list` and zeroes it.
+/// @param list List to clear; NULL is a no-op.
+void mano_script_character_choice_list_destroy(
+    mano_script_character_choice_list_t *list);
+
+/// Appends a choice owning copies of `id` and `name`.
+/// @param list List to extend.
+/// @param id Borrowed character id.
+/// @param id_size Byte count of `id`.
+/// @param name Borrowed display name.
+/// @param name_size Byte count of `name`.
+/// @return OK, ERR_INVALID for a NULL text with a non-zero size, or ERR_ALLOC.
+mano_status_t mano_script_character_choice_list_push(
+    mano_script_character_choice_list_t *list, const char *id, size_t id_size,
+    const char *name, size_t name_size);
+
+#endif // MANO_GAME_UI_SCRIPT_CAST_H

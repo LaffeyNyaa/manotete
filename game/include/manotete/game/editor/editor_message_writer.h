@@ -1,31 +1,28 @@
-#ifndef MANOTETE_GAME_EDITOR_EDITOR_MESSAGE_WRITER_H
-#define MANOTETE_GAME_EDITOR_EDITOR_MESSAGE_WRITER_H
+#ifndef MANO_GAME_EDITOR_EDITOR_MESSAGE_WRITER_H
+#define MANO_GAME_EDITOR_EDITOR_MESSAGE_WRITER_H
 
-#include <cstddef>
-#include <memory>
-#include <span>
-#include <string_view>
+#include <stddef.h>
 
-namespace manotete::game::editor {
 /// Writes a status message into a fixed-length character buffer, cutting it on
 /// a UTF-8 code-point boundary so the editor's message field never shows a
 /// dangling lead byte.
-class editor_message_writer {
-  public:
-    editor_message_writer(char *message, std::size_t capacity);
-    explicit editor_message_writer(std::span<char> message);
-    ~editor_message_writer();
-    editor_message_writer(editor_message_writer &&) noexcept;
-    editor_message_writer &operator=(editor_message_writer &&) noexcept;
-    editor_message_writer(const editor_message_writer &) = delete;
-    editor_message_writer &operator=(const editor_message_writer &) = delete;
+typedef struct mano_editor_message_writer mano_editor_message_writer_t;
 
-    void set(std::string_view text);
+/// Creates a writer targeting `message` of `capacity` bytes.
+/// @param message Borrowed destination buffer owned by the caller.
+/// @param capacity Byte capacity of `message`.
+/// @return The writer, or NULL on allocation failure.
+mano_editor_message_writer_t *
+mano_editor_message_writer_create(char *message, size_t capacity);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::editor
+/// Releases `writer`; NULL is a no-op.
+void mano_editor_message_writer_destroy(mano_editor_message_writer_t *writer);
 
-#endif // MANOTETE_GAME_EDITOR_EDITOR_MESSAGE_WRITER_H
+/// Writes a UTF-8-safe, NUL-terminated prefix of `text` into the buffer.
+/// @param writer Writer to use; must not be NULL.
+/// @param text Borrowed text to write.
+/// @param text_size Byte count of `text`.
+void mano_editor_message_writer_set(mano_editor_message_writer_t *writer,
+                                    const char *text, size_t text_size);
+
+#endif // MANO_GAME_EDITOR_EDITOR_MESSAGE_WRITER_H

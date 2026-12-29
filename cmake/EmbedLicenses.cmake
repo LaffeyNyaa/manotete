@@ -1,7 +1,7 @@
 if(CMAKE_ARGC LESS 5)
     message(
         FATAL_ERROR
-            "usage: cmake -P cmake/EmbedLicenses.cmake <output.h> <output.cpp> <source>..."
+            "usage: cmake -P cmake/EmbedLicenses.cmake <output.h> <output.c> <source>..."
     )
 endif()
 
@@ -26,7 +26,7 @@ endforeach()
 
 get_filename_component(module_directory "${CMAKE_CURRENT_LIST_FILE}" DIRECTORY)
 include("${module_directory}/EmbedPython.cmake")
-manotete_find_embed_python(python_executable)
+mano_find_embed_python(python_executable)
 
 execute_process(
     COMMAND

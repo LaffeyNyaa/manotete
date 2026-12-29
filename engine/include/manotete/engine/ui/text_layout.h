@@ -1,78 +1,54 @@
-#ifndef MANOTETE_ENGINE_UI_TEXT_LAYOUT_H
-#define MANOTETE_ENGINE_UI_TEXT_LAYOUT_H
+#ifndef MANO_ENGINE_UI_TEXT_LAYOUT_H
+#define MANO_ENGINE_UI_TEXT_LAYOUT_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stddef.h>
 
-#include "manotete/engine/ui/types.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/ui/text_layout_types.h"
+#include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::engine::ui {
-class text_engine_state;
+/// Zeroes a layout so a stack-allocated one can be released safely.
+void mano_text_layout_init(mano_text_layout_t *layout);
 
-inline constexpr int maximum_cache_entries = 1024;
+/// Releases every row's text and the row array, then zeroes the layout; NULL is
+/// a no-op.
+void mano_text_layout_release(mano_text_layout_t *layout);
 
-/// Floor for the natural line height: full-width glyphs fill the em, so a font
-/// whose ascent plus descent falls short would overlap the next line.
-inline constexpr float wide_line_ratio = 1.2F;
+/// Drops every row but keeps the row array for a later layout.
+void mano_text_layout_clear(mano_text_layout_t *layout);
 
-/// The ellipsis that marks a shortened run; the layout and `elide` both append
-/// it, so the code point and the encoded bytes live along the layout itself.
-inline constexpr std::uint32_t ellipsis_codepoint = 0x2026U;
+/// Appends one row copied from `text` of `size` bytes at `start` with `width`.
+/// @return OK or ERR_ALLOC.
+mano_status_t mano_text_layout_add_row(mano_text_layout_t *layout,
+                                       const char *text, size_t size,
+                                       size_t start, float width);
 
-inline constexpr std::string_view ellipsis_text = "\xE2\x80\xA6";
+/// Maps a source byte offset of `text` to the visual row that paints it and the
+/// byte column inside that row; an offset that sits in spaces a wrap dropped,
+/// or on the '\n' ending the row, clamps to that row's end instead of jumping
+/// to the next one.
+mano_text_row_position_t mano_text_row_at(const mano_text_layout_t *layout,
+                                          const char *text, size_t size,
+                                          size_t offset);
 
-/// One laid-out text run, with the metrics `draw`, `measure` and `elide` read.
-struct text_layout {
-    std::vector<std::string> lines;
-    std::vector<float> line_widths;
+/// Maps a `text_row_position` back to the source byte offset of `text`; a row
+/// or column past the layout clamps to its end.
+size_t mano_text_offset_at(const mano_text_layout_t *layout, const char *text,
+                           size_t size, mano_text_row_position_t position);
 
-    /// Source code point index of each line, so the reveal stays in step with
-    /// the text even where a wrap dropped a space or a line break sits.
-    std::vector<std::size_t> line_starts;
-
-    float width = 0.0F;
-    float height = 0.0F;
-};
-
-/// The source bytes one visual row covers, so a selection paints row by row
-/// without rescanning the run for every row.
-struct row_byte_span {
-    std::size_t begin = 0;
-    std::size_t end = 0;
-};
-
-/// Resolves every row's source span in one walk over the run, because turning a
-/// row's recorded code point index into a byte offset by rescanning the run
+/// Resolves every row's source byte span in one walk over `text`, because
+/// turning a row's code point index into a byte offset by rescanning the run
 /// from its first byte makes painting a selection cost rows times the run
 /// length. A row never starts before the previous one ends, so the walk never
 /// has to go back.
-/// @throws std::bad_alloc when a container or string grows.
-std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
-                                          std::string_view text);
+/// @param layout Layout whose rows are measured.
+/// @param text Source run the layout was built from.
+/// @param size Byte length of `text`.
+/// @param out Receives the spans; its `items` are `malloc`ed and owned by the
+/// caller, who releases them with `free`.
+/// @return OK or ERR_ALLOC.
+mano_status_t mano_row_byte_spans(const mano_text_layout_t *layout,
+                                  const char *text, size_t size,
+                                  mano_row_byte_spans_t *out);
 
-/// A caret position in the laid-out text: the visual row and the byte offset
-/// inside that row's line text, which is what caret_offset/caret_index read.
-struct text_row_position {
-    std::size_t row = 0;
-    std::size_t column = 0;
-};
-
-/// Maps a source byte offset of `text` to the visual row that paints it and
-/// the byte column inside that row; an offset that sits in the spaces a wrap
-/// dropped, or on the '\n' that ends the row, clamps to the end of that row
-/// instead of jumping to the next one.
-text_row_position text_row_at(const text_layout &layout, std::string_view text,
-                              std::size_t offset);
-
-/// Maps a `text_row_position`, the value `text_row_at` produces, back to the
-/// source byte offset of `text`; a row or column past the layout clamps to its
-/// end.
-std::size_t text_offset_at(const text_layout &layout, std::string_view text,
-                           const text_row_position &position);
-} // namespace manotete::engine::ui
-
-#endif // MANOTETE_ENGINE_UI_TEXT_LAYOUT_H
+#endif // MANO_ENGINE_UI_TEXT_LAYOUT_H

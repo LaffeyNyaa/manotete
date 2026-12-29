@@ -1,145 +1,96 @@
-#ifndef MANOTETE_GAME_UI_ROLE_MODAL_PAGE_H
-#define MANOTETE_GAME_UI_ROLE_MODAL_PAGE_H
+#ifndef MANO_GAME_UI_ROLE_MODAL_PAGE_H
+#define MANO_GAME_UI_ROLE_MODAL_PAGE_H
 
-#include <cstddef>
-#include <optional>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/ui/form_types.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/core/lobby_form_types.h"
+#include "manotete/game/data/store_types.h"
+#include "manotete/game/ui/fade.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
+#define MANO_ROLE_PANEL_WIDTH 560.0F
+#define MANO_ROLE_ADD_WIDTH 460.0F
+#define MANO_ROLE_HEADER_HEIGHT 36.0F
+#define MANO_ROLE_ROW_HEIGHT 32.0F
+#define MANO_ROLE_ROW_PITCH 40.0F
+#define MANO_ROLE_EMPTY_HEIGHT 29.0F
+#define MANO_ROLE_ACTION_WIDTH 76.0F
+#define MANO_ROLE_DROP_WIDTH 32.0F
+#define MANO_ROLE_DROP_HEIGHT 26.0F
+#define MANO_ROLE_FOOTER_GAP 16.0F
+#define MANO_ROLE_FIRST_GAP 8.0F
 
-/// The new-game role dialogs: the prepared role list with its unique column,
-/// the add dialog that picks the next role, and the fades both close through.
-struct role_modal_page {
-    static constexpr float role_panel_width = 560.0F;
-    static constexpr float role_add_width = 460.0F;
-    static constexpr float role_header_height = 36.0F;
-    static constexpr float role_row_height = 32.0F;
-    static constexpr float role_row_pitch = 40.0F;
-    static constexpr float role_empty_height = 29.0F;
-    static constexpr float role_action_width = 76.0F;
-    static constexpr float role_drop_width = 32.0F;
-    static constexpr float role_drop_height = 26.0F;
-    static constexpr float footer_gap = 16.0F;
-    static constexpr float role_first_gap = 8.0F;
+/// The state of the role-list modal and the nested add-role dialog.
+typedef struct mano_role_modal_state {
+    bool role_list_open;
+    bool role_list_cancelled;
+    mano_fade_t role_list_modal;
+    bool role_add_open;
+    bool role_add_dropdown_open;
+    int role_add_index;
+    mano_fade_t role_add_modal;
+} mano_role_modal_state_t;
 
-    /// The shared column metrics one role row draws against.
-    struct role_row_layout {
-        float name_width;
-        float rows_top;
-        float width;
-        float opacity;
-    };
+/// Initializes a closed role modal state with the shared fade speeds.
+void mano_role_modal_state_init(mano_role_modal_state_t *state);
 
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param id Identifier of the character the role refers to.
-    /// @return The matching character, or nullptr when the library lost it.
-    static const data::character *find_character(core::game &game,
-                                                 std::string_view id);
+/// Shared column metrics one role row draws against.
+typedef struct mano_role_row_layout {
+    float name_width;
+    float rows_top;
+    float width;
+    float opacity;
+} mano_role_row_layout_t;
 
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @return Indices of the characters the prepared list does not hold yet.
-    /// @throws std::bad_alloc when the candidate list grows.
-    static std::vector<std::size_t> role_candidates(core::game &game);
+/// @return Indices of library characters not yet listed in `lobby`.
+/// @param out Caller array receiving the indices.
+/// @param capacity Maximum number of indices to write.
+/// @return Number of candidates found, up to `capacity`.
+size_t mano_role_modal_page_candidates(const mano_lobby_state_t *lobby,
+                                       const mano_character_t *characters,
+                                       size_t character_count, size_t *out,
+                                       size_t capacity);
 
-    /// Restores the prepared snapshot when the list was cancelled and then
-    /// drops both role dialogs.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param state Mutable state updated during the call.
-    static void release_role_list_modal(core::game &game,
-                                        new_game_state &state);
+/// Restores the prepared snapshot when the list was cancelled and closes both
+/// role dialogs.
+void mano_role_modal_page_release_list_modal(mano_lobby_state_t *lobby,
+                                             mano_role_modal_state_t *state);
 
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param content Inner content rectangle, excluding panel padding.
-    /// @param layout Precomputed boxes and metrics for this frame.
-    /// @param index Zero-based index into the surrounding list.
-    /// @return True when the drop button of the row was pressed.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static bool draw_role_row(core::game &game, frame &frame,
-                              const rect &content,
-                              const role_row_layout &layout, std::size_t index);
+/// Begins fading the add dialog out, keeping its state until the fade ends.
+void mano_role_modal_page_begin_close_add(mano_role_modal_state_t *state);
 
-    /// Applies the role list result: a removal wins over the footer buttons.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param ready True when the action is enabled and acknowledged.
-    /// @param removed Borrowed std::optional<std::size_t> supplied by the
-    /// caller.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    static void apply_role_modal_result(core::game &game, bool ready,
-                                        std::optional<std::size_t> removed,
-                                        dialog_action action);
+/// Drops the add dialog and resets its choice.
+void mano_role_modal_page_release_add(mano_role_modal_state_t *state);
 
-    /// Starts fading the add dialog out, keeping its state until the fade ends.
-    /// @param state Mutable state updated during the call.
-    static void begin_close_role_add_modal(new_game_state &state);
+/// Opens the add-role dialog fresh on the first candidate.
+void mano_role_modal_page_open_add(mano_role_modal_state_t *state);
 
-    /// Drops the add dialog and resets the choice it held.
-    /// @param state Mutable state updated during the call.
-    static void release_role_add_modal(new_game_state &state);
+/// Draws one row of the role list: its character name in the role's color, the
+/// Unique checkbox and the delete cross.
+/// @return True when the row's delete button was pressed.
+bool mano_role_modal_page_draw_row(mano_frame_t *frame,
+                                   mano_lobby_state_t *lobby,
+                                   const mano_character_list_t *characters,
+                                   const mano_role_row_layout_t *layout,
+                                   size_t index);
 
-    /// Opens the add-role dialog fresh on the first candidate.
-    /// @param state Mutable state updated during the call.
-    static void open_role_add(new_game_state &state);
-
-    /// Draws the role list's column captions and the Add button that opens the
-    /// add dialog, above the scrolling rows.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param state Mutable state updated during the call.
-    /// @param content Inner content rectangle, excluding panel padding.
-    /// @param header_top Scalar value in header top, in the units of the
-    /// surrounding layout.
-    /// @param name_width Scalar value in name width, in the units of the
-    /// surrounding layout.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_role_list_header(frame &frame, core::game &game,
-                                      new_game_state &state,
-                                      const rect &content, float header_top,
+/// Draws the column captions and the Add button above the scrolling rows.
+void mano_role_modal_page_draw_header(mano_frame_t *frame,
+                                      mano_lobby_state_t *lobby,
+                                      mano_role_modal_state_t *state,
+                                      const mano_character_list_t *characters,
+                                      mano_rect_t content, float header_top,
                                       float name_width, float opacity);
 
-    /// Draws the add dialog itself and stores the choice it ends on.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param state Mutable state updated during the call.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    /// @param ready True when the action is enabled and acknowledged.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static void draw_role_add_popup(frame &frame, core::game &game,
-                                    new_game_state &state, float opacity,
-                                    bool ready);
+/// Draws the centered add-role dialog and stores the choice it ends on.
+void mano_role_modal_page_draw_add_popup(
+    mano_frame_t *frame, mano_lobby_state_t *lobby,
+    mano_role_modal_state_t *state, const mano_character_list_t *characters,
+    float opacity, bool ready);
 
-  private:
-    /// Draws the add dialog's footer and adds the picked role when it answers.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param game Game services supplying state, settings and engine handles.
-    /// @param state Mutable state updated during the call.
-    /// @param content Inner content rectangle, excluding panel padding.
-    /// @param candidates Indices of the characters the list does not hold yet.
-    /// @param characters Characters of the library the dialog picks from.
-    /// @param choice Dropdown state the field reports back.
-    /// @param opacity Clamped fade opacity in 0 to 1.
-    /// @param ready True when the action is enabled and acknowledged.
-    /// @return True while the dialog stays open; false once it added a role or
-    /// was cancelled.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
-    static bool draw_role_add_footer(
-        frame &frame, core::game &game, new_game_state &state,
-        const rect &content, const std::vector<std::size_t> &candidates,
-        const std::vector<data::character> &characters,
-        const dropdown_state &choice, float opacity, bool ready);
-};
-} // namespace manotete::game::ui
+/// Removes the role at `index` from the prepared list.
+void mano_role_modal_page_remove_role(mano_lobby_state_t *lobby, size_t index);
 
-#endif // MANOTETE_GAME_UI_ROLE_MODAL_PAGE_H
+#endif // MANO_GAME_UI_ROLE_MODAL_PAGE_H

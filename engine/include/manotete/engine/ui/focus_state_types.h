@@ -1,42 +1,44 @@
-#ifndef MANOTETE_ENGINE_UI_FOCUS_STATE_TYPES_H
-#define MANOTETE_ENGINE_UI_FOCUS_STATE_TYPES_H
+#ifndef MANO_ENGINE_UI_FOCUS_STATE_TYPES_H
+#define MANO_ENGINE_UI_FOCUS_STATE_TYPES_H
 
+#include <stdbool.h>
+
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui {
-struct focus_flags {
+/// The per-frame gates every widget reads before it takes pointer input.
+typedef struct mano_focus_flags {
     /// Controls drawn while false still paint but take no pointer input.
-    bool interactive = true;
+    bool interactive;
 
     /// A screen fade or menu keeps every control from reacting.
-    bool blocked = false;
+    bool blocked;
 
-    bool focus_clicked = false;
-};
+    bool focus_clicked;
+} mano_focus_flags_t;
 
 /// Which widget owns the press, the keyboard focus and the captured finger.
-struct focus_ids {
-    widget_id pressed = 0;
-    widget_id focused = 0;
+typedef struct mano_focus_ids {
+    mano_widget_id_t pressed;
+    mano_widget_id_t focused;
 
     /// The widget the finger is currently captured by: a scrollbar thumb, a
     /// seek bar, a dragged card. A scroll region that is not the owner refuses
     /// the touch pan for the frame, so a control that grabbed the finger never
     /// loses it to the page underneath.
-    widget_id touch_capture = 0;
-};
+    mano_widget_id_t touch_capture;
+} mano_focus_ids_t;
 
 /// The text field that owns the platform text input this frame; zero stops text
 /// input and hides the on-screen keyboard.
-struct text_focus {
-    widget_id id = 0;
-    rect box;
-    float cursor = 0.0F;
+typedef struct mano_text_focus {
+    mano_widget_id_t id;
+    mano_rect_t box;
+    float cursor;
 
     /// Where the caret sits, so the interface lifts only as far as the
     /// on-screen keyboard needs to keep the caret visible.
-    rect caret;
-};
-} // namespace manotete::engine::ui
+    mano_rect_t caret;
+} mano_text_focus_t;
 
-#endif // MANOTETE_ENGINE_UI_FOCUS_STATE_TYPES_H
+#endif // MANO_ENGINE_UI_FOCUS_STATE_TYPES_H

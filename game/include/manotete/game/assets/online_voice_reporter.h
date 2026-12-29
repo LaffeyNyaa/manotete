@@ -1,21 +1,14 @@
-#ifndef MANOTETE_GAME_ASSETS_ONLINE_VOICE_REPORTER_H
-#define MANOTETE_GAME_ASSETS_ONLINE_VOICE_REPORTER_H
+#ifndef MANO_GAME_ASSETS_ONLINE_VOICE_REPORTER_H
+#define MANO_GAME_ASSETS_ONLINE_VOICE_REPORTER_H
 
-#include <string>
-#include <string_view>
+#include <stddef.h>
 
-namespace manotete::game::assets {
-/// Stores a localized failure reason into the optional recipient the online
-/// voice API takes, so a caller that only wants the voice id can pass null.
-class online_voice_reporter {
-  public:
-    /// Writes the localized form of `reason` into `error` and does nothing
-    /// when `error` is null.
-    /// @param error Optional recipient for the localized reason.
-    /// @param reason Localization key naming the failure.
-    /// @throws std::bad_alloc when the localized text cannot be stored.
-    static void set_error(std::string *error, std::string_view reason);
-};
-} // namespace manotete::game::assets
+/// Writes the localized form of `reason` into the caller's error buffer and
+/// does nothing when `error` is NULL or `capacity` is zero.
+/// @param error Optional caller buffer receiving the localized reason.
+/// @param capacity Bytes available in `error`.
+/// @param reason NUL-terminated localization key naming the failure.
+void mano_asset_online_voice_report_error(char *error, size_t capacity,
+                                          const char *reason);
 
-#endif // MANOTETE_GAME_ASSETS_ONLINE_VOICE_REPORTER_H
+#endif // MANO_GAME_ASSETS_ONLINE_VOICE_REPORTER_H

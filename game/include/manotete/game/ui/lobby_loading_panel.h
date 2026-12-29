@@ -1,33 +1,15 @@
-#ifndef MANOTETE_GAME_UI_LOBBY_LOADING_PANEL_H
-#define MANOTETE_GAME_UI_LOBBY_LOADING_PANEL_H
+#ifndef MANO_GAME_UI_LOBBY_LOADING_PANEL_H
+#define MANO_GAME_UI_LOBBY_LOADING_PANEL_H
 
-namespace manotete::engine::ui {
-class frame;
-} // namespace manotete::engine::ui
+typedef struct mano_frame mano_frame_t;
+typedef struct mano_session mano_session_t;
 
-namespace manotete::game::net {
-class session;
-} // namespace manotete::game::net
+/// Draws the loading title, progress track and status lines of `current`.
+void mano_lobby_loading_panel_draw_progress(mano_frame_t *frame,
+                                            mano_session_t *current);
 
-namespace manotete::game::ui {
-/// The centered panel of the lobby loading screen: the title, progress track
-/// and the status lines of the session it shows.
-class lobby_loading_panel {
-  public:
-    /// Draws the loading title, progress track and the detail, sync and error
-    /// lines of the session.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param current Currently selected value or position.
-    static void draw_progress(engine::ui::frame &frame,
-                              const net::session &current);
+/// Draws the reason a room closed behind the controller's dialog.
+void mano_lobby_loading_panel_draw_closed(mano_frame_t *frame,
+                                          mano_session_t *current);
 
-    /// The reason a room closed, drawn behind the dialog the controller shows
-    /// while the loading screen fades out.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @param current Currently selected value or position.
-    static void draw_closed(engine::ui::frame &frame,
-                            const net::session &current);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_LOBBY_LOADING_PANEL_H
+#endif // MANO_GAME_UI_LOBBY_LOADING_PANEL_H

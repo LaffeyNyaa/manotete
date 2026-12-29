@@ -1,96 +1,74 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_CHROME_H
-#define MANOTETE_GAME_UI_SCRIPT_EDIT_CHROME_H
+#ifndef MANO_GAME_UI_SCRIPT_EDIT_CHROME_H
+#define MANO_GAME_UI_SCRIPT_EDIT_CHROME_H
 
-#include <functional>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stddef.h>
 
+#include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/game/core/text_list_types.h"
 
-namespace manotete::game::ui::script_edit {
-using engine::ui::frame;
-using engine::ui::rect;
-using engine::ui::text_align;
-using engine::ui::text_style;
-using engine::ui::widget_id;
-using engine::ui::widget_key;
+/// The chrome subset of `mano_button_style`: which accent the button wears,
+/// whether it is destructive, whether it takes input, and its font size.
+typedef struct mano_script_chrome_look {
+    bool primary;
+    bool danger;
+    bool enabled;
+    int size;
+} mano_script_chrome_look_t;
 
-/// The chrome subset of `button_style`: which accent the button wears, whether
-/// it is destructive, whether it takes input, and its font size. Bundled
-/// because the flags sit side by side, so a swap draws an ordinary row as a
-/// delete action or leaves a disabled one clickable, and because the size
-/// follows the flags, an `int` written one position early would compile as
-/// `true`.
-struct chrome_look {
-    bool primary = false;
-    bool danger = false;
-    bool enabled = true;
-    int size = engine::ui::theme::body_size;
-};
+/// The insets a dropdown keeps for its label text and arrow.
+typedef struct mano_script_dropdown_insets {
+    float pad_left;
+    float pad_right;
+    float arrow_right;
+} mano_script_dropdown_insets_t;
 
-/// The insets a dropdown keeps for its label text and arrow; bundled because
-/// three adjacent floats swap silently at a call site.
-struct dropdown_insets {
-    float pad_left = 10.0F;
-    float pad_right = 26.0F;
-    float arrow_right = 8.0F;
-};
-
-/// The insets a dropdown takes when its label needs no custom clearance.
-inline constexpr dropdown_insets default_dropdown_insets{};
+#define MANO_SCRIPT_DEFAULT_DROPDOWN_INSETS                                    \
+    ((mano_script_dropdown_insets_t){10.0F, 26.0F, 8.0F})
 
 /// The scroll region a dropdown lives in and the control that region clips.
-/// Bundled because two adjacent rects trade places silently at a call site, and
-/// neither one means anything before it is compared with the other.
-struct dropdown_clip {
-    rect view{};
-    rect value_box{};
-};
+typedef struct mano_script_dropdown_clip {
+    mano_rect_t view;
+    mano_rect_t value_box;
+} mano_script_dropdown_clip_t;
 
-struct script_edit_chrome_helpers {
-    /// Closes a dropdown whose control a scroll region has clipped away. A
-    /// clipped control already stops taking presses, but the option panel of a
-    /// dropdown opened while the row was visible keeps painting from the popup
-    /// layer, outside that clip, so it would go on floating above whatever the
-    /// scroll moved into the row's place; closing it lets the panel fade out
-    /// the way any other dropdown does.
-    static void close_scrolled_dropdown(const dropdown_clip &clip, bool &open);
+/// Callback applying a picked dropdown option.
+typedef void (*mano_script_pick_fn)(int index, void *user);
 
-    static bool chrome_button(frame &frame, widget_id id, const rect &box,
-                              std::string_view label, float alpha,
-                              chrome_look look = {});
+/// @return The localized text of `key`, or `key` when no entry exists.
+const char *mano_script_tr(const char *key);
 
-    /// Draws one themed dropdown that fades with the chrome; the picked index
-    /// is applied by `on_pick` while the queued option panel draws.
-    /// `panel_area` receives the animated panel box so the caller can keep
-    /// controls behind it from reacting.
-    static void
-    chrome_dropdown(frame &frame, widget_id id, const rect &box,
-                    const std::vector<std::string> &options, int selected,
-                    bool &open, float alpha,
-                    const std::function<void(int)> &on_pick,
-                    bool enabled = true, bool centered = true,
-                    const dropdown_insets &insets = default_dropdown_insets,
-                    rect *panel_area = nullptr);
+/// Formats the localized printf template `key`; the caller frees `text`.
+mano_text_result_t mano_script_format(const char *key, ...);
 
-    /// The same dropdown from labels the caller keeps across frames, so a panel
-    /// that stays open does not copy its whole option list every frame.
-    static void chrome_dropdown(
-        frame &frame, widget_id id, const rect &box,
-        const std::shared_ptr<const std::vector<std::string>> &options,
-        int selected, bool &open, float alpha,
-        const std::function<void(int)> &on_pick, bool enabled = true,
-        bool centered = true,
-        const dropdown_insets &insets = default_dropdown_insets,
-        rect *panel_area = nullptr);
+/// Formats the localized printf template `key` from `args`.
+mano_text_result_t mano_script_format_va(const char *key, va_list args);
 
-    static float chrome_section_title(frame &frame, const rect &box,
-                                      std::string_view title, float alpha);
-};
-} // namespace manotete::game::ui::script_edit
+/// Closes a dropdown whose control a scroll region has clipped away.
+void mano_script_edit_chrome_close_scrolled_dropdown(
+    const mano_script_dropdown_clip_t *clip, bool *open);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_CHROME_H
+/// Draws one chrome button and reports whether it was activated.
+bool mano_script_edit_chrome_button(mano_frame_t *frame, mano_widget_id_t id,
+                                    mano_rect_t box, const char *label,
+                                    size_t label_size, float alpha,
+                                    mano_script_chrome_look_t look);
+
+/// Draws one themed dropdown that fades with the chrome.
+void mano_script_edit_chrome_dropdown(
+    mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
+    const mano_text_list_t *options, int selected, bool *open, float alpha,
+    mano_script_pick_fn on_pick, void *user, bool enabled, bool centered,
+    mano_script_dropdown_insets_t insets, mano_rect_t *panel_area);
+
+/// Draws a section title and returns the height it used.
+float mano_script_edit_chrome_section_title(mano_frame_t *frame,
+                                            mano_rect_t box, const char *title,
+                                            size_t title_size, float alpha);
+
+#endif // MANO_GAME_UI_SCRIPT_EDIT_CHROME_H

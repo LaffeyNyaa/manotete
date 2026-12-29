@@ -1,12 +1,10 @@
-#ifndef MANOTETE_ENGINE_UI_BUTTON_WIDGET_TYPES_H
-#define MANOTETE_ENGINE_UI_BUTTON_WIDGET_TYPES_H
+#ifndef MANO_ENGINE_UI_BUTTON_WIDGET_TYPES_H
+#define MANO_ENGINE_UI_BUTTON_WIDGET_TYPES_H
 
-namespace manotete::engine::ui {
 /// The value range a slider thumb maps onto.
-struct slider_range {
-    float minimum = 0.0F;
-    float maximum = 0.0F;
-};
-} // namespace manotete::engine::ui
+typedef struct mano_slider_range {
+    float minimum;
+    float maximum;
+} mano_slider_range_t;
 
-#endif // MANOTETE_ENGINE_UI_BUTTON_WIDGET_TYPES_H
+#endif // MANO_ENGINE_UI_BUTTON_WIDGET_TYPES_H

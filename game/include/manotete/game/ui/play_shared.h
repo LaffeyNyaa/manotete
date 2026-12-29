@@ -1,179 +1,190 @@
-#ifndef MANOTETE_GAME_UI_PLAY_SHARED_H
-#define MANOTETE_GAME_UI_PLAY_SHARED_H
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <string>
-#include <string_view>
+#ifndef MANO_GAME_UI_PLAY_SHARED_H
+#define MANO_GAME_UI_PLAY_SHARED_H
 
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/ui/color.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/text_buffer_types.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/play/driver.h"
-#include "manotete/game/play/layers.h"
-#include "manotete/game/play/room.h"
+#include "manotete/game/play/room_types.h"
 #include "manotete/game/play/stage_motion.h"
-#include "manotete/game/ui/fade.h"
-#include "manotete/game/ui/play_view.h"
-#include "manotete/game/ui/screen.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/game/ui/play_view_types.h"
 
-namespace manotete::game::net {
-struct bot_info;
-} // namespace manotete::game::net
-
-namespace manotete::game::ui {
-using engine::ui::color;
-using engine::ui::frame;
-using engine::ui::rect;
-using engine::ui::text_align;
-using engine::ui::text_style;
-using engine::ui::widget_id;
-using engine::ui::widget_key;
+typedef struct mano_game mano_game_t;
+typedef struct mano_play_view mano_play_view_t;
+typedef struct mano_bot_info mano_bot_info_t;
 
 /// The colors the main game adds on top of the theme.
-const color play_stage_fill = engine::ui::rgb(0x08080C);
+extern const mano_color_t mano_play_stage_fill;
 
-const color play_overlay_dim = engine::ui::rgb(0x000000, 0xC0);
-const color play_modal_dim = engine::ui::rgb(0x000000, 0xB3);
-const color play_chat_divider = engine::ui::rgb(0xFFFFFF, 0x10);
+extern const mano_color_t mano_play_overlay_dim;
+extern const mano_color_t mano_play_modal_dim;
+extern const mano_color_t mano_play_chat_divider;
 
 /// Longest chat line that may be sent, in code points.
-inline constexpr std::size_t play_chat_max_characters = 60;
+#define MANO_PLAY_CHAT_MAX_CHARACTERS 60U
 
-inline constexpr float bots_text_padding = 12.0F;
+#define MANO_BOTS_TEXT_PADDING 12.0F
+#define MANO_PLAY_MODAL_MARGIN 18.0F
+#define MANO_BOTS_NO_ORDINAL 0xFFFFFFFFU
+#define MANO_BOTS_APPEAR_FADE_SECONDS 0.25F
+#define MANO_BOTS_APPEAR_SLIDE 8.0F
+#define MANO_BOTS_APPEAR_SECONDS 0.6F
+#define MANO_BOTS_VIEW_LIMIT 2000U
+#define MANO_BOTS_SPRING_OMEGA MANO_PLAY_STAGE_SPRITE_SLIDE_OMEGA
 
-/// Least space a play modal keeps between its panel and every edge of the safe
-/// viewport, matching the padding the pages lay out with. A phone held upright
-/// is far narrower than the widths these panels were authored at, and a panel
-/// that ignores the viewport puts its footer, its input or its last button off
-/// screen.
-inline constexpr float play_modal_margin = page_padding_y;
+/// Starts a key that folds everything a cached label depends on.
+uint64_t mano_play_label_key_seed(void);
 
-/// Asks for the newest history page: every real ordinal lies below it.
-inline constexpr std::uint32_t bots_no_ordinal = 0xFFFFFFFFU;
+uint64_t mano_play_label_key_value(uint64_t key, uint64_t value);
+uint64_t mano_play_label_key_text(uint64_t key, const char *text, size_t size);
 
-/// Seconds a conversation row's fade-in takes while it appears.
-inline constexpr float bots_appear_fade_seconds = 0.25F;
+/// Replaces `text` with a copy of `value`; realloc failures leave `text`
+/// unchanged. An empty `value` frees the block.
+mano_status_t mano_play_text_set(mano_text_buffer_t *text, const char *value,
+                                 size_t size);
 
-/// Upward distance in dp a conversation row slides while it appears.
-inline constexpr float bots_appear_slide = 8.0F;
+void mano_play_text_clear(mano_text_buffer_t *text);
+void mano_play_text_release(mano_text_buffer_t *text);
 
-/// Total seconds a conversation row stays animating after it appeared, also
-/// the age at which a pane prunes one entry's animation state.
-inline constexpr float bots_appear_seconds = 0.6F;
+/// @return The borrowed NUL-terminated text, or "" when empty.
+const char *mano_play_text_cstr(const mano_text_buffer_t *text);
 
-/// Per-bot conversation copy stops growing here; older lines drop and the
-/// "view more" control can fetch them again.
-inline constexpr std::size_t bots_view_limit = 2000;
+/// Formats the localized template named by `key` into `text`.
+mano_status_t mano_play_text_format(mano_text_buffer_t *text, const char *key,
+                                    ...);
 
-/// Per-second rate of the bots window's critically damped springs, both the
-/// conversation pane's scroll and the appearing rows' slide, matched to the
-/// stage sprites so every motion in the game settles with the same feel.
-inline constexpr float bots_spring_omega =
-    play::stage_motion::sprite_slide_omega;
+/// @return The localized text of `key`, borrowed from the locale, or "".
+const char *mano_play_tr(const char *key);
 
-/// How far below its final place a conversation row still sits `age` seconds
-/// into its appear animation: the at-rest closed form of the stage's
-/// critically damped slide, so the row eases up without an initial jump and
-/// reads as settled once the pane prunes it.
-float bots_appear_offset(float age);
+/// The linear opacity approach shared by every fading view.
+void mano_play_fade_sync(mano_fade_t *fade, bool open);
 
-/// The opacity a conversation row still fades in with `age` seconds into its
-/// appear animation.
-float bots_appear_alpha(float age);
-
-/// Whether an open panel, modal or menu hides the hud over the scene.
-bool play_chat_blocked(const play_view &state);
-
-/// Whether a full-screen layer still covers the hud and the dialog.
-bool play_layers_visible(const play_view &state);
-
-bool play_menu_open(const play_view &state);
-
-/// Whether a player only exists as a room presence and is never played.
-bool play_room_role(const play::player &player);
-
-/// Whether a player watches without playing a character.
-bool play_observer_role(const play::player &player);
-
-/// Whether the room lists and counts a player. The room model owns that
-/// judgement, so the server panel, the kick list and the people counts can
-/// never disagree about who is a member.
-bool play_listed_player(const play::player &player);
-
-/// Whether a player has a card in the present-character panel, which shows the
-/// scene the listener is in: that scene's unplayed host-supplied role keeps its
-/// presence card, while an observer has no character to show.
-bool play_present_character(const play::room &room, const play::player &player);
-
-/// A style that only carries the size the labels are measured with.
-text_style measure_style(int size);
-
-/// The character name a player is listed with, or the localized `None` while
-/// the player has not picked a character yet.
-std::string_view display_character_name(const play::player &player);
-
-/// The name a player is listed with; points into the room data.
-std::string_view display_player_name(const play::player &player);
+float mano_play_fade_advance(mano_fade_t *fade, float delta);
+bool mano_play_fade_visible(const mano_fade_t *fade);
+bool mano_play_fade_revealed(const mano_fade_t *fade);
+void mano_play_fade_reset(mano_fade_t *fade);
 
 /// The area a play panel draws into, below the page header.
-rect overlay_body(const frame &frame);
+mano_rect_t mano_play_overlay_body(const mano_frame_t *frame);
 
-struct play_shared_helpers {
-    /// The face of a framed pane: the inset fill and border the computer
-    /// players window's conversation and its two lists share, so every column
-    /// reads as the same kind of surface instead of only the conversation being
-    /// framed.
-    static void draw_pane_face(frame &frame, const rect &pane, float opacity);
+/// Width a button needs for `label`, with the standard padding and border.
+float mano_play_button_width(mano_frame_t *frame, const char *label,
+                             size_t size);
 
-    /// Draws one selectable list row with its face interpolating on hover and
-    /// press, the way every list row in the game does, and reports the click.
-    static bool draw_row_face(frame &frame, const widget_id &id,
-                              const rect &box, bool enabled, bool selected,
-                              float opacity);
+/// Draws one line of text, returning the height it occupied.
+float mano_play_label(mano_frame_t *frame, mano_rect_t box, const char *text,
+                      size_t size, int font_size, mano_color_t tint,
+                      mano_text_align_t align);
 
-    /// The label shortened to `width` and cached in `out`, so a label that
-    /// already fits the button is not copied into a new string every frame.
-    static std::string_view elided(frame &frame, std::string_view text,
-                                   int size, float width, std::string &out);
+/// Draws one single line shortened with an ellipsis to fit `box`.
+float mano_play_label_elided(mano_frame_t *frame, mano_rect_t box,
+                             const char *text, size_t size, int font_size,
+                             mano_color_t tint, mano_text_align_t align);
 
-    /// Drops a closed scroll region's offset once its fade left the screen. The
-    /// panels clear their `open` flag before the fade runs out, so resetting on
-    /// the frame the flag drops would snap a list that is still visible back to
-    /// its top and the jump reads as a glitch; waiting for the fade to reach
-    /// zero moves the list while nothing of it is on screen.
-    static void scroll_reset_when_hidden(frame &frame, const fade &value,
-                                         bool open, widget_id id);
+/// Draws the 1dp black offset copy behind text over uncontrolled footage.
+void mano_play_text_shadow(mano_frame_t *frame, const char *text, size_t size,
+                           mano_rect_t box, const mano_text_style_t *style,
+                           float alpha);
 
-    /// Draws the conversation pane of the computer players window: the bot's
-    /// replies as left bubbles, the messages it heard as right ones and the
-    /// tool traffic and observed room events between them as centered lines.
-    static void draw_conversation(frame &frame, const net::bot_info &bot,
-                                  bot_window_view &view, const rect &pane,
-                                  bool ready, float opacity,
-                                  play::room_driver *driver);
+/// Paints the inset fill and border shared by framed panes.
+void mano_play_pane_face(mano_frame_t *frame, mano_rect_t pane, float opacity);
 
-    /// Draws the conversation pane with nothing in it: the same panel face the
-    /// conversation draws with a centered hint, shown while the room has no
-    /// computer player to select, so the right half never turns a bare hole.
-    static void draw_conversation_empty(frame &frame, const rect &pane,
-                                        float opacity);
+/// Draws one selectable list row and reports its press.
+bool mano_play_row_face(mano_frame_t *frame, mano_widget_id_t id,
+                        mano_rect_t box, bool enabled, bool selected,
+                        float opacity);
 
-    /// Draws a panel empty state; the history panel calls it from another
-    /// translation unit.
-    /// @param frame Current UI frame whose surfaces and widgets draw the panel.
-    /// @param body Box the empty state occupies.
-    /// @param text Localized message shown in the panel.
-    /// @param opacity Fade share applied to the panel and text.
-    /// @return Bottom edge of the drawn empty-state text.
-    /// @throws std::bad_alloc when drawing allocates cached text.
-    static float draw_empty(frame &frame, const rect &body,
-                            std::string_view text, float opacity);
-};
-} // namespace manotete::game::ui
+/// Draws an empty-state message and returns the bottom edge of its text.
+float mano_play_empty_state(mano_frame_t *frame, mano_rect_t body,
+                            const char *text, size_t size, float opacity);
 
-#endif // MANOTETE_GAME_UI_PLAY_SHARED_H
+/// Resets a closed scroll region only once its fade has left the screen.
+void mano_play_scroll_reset_when_hidden(mano_frame_t *frame,
+                                        const mano_fade_t *fade, bool open,
+                                        mano_widget_id_t id);
+
+/// Shortens `text` to fit `width`, returning a caller-owned NUL-terminated
+/// block through `out` on OK.
+mano_status_t mano_play_elided(mano_frame_t *frame, const char *text,
+                               size_t size, int font_size, float width,
+                               char **out);
+
+/// A style that only carries the size labels are measured with.
+mano_text_style_t mano_play_measure_style(int size);
+
+/// Upward distance a conversation row still sits `age` seconds into its appear
+/// animation, and its remaining fade-in opacity.
+float mano_bots_appear_offset(float age);
+
+float mano_bots_appear_alpha(float age);
+
+/// Whether an open panel, modal or menu hides the hud over the scene.
+bool mano_play_chat_blocked(const mano_play_view_t *state);
+
+bool mano_play_layers_visible(const mano_play_view_t *state);
+bool mano_play_menu_open(const mano_play_view_t *state);
+
+/// Role queries shared by the panels, kick list and people counts.
+bool mano_play_room_role(const mano_play_player_t *player);
+
+bool mano_play_observer_role(const mano_play_player_t *player);
+bool mano_play_listed_player(const mano_play_player_t *player);
+
+bool mano_play_present_character(const mano_play_room_t *room,
+                                 const mano_play_player_t *player);
+
+/// The character and player names a list row displays.
+const char *mano_play_display_character_name(const mano_play_player_t *player);
+
+const char *mano_play_display_player_name(const mano_play_player_t *player);
+
+/// Measurements a centered modal's list and footer depend on.
+typedef struct mano_play_modal_layout_input {
+    float viewport_height;
+    float margin;
+    float dialog_overhead;
+    float fixed_body;
+    float rows_height;
+    float header_height;
+    float footer_gap;
+    float content_y;
+    bool clamp_to_viewport;
+} mano_play_modal_layout_input_t;
+
+typedef struct mano_play_modal_list_layout {
+    float height;
+    float list_height;
+    float list_y;
+    float footer_top;
+} mano_play_modal_list_layout_t;
+
+mano_play_modal_list_layout_t
+mano_play_modal_list_layout(mano_play_modal_layout_input_t input);
+
+/// Resolves a stage image relative to the active game's asset cache.
+bool mano_play_resolve_stage_image(mano_game_t *game, const char *path,
+                                   size_t path_size,
+                                   mano_play_stage_image_t *out);
+
+/// Draws a stage background covering the viewport and keeping its ratio.
+void mano_play_draw_stage_background(mano_frame_t *frame,
+                                     mano_play_stage_image_t background);
+
+/// Draws the conversation pane of the computer players window: replies on the
+/// left, heard lines on the right, and tool and observed lines centered.
+void mano_play_draw_conversation(mano_frame_t *frame,
+                                 const mano_bot_info_t *bot,
+                                 mano_bot_window_view_t *view, mano_rect_t pane,
+                                 bool ready, float opacity,
+                                 struct mano_play_room_driver *driver);
+
+/// Draws the empty conversation pane shown when no computer player exists.
+void mano_play_draw_conversation_empty(mano_frame_t *frame, mano_rect_t pane,
+                                       float opacity);
+
+#endif // MANO_GAME_UI_PLAY_SHARED_H

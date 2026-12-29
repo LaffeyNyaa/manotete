@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Format C/C++, shader, CMake, JSON, Markdown, YAML and Python sources.
+"""Format C, shader, CMake, JSON, Markdown, YAML and Python sources.
 
 Usage:
     python scripts/format.py
 
 Must be run from the repository root; there are no command-line arguments. One
-run formats clang-format targets (C/C++ sources), cmake-format targets
+run formats clang-format targets (C sources), cmake-format targets
 (CMakeLists.txt and ``*.cmake``), black targets (``*.py``) and prettier targets
 (``*.json``, ``*.md``, ``*.yaml`` and ``*.yml``), and every group that is not
 pure data additionally gets a blank-line pass that surrounds multi-line
 statements. Shader sources (``*.vert``, ``*.frag`` and ``*.comp``) get that pass
-alone, using the C/C++ rules, because clang-format is not a shader formatter.
+alone, using the C rules, because clang-format is not a shader formatter.
 Python files go to black first and the blank-line pass runs last, because black
 deletes the blank line between a decorator and its ``class``; applying the pass
 afterwards is what keeps a run idempotent. Prettier runs one invocation per

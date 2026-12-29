@@ -1,4 +1,4 @@
-1 ICON "@MANOTETE_RC_ICON@"
+1 ICON "@MANO_RC_ICON@"
 
 // DPI awareness is declared at runtime by SDL3 (per-monitor v2 at video init)
 // and the linker's default asInvoker manifest stays untouched, so this file
@@ -6,8 +6,8 @@
 // every flag stays a raw number, so no SDK header include is needed and any
 // RC compiler (rc.exe or llvm-rc) can consume this file as-is.
 1 VERSIONINFO
-    FILEVERSION @MANOTETE_VERSION_TUPLE@
-    PRODUCTVERSION @MANOTETE_VERSION_TUPLE@
+    FILEVERSION @MANO_VERSION_TUPLE@
+    PRODUCTVERSION @MANO_VERSION_TUPLE@
     FILEFLAGSMASK 0x3fL
     FILEFLAGS 0x0L
     FILEOS 0x40004L

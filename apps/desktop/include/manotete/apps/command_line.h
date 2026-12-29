@@ -1,20 +1,27 @@
-#ifndef MANOTETE_APPS_COMMAND_LINE_H
-#define MANOTETE_APPS_COMMAND_LINE_H
+#ifndef MANO_APPS_COMMAND_LINE_H
+#define MANO_APPS_COMMAND_LINE_H
 
-#include <cstdint>
-#include <string>
+#include <stdbool.h>
 
-namespace manotete::apps {
 /// What a launch does before any window exists.
-enum class launch_mode : std::uint8_t { Windowed = 0, Import, Map };
+typedef enum mano_launch_mode {
+    MANO_LAUNCH_MODE_WINDOWED = 0,
+    MANO_LAUNCH_MODE_IMPORT,
+    MANO_LAUNCH_MODE_MAP
+} mano_launch_mode_t;
 
-/// The parsed launch request; `argument` holds the package path of `Import`
-/// and the map query of `Map`.
-struct command_line {
-    launch_mode mode = launch_mode::Windowed;
-    std::string argument;
-    bool clear_shader_cache = false;
-};
-} // namespace manotete::apps
+/// The parsed launch request; `argument` holds the package path of
+/// `MANO_LAUNCH_MODE_IMPORT` and the map query of `MANO_LAUNCH_MODE_MAP`.
+/// `argument` is owned by the caller and released with
+/// `mano_command_line_clear`.
+typedef struct mano_command_line {
+    mano_launch_mode_t mode;
+    char *argument;
+    bool clear_shader_cache;
+} mano_command_line_t;
 
-#endif // MANOTETE_APPS_COMMAND_LINE_H
+/// Releases `command_line->argument` and resets the request to the windowed
+/// default; NULL is a no-op.
+void mano_command_line_clear(mano_command_line_t *command_line);
+
+#endif // MANO_APPS_COMMAND_LINE_H

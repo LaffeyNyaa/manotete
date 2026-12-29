@@ -1,13 +1,12 @@
-#ifndef MANOTETE_INFERENCE_GPU_VRAM_TYPES_H
-#define MANOTETE_INFERENCE_GPU_VRAM_TYPES_H
+#ifndef MANO_INFERENCE_GPU_VRAM_TYPES_H
+#define MANO_INFERENCE_GPU_VRAM_TYPES_H
 
-#include <cstddef>
+#include <stddef.h>
 
-namespace manotete::inference::gpu {
-struct vram {
-    std::size_t free_bytes;
-    std::size_t total_bytes;
-};
-} // namespace manotete::inference::gpu
+/// Free and total bytes of the adapter inference runs on.
+typedef struct mano_vram {
+    size_t free_bytes;
+    size_t total_bytes;
+} mano_vram_t;
 
-#endif // MANOTETE_INFERENCE_GPU_VRAM_TYPES_H
+#endif // MANO_INFERENCE_GPU_VRAM_TYPES_H

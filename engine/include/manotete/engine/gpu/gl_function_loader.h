@@ -1,30 +1,20 @@
-#ifndef MANOTETE_ENGINE_GPU_GL_FUNCTION_LOADER_H
-#define MANOTETE_ENGINE_GPU_GL_FUNCTION_LOADER_H
+#ifndef MANO_ENGINE_GPU_GL_FUNCTION_LOADER_H
+#define MANO_ENGINE_GPU_GL_FUNCTION_LOADER_H
 
-#include <memory>
+#if !defined(_WIN32)
 
-#include "manotete/engine/gpu/gl_api.h"
+#include <stdbool.h>
 
-namespace manotete::engine::gpu::gl {
-/// Resolves every OpenGL entry point the renderer needs into one functions
-/// table for the current context.
-class gl_function_loader {
-  public:
-    explicit gl_function_loader(functions &api);
+#include "manotete/engine/gpu/gl_api_types.h"
 
-    ~gl_function_loader();
-    gl_function_loader(const gl_function_loader &) = delete;
-    gl_function_loader &operator=(const gl_function_loader &) = delete;
-    gl_function_loader(gl_function_loader &&) = delete;
-    gl_function_loader &operator=(gl_function_loader &&) = delete;
+/// Resolves every OpenGL entry point the renderer needs into `api` for the
+/// current context. SDL asks the platform's GL loader, so desktop GL and GLES
+/// resolve without the engine touching EGL or GLX directly. A missing entry
+/// point is logged and left NULL.
+/// @param api Table to fill; must not be NULL.
+/// @return False when at least one GL entry point is missing.
+bool mano_gl_function_loader_load(mano_gl_api_t *api);
 
-    /// @return False when at least one GL entry point is missing.
-    bool load();
+#endif // defined(!_WIN32)
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::gpu::gl
-
-#endif // MANOTETE_ENGINE_GPU_GL_FUNCTION_LOADER_H
+#endif // MANO_ENGINE_GPU_GL_FUNCTION_LOADER_H

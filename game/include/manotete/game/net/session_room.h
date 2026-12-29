@@ -1,59 +1,40 @@
-#ifndef MANOTETE_GAME_NET_SESSION_ROOM_H
-#define MANOTETE_GAME_NET_SESSION_ROOM_H
+#ifndef MANO_GAME_NET_SESSION_ROOM_H
+#define MANO_GAME_NET_SESSION_ROOM_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/protocol_room_types.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// Mirrors the host's catalog into the local resource store at a bounded
+/// cadence.
+void mano_session_room_mirror_catalog(mano_session_t *session);
 
-/// Single-TU component of a live session.
-class session_room {
-  public:
-    explicit session_room(session &owner);
-    ~session_room();
-    session_room(const session_room &) = delete;
-    session_room &operator=(const session_room &) = delete;
-    session_room(session_room &&) = delete;
-    session_room &operator=(session_room &&) = delete;
+/// Sets the localized loading or room error key.
+void mano_session_room_set_error(mano_session_t *session, const char *key,
+                                 size_t key_size);
 
-    [[nodiscard]] std::optional<int>
-    mirrored_index(const server_catalog_entry &entry,
-                   std::span<const resource_entry> mirrored) const;
+/// Applies a decoded room snapshot to the shared room model.
+void mano_session_room_apply_state(mano_session_t *session,
+                                   const mano_message_room_state_t *state);
 
-    void set_error(std::string_view key);
-    void apply_global_music(std::uint32_t index);
-    void apply_room_state(const message_room_state &state);
-    void serve_room();
-    void restore_history(const message_history_line *lines, std::size_t count);
-    void handle_chat(const message_chat &chat);
+/// Applies a global music index change to the room model.
+void mano_session_room_apply_music(mano_session_t *session, uint32_t index);
 
-    [[nodiscard]] std::string repair_inbound_text(std::uint32_t speaker,
-                                                  std::string_view text) const;
+/// Serves a local room by starting a host session without a local player.
+void mano_session_room_serve(mano_session_t *session);
 
-    void handle_chat_rejected(
-        [[maybe_unused]] const message_chat_rejected &rejected);
+/// Restores room history lines from a role history packet.
+void mano_session_room_restore_history(mano_session_t *session,
+                                       const void *data, size_t size);
 
-    [[nodiscard]] std::uint32_t self_resource_owner() const;
-    void refresh_role_previews();
+/// Repairs inbound chat text that cannot be decoded as UTF-8.
+bool mano_session_room_repair_text(mano_session_t *session, uint32_t speaker,
+                                   char *text, size_t capacity);
 
-    [[nodiscard]] std::string_view error_text() const;
+/// Applies a chat rejection reason key to the room's moderation notice.
+void mano_session_room_chat_rejected(mano_session_t *session, uint32_t reason);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SESSION_ROOM_H
+#endif // MANO_GAME_NET_SESSION_ROOM_H

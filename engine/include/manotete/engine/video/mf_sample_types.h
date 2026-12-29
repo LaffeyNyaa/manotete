@@ -1,18 +1,17 @@
-#ifndef MANOTETE_ENGINE_VIDEO_MF_SAMPLE_TYPES_H
-#define MANOTETE_ENGINE_VIDEO_MF_SAMPLE_TYPES_H
+#ifndef MANO_ENGINE_VIDEO_MF_SAMPLE_TYPES_H
+#define MANO_ENGINE_VIDEO_MF_SAMPLE_TYPES_H
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <mfidl.h>
 
-namespace manotete::engine::video {
-/// Timing and sink-stream details of one Media Foundation sample.
-struct mf_sample_write {
-    DWORD stream = 0;
-    DWORD byte_count = 0;
-    std::int64_t start = 0;
-    std::int64_t duration = 0;
-};
-} // namespace manotete::engine::video
+/// Timing and sink-stream details of one Media Foundation sample. `start` and
+/// `duration` are 100 ns ticks.
+typedef struct mano_mf_sample_request {
+    DWORD stream;
+    DWORD byte_count;
+    int64_t start;
+    int64_t duration;
+} mano_mf_sample_request_t;
 
-#endif // MANOTETE_ENGINE_VIDEO_MF_SAMPLE_TYPES_H
+#endif // MANO_ENGINE_VIDEO_MF_SAMPLE_TYPES_H

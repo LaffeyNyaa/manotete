@@ -1,59 +1,56 @@
-#ifndef MANOTETE_GAME_NET_SESSION_COMMANDS_H
-#define MANOTETE_GAME_NET_SESSION_COMMANDS_H
+#ifndef MANO_GAME_NET_SESSION_COMMANDS_H
+#define MANO_GAME_NET_SESSION_COMMANDS_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/data/tone.h"
+#include "manotete/game/item/item_types.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// Sends one chat packet for `text` with `tone`, guarded by the send cooldown.
+void mano_session_commands_send_chat(mano_session_t *session, const char *text,
+                                     size_t text_size, mano_tts_tone_t tone);
 
-/// Single-TU component of a live session.
-class session_commands {
-  public:
-    explicit session_commands(session &owner);
-    ~session_commands();
-    session_commands(const session_commands &) = delete;
-    session_commands &operator=(const session_commands &) = delete;
-    session_commands(session_commands &&) = delete;
-    session_commands &operator=(session_commands &&) = delete;
+/// @return Milliseconds left before the next chat may be sent.
+uint32_t mano_session_commands_cooldown(const mano_session_t *session,
+                                        uint64_t now_ms);
 
-    void send_chat_message(const message_chat &chat);
+void mano_session_commands_send_move(mano_session_t *session, int32_t scene);
 
-    [[nodiscard]] std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
-    [[nodiscard]] bool can_speak() const;
-    void send_chat(std::string_view text, data::tts_tone tone);
-    void send_move(int scene_data);
-    void send_teleport(std::uint32_t target);
-    void send_stand(std::uint32_t target);
-    void send_expression(std::uint32_t index);
-    void send_admin_login(std::string_view password);
-    void send_kick(std::uint32_t target);
-    [[nodiscard]] bool observer_mode() const;
-    void submit_chat(std::string_view text, data::tts_tone tone);
-    void submit_preset(std::size_t index);
-    void submit_move(int scene_data);
-    void submit_stand(std::uint32_t target);
-    void submit_expression(std::uint32_t index);
-    void submit_teleport(std::uint32_t target);
-    [[nodiscard]] bool admin_available() const;
-    void submit_admin_login(std::string_view password);
-    void submit_kick(std::uint32_t target);
+void mano_session_commands_send_teleport(mano_session_t *session,
+                                         uint32_t target);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+void mano_session_commands_send_stand(mano_session_t *session, uint32_t target);
 
-#endif // MANOTETE_GAME_NET_SESSION_COMMANDS_H
+void mano_session_commands_send_expression(mano_session_t *session,
+                                           uint32_t index);
+
+void mano_session_commands_send_admin_login(mano_session_t *session,
+                                            const char *password,
+                                            size_t password_size);
+
+void mano_session_commands_send_kick(mano_session_t *session, uint32_t target);
+
+/// Queues a chat for the next frame if the cooldown has elapsed.
+void mano_session_commands_submit_chat(mano_session_t *session,
+                                       const char *text, size_t text_size,
+                                       mano_tts_tone_t tone);
+
+/// Sends a pending item action or admin command when connected.
+void mano_session_commands_submit_item_action(mano_session_t *session,
+                                              mano_item_action_kind_t kind,
+                                              uint32_t item, uint32_t target);
+
+void mano_session_commands_submit_item_create(
+    mano_session_t *session, const mano_item_definition_t *entry);
+
+void mano_session_commands_submit_item_update(
+    mano_session_t *session, const mano_item_definition_t *entry);
+
+void mano_session_commands_submit_item_delete(mano_session_t *session,
+                                              uint32_t id);
+
+#endif // MANO_GAME_NET_SESSION_COMMANDS_H

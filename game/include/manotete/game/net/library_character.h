@@ -1,27 +1,24 @@
-#ifndef MANOTETE_GAME_NET_LIBRARY_CHARACTER_H
-#define MANOTETE_GAME_NET_LIBRARY_CHARACTER_H
+#ifndef MANO_GAME_NET_LIBRARY_CHARACTER_H
+#define MANO_GAME_NET_LIBRARY_CHARACTER_H
 
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::core {
-class game;
-}
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/data/model_types.h"
 
-namespace manotete::game::data {
-struct character;
-}
+/// Finds the host library's character with `id`.
+/// @param game Borrowed game instance; its library index is consulted.
+/// @param id Borrowed character id.
+/// @param id_size Byte count of `id`.
+/// @return True and fills `*out` with a borrowed character when found.
+bool mano_library_character(const void *game, const char *id, size_t id_size,
+                            const mano_character_t **out);
 
-namespace manotete::game::net {
-/// The host library's character with the given id, or nullptr when the local
-/// data directory has none.
-const data::character *library_character(const core::game &game,
-                                         std::string_view id);
+/// @return The local file backing `character_data`'s first sprite, caller
+/// frees; an empty allocated string when none exists.
+mano_text_result_t
+mano_character_preview(const void *game,
+                       const mano_character_t *character_data);
 
-/// The local file backing a character's first sprite, or empty when it has no
-/// expression.
-std::string character_preview(const core::game &game,
-                              const data::character &character_data);
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_LIBRARY_CHARACTER_H
+#endif // MANO_GAME_NET_LIBRARY_CHARACTER_H

@@ -1,44 +1,38 @@
-#ifndef MANOTETE_ENGINE_VIDEO_MF_SAMPLE_H
-#define MANOTETE_ENGINE_VIDEO_MF_SAMPLE_H
+#ifndef MANO_ENGINE_VIDEO_MF_SAMPLE_H
+#define MANO_ENGINE_VIDEO_MF_SAMPLE_H
 
-#include <cstdint>
-#include <memory>
+#include <stdbool.h>
 
 #include <mfidl.h>
 #include <mfreadwrite.h>
 
 #include "manotete/engine/video/mf_sample_types.h"
 
-namespace manotete::engine::video {
 /// One locked Media Foundation buffer and the timed sample written from it.
-class mf_sample {
-  public:
-    mf_sample();
-    ~mf_sample();
+/// The handle owns both COM objects and releases them on destroy.
+typedef struct mano_mf_sample mano_mf_sample_t;
 
-    mf_sample(const mf_sample &) = delete;
-    mf_sample &operator=(const mf_sample &) = delete;
-    mf_sample(mf_sample &&) = delete;
-    mf_sample &operator=(mf_sample &&) = delete;
+/// @return A handle owning no buffer yet, or NULL when it cannot be allocated.
+mano_mf_sample_t *mano_mf_sample_create(void);
 
-    /// Allocates and locks `byte_count` bytes, returning them in `data`.
-    /// @param byte_count Number of bytes to allocate.
-    /// @param data Receives the locked buffer pointer on success.
-    /// @return True when the buffer is locked and large enough.
-    [[nodiscard]] bool lock(DWORD byte_count, BYTE *&data);
+/// Releases the owned sample and buffer and the handle; NULL is a no-op.
+void mano_mf_sample_destroy(mano_mf_sample_t *sample);
 
-    /// Unlocks the buffer, wraps it in a timed sample and writes it to
-    /// `writer`'s `request.stream`; `start` and `duration` are 100 ns ticks.
-    /// @param writer Sink writer that receives the sample.
-    /// @param request Stream index, valid byte length and presentation timing.
-    /// @return True when the sample was written.
-    [[nodiscard]] bool write(IMFSinkWriter *writer,
-                             const mf_sample_write &request);
+/// Allocates and locks `byte_count` bytes, returning them in `data`.
+/// @param sample Handle that owns the buffer.
+/// @param byte_count Number of bytes to allocate.
+/// @param data Receives the locked buffer pointer on success.
+/// @return True when the buffer is locked and large enough.
+bool mano_mf_sample_lock(mano_mf_sample_t *sample, DWORD byte_count,
+                         BYTE **data);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::video
+/// Unlocks the buffer, wraps it in a timed sample and writes it to `writer`'s
+/// `request->stream`.
+/// @param sample Handle that holds the locked buffer.
+/// @param writer Sink writer that receives the sample.
+/// @param request Stream index, valid byte length and presentation timing.
+/// @return True when the sample was written.
+bool mano_mf_sample_write(mano_mf_sample_t *sample, IMFSinkWriter *writer,
+                          const mano_mf_sample_request_t *request);
 
-#endif // MANOTETE_ENGINE_VIDEO_MF_SAMPLE_H
+#endif // MANO_ENGINE_VIDEO_MF_SAMPLE_H

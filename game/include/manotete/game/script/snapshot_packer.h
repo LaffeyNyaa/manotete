@@ -1,191 +1,93 @@
-#ifndef MANOTETE_GAME_SCRIPT_SNAPSHOT_PACKER_H
-#define MANOTETE_GAME_SCRIPT_SNAPSHOT_PACKER_H
+#ifndef MANO_GAME_SCRIPT_SNAPSHOT_PACKER_H
+#define MANO_GAME_SCRIPT_SNAPSHOT_PACKER_H
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <unordered_set>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include <nlohmann/json.hpp>
-
-#include "manotete/engine/platform/archive.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/script.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/game/script/room_snapshot.h"
+#include "manotete/game/script/snapshot_packer_types.h"
 
-namespace manotete::game::script {
 /// Packs a room snapshot: it plans the files the host's publishing rules
 /// require, writes the documents from the loaded models and assembles one ZIP
 /// within the bounds the room server enforces.
-struct snapshot_packer {
-    /// What one snapshot build has accumulated so far: the packed entries, the
-    /// names already taken and the total byte count, bundled so a writer never
-    /// checks one without the others.
-    struct snapshot_writer {
-        std::vector<engine::platform::archive::entry> entries;
-        std::unordered_set<std::string> names;
-        std::size_t total = 0;
-        room_snapshot_result result;
-    };
 
-    /// @param characters Read-only character list of the packer's library.
-    /// @param id Borrowed character id; caller keeps ownership.
-    /// @return The matching character, or nullptr when none or the id is empty.
-    static const data::character *
-    find_character(std::span<const data::character> characters,
-                   std::string_view id);
+/// @param characters Borrowed character array.
+/// @param count Number of characters.
+/// @param id Borrowed character id.
+/// @param id_size Byte count of `id`.
+/// @return Borrowed matching character, or NULL when none or the id is empty.
+const mano_character_t *
+mano_snapshot_packer_find_character(const mano_character_t *characters,
+                                    size_t count, const char *id,
+                                    size_t id_size);
 
-    /// @param character Read-only character whose expressions are searched.
-    /// @param wanted Borrowed expression or sprite name; caller keeps
-    /// ownership.
-    /// @return The matching expression, or nullptr when none or empty.
-    static const data::expression *
-    matched_expression(const data::character &character,
-                       std::string_view wanted);
+/// @param character Character whose expressions are searched.
+/// @param wanted Borrowed expression or sprite name.
+/// @param wanted_size Byte count of `wanted`.
+/// @return Borrowed matching expression, or NULL when none or empty.
+const mano_expression_t *
+mano_snapshot_packer_matched_expression(const mano_character_t *character,
+                                        const char *wanted, size_t wanted_size);
 
-    /// Collects each character the script speaks through or carries as an
-    /// actor, in first-reference order and without repeats.
-    /// @param script Read-only script whose lines name the cast.
-    /// @param characters Read-only character list of the packer's library.
-    /// @return The referenced characters, borrowed from `characters`.
-    /// @throws std::bad_alloc when the result list grows.
-    static std::vector<const data::character *>
-    referenced_characters(const data::script_document &script,
-                          std::span<const data::character> characters);
+/// Collects each character the script speaks through or carries as an actor,
+/// in first-reference order without repeats.
+/// @param script Read-only script whose lines name the cast.
+/// @param characters Borrowed character array.
+/// @param count Number of characters.
+/// @param out Receives borrowed references, replacing its contents.
+/// @return OK, ERR_INVALID, or ERR_ALLOC.
+mano_status_t mano_snapshot_packer_referenced_characters(
+    const mano_script_document_t *script, const mano_character_t *characters,
+    size_t count, mano_character_ref_list_t *out);
 
-    /// Selects the asset files the snapshot needs, mirroring the host's
-    /// publishing set: every bound-map scene image and music track, each
-    /// voice-ready line's voice and each matched actor sprite are required,
-    /// while the map thumbnail and a referenced character's other assets are
-    /// carried when the library has them.
-    /// @param script Read-only script the snapshot plays.
-    /// @param bound_map Map the script is bound to, or nullptr.
-    /// @param characters Read-only character list of the packer's library.
-    /// @return The planned files, unique and in planning order.
-    /// @throws std::bad_alloc when the plan grows.
-    static std::vector<room_snapshot_file>
-    plan_files(const data::script_document &script, const data::map *bound_map,
-               std::span<const data::character> characters);
+/// Selects the asset files the snapshot needs.
+/// @param script Read-only script.
+/// @param bound_map Bound map, or NULL.
+/// @param characters Borrowed character array.
+/// @param count Number of characters.
+/// @param out Receives distinct planned files, replacing its contents.
+/// @return OK, ERR_INVALID, or ERR_ALLOC.
+mano_status_t mano_snapshot_packer_plan_files(
+    const mano_script_document_t *script, const mano_map_t *bound_map,
+    const mano_character_t *characters, size_t count,
+    mano_room_snapshot_file_list_t *out);
 
-    /// @param writer Read-only accumulator to inspect.
-    /// @return True once the build recorded a failure status.
-    [[nodiscard]] static bool failed(const snapshot_writer &writer);
+/// @param writer Accumulator to inspect.
+/// @return True once the build recorded a failure status.
+bool mano_snapshot_packer_failed(const mano_snapshot_writer_t *writer);
 
-    /// Adds the snapshot's own documents: the root manifest, the script, the
-    /// bound map and every referenced character.
-    /// @param writer Caller-owned accumulator the documents are packed into.
-    /// @param script Read-only script the snapshot plays.
-    /// @param bound_map Map the script is bound to, or nullptr.
-    /// @param characters Read-only character list of the packer's library.
-    /// @return True when every document was packed.
-    /// @throws std::bad_alloc when a document or entry allocates.
-    static bool
-    add_snapshot_documents(snapshot_writer &writer,
-                           const data::script_document &script,
-                           const data::map *bound_map,
-                           std::span<const data::character> characters);
+/// Adds the snapshot's own documents: root manifest, script, bound map and
+/// every referenced character.
+/// @param writer Caller-owned accumulator.
+/// @param script Read-only script.
+/// @param bound_map Bound map, or NULL.
+/// @param characters Borrowed character array.
+/// @param count Number of characters.
+/// @return True when every document was packed.
+bool mano_snapshot_packer_add_snapshot_documents(
+    mano_snapshot_writer_t *writer, const mano_script_document_t *script,
+    const mano_map_t *bound_map, const mano_character_t *characters,
+    size_t count);
 
-    /// Reads one planned file from the packer's store and packs it, leaving an
-    /// optional file out when the library lacks it.
-    /// @param writer Caller-owned accumulator the file is packed into.
-    /// @param source Read-only library copy the file is read from.
-    /// @param item Planned file to read.
-    /// @throws std::bad_alloc when the read buffer or an entry allocates.
-    static void add_snapshot_file(snapshot_writer &writer,
-                                  const room_snapshot_source &source,
-                                  const room_snapshot_file &item);
+/// Reads one planned file from the packer's store and packs it, leaving an
+/// optional file out when the library lacks it.
+/// @param writer Caller-owned accumulator.
+/// @param source Read-only library copy.
+/// @param item Planned file to read.
+void mano_snapshot_packer_add_snapshot_file(
+    mano_snapshot_writer_t *writer, const mano_room_snapshot_source_t *source,
+    const mano_room_snapshot_file_t *item);
 
-    /// Writes the accumulated entries to one ZIP and checks the result against
-    /// the room server's size bound.
-    /// @param writer Read-only accumulator holding the packed entries.
-    /// @param output_path Borrowed destination path; caller keeps ownership.
-    /// @return The build outcome naming the output on any write failure.
-    /// @throws std::bad_alloc when a status detail string allocates.
-    static room_snapshot_result write_archive(const snapshot_writer &writer,
-                                              const std::string &output_path);
+/// Writes the accumulated entries to one ZIP and checks the result against the
+/// room server's size bound.
+/// @param writer Read-only accumulator.
+/// @param output_path Borrowed destination path.
+/// @param output_path_size Byte count of `output_path`.
+/// @return The build outcome naming the output on any write failure.
+mano_room_snapshot_result_t
+mano_snapshot_packer_write_archive(const mano_snapshot_writer_t *writer,
+                                   const char *output_path,
+                                   size_t output_path_size);
 
-  private:
-    /// Records the plan for one relative path, marking an already planned file
-    /// required when this call needs it.
-    /// @param files Caller-owned plan the path is appended to.
-    /// @param index Caller-owned lookup from relative path to plan position.
-    /// @param rel Borrowed store-relative path; caller keeps ownership.
-    /// @param required Whether the publishing rules need this file.
-    /// @throws std::bad_alloc when the plan or its lookup grows.
-    static void plan_file(std::vector<room_snapshot_file> &files,
-                          std::unordered_map<std::string, std::size_t> &index,
-                          std::string_view rel, bool required);
-
-    /// Records the first failure only, so the earliest cause is the one a
-    /// caller reports.
-    /// @param writer Caller-owned accumulator the failure is recorded in.
-    /// @param status Why the build failed.
-    /// @param detail File or script the failure names.
-    /// @throws std::bad_alloc when the detail string allocates.
-    static void fail(snapshot_writer &writer, room_snapshot_status status,
-                     std::string detail);
-
-    /// Packs one entry unless its name is already taken, enforcing the entry
-    /// count, the per-file size and the total byte bounds.
-    /// @param writer Caller-owned accumulator the entry is packed into.
-    /// @param name Archive entry name.
-    /// @param bytes Entry payload.
-    /// @param required Whether a missing or oversized payload fails the build.
-    /// @param rel Borrowed store-relative path a failure names.
-    /// @return True when the entry is packed or was already there.
-    /// @throws std::bad_alloc when the name set or entry list grows.
-    static bool add_entry(snapshot_writer &writer, std::string name,
-                          std::vector<std::uint8_t> bytes, bool required,
-                          std::string_view rel);
-
-    /// Dumps one JSON document and packs it as a required entry.
-    /// @param writer Caller-owned accumulator the entry is packed into.
-    /// @param name Archive entry name.
-    /// @param document Read-only document to dump.
-    /// @param rel Borrowed store-relative path a failure names.
-    /// @return True when the entry is packed or was already there.
-    /// @throws std::bad_alloc when the dump, its bytes or the entry allocates.
-    static bool add_json(snapshot_writer &writer, std::string name,
-                         const nlohmann::ordered_json &document,
-                         std::string_view rel);
-
-    /// Plans the scene images, music tracks and thumbnail of the bound map.
-    /// @param files Caller-owned plan the paths are appended to.
-    /// @param index Caller-owned lookup from relative path to plan position.
-    /// @param map Read-only map the script is bound to.
-    /// @throws std::bad_alloc when the plan or its lookup grows.
-    static void
-    plan_bound_map_files(std::vector<room_snapshot_file> &files,
-                         std::unordered_map<std::string, std::size_t> &index,
-                         const data::map &map);
-
-    /// Plans one line's voice and each matched actor sprite.
-    /// @param files Caller-owned plan the paths are appended to.
-    /// @param index Caller-owned lookup from relative path to plan position.
-    /// @param line Read-only line to plan for.
-    /// @param characters Read-only character list of the packer's library.
-    /// @throws std::bad_alloc when the plan or its lookup grows.
-    static void
-    plan_line_files(std::vector<room_snapshot_file> &files,
-                    std::unordered_map<std::string, std::size_t> &index,
-                    const data::script_line &line,
-                    std::span<const data::character> characters);
-
-    /// Plans one character's voice sample, presets and expression sprites as
-    /// optional files.
-    /// @param files Caller-owned plan the paths are appended to.
-    /// @param index Caller-owned lookup from relative path to plan position.
-    /// @param character Read-only character to plan for.
-    /// @throws std::bad_alloc when the plan or its lookup grows.
-    static void
-    plan_character_files(std::vector<room_snapshot_file> &files,
-                         std::unordered_map<std::string, std::size_t> &index,
-                         const data::character &character);
-};
-} // namespace manotete::game::script
-
-#endif // MANOTETE_GAME_SCRIPT_SNAPSHOT_PACKER_H
+#endif // MANO_GAME_SCRIPT_SNAPSHOT_PACKER_H

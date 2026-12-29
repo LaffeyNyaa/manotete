@@ -1,67 +1,53 @@
-#ifndef MANOTETE_GAME_DATA_MIGRATION_TRANSACTION_H
-#define MANOTETE_GAME_DATA_MIGRATION_TRANSACTION_H
+#ifndef MANO_GAME_DATA_MIGRATION_TRANSACTION_H
+#define MANO_GAME_DATA_MIGRATION_TRANSACTION_H
 
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/script.h"
+#include "manotete/engine/core/status.h"
 
-namespace manotete::game::data {
-class store;
+typedef struct mano_store mano_store_t;
 
-/// Journals one launch migration: it keeps the library as it was and moves
+/// Journals one launch migration: it keeps a copy of the library and moves
 /// every changed folder through a temporary name, so two entities that swap
-/// names, or change only case, never collide on an existing folder and a
-/// failure puts both the files and the documents back.
-class migration_transaction {
-  public:
-    /// @param data Store holding the in-memory library and its documents.
-    /// @throws std::bad_alloc when copying the library allocates.
-    explicit migration_transaction(store &data);
+/// names, or change only case, never collide and a failure puts both the files
+/// and the documents back.
+typedef struct mano_migration_transaction mano_migration_transaction_t;
 
-    migration_transaction(const migration_transaction &) = delete;
-    migration_transaction &operator=(const migration_transaction &) = delete;
-    migration_transaction(migration_transaction &&) = delete;
-    migration_transaction &operator=(migration_transaction &&) = delete;
+/// Creates a journal holding a deep copy of `data`'s library.
+/// @param data Store holding the library; must not be NULL.
+/// @param out Receives the journal; caller releases with
+/// `mano_migration_transaction_destroy`.
+/// @return OK, ERR_INVALID, or ERR_ALLOC.
+mano_status_t
+mano_migration_transaction_create(const mano_store_t *data,
+                                  mano_migration_transaction_t **out);
 
-    ~migration_transaction() = default;
+/// Releases `journal`; NULL is a no-op.
+/// @param journal Journal to release.
+void mano_migration_transaction_destroy(mano_migration_transaction_t *journal);
 
-    /// Moves one folder to its temporary name and queues the second step.
-    /// @param from Stored folder path the move starts from.
-    /// @param to Stored folder path the commit lands on.
-    /// @return True when the first step succeeded; false leaves the folder in
-    /// place and queues nothing.
-    /// @throws std::bad_alloc when recording the move allocates.
-    bool stage_folder(const std::string &from, const std::string &to);
+/// Moves one folder to its temporary name and queues the second step.
+/// @param journal Journal to extend; must not be NULL.
+/// @param from Stored folder path the move starts from.
+/// @param from_size Byte count of `from`.
+/// @param to Stored folder path the commit lands on.
+/// @param to_size Byte count of `to`.
+/// @return True when the first step succeeded; false queues nothing.
+bool mano_migration_transaction_stage_folder(
+    mano_migration_transaction_t *journal, const char *from, size_t from_size,
+    const char *to, size_t to_size);
 
-    /// Lands every staged folder on its final path; false when one step fails,
-    /// which leaves the rest for `rollback`.
-    /// @return True when every staged folder reached its final path.
-    /// @throws std::bad_alloc when an error path allocates.
-    bool commit();
+/// Lands every staged folder on its final path.
+/// @param journal Journal to commit; must not be NULL.
+/// @return True when every staged folder reached its final path; false leaves
+/// the rest for `mano_migration_transaction_rollback`.
+bool mano_migration_transaction_commit(mano_migration_transaction_t *journal);
 
-    /// Puts every moved folder and every document back the way they were.
-    /// @param data Store holding the in-memory library and its documents.
-    /// @throws std::exception when a file or directory operation fails.
-    void rollback(store &data);
+/// Puts every moved folder and every document back the way they were.
+/// @param journal Journal to roll back; must not be NULL.
+/// @param data Store holding the library; must not be NULL.
+void mano_migration_transaction_rollback(mano_migration_transaction_t *journal,
+                                         mano_store_t *data);
 
-  private:
-    struct entry {
-        std::string from;
-        std::string temporary;
-        std::string to;
-        bool committed = false;
-    };
-
-    /// @throws std::exception when a directory operation fails.
-    void rollback_folders();
-
-    std::vector<character> characters_;
-    std::vector<map> maps_;
-    std::vector<script_document> scripts_;
-    std::vector<entry> items_;
-};
-} // namespace manotete::game::data
-
-#endif // MANOTETE_GAME_DATA_MIGRATION_TRANSACTION_H
+#endif // MANO_GAME_DATA_MIGRATION_TRANSACTION_H

@@ -1,56 +1,49 @@
-#ifndef MANOTETE_GAME_UI_CARD_DIALOG_DRAWER_H
-#define MANOTETE_GAME_UI_CARD_DIALOG_DRAWER_H
+#ifndef MANO_GAME_UI_CARD_DIALOG_DRAWER_H
+#define MANO_GAME_UI_CARD_DIALOG_DRAWER_H
 
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/cards_types.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/cards.h"
 
-namespace manotete::engine::ui {
-class frame;
-}
+/// The separate text and control fades of a card dialog's body.
+typedef struct mano_card_dialog_body_fade {
+    float text_alpha;
+    float control_opacity;
+} mano_card_dialog_body_fade_t;
 
-namespace manotete::game::ui {
-/// Frame-drawing and state-mutating helpers for the cards dialog module.
-struct card_dialog_drawer {
-    /// The separate text and control fades of the dialog body, bundled so the
-    /// two adjacent floats cannot trade places at a call site.
-    struct body_fade {
-        float text_alpha;
-        float control_opacity;
-    };
+/// The three texts a card dialog shows; bundled so two adjacent strings cannot
+/// trade places at a call site.
+typedef struct mano_card_dialog_copy {
+    const char *title;
+    size_t title_size;
+    const char *text;
+    size_t text_size;
+    const char *confirm;
+    size_t confirm_size;
+    bool danger;
+} mano_card_dialog_copy_t;
 
-    /// The dialog's three texts; bundled because swapping two of them at a
-    /// call site still compiles and silently shows the wrong word.
-    struct dialog_copy {
-        std::string_view title;
-        std::string_view text;
-        std::string_view confirm;
+/// Height needed for a centered card dialog whose body holds `text`.
+float mano_card_dialog_drawer_panel_height(mano_frame_t *frame,
+                                           const char *text, size_t text_size);
 
-        /// Whether the confirm button is a destructive action; only the delete
-        /// confirmation sets it.
-        bool danger = false;
-    };
+/// Draws the scrolling body of a card dialog below `content`.
+void mano_card_dialog_drawer_draw_body(
+    mano_frame_t *frame, mano_rect_t content, const char *text,
+    size_t text_size, const mano_card_dialog_body_fade_t *fade);
 
-    /// @throws std::bad_alloc when measuring the body text allocates state.
-    static float dialog_panel_height(engine::ui::frame &frame,
-                                     std::string_view text);
+/// Draws the pinned footer and handles Enter/Escape while `interactive`.
+mano_card_dialog_action_t mano_card_dialog_drawer_draw_footer(
+    mano_frame_t *frame, const mano_card_dialog_copy_t *copy,
+    mano_rect_t footer, bool interactive, bool cancel, float opacity);
 
-    /// @throws std::bad_alloc when measuring or drawing allocates text state.
-    static void draw_body(engine::ui::frame &frame,
-                          const engine::ui::rect &content,
-                          std::string_view text, const body_fade &fade);
+/// Draws the whole centered dialog: dimmed backdrop, titled panel, scrollable
+/// body and pinned footer.
+mano_card_dialog_action_t mano_card_dialog_drawer_draw_dialog(
+    mano_frame_t *frame, float opacity, bool interactive,
+    const mano_card_dialog_copy_t *copy, bool cancel);
 
-    static card_dialog_action draw_footer(engine::ui::frame &frame,
-                                          const dialog_copy &copy,
-                                          const engine::ui::rect &footer,
-                                          bool interactive, bool cancel,
-                                          float opacity);
-
-    static card_dialog_action draw_dialog(engine::ui::frame &frame,
-                                          float opacity, bool interactive,
-                                          const dialog_copy &copy, bool cancel);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_CARD_DIALOG_DRAWER_H
+#endif // MANO_GAME_UI_CARD_DIALOG_DRAWER_H

@@ -1,25 +1,27 @@
-#ifndef MANOTETE_ENGINE_UI_FONT_BLOB_READER_H
-#define MANOTETE_ENGINE_UI_FONT_BLOB_READER_H
+#ifndef MANO_ENGINE_UI_FONT_BLOB_READER_H
+#define MANO_ENGINE_UI_FONT_BLOB_READER_H
 
-#include <memory>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/ui/font_set.h"
 
-namespace manotete::engine::ui {
 /// Reads one font file into the shared blob every rasterizer opens its faces
 /// on, so two roles that name the same file read those bytes once.
-class font_blob_reader {
-  public:
-    /// @param path Font file to read.
-    /// @param required Whether losing the file leaves the interface with no
-    /// text at all, which is reported as an error instead of a degradation.
-    /// @return The font bytes, or null when the file is missing, empty or
-    /// unreadable.
-    /// @throws std::bad_alloc when a container or string grows.
-    static std::shared_ptr<const font_blob> read(const std::string &path,
-                                                 bool required);
-};
-} // namespace manotete::engine::ui
+/// @param path Font file to read; may be empty, which yields no blob.
+/// @param path_size Byte length of `path`.
+/// @param required Whether losing the file leaves the interface with no text at
+/// all, which is reported as an error instead of a degradation.
+/// @param out Receives the blob, allocated by the callee; it is left NULL when
+/// the file is missing, empty or unreadable. The caller releases it with
+/// `mano_font_blob_release`.
+/// @return OK even when the file could not be read, or ERR_ALLOC when the bytes
+/// cannot be kept.
+mano_status_t mano_font_blob_read(const char *path, size_t path_size,
+                                  bool required, mano_font_blob_t **out);
 
-#endif // MANOTETE_ENGINE_UI_FONT_BLOB_READER_H
+/// Releases a blob this reader produced; NULL is a no-op.
+void mano_font_blob_release(mano_font_blob_t *blob);
+
+#endif // MANO_ENGINE_UI_FONT_BLOB_READER_H

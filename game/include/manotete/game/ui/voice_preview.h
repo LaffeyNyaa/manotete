@@ -1,56 +1,46 @@
-#ifndef MANOTETE_GAME_UI_VOICE_PREVIEW_H
-#define MANOTETE_GAME_UI_VOICE_PREVIEW_H
+#ifndef MANO_GAME_UI_VOICE_PREVIEW_H
+#define MANO_GAME_UI_VOICE_PREVIEW_H
 
-#include <memory>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::engine::media {
-class audio;
-}
+typedef struct mano_audio mano_audio_t;
 
-namespace manotete::game::ui {
 /// One dry voice preview a screen runs: the clip decodes off the main thread
 /// and sounds under a dedicated audio owner, so stopping it never cuts a voice
 /// another owner started. Screens reuse it for their own audition instead of
 /// writing the decode, countdown and teardown again.
-class voice_preview {
-  public:
-    voice_preview();
+typedef struct mano_voice_preview mano_voice_preview_t;
 
-    ~voice_preview();
+/// @return A new idle preview, or NULL on allocation failure.
+mano_voice_preview_t *mano_voice_preview_create(void);
 
-    voice_preview(const voice_preview &) = delete;
-    voice_preview &operator=(const voice_preview &) = delete;
-    voice_preview(voice_preview &&) = delete;
-    voice_preview &operator=(voice_preview &&) = delete;
+/// Stops any sounding preview, joins pending decodes and releases `preview`.
+/// NULL is a no-op.
+void mano_voice_preview_destroy(mano_voice_preview_t *preview);
 
-    /// Decodes and then plays the file at `path`, which the caller resolves
-    /// from the stored relative path; `source` names the item the preview
-    /// belongs to, so the caller stops it once that item is no longer
-    /// selected. A preview already running is stopped first.
-    void play(engine::media::audio *audio, std::string source,
-              std::string path);
+/// Decodes and then plays the file at `path`, which the caller resolves from
+/// the stored relative path; `source` names the item the preview belongs to,
+/// so the caller stops it once that item is no longer selected. A preview
+/// already running is stopped first.
+void mano_voice_preview_play(mano_voice_preview_t *preview, mano_audio_t *audio,
+                             const char *source, size_t source_size,
+                             const char *path, size_t path_size);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    /// Applies a finished decode and advances the remaining play time.
-    void update(float delta);
+/// Applies a finished decode and advances the remaining play time.
+void mano_voice_preview_update(mano_voice_preview_t *preview, float delta);
 
-    /// Stops the audible preview and drops the pending decode.
-    void stop();
+/// Stops the audible preview and drops the pending decode.
+void mano_voice_preview_stop(mano_voice_preview_t *preview);
 
-    /// Whether the preview is decoding or still audible.
-    [[nodiscard]] bool active() const;
+/// @return True when the preview is decoding or still audible.
+bool mano_voice_preview_active(const mano_voice_preview_t *preview);
 
-    /// The item the running preview belongs to; empty while idle.
-    [[nodiscard]] const std::string &source() const;
+/// @return The borrowed NUL-terminated item the running preview belongs to,
+/// or an empty string while idle.
+const char *mano_voice_preview_source(const mano_voice_preview_t *preview);
 
-    /// Whether the last decode produced nothing playable; clears the flag.
-    bool failed();
+/// @return Whether the last decode produced nothing playable; clears the flag.
+bool mano_voice_preview_failed(mano_voice_preview_t *preview);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_VOICE_PREVIEW_H
+#endif // MANO_GAME_UI_VOICE_PREVIEW_H

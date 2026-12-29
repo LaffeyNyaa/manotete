@@ -1,116 +1,70 @@
-#ifndef MANOTETE_GAME_NET_SERVER_SCRIPTS_H
-#define MANOTETE_GAME_NET_SERVER_SCRIPTS_H
+#ifndef MANO_GAME_NET_SERVER_SCRIPTS_H
+#define MANO_GAME_NET_SERVER_SCRIPTS_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <memory>
-#include <mutex>
-#include <optional>
-#include <string>
-#include <unordered_map>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/core/bytes.h"
-#include "manotete/engine/core/task_pool.h"
-#include "manotete/engine/online/chat.h"
-#include "manotete/engine/online/chat_client.h"
-#include "manotete/engine/platform/file.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/script.h"
-#include "manotete/game/net/boot_digests.h"
-#include "manotete/game/net/bot_brain.h"
-#include "manotete/game/net/protocol.h"
-#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/script_host.h"
-#include "manotete/game/net/server_bots.h"
-#include "manotete/game/net/server_limits.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session.h"
-#include "manotete/game/play/room.h"
+#include "manotete/game/net/server_state.h"
 
-namespace manotete::game::net {
-/// The room scripts and their publish queues of a serving room.
-class server_scripts {
-  public:
-    server_scripts();
-    ~server_scripts();
-    server_scripts(const server_scripts &) = delete;
-    server_scripts &operator=(const server_scripts &) = delete;
-    server_scripts(server_scripts &&) = delete;
-    server_scripts &operator=(server_scripts &&) = delete;
+/// @return Borrowed script with `name`, or NULL.
+mano_server_script_t *mano_server_find_script(mano_server_state_t *state,
+                                              const char *name,
+                                              size_t name_size);
 
-    /// The scripts this room holds and the one playback it can run; host
-    /// library scripts read from the host's library, while uploaded snapshots
-    /// resolve their files from their own extracted store.
-    std::vector<server_script> &scripts();
+/// @return Borrowed script from the add generation `generation`, or NULL.
+mano_server_script_t *
+mano_server_find_script_generation(mano_server_state_t *state,
+                                   uint32_t generation);
 
-    [[nodiscard]] const std::vector<server_script> &scripts() const;
+/// Adds a script from the host's own library under `name`.
+/// @return True when accepted; on refusal the room is unchanged.
+bool mano_server_script_add(mano_server_state_t *state, const char *name,
+                            size_t name_size);
 
-    struct server_script_playback &script_playback();
-    [[nodiscard]] const struct server_script_playback &script_playback() const;
+/// Removes `name`, stopping its playback first when active.
+bool mano_server_script_remove(mano_server_state_t *state, const char *name,
+                               size_t name_size);
 
-    /// The next id a script voice takes; scripts own their own range so a voice
-    /// never mixes with a preset or a synthesized utterance.
-    std::uint32_t &next_script_utterance();
+/// Publishes the files of a prepared snapshot script into the room catalog.
+void mano_server_script_publish(mano_server_state_t *state,
+                                uint32_t generation);
 
-    [[nodiscard]] const std::uint32_t &next_script_utterance() const;
+/// @return True when `script` is published and every joined peer has it.
+bool mano_server_script_ready(const mano_server_state_t *state,
+                              const mano_server_script_t *script);
 
-    /// Counts the script adds the room has seen, so a publish batch can tell
-    /// whether its entry is still the one it was hashed for.
-    std::uint32_t &script_generation();
+/// @return True when every added script is ready.
+bool mano_server_scripts_ready(const mano_server_state_t *state);
 
-    [[nodiscard]] const std::uint32_t &script_generation() const;
+/// Sends the room's script list to `peer_id`.
+void mano_server_script_list_send(mano_server_state_t *state, uint32_t peer_id);
 
-    /// Script assets hashing on a worker; the main thread registers them in
-    /// batch order, which keeps a script's catalog entries ordered.
-    std::mutex &script_publish_mutex();
+/// Sends a script action result to the requesting admin.
+void mano_server_script_result(mano_server_state_t *state, uint32_t peer_id,
+                               uint8_t action, uint8_t reason, const char *name,
+                               size_t name_size);
 
-    [[nodiscard]] const std::mutex &script_publish_mutex() const;
+/// Advances script uploads and snapshot preparation; expires stalled uploads.
+void mano_server_script_update(mano_server_state_t *state);
 
-    std::deque<script_publish_batch> &script_publish_done();
+/// Starts playback of `name` and sends its first line to every peer.
+void mano_server_script_play(mano_server_state_t *state, uint32_t peer_id,
+                             const char *name, size_t name_size,
+                             bool has_teleport_scene, int32_t teleport_scene);
 
-    [[nodiscard]] const std::deque<script_publish_batch> &
-    script_publish_done() const;
+/// Stops the active playback and restores the room's own music.
+void mano_server_script_stop(mano_server_state_t *state);
 
-    /// The per-room root uploaded snapshots extract under, removed with the
-    /// room; empty until the first snapshot is prepared.
-    std::string &script_room_dir();
+/// Advances the active playback to the next line on server-owned timing.
+void mano_server_script_playback_update(mano_server_state_t *state);
 
-    [[nodiscard]] const std::string &script_room_dir() const;
+/// Builds the script state payload and the current line payload.
+mano_message_script_state_t
+mano_server_script_state_message(const mano_server_state_t *state);
 
-    /// Extracted snapshot libraries kept alive after their entries are
-    /// removed, because a playback or a download may still read them.
-    std::vector<std::shared_ptr<data::store>> &script_stores();
+bool mano_server_script_line_message(const mano_server_state_t *state,
+                                     mano_message_script_line_t *out);
 
-    [[nodiscard]] const std::vector<std::shared_ptr<data::store>> &
-    script_stores() const;
-
-    /// Snapshot archives extracting and hashing on a worker; the main thread
-    /// registers their catalog files in completion order.
-    std::mutex &script_snapshot_mutex();
-
-    [[nodiscard]] const std::mutex &script_snapshot_mutex() const;
-
-    std::deque<script_snapshot_result> &script_snapshot_done();
-
-    [[nodiscard]] const std::deque<script_snapshot_result> &
-    script_snapshot_done() const;
-
-    /// The last ScriptList broadcast, so the frame loop only sends a new list
-    /// when some row's uploaded, published or synced state changed.
-    message_script_list &script_list_sent();
-
-    [[nodiscard]] const message_script_list &script_list_sent() const;
-
-    bool &script_list_valid();
-    [[nodiscard]] const bool &script_list_valid() const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SERVER_SCRIPTS_H
+#endif // MANO_GAME_NET_SERVER_SCRIPTS_H

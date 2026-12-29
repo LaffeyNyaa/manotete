@@ -1,102 +1,94 @@
-#ifndef MANOTETE_INFERENCE_MODEL_GGUF_H
-#define MANOTETE_INFERENCE_MODEL_GGUF_H
+#ifndef MANO_INFERENCE_MODEL_GGUF_H
+#define MANO_INFERENCE_MODEL_GGUF_H
 
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/inference/model/gguf_types.h"
+#include "manotete/inference/status.h"
 
-namespace manotete::inference::model {
-/// @param a First addend.
-/// @param b Second addend.
-/// @return The sum.
-/// @throws std::runtime_error on unsigned overflow.
-std::uint64_t gguf_add_u64(std::uint64_t a, std::uint64_t b);
+/// A read-only view of one GGUF container (versions 2 and 3). Metadata and the
+/// tensor directory are parsed when the container opens; tensor payloads are
+/// read on demand through this handle. The tokenizer borrows the handle to pick
+/// its vocabulary out of the metadata, so the container outlives it.
+typedef struct mano_gguf mano_gguf_t;
 
-/// @param a First factor.
-/// @param b Second factor.
-/// @return The product.
-/// @throws std::runtime_error on unsigned overflow.
-std::uint64_t gguf_mul_u64(std::uint64_t a, std::uint64_t b);
+/// @param path Path handed to the platform's open call, so it must be
+/// NUL-terminated.
+/// @return The parsed container, or NULL when the file cannot be opened or the
+/// container cannot be allocated.
+mano_gguf_t *mano_gguf_create(const char *path);
 
-/// @param value Byte offset to round up.
-/// @param alignment Power-of-two alignment.
-/// @return The rounded-up offset.
-/// @throws std::runtime_error on unsigned overflow.
-std::uint64_t gguf_pad_u64(std::uint64_t value, std::uint64_t alignment);
+/// Releases the container and every view it handed out; NULL is a no-op.
+void mano_gguf_destroy(mano_gguf_t *gguf);
 
-/// Read only view of one GGUF container (versions 2 and 3). Metadata and the
-/// tensor directory are parsed on construction; tensor payloads are read on
-/// demand. IO and format errors throw std::runtime_error.
-class gguf {
-  public:
-    /// The path goes straight into the platform's open call, so the view must
-    /// be NUL-terminated: only views of whole strings or literals are usable,
-    /// never slices.
-    /// @throws std::bad_alloc when a container or string grows.
-    explicit gguf(std::string_view path);
+/// @return The value stored under `key`, borrowed from the container, or NULL
+/// when the key is absent.
+const mano_gguf_value_t *mano_gguf_value(const mano_gguf_t *gguf,
+                                         const char *key, size_t key_size);
 
-    ~gguf();
+/// Reads an integer metadata value.
+/// @param out Receives the value when this returns OK.
+/// @return OK, ERR_INVALID for a NULL argument, or ERR_NOT_FOUND when the key
+/// is absent or holds another type.
+mano_status_t mano_gguf_read_int64(const mano_gguf_t *gguf, const char *key,
+                                   size_t key_size, int64_t *out);
 
-    gguf(const gguf &) = delete;
-    gguf &operator=(const gguf &) = delete;
-    gguf(gguf &&) = delete;
-    gguf &operator=(gguf &&) = delete;
+/// Reads a string metadata value. A stored string is borrowed and stays valid
+/// while the container lives.
+mano_status_t mano_gguf_read_text(const mano_gguf_t *gguf, const char *key,
+                                  size_t key_size, const char **out_text);
 
-    [[nodiscard]] std::optional<std::uint32_t>
-    get_u32(std::string_view key) const;
+/// Reads a boolean metadata value; a stored byte is false only when zero.
+mano_status_t mano_gguf_read_bool(const mano_gguf_t *gguf, const char *key,
+                                  size_t key_size, bool *out);
 
-    [[nodiscard]] std::optional<std::uint64_t>
-    get_u64(std::string_view key) const;
+/// Reads a numeric array as the raw little-endian bytes the file stores.
+/// @param out_data Receives the borrowed bytes of `out_size` bytes, valid while
+/// the container lives.
+mano_status_t mano_gguf_read_number_array(const mano_gguf_t *gguf,
+                                          const char *key, size_t key_size,
+                                          const unsigned char **out_data,
+                                          size_t *out_size);
 
-    [[nodiscard]] std::optional<std::int32_t>
-    get_i32(std::string_view key) const;
+/// Walks the elements of a string array metadata value.
+/// @param out_first Receives the first chained element, borrowed, or NULL when
+/// the array is empty.
+/// @return OK, or ERR_NOT_FOUND when the key is absent or is not a string
+/// array.
+mano_status_t mano_gguf_read_string_array(const mano_gguf_t *gguf,
+                                          const char *key, size_t key_size,
+                                          const mano_gguf_value_t **out_first);
 
-    [[nodiscard]] std::optional<std::int64_t>
-    get_i64(std::string_view key) const;
+/// @return How many tensors the directory holds.
+size_t mano_gguf_tensor_count(const mano_gguf_t *gguf);
 
-    [[nodiscard]] std::optional<float> get_f32(std::string_view key) const;
+/// @return The tensor at `index`, borrowed, or NULL past the end.
+const mano_gguf_tensor_t *mano_gguf_tensor_at(const mano_gguf_t *gguf,
+                                              size_t index);
 
-    [[nodiscard]] std::optional<double> get_f64(std::string_view key) const;
+/// Looks a tensor up by name.
+/// @param out_index Receives the directory index when this returns OK.
+/// @return OK, or ERR_NOT_FOUND when no tensor bears that name.
+mano_status_t mano_gguf_find_tensor(const mano_gguf_t *gguf, const char *name,
+                                    size_t name_size, size_t *out_index);
 
-    [[nodiscard]] std::optional<bool> get_bool(std::string_view key) const;
+/// Reads the stored bytes of one tensor into a caller buffer of exactly
+/// `tensor->byte_size` bytes.
+mano_status_t mano_gguf_read_tensor(const mano_gguf_t *gguf,
+                                    const mano_gguf_tensor_t *tensor,
+                                    void *buffer, size_t buffer_size);
 
-    /// The view points into the parsed metadata and stays valid while the
-    /// container lives.
-    [[nodiscard]] std::optional<std::string_view>
-    get_string(std::string_view key) const;
+/// Reads one tensor and dequantizes it into single precision values.
+/// @param out Receives `tensor->element_count` floats the caller frees with
+/// `free`.
+mano_status_t mano_gguf_read_tensor_float(const mano_gguf_t *gguf,
+                                          const mano_gguf_tensor_t *tensor,
+                                          float **out, size_t *out_count);
 
-    [[nodiscard]] std::optional<std::vector<std::string_view>>
-    get_string_array(std::string_view key) const;
+/// @param out Receives how one storage type packs its elements.
+/// @return OK, or ERR_UNSUPPORTED for a type this build cannot decode.
+mano_status_t mano_gguf_type_info(uint32_t type, mano_ggml_type_info_t *out);
 
-    [[nodiscard]] std::optional<std::vector<std::int32_t>>
-    get_i32_array(std::string_view key) const;
-
-    [[nodiscard]] std::optional<std::vector<float>>
-    get_f32_array(std::string_view key) const;
-
-    [[nodiscard]] const gguf_tensor &tensor(std::uint64_t index) const;
-
-    [[nodiscard]] std::optional<std::uint64_t>
-    find_tensor(std::string_view name) const;
-
-    /// @param buffer Destination holding at least `tensor.byte_size` bytes.
-    void read_tensor(const gguf_tensor &tensor, void *buffer) const;
-
-    /// Dequantizes a tensor into a new float array.
-    /// @throws std::bad_alloc when a container or string grows.
-    [[nodiscard]] std::vector<float>
-    read_tensor_float(const gguf_tensor &tensor) const;
-
-    static std::optional<ggml_type_info> tensor_type_info(std::uint32_t type);
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::inference::model
-
-#endif // MANOTETE_INFERENCE_MODEL_GGUF_H
+#endif // MANO_INFERENCE_MODEL_GGUF_H

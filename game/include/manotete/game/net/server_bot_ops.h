@@ -1,41 +1,32 @@
-#ifndef MANOTETE_GAME_NET_SERVER_BOT_OPS_H
-#define MANOTETE_GAME_NET_SERVER_BOT_OPS_H
+#ifndef MANO_GAME_NET_SERVER_BOT_OPS_H
+#define MANO_GAME_NET_SERVER_BOT_OPS_H
 
-#include <string_view>
+#include <stddef.h>
 
-namespace manotete::game::net {
-struct server_bot;
+#include "manotete/game/net/server_bots.h"
 
-/// Lifecycle and identity operations owned by the computer-player state.
-class server_bot_ops {
-  public:
-    static void bot_brain_prepare(server_bot &bot);
-    static void bot_brain_detach(server_bot &bot);
-    static void bot_fold_entries(server_bot &bot);
+/// Prepares a bot's chat client and brain state for its first call.
+void mano_bot_brain_prepare(mano_server_bot_t *bot, const char *provider,
+                            const char *model, const char *key);
 
-    /// Keeps the unfolded tail one call would bundle within its own ceiling,
-    /// without ever throwing a line away that the model has not read yet: the
-    /// tail is folded into the transcript first, so the lines stay in the
-    /// conversation and the 100K compression can still summarize them, and only
-    /// the folded entries the transcript already holds get dropped. A script
-    /// playback pushes a line per beat and makes no call, so the fold that
-    /// normally trims the context never runs meanwhile, and a long story would
-    /// otherwise grow the host's copy without bound. A tail that ends inside a
-    /// reply's own tool traffic is left alone, because a fold there would
-    /// splice a user message between an assistant call and its tool results.
-    static void bot_cap_unfolded(server_bot &bot);
+/// Detaches a bot's pending model call so a late worker completion cannot touch
+/// a freed room.
+void mano_bot_brain_detach(mano_server_bot_t *bot);
 
-    /// Drops the audio waits and the deferred move one bot holds, because a
-    /// fresh brain, a finished call or a departure makes waits on old streams
-    /// unable to complete on time; a move the caller still wants must be
-    /// re-asked for.
-    static void bot_reset_voice_wait(server_bot &bot);
+/// Folds all unfolded context entries into the provider transcript.
+void mano_bot_fold_entries(mano_server_bot_t *bot);
 
-    /// Copies a bot's identity into the wire presence the room lists it under.
-    static void bot_refresh_identity(server_bot &bot);
+/// Bounds the retained unfolded tail to its byte budget.
+void mano_bot_cap_unfolded(mano_server_bot_t *bot);
 
-    static void log_call_failure(const server_bot &bot, std::string_view error);
-};
-} // namespace manotete::game::net
+/// Clears the bot's outstanding voice waits, used when it re-syncs.
+void mano_bot_reset_voice_wait(mano_server_bot_t *bot);
 
-#endif // MANOTETE_GAME_NET_SERVER_BOT_OPS_H
+/// Refreshes the bot's identity from its role and character data.
+void mano_bot_refresh_identity(mano_server_bot_t *bot);
+
+/// Logs a model call failure in the room's language-neutral diagnostic form.
+void mano_bot_log_call_failure(const mano_server_bot_t *bot, const char *error,
+                               size_t error_size);
+
+#endif // MANO_GAME_NET_SERVER_BOT_OPS_H

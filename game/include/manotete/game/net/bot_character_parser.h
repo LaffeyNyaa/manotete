@@ -1,28 +1,21 @@
-#ifndef MANOTETE_GAME_NET_BOT_CHARACTER_PARSER_H
-#define MANOTETE_GAME_NET_BOT_CHARACTER_PARSER_H
+#ifndef MANO_GAME_NET_BOT_CHARACTER_PARSER_H
+#define MANO_GAME_NET_BOT_CHARACTER_PARSER_H
 
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/server_bots_types.h"
 
-namespace manotete::game::net {
-/// Turns a published `character.json` into the data one bot needs before it may
-/// enter the room: the playable character with its sprites and preset lines,
-/// plus the persona and the sprite rels the room checks for availability. A
-/// legacy non-humanoid flag and the preset ceiling are applied the same way the
-/// character editor and a client's own load apply them, so a bot never offers a
-/// line its room could not have sent by hand.
-class bot_character_parser {
-  public:
-    /// Fills `parsed` from `text`, leaving every field the document omits at
-    /// its default.
-    /// @param parsed Mutable parse target the caller then stores or discards.
-    /// @param text Borrowed UTF-8 document text; must outlive the call.
-    /// @return Whether `text` was a character document at all.
-    /// @throws std::bad_alloc when building the parsed data allocates.
-    [[nodiscard]] static bool parse(bot_character_data &parsed,
-                                    std::string_view text);
-};
-} // namespace manotete::game::net
+/// Parses a published `character.json` into the data one bot needs before it
+/// may enter the room: the playable character, its persona and its sprite rels.
+/// @param parsed Receives the parsed data, replacing its contents on success.
+/// @param text Borrowed UTF-8 document text.
+/// @param size Byte count of `text`.
+/// @return Whether `text` was a character document at all.
+bool mano_bot_parse_character(mano_bot_character_data_t *parsed,
+                              const char *text, size_t size);
 
-#endif // MANOTETE_GAME_NET_BOT_CHARACTER_PARSER_H
+/// Releases the owned texts and lists of `parsed`.
+void mano_bot_character_data_destroy(mano_bot_character_data_t *parsed);
+
+#endif // MANO_GAME_NET_BOT_CHARACTER_PARSER_H

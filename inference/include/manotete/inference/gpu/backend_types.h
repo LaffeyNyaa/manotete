@@ -1,46 +1,48 @@
-#ifndef MANOTETE_INFERENCE_GPU_BACKEND_TYPES_H
-#define MANOTETE_INFERENCE_GPU_BACKEND_TYPES_H
+#ifndef MANO_INFERENCE_GPU_BACKEND_TYPES_H
+#define MANO_INFERENCE_GPU_BACKEND_TYPES_H
 
-#include <cstddef>
-#include <cstdint>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/inference/gpu/shader.h"
 
-namespace manotete::inference::gpu {
-struct buffer {
-    std::uint32_t id;
-    std::size_t bytes;
+/// One device buffer as tracked by the device and the platform backend.
+typedef struct mano_infer_buffer {
+    uint32_t id;
+    size_t bytes;
     bool weight;
     bool arena;
     bool leased;
     bool alive;
-    std::uint32_t owner;
+    uint32_t owner;
     void *backend;
-};
+} mano_infer_buffer_t;
 
-struct kernel {
-    const struct shader *shader;
+/// One compiled compute kernel, either imported from the cache or compiled.
+typedef struct mano_infer_kernel {
+    const mano_gpu_shader_t *shader;
     void *backend;
     bool from_cache;
-};
+} mano_infer_kernel_t;
 
-struct binding_ref {
-    std::uint32_t slot;
-    struct buffer *buffer;
-};
+/// A buffer bound to one shader slot during a dispatch.
+typedef struct mano_infer_binding_ref {
+    uint32_t slot;
+    mano_infer_buffer_t *buffer;
+} mano_infer_binding_ref_t;
 
 /// State shared by the public device wrapper and the platform backend.
-struct backend_state {
-    void *platform = nullptr;
-};
+typedef struct mano_infer_backend_state {
+    void *platform;
+} mano_infer_backend_state_t;
 
-/// The bytes and seed one FNV-1a pass consumes, kept together so a swapped
-/// size and seed can never compile; the hashed byte sequence is unchanged.
-struct hash_input {
+/// Bytes and seed for one FNV-1a pass, kept together so a swapped size and
+/// seed cannot compile.
+typedef struct mano_infer_hash_input {
     const void *data;
-    std::size_t size;
-    std::uint64_t seed;
-};
-} // namespace manotete::inference::gpu
+    size_t size;
+    uint64_t seed;
+} mano_infer_hash_input_t;
 
-#endif // MANOTETE_INFERENCE_GPU_BACKEND_TYPES_H
+#endif // MANO_INFERENCE_GPU_BACKEND_TYPES_H

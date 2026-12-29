@@ -1,103 +1,94 @@
-#ifndef MANOTETE_ENGINE_INFERENCE_MODULE_ABI_H
-#define MANOTETE_ENGINE_INFERENCE_MODULE_ABI_H
+#ifndef MANO_ENGINE_INFERENCE_MODULE_ABI_H
+#define MANO_ENGINE_INFERENCE_MODULE_ABI_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <span>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/api.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text_result_types.h"
+#include "manotete/engine/inference/module_abi_types.h"
 
-namespace manotete::engine::inference {
-#ifdef _WIN32
+/// Creates a session hosting only the translation model, loading it from
+/// `model_path` immediately. Returns NULL when something fails or when
+/// `cancelled` reports true while it is still loading. `model_path` is
+/// NUL-terminated.
+typedef struct mano_inference *(*mano_create_translation_fn_t)(
+    const char *model_path, int32_t gpu_layers, mano_cancelled_fn_t cancelled,
+    void *cancelled_user);
 
-/// File name of the shared inference library, resolved next to the
-/// executable. A view because the name never changes and the loader only
-/// reads it.
-inline constexpr std::string_view inference_module = "manotete_inference.dll";
+/// Destroys a session; accepts NULL.
+typedef void (*mano_destroy_fn_t)(struct mano_inference *inference);
 
-#else
+/// Releases a buffer the module handed out through its C ABI.
+typedef void (*mano_free_fn_t)(void *memory);
 
-inline constexpr std::string_view inference_module = "libmanotete_inference.so";
+/// Loads the translation model into a session that released it earlier.
+typedef bool (*mano_load_translation_fn_t)(struct mano_inference *inference,
+                                           const char *model_path,
+                                           int32_t gpu_layers,
+                                           mano_cancelled_fn_t cancelled,
+                                           void *cancelled_user);
 
-#endif
+/// Releases the translation model and reclaims only its own buffers.
+typedef void (*mano_unload_translation_fn_t)(struct mano_inference *inference);
 
-/// The translation model the module opens, relative to the executable. A view
-/// because it is only ever joined onto the executable's directory.
-inline constexpr std::string_view inference_translation =
-    "models/Hy-MT2-1.8B-Q4_K_M.gguf";
+/// Translates text into the given language, preferring the supplied terms.
+/// Both texts are NUL-terminated; the session hands the result out
+/// NUL-terminated through `out_text`, or sets it to NULL when there is none.
+typedef bool (*mano_translate_fn_t)(struct mano_inference *inference,
+                                    const char *text,
+                                    const char *target_language,
+                                    const mano_term_t *terms, size_t term_count,
+                                    mano_cancelled_fn_t cancelled,
+                                    void *cancelled_user, char **out_text);
 
-/// How many layers the module offloads: every one it can fit.
-inline constexpr std::int32_t inference_gpu_layers = -1;
+/// Routes the module's diagnostic records into the engine's log; a NULL
+/// callback silences them.
+typedef void (*mano_set_log_fn_t)(mano_log_callback_t callback, void *userdata);
 
-/// One glossary entry in the module's C ABI; the fixed arrays keep the struct
-/// free of allocation so it crosses the library boundary unchanged.
-struct term_blob {
-    std::array<char, 256> source;
-    std::array<char, 256> target;
-};
+/// Copies `text` into one fixed ABI field, truncating to one byte less than
+/// `capacity` and NUL-terminating it. A zero `capacity` is untouched, and bytes
+/// past the terminator are left as they were.
+/// @param destination Borrowed field to write, such as one `term_blob` array.
+/// @param capacity Bytes available at `destination`.
+/// @param text Borrowed text; NULL is treated as empty.
+/// @param size Byte length of `text`.
+void mano_module_abi_copy_term_text(char *destination, size_t capacity,
+                                    const char *text, size_t size);
 
-static_assert(sizeof(term_blob) == 512);
+/// Resolves `relative` against the executable's directory.
+/// @param relative NUL-terminated path relative to the executable.
+/// @return OK and the absolute path, which the caller frees with `free`;
+/// ERR_INVALID for a NULL or empty `relative`; ERR_NOT_FOUND when the
+/// executable's directory or the file is missing; or ERR_ALLOC.
+mano_text_result_t mano_module_abi_locate(const char *relative);
 
-using create_translation_fn = manotete_inference *(*)(const char *model_path,
-                                                      std::int32_t gpu_layers,
-                                                      bool (*cancelled)(void *),
-                                                      void *);
+/// Forwards one diagnostic record from the module into the engine's log,
+/// selecting the localized sentence and the arguments `stage` names. A stage
+/// this engine does not know is dropped.
+/// @param level Severity reported by the module.
+/// @param stage Stage reported by the module.
+/// @param first First numeric field; meaningful only for the stages that read
+/// it.
+/// @param second Second numeric field.
+/// @param third Third numeric field.
+/// @param text Borrowed, NUL-terminated path or model part name; NULL is
+/// treated as empty text.
+void mano_module_abi_forward_log(mano_log_level_t level, mano_log_stage_t stage,
+                                 int64_t first, int64_t second, int64_t third,
+                                 const char *text);
 
-using destroy_fn = void (*)(manotete_inference *handle);
+/// The module's diagnostic callback: ignores `userdata` and forwards the
+/// record.
+void mano_module_abi_log_trampoline(void *userdata, mano_log_level_t level,
+                                    mano_log_stage_t stage, int64_t first,
+                                    int64_t second, int64_t third,
+                                    const char *text);
 
-using free_fn = void (*)(void *memory);
+/// The cancellation callback the module runs; `userdata` is the call's
+/// `mano_cancel_gate_t`.
+/// @return The probe's answer; false when no gate or probe is present.
+bool mano_module_abi_cancel_trampoline(void *userdata);
 
-using load_translation_fn = bool (*)(manotete_inference *handle,
-                                     const char *model_path,
-                                     std::int32_t gpu_layers,
-                                     bool (*cancelled)(void *), void *);
-
-using unload_translation_fn = void (*)(manotete_inference *handle);
-
-using translate_fn = bool (*)(manotete_inference *handle, const char *text,
-                              const char *target_language,
-                              const term_blob *terms, std::size_t term_count,
-                              bool (*cancelled)(void *),
-                              void *cancelled_userdata, char **out_text);
-
-using set_log_fn = void (*)(manotete_log_callback callback, void *userdata);
-
-/// Helpers that bridge engine state into the inference module's C ABI.
-class module_abi {
-  public:
-    /// Copies `text` into one fixed ABI field, truncating and terminating it.
-    static void copy_term_text(std::span<char> destination,
-                               const std::string &text);
-
-    /// Hands a cancellation function to the C ABI, which only calls it while
-    /// the surrounding call runs, so the pointer never outlives the caller's.
-    /// @throws std::bad_alloc when a container or string grows.
-    static void *cancel_userdata(std::function<bool()> &cancelled);
-
-    /// Resolves `relative` against the executable's directory; empty when the
-    /// file is missing. The relative part is a view because every caller passes
-    /// a constant that outlives the call.
-    static std::string locate(std::string_view relative);
-
-    /// The module's diagnostic records, forwarded into the engine's log.
-    static void log_trampoline(void *userdata, manotete_log_level level,
-                               manotete_log_stage stage, std::int64_t first,
-                               std::int64_t second, std::int64_t third,
-                               const char *text);
-
-    /// The cancellation callback the module runs; `userdata` is the function
-    /// handed over through `cancel_userdata`.
-    /// @throws std::bad_alloc when a container or string grows.
-    static bool cancel_trampoline(void *userdata);
-
-    static void forward_log(manotete_log_level level, manotete_log_stage stage,
-                            std::int64_t first, std::int64_t second,
-                            std::int64_t third, std::string_view text);
-};
-} // namespace manotete::engine::inference
-
-#endif // MANOTETE_ENGINE_INFERENCE_MODULE_ABI_H
+#endif // MANO_ENGINE_INFERENCE_MODULE_ABI_H

@@ -1,51 +1,21 @@
-#ifndef MANOTETE_GAME_RECORDING_PACKAGE_H
-#define MANOTETE_GAME_RECORDING_PACKAGE_H
+#ifndef MANO_GAME_RECORDING_PACKAGE_H
+#define MANO_GAME_RECORDING_PACKAGE_H
 
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::recording {
-/// What an export packs: the recording directory to read and the archive file
-/// to write, which may be a content URI. Bundled because both are paths, so a
-/// swap asks the packer to read a file as a directory and the failure it
-/// reports names neither argument.
-struct export_request {
-    std::string_view directory;
-    std::string_view output;
-};
+#include "manotete/game/recording/package_archive_types.h"
 
-/// What an import unpacks: the archive to read, which may be a content URI, and
-/// the recordings root to file the fresh directory under. Bundled for the same
-/// reason as `export_request`; a swap here unpacks beside the archive instead
-/// of into the library, and the caller never learns which of the two it asked
-/// for.
-struct import_request {
-    std::string_view source;
-    std::string_view root;
-};
+/// Writes one recording directory into a single self-contained archive. The
+/// output may be a content URI. On failure `*error` is allocated with malloc.
+bool mano_package_export_archive(const char *directory, size_t directory_size,
+                                 const char *output, size_t output_size,
+                                 char **error);
 
-/// What an import hands back: the fresh directory it filled, and why it did
-/// not. Bundled because the two were adjacent output parameters, so a call
-/// could file the directory under `error` and the caller would read a failure
-/// reason as a path.
-struct import_result {
-    std::string imported_directory;
-    std::string error;
-};
+/// Unpacks one archive into the recordings root under a fresh, unique name.
+/// The input may be a content URI.
+bool mano_package_import_archive(const char *source, size_t source_size,
+                                 const char *root, size_t root_size,
+                                 mano_package_entry_result_t *result);
 
-/// Self-contained recording archive export and import.
-class package_ops {
-  public:
-    /// Writes one recording directory into a single self-contained archive. The
-    /// output may be a content URI.
-    static bool export_archive(const export_request &request,
-                               std::string &error);
-
-    /// Unpacks one archive into the recordings root under a fresh, unique name.
-    /// The input may be a content URI.
-    static bool import_archive(const import_request &request,
-                               import_result &result);
-};
-} // namespace manotete::game::recording
-
-#endif // MANOTETE_GAME_RECORDING_PACKAGE_H
+#endif // MANO_GAME_RECORDING_PACKAGE_H

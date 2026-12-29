@@ -1,56 +1,62 @@
-#ifndef MANOTETE_GAME_ASSETS_CACHE_H
-#define MANOTETE_GAME_ASSETS_CACHE_H
+#ifndef MANO_GAME_ASSETS_CACHE_H
+#define MANO_GAME_ASSETS_CACHE_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/engine/gpu/renderer.h"
 
-namespace manotete::game::assets {
 /// Decodes image files on worker threads and caches the uploaded textures.
-class cache {
-  public:
-    explicit cache(engine::gpu::renderer &gpu);
-    ~cache();
-    cache(const cache &) = delete;
-    cache &operator=(const cache &) = delete;
-    cache(cache &&) = delete;
-    cache &operator=(cache &&) = delete;
+/// The handle is opaque; the caller owns it and releases it with
+/// `mano_asset_cache_destroy`.
+typedef struct mano_asset_cache mano_asset_cache_t;
 
-    /// Unknown paths decode on a worker thread and upload on the main thread,
-    /// so this returns no texture until that finishes. A new path is copied, so
-    /// the view never has to outlive the call.
-    engine::gpu::texture_id texture(std::string_view path);
+/// Creates a cache uploading through `gpu`, which must outlive the cache.
+/// @param gpu Renderer used for texture uploads; must not be NULL.
+/// @return The new handle, or NULL when the worker pool or lock cannot start.
+mano_asset_cache_t *mano_asset_cache_create(mano_renderer_t *gpu);
 
-    /// Starts loading a path without waiting for the texture.
-    void prefetch(std::string_view path);
+/// Drops every texture and job, joins the workers and releases the handle.
+/// NULL is a no-op.
+void mano_asset_cache_destroy(mano_asset_cache_t *cache);
 
-    /// Uploads finished decodes within a per-frame budget. Call once per frame.
-    void pump();
+/// Returns the texture uploaded for `path`, or `MANO_TEXTURE_NONE` until a
+/// worker decode and the main-thread upload have finished. Unknown paths are
+/// copied and queued for decoding.
+/// @param path Borrowed path; empty returns `MANO_TEXTURE_NONE`.
+mano_texture_id_t mano_asset_cache_texture(mano_asset_cache_t *cache,
+                                           const char *path, size_t path_size);
 
-    /// Textures that are still being decoded or uploaded.
-    [[nodiscard]] std::uint32_t pending() const;
+/// Starts loading a path without waiting for the texture.
+void mano_asset_cache_prefetch(mano_asset_cache_t *cache, const char *path,
+                               size_t path_size);
 
-    [[nodiscard]] bool loaded(std::string_view path) const;
+/// Uploads finished decodes within a per-frame budget. Call once per frame.
+void mano_asset_cache_pump(mano_asset_cache_t *cache);
 
-    /// True once the asset is uploaded or has permanently failed; false while
-    /// it is queued, decoding or waiting for a retry.
-    [[nodiscard]] bool settled(std::string_view path) const;
+/// @return Textures still being decoded or waiting for upload.
+uint32_t mano_asset_cache_pending(const mano_asset_cache_t *cache);
 
-    /// Marks the asset at a path for reloading; the texture in view stays until
-    /// the new one is ready.
-    void invalidate(std::string_view path);
+/// @return True when `path` has an uploaded texture.
+bool mano_asset_cache_loaded(const mano_asset_cache_t *cache, const char *path,
+                             size_t path_size);
 
-    void drop(std::string_view path);
+/// @return True once the asset is uploaded or has permanently failed; false
+/// while it is queued, decoding or waiting for a retry.
+bool mano_asset_cache_settled(const mano_asset_cache_t *cache, const char *path,
+                              size_t path_size);
 
-    void clear();
+/// Marks the asset at `path` for reloading; the texture in view stays until
+/// the new one is ready.
+void mano_asset_cache_invalidate(mano_asset_cache_t *cache, const char *path,
+                                 size_t path_size);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::assets
+/// Destroys the texture at `path` and forgets the entry.
+void mano_asset_cache_drop(mano_asset_cache_t *cache, const char *path,
+                           size_t path_size);
 
-#endif // MANOTETE_GAME_ASSETS_CACHE_H
+/// Destroys every texture and drops every queued job.
+void mano_asset_cache_clear(mano_asset_cache_t *cache);
+
+#endif // MANO_GAME_ASSETS_CACHE_H

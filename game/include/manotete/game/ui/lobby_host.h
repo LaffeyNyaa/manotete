@@ -1,184 +1,124 @@
-#ifndef MANOTETE_GAME_UI_LOBBY_HOST_H
-#define MANOTETE_GAME_UI_LOBBY_HOST_H
+#ifndef MANO_GAME_UI_LOBBY_HOST_H
+#define MANO_GAME_UI_LOBBY_HOST_H
 
-#include <deque>
-#include <memory>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/core/game.h"
-#include "manotete/game/ui/form.h"
-#include "manotete/game/ui/lobby_dialogs.h"
-#include "manotete/game/ui/lobby_list.h"
-#include "manotete/game/ui/new_game_online.h"
-#include "manotete/game/ui/new_game_roles.h"
-#include "manotete/game/ui/online_api_dialog.h"
-#include "manotete/game/ui/online_config_fields.h"
-#include "manotete/game/ui/online_config_voices.h"
-#include "manotete/game/ui/recording_manager.h"
-#include "manotete/game/ui/recording_manager_shared.h"
-#include "manotete/game/ui/screens.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/new_game_online_types.h"
+#include "manotete/game/ui/online_api_dialog_types.h"
 
-namespace manotete::game::ui {
-/// UI behaviour for this screen domain, driven through its game owner.
-class lobby_host {
-  public:
-    explicit lobby_host(core::game &owner);
+typedef struct mano_game mano_game_t;
+typedef struct mano_frame mano_frame_t;
+typedef struct mano_lobby_host mano_lobby_host_t;
+typedef struct mano_new_game_state mano_new_game_state_t;
+typedef struct mano_online_api_state mano_online_api_state_t;
+typedef struct mano_recording_manager_state mano_recording_manager_state_t;
 
-    ~lobby_host();
-    lobby_host(const lobby_host &) = delete;
-    lobby_host &operator=(const lobby_host &) = delete;
-    lobby_host(lobby_host &&) = delete;
-    lobby_host &operator=(lobby_host &&) = delete;
+/// Creates the lobby UI host bound to `owner`; release with
+/// `mano_lobby_host_destroy`.
+mano_lobby_host_t *mano_lobby_host_create(mano_game_t *owner);
 
-    [[nodiscard]] core::game &owner() const;
+/// Releases `host`; NULL is a no-op.
+void mano_lobby_host_destroy(mano_lobby_host_t *host);
 
-    /// Closes the host role list and discards the edits made since it opened.
-    void cancel_role_modal() const;
+mano_game_t *mano_lobby_host_owner(const mano_lobby_host_t *host);
 
-    void clamp_selection(recording_manager_state &state) const;
+/// Closes the host role list and discards the edits made since it opened.
+void mano_lobby_host_cancel_role_modal(const mano_lobby_host_t *host);
 
-    /// Closes the host role list and keeps the edited list.
-    void confirm_role_modal() const;
+/// Closes the host role list and keeps the edited list.
+void mano_lobby_host_confirm_role_modal(const mano_lobby_host_t *host);
 
-    /// Advances the fades, polls the voice operations and draws the dialogs
-    /// over the screen; `voices_screen` tags this screen's voice operations.
-    /// Call it every frame while the screen exists, even with no dialog open,
-    /// so every finished operation always meets its opening.
-    void draw(online_api_state &state, std::string_view voices_screen) const;
+/// Advances the fades, polls voice operations and draws the dialogs over the
+/// screen; `voices_screen` tags this screen's voice operations.
+void mano_lobby_host_draw(const mano_lobby_host_t *host,
+                          mano_online_api_state_t *state,
+                          const char *voices_screen, size_t voices_screen_size);
 
-    void draw_delete_dialog(frame &frame, recording_manager_state &state) const;
+/// Draws the new-game screen.
+void mano_lobby_host_draw_new(const mano_lobby_host_t *host);
 
-    void draw_details_column(frame &frame, recording_manager_state &state,
-                             const column_boxes &boxes) const;
+/// Draws the join screen.
+void mano_lobby_host_draw_join(const mano_lobby_host_t *host);
 
-    void draw_join() const;
+/// Draws the loading screen.
+void mano_lobby_host_draw_loading(const mano_lobby_host_t *host);
 
-    void draw_list_column(frame &frame, recording_manager_state &state,
-                          const column_boxes &boxes) const;
+/// Draws the role selection screen.
+void mano_lobby_host_draw_role_select(const mano_lobby_host_t *host);
 
-    void draw_loading() const;
+/// Draws the online API config and cloned voice modals of the new-game screen.
+void mano_lobby_host_draw_online_modals(const mano_lobby_host_t *host,
+                                        mano_new_game_state_t *state);
 
-    void draw_new() const;
+/// Draws the host role list modal while it is open or still fading out.
+void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
+                                     mano_frame_t *frame,
+                                     mano_new_game_state_t *state);
 
-    /// Draws the online API config and cloned voice modals and applies the
-    /// results of their background voice operations.
-    void draw_online_modals(new_game_state &state) const;
+/// Draws the saved-server list and toolbar on the join screen.
+void mano_lobby_host_draw_server_list(const mano_lobby_host_t *host,
+                                      float opacity, bool interactive);
 
-    /// Draws the recording manager screen.
-    void draw_recording_manager() const;
+/// Draws the scrollable saved-server rows inside `list_area`.
+void mano_lobby_host_draw_server_rows(const mano_lobby_host_t *host,
+                                      mano_frame_t *frame,
+                                      mano_rect_t list_area, float opacity,
+                                      bool interactive);
 
-    void draw_rename_dialog(frame &frame, recording_manager_state &state) const;
+/// Draws the dialog that adds a server address to the saved list.
+void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
+                                            mano_frame_t *frame, float opacity,
+                                            bool interactive);
 
-    void draw_role_select() const;
+/// Draws the confirmation dialog that removes a saved server.
+void mano_lobby_host_draw_server_delete_dialog(const mano_lobby_host_t *host,
+                                               mano_frame_t *frame,
+                                               float opacity, bool interactive);
 
-    /// Draws the dialog that adds a server address to the saved list; it blocks
-    /// the page while it is open and takes no input until `interactive` and
-    /// settled.
-    void draw_server_add_dialog(frame &frame, float opacity,
-                                bool interactive) const;
+/// Enters the recording manager, resetting its state and starting a scan.
+void mano_lobby_host_enter_recording_manager(const mano_lobby_host_t *host);
 
-    /// Draws the confirmation dialog that removes the chosen saved server.
-    void draw_server_delete_dialog(frame &frame, float opacity,
-                                   bool interactive) const;
+/// Draws the recording manager screen.
+void mano_lobby_host_draw_recording_manager(const mano_lobby_host_t *host);
 
-    /// Draws the saved-server list and its toolbar on the join screen;
-    /// `opacity` fades the whole body with the view and `interactive` stays
-    /// false until the view has settled.
-    void draw_server_list(float opacity, bool interactive) const;
+/// Clamps the recording manager selection to the current library.
+void mano_lobby_host_clamp_selection(const mano_lobby_host_t *host,
+                                     mano_recording_manager_state_t *state);
 
-    /// Enters the recording manager, releasing whatever screen state it still
-    /// holds and starting a fresh background scan.
-    void enter_recording_manager() const;
+/// Opens the online API config modal of `dialog`, refilled from settings.
+void mano_lobby_host_open_online_config(const mano_lobby_host_t *host,
+                                        mano_new_game_state_t *state,
+                                        mano_online_config_dialog_t dialog);
 
-    /// Opens the configuration modal of `dialog` with a draft filled from the
-    /// settings; ignored while any dialog of `state` already shows.
-    void open_config(online_api_state &state,
-                     online_config_dialog dialog) const;
+/// Opens the configuration modal of `dialog` with a draft filled from settings.
+void mano_lobby_host_open_config(const mano_lobby_host_t *host,
+                                 mano_online_api_state_t *state,
+                                 mano_online_config_dialog_t dialog);
 
-    /// Opens the online API config modal of `dialog`, refilled from the
-    /// settings.
-    void open_online_config(new_game_state &state,
-                            online_config_dialog dialog) const;
+/// Opens the host role list, snapshotting the prepared roles.
+void mano_lobby_host_open_role_modal(const mano_lobby_host_t *host,
+                                     mano_new_game_state_t *state);
 
-    /// Opens the host role list, snapshotting the prepared roles so cancel can
-    /// restore them.
-    void open_role_modal(new_game_state &state) const;
+/// Drops prepared host roles whose character has been deleted.
+void mano_lobby_host_prune_missing_roles(const mano_lobby_host_t *host);
 
-    /// Collects the finished operations and applies their result while
-    /// `active`; call it every frame while the screen exists, even with the
-    /// list closed, so its finished operations keep meeting their opening.
-    void poll(online_config_fields::voices value, bool active) const;
+/// Fills the checked and enabled states of the speech, translation and bots
+/// rows; returns whether a stored option changed and must be saved.
+bool mano_lobby_host_sync_voice_options(const mano_lobby_host_t *host,
+                                        mano_voice_row_state_t *rows);
 
-    /// Drops the prepared host roles whose character has been deleted.
-    void prune_missing_roles() const;
+/// Applies a click on the translation switch and persists it at once.
+void mano_lobby_host_toggle_online(const mano_lobby_host_t *host,
+                                   mano_online_config_dialog_t dialog);
 
-    /// Queues the deletion of one cloned voice of the account.
-    void queue_delete(online_config_fields::voices value,
-                      const std::string &voice_id) const;
+/// Applies a click on the inline online switch of one voice row.
+void mano_lobby_host_toggle_voice_online(const mano_lobby_host_t *host,
+                                         mano_online_config_dialog_t dialog);
 
-    /// Queues deleting every cloned voice of the account.
-    void queue_delete_all(online_config_fields::voices value) const;
+/// Applies a click on the main switch of one voice row.
+void mano_lobby_host_toggle_voice_row(const mano_lobby_host_t *host,
+                                      mano_online_config_dialog_t dialog);
 
-    /// Queues the account's cloned voice list; the caller has already resolved
-    /// a non-empty key.
-    void queue_list(online_config_fields::voices value) const;
-
-    /// Resolves `key` through the provider environment fallback and queues the
-    /// account's cloned voice list; an unresolvable key clears the list instead
-    /// of sending a request that cannot succeed.
-    void reload(online_config_fields::voices value,
-                const std::string &key) const;
-
-    /// Queues the deletion of the voice at `index`; ignored while another
-    /// operation runs.
-    void remove(online_config_fields::voices value, std::size_t index) const;
-
-    /// Queues deleting every cloned voice of the account; ignored while another
-    /// operation runs or the list is empty.
-    void remove_all(online_config_fields::voices value) const;
-
-    /// @throws std::bad_alloc or std::runtime_error when queueing or showing
-    /// the error. Reports a failed voice operation through the shared error
-    /// dialog.
-    void show_error(std::string_view key) const;
-
-    /// Fills the state of the speech, translation and computer player rows,
-    /// dropping a translation that a missing speech synthesis no longer allows;
-    /// returns whether a stored option changed and must be saved.
-    bool sync_voice_options(voice_row_state &rows) const;
-
-    /// Applies a click on the translation switch and persists it at once,
-    /// because the stored backend is authoritative; ignored for a pinned stage.
-    void toggle_online(online_config_dialog dialog) const;
-
-    /// Applies a click on the inline online switch of one voice row.
-    void toggle_voice_online(online_config_dialog dialog) const;
-
-    /// Applies a click on the main switch of one row.
-    void toggle_voice_row(online_config_dialog dialog) const;
-
-    /// Draws the host role list modal while it is open or still fading out.
-    /// @param frame Frame that owns the modal's widgets and surfaces.
-    /// @param state New-game state holding the role lists and modal fade.
-    /// @throws std::bad_alloc when a container grows.
-    void draw_role_modal(engine::ui::frame &frame, new_game_state &state) const;
-
-  private:
-    static void draw_server_rows(core::game &game, engine::ui::frame &frame,
-                                 const engine::ui::rect &list_area,
-                                 float opacity, bool interactive);
-
-    std::optional<std::size_t>
-    draw_role_modal_rows(engine::ui::frame &frame, new_game_state &state,
-                         const role_modal_boxes &boxes) const;
-
-    static dialog_action draw_role_modal_footer(engine::ui::frame &frame,
-                                                const role_modal_boxes &boxes,
-                                                float opacity);
-
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_LOBBY_HOST_H
+#endif // MANO_GAME_UI_LOBBY_HOST_H

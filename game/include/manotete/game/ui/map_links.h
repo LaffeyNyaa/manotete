@@ -1,65 +1,96 @@
-#ifndef MANOTETE_GAME_UI_MAP_LINKS_H
-#define MANOTETE_GAME_UI_MAP_LINKS_H
+#ifndef MANO_GAME_UI_MAP_LINKS_H
+#define MANO_GAME_UI_MAP_LINKS_H
 
-#include <cstddef>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/data/model.h"
+typedef struct mano_map mano_map_t;
 
-namespace manotete::game::ui {
-struct link_card {
-    float x = 0.0F;
-    float y = 0.0F;
-    float width = 0.0F;
-    float height = 0.0F;
-    bool visible = false;
-    bool ghost = false;
-};
+/// One axis-aligned card the link router treats as an obstacle or port.
+typedef struct mano_link_card {
+    float x;
+    float y;
+    float width;
+    float height;
+    bool visible;
+    bool ghost;
+} mano_link_card_t;
 
-struct link_request {
-    std::size_t from = 0;
-    std::size_t to = 1;
-    bool faint = false;
-};
+/// One adjacency between two cards; `faint` marks an off-storey link.
+typedef struct mano_link_request {
+    size_t from;
+    size_t to;
+    bool faint;
+} mano_link_request_t;
 
-struct link_anchor {
-    float x = 0.0F;
-    float y = 0.0F;
-};
+/// One bend of an orthogonal route.
+typedef struct mano_link_anchor {
+    float x;
+    float y;
+} mano_link_anchor_t;
 
 /// An axis-aligned link path. Consecutive points alternate axes.
-struct link_route {
-    std::vector<link_anchor> points;
-    bool faint = false;
-};
+typedef struct mano_link_route {
+    mano_link_anchor_t *points;
+    size_t point_count;
+    size_t point_capacity;
+    bool faint;
+} mano_link_route_t;
 
 /// An integer-aligned two-dp-wide rectangle on the links canvas.
-struct link_segment {
-    int left = 0;
-    int top = 0;
-    int width = 0;
-    int height = 0;
-    bool faint = false;
-};
+typedef struct mano_link_segment {
+    int left;
+    int top;
+    int width;
+    int height;
+    bool faint;
+} mano_link_segment_t;
 
-/// Whether two heights belong to the same storey; shared by the link
-/// requests and the map canvas so both snap a scene to its floor alike.
-bool same_floor(float a, float b);
+/// Owned list of link requests.
+typedef struct mano_link_request_list {
+    mano_link_request_t *items;
+    size_t count;
+    size_t capacity;
+} mano_link_request_list_t;
+
+/// Owned list of rasterized segments.
+typedef struct mano_link_segment_list {
+    mano_link_segment_t *items;
+    size_t count;
+    size_t capacity;
+} mano_link_segment_list_t;
+
+#include "manotete/game/ui/link_row_routing.h"
+
+/// Releases `route`'s owned points.
+void mano_link_route_destroy(mano_link_route_t *route);
+
+/// Releases `list`'s owned requests.
+void mano_link_request_list_destroy(mano_link_request_list_t *list);
+
+/// Releases `list`'s owned segments.
+void mano_link_segment_list_destroy(mano_link_segment_list_t *list);
+
+/// Whether two heights belong to the same storey.
+bool mano_map_same_floor(float a, float b);
 
 /// Collects each adjacency on the open storey once, faint when off-storey.
-std::vector<link_request> link_requests(const data::map &map_data,
-                                        float floor_y,
-                                        const std::vector<link_card> &cards);
+bool mano_map_link_requests(const mano_map_t *map_data, float floor_y,
+                            const mano_link_card_t *cards, size_t card_count,
+                            mano_link_request_list_t *out);
 
 /// Routes one adjacency directly, from the nearest facing edges.
-link_route route_link(const link_card &from, const link_card &to, bool faint);
+mano_link_route_t mano_map_route_link(const mano_link_card_t *from,
+                                      const mano_link_card_t *to, bool faint);
 
 /// Routes requests on orthogonal paths with an independent trunk per row pair.
-std::vector<link_route> route_links(const std::vector<link_card> &cards,
-                                    const std::vector<link_request> &requests);
+mano_link_route_list_t mano_map_route_links(const mano_link_card_t *cards,
+                                            size_t card_count,
+                                            const mano_link_request_t *requests,
+                                            size_t request_count);
 
 /// Rasterises routes into non-overlapping, merged two-dp rectangles.
-std::vector<link_segment> build_segments(const std::vector<link_route> &routes);
-} // namespace manotete::game::ui
+mano_link_segment_list_t
+mano_map_build_segments(const mano_link_route_t *routes, size_t route_count);
 
-#endif // MANOTETE_GAME_UI_MAP_LINKS_H
+#endif // MANO_GAME_UI_MAP_LINKS_H

@@ -1,25 +1,14 @@
-#ifndef MANOTETE_GAME_NET_SNAPSHOT_JOB_RUNNER_H
-#define MANOTETE_GAME_NET_SNAPSHOT_JOB_RUNNER_H
+#ifndef MANO_GAME_NET_SNAPSHOT_JOB_RUNNER_H
+#define MANO_GAME_NET_SNAPSHOT_JOB_RUNNER_H
 
-#include <memory>
+#include "manotete/game/net/script_host_types.h"
 
-#include "manotete/game/net/script_host.h"
-#include "manotete/game/net/server_state.h"
+/// Reads one admin snapshot archive on a worker thread and produces its
+/// publish files or a refusal reason; nothing may escape the worker.
+/// @param job Borrowed snapshot job naming the archive and extraction root.
+/// @param result Receives the outcome; release with
+/// `mano_script_snapshot_result_destroy`.
+void mano_snapshot_run_job(const mano_script_snapshot_job_t *job,
+                           mano_script_snapshot_result_t *result);
 
-namespace manotete::game::net {
-/// Runs one admin snapshot job on a worker thread, where nothing may escape:
-/// a failed read is recorded as its own result and a failed handover simply
-/// leaves the job pending for the next republish.
-class snapshot_job_runner {
-  public:
-    /// Reads the archive of one snapshot job and queues its result back into
-    /// the room.
-    /// @param room The room the result is handed back to.
-    /// @param job The snapshot job to read.
-    /// @param result The shared result storage the worker fills.
-    static void run(server_state *room, const script_snapshot_job &job,
-                    const std::shared_ptr<script_snapshot_result> &result);
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SNAPSHOT_JOB_RUNNER_H
+#endif // MANO_GAME_NET_SNAPSHOT_JOB_RUNNER_H

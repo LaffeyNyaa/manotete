@@ -1,41 +1,18 @@
-#ifndef MANOTETE_GAME_NET_TRIGGER_JITTER_SOURCE_H
-#define MANOTETE_GAME_NET_TRIGGER_JITTER_SOURCE_H
+#ifndef MANO_GAME_NET_TRIGGER_JITTER_SOURCE_H
+#define MANO_GAME_NET_TRIGGER_JITTER_SOURCE_H
 
-#include <cstdint>
-#include <memory>
+#include <stdint.h>
 
-namespace manotete::game::net {
-/// The one random delay every bot trigger draws, so a heard utterance, a
-/// finished voice and an administration broadcast all wake their bot after the
-/// same 1-3 s window instead of the instant the event happened. Reachable
-/// through `instance`, because the generator must keep its sequence across the
-/// source files that schedule triggers.
-class trigger_jitter_source {
-  public:
-    /// The process-wide source, created on first use.
-    /// @return The shared source.
-    /// @throws std::bad_alloc when the generator is created.
-    [[nodiscard]] static trigger_jitter_source &instance();
+/// The shared 1-3 s delay window every bot trigger draws, derived from the
+/// owning object and the current tick so no process-wide mutable state is
+/// needed.
+#define MANO_TRIGGER_JITTER_MIN_MS 1000ULL
+#define MANO_TRIGGER_JITTER_MAX_MS 3000ULL
 
-    trigger_jitter_source(const trigger_jitter_source &) = delete;
-    trigger_jitter_source &operator=(const trigger_jitter_source &) = delete;
-    trigger_jitter_source(trigger_jitter_source &&) = delete;
-    trigger_jitter_source &operator=(trigger_jitter_source &&) = delete;
+/// @param owner Address identifying the scheduling object, so independent
+/// owners draw different delays at the same tick.
+/// @return A delay in `[MANO_TRIGGER_JITTER_MIN_MS,
+/// MANO_TRIGGER_JITTER_MAX_MS]`.
+uint64_t mano_trigger_jitter_draw(const void *owner);
 
-    /// The next delay in milliseconds, drawn from the shared generator.
-    /// @return The drawn delay.
-    /// @throws std::runtime_error when the generator throws (it never does on
-    /// a seeded mt19937_64, but the standard permits it).
-    [[nodiscard]] std::uint64_t draw();
-
-  private:
-    trigger_jitter_source();
-    ~trigger_jitter_source();
-
-    struct impl;
-
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_TRIGGER_JITTER_SOURCE_H
+#endif // MANO_GAME_NET_TRIGGER_JITTER_SOURCE_H

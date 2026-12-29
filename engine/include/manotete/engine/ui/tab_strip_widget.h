@@ -1,35 +1,48 @@
-#ifndef MANOTETE_ENGINE_UI_TAB_STRIP_WIDGET_H
-#define MANOTETE_ENGINE_UI_TAB_STRIP_WIDGET_H
+#ifndef MANO_ENGINE_UI_TAB_STRIP_WIDGET_H
+#define MANO_ENGINE_UI_TAB_STRIP_WIDGET_H
 
-#include <memory>
-#include <span>
-#include <string_view>
+#include <stddef.h>
 
-#include "manotete/engine/ui/widget_base.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/tab_strip_widget_types.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::engine::ui {
-/// Underline tab strips with an eased selection indicator.
-class tab_strip_widget : public widget_base {
-  public:
-    tab_strip_widget(frame &target, surface_painter &painter);
-    ~tab_strip_widget() override;
+/// The underline strip of tabs that switches one view of a screen. The handle
+/// is opaque and belongs to the frame that owns it.
+typedef struct mano_tab_strip_widget mano_tab_strip_widget_t;
 
-    tab_strip_widget(const tab_strip_widget &) = delete;
-    tab_strip_widget &operator=(const tab_strip_widget &) = delete;
-    tab_strip_widget(tab_strip_widget &&) = delete;
-    tab_strip_widget &operator=(tab_strip_widget &&) = delete;
+/// The per-frame input and painting state; owned by the UI context.
+typedef struct mano_frame mano_frame_t;
 
-    /// Draws a strip of underline tabs and returns the index whose press
-    /// completed inside its own box this frame, or -1 when nothing was picked.
-    /// @throws std::bad_alloc when a container grows.
-    int tab_strip(widget_id id, const rect &row, int selected,
-                  std::span<const std::string_view> labels,
-                  float gap = tab_strip_gap);
+/// The shared drawing primitives of a frame; owned by the frame.
+typedef struct mano_surface_painter mano_surface_painter_t;
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Creates the tab strip widget bound to `frame` and `painter`, which must
+/// outlive it.
+/// @return The new widget, or NULL when it cannot be allocated.
+mano_tab_strip_widget_t *
+mano_tab_strip_widget_create(mano_frame_t *frame,
+                             mano_surface_painter_t *painter);
 
-#endif // MANOTETE_ENGINE_UI_TAB_STRIP_WIDGET_H
+/// Releases `widget`; NULL is a no-op.
+void mano_tab_strip_widget_destroy(mano_tab_strip_widget_t *widget);
+
+/// Lays out and draws a strip of tabs, each at its measured width, left aligned
+/// in `row`; the strip falls back to equal slices of itself instead when the
+/// row cannot hold the measured strip, so a narrow window shrinks every tab
+/// together rather than pushing the last one out of reach. Each tab animates
+/// its own hover, press and selection, and the underline glides toward the
+/// chosen label instead of flying in on the strip's first frame.
+/// @param selected Selected tab index; a value outside the strip leaves the
+/// underline where it was.
+/// @param labels Borrowed tab labels, in strip order.
+/// @param count Number of labels; zero draws nothing.
+/// @param gap Space between two tabs, in dp.
+/// @return Index of the tab whose press completed this frame, or -1.
+int mano_tab_strip_widget_tabs(mano_tab_strip_widget_t *widget,
+                               mano_widget_id_t id, mano_rect_t row,
+                               int selected, const mano_tab_label_t *labels,
+                               size_t count, float gap);
+
+#endif // MANO_ENGINE_UI_TAB_STRIP_WIDGET_H

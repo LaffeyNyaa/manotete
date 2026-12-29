@@ -1,38 +1,25 @@
-#ifndef MANOTETE_GAME_UI_RECORDING_WALL_CLOCK_H
-#define MANOTETE_GAME_UI_RECORDING_WALL_CLOCK_H
+#ifndef MANO_GAME_UI_RECORDING_WALL_CLOCK_H
+#define MANO_GAME_UI_RECORDING_WALL_CLOCK_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::ui {
-/// The list rows and the detail panel repeat the same handful of stamps every
-/// frame, so a finished string waits behind the instant it describes instead of
-/// being formatted again.
-class recording_wall_clock {
-  public:
-    /// The one cache shared by the frames that print a stamp.
-    /// @return The process-wide cache.
-    static recording_wall_clock &instance();
+/// Memoizes local-time stamps printed by recording list rows and details, so
+/// the same handful of instants are formatted once instead of every frame.
+typedef struct mano_recording_wall_clock mano_recording_wall_clock_t;
 
-    recording_wall_clock();
-    ~recording_wall_clock();
-    recording_wall_clock(const recording_wall_clock &) = delete;
-    recording_wall_clock &operator=(const recording_wall_clock &) = delete;
-    recording_wall_clock(recording_wall_clock &&) = delete;
-    recording_wall_clock &operator=(recording_wall_clock &&) = delete;
+/// @return A new clock cache, or NULL on allocation failure.
+mano_recording_wall_clock_t *mano_recording_wall_clock_create(void);
 
-    /// The local-time text of one instant, formatted once and kept until the
-    /// cache fills.
-    /// @param epoch_ms Instant in milliseconds since the Unix epoch.
-    /// @return The formatted stamp.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    std::string text(std::int64_t epoch_ms);
+/// Releases `clock`; NULL is a no-op.
+void mano_recording_wall_clock_destroy(mano_recording_wall_clock_t *clock);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+/// @return The process-wide clock cache, created on first use.
+mano_recording_wall_clock_t *mano_recording_wall_clock_instance(void);
 
-#endif // MANOTETE_GAME_UI_RECORDING_WALL_CLOCK_H
+/// @return The cached NUL-terminated "YYYY-MM-DD HH:MM" local-time text of
+/// `epoch_ms`, borrowed from `clock`; NULL on failure.
+const char *mano_recording_wall_clock_text(mano_recording_wall_clock_t *clock,
+                                           int64_t epoch_ms);
+
+#endif // MANO_GAME_UI_RECORDING_WALL_CLOCK_H

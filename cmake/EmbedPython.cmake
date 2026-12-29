@@ -2,7 +2,7 @@
 # `import zlib` rejects interpreters that ship without it and the Windows Store
 # alias, so the build fails at configure-time discovery rather than mid-compile
 # with a confusing exit code.
-function(manotete_find_embed_python out_var)
+function(mano_find_embed_python out_var)
     set(found "")
 
     foreach(candidate python3 python)

@@ -1,22 +1,22 @@
-#ifndef MANOTETE_GAME_NET_LOBBY_H
-#define MANOTETE_GAME_NET_LOBBY_H
+#ifndef MANO_GAME_NET_LOBBY_H
+#define MANO_GAME_NET_LOBBY_H
 
-#include <vector>
+#include <stddef.h>
 
-#include "manotete/game/net/roles.h"
+#include "manotete/game/net/net_collections.h"
+#include "manotete/game/net/roles_types.h"
 
-namespace manotete::game::core {
-class game;
-} // namespace manotete::game::core
+/// The roles `game` can pick from: a host session publishes its own catalogue,
+/// otherwise the local character library supplies them.
+/// @param game Borrowed game instance whose session and library are read.
+/// @return Owned list of roles; caller releases with
+/// `mano_playable_role_list_destroy`.
+mano_playable_role_list_t mano_playable_roles(const void *game);
 
-namespace manotete::game::net {
-/// The roles the local client can pick from: a host session publishes its own
-/// catalogue, otherwise the local character library supplies them.
-/// @param game Game instance whose session and character library are read.
-/// @return The playable role list; a host session's catalogue is returned
-///         as-is.
-/// @throws std::bad_alloc when building the list allocates.
-std::vector<playable_role> playable_roles(const core::game &game);
-} // namespace manotete::game::net
+/// Releases the owned texts of `role` and clears it; NULL is a no-op.
+void mano_playable_role_destroy(mano_playable_role_t *role);
 
-#endif // MANOTETE_GAME_NET_LOBBY_H
+/// Releases a role list and all texts and buffers it owns.
+void mano_playable_role_list_destroy(mano_playable_role_list_t *list);
+
+#endif // MANO_GAME_NET_LOBBY_H

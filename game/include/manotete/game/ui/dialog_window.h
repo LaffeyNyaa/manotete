@@ -1,57 +1,48 @@
-#ifndef MANOTETE_GAME_UI_DIALOG_WINDOW_H
-#define MANOTETE_GAME_UI_DIALOG_WINDOW_H
+#ifndef MANO_GAME_UI_DIALOG_WINDOW_H
+#define MANO_GAME_UI_DIALOG_WINDOW_H
 
-#include <memory>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/dialog_window_types.h"
+#include "manotete/engine/ui/rect.h"
 #include "manotete/game/ui/modal_metrics.h"
 
-namespace manotete::engine::ui {
-class frame;
-}
+typedef struct mano_frame mano_frame_t;
 
-namespace manotete::game::ui {
-using engine::ui::rect;
+/// Size and edge clamp a centered modal panel asks for.
+typedef struct mano_dialog_shape {
+    float width;
+    float height;
+    float margin;
+} mano_dialog_shape_t;
 
-/// The centered modal frame every dialog repeats: it dims the backdrop at the
-/// fade's alpha, opens the shared modal input scope under the caller's ready
-/// gate, clamps the panel inside the frame and draws the titled dialog
-/// panel. It owns that input scope for its lifetime, so the body and footer a
-/// site draws while it lives stay cut off from the page underneath exactly as
-/// the inline `modal_scope` plus `panel_box` plus `dialog_panel` triple did.
-class dialog_window {
-  public:
-    /// `opacity` is the dialog's live fade value; `ready` is the caller's own
-    /// gate for whether the dialog may take input this frame, which the shell
-    /// does not second-guess so each screen keeps its existing rule.
-    dialog_window(engine::ui::frame &frame, const dialog_shape &shape,
-                  std::string_view title, float opacity, bool ready);
+/// The centered modal frame every dialog repeats: dimmed backdrop, shared
+/// modal input scope under the caller's ready gate, clamped panel and title.
+typedef struct mano_dialog_window mano_dialog_window_t;
 
-    dialog_window(const dialog_window &) = delete;
-    dialog_window &operator=(const dialog_window &) = delete;
-    dialog_window(dialog_window &&) = delete;
-    dialog_window &operator=(dialog_window &&) = delete;
-    ~dialog_window();
+/// Opens a dialog shell over `frame`. `opacity` is the dialog's live fade
+/// value; `ready` is the caller's own gate for whether the dialog may take
+/// input this frame. Release with `mano_dialog_window_destroy`.
+/// @return The dialog shell, or NULL on allocation failure.
+mano_dialog_window_t *mano_dialog_window_create(mano_frame_t *frame,
+                                                mano_dialog_shape_t shape,
+                                                const char *title,
+                                                size_t title_size,
+                                                float opacity, bool ready);
 
-    /// The clamped alpha the panel and every widget inside it paint with.
-    [[nodiscard]] float alpha() const;
+/// Closes the dialog's input scope and releases `window`; NULL is a no-op.
+void mano_dialog_window_destroy(mano_dialog_window_t *window);
 
-    /// Whether the dialog is fully revealed and clear to react this frame.
-    [[nodiscard]] bool ready() const;
+/// @return The clamped alpha the panel and its widgets paint with.
+float mano_dialog_window_alpha(const mano_dialog_window_t *window);
 
-    /// The area inside the panel below its title where the body lays out.
-    [[nodiscard]] const rect &content() const;
+/// @return Whether the dialog is fully revealed and clear to react.
+bool mano_dialog_window_ready(const mano_dialog_window_t *window);
 
-    /// The footer band pinned to the panel's bottom edge, shared by every
-    /// dialog that keeps `dialog_footer` glued to that edge.
-    [[nodiscard]] rect footer_box() const;
+/// @return The area inside the panel below its title where the body lays out.
+mano_rect_t mano_dialog_window_content(const mano_dialog_window_t *window);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::ui
+/// @return The footer band pinned to the panel's bottom edge.
+mano_rect_t mano_dialog_window_footer_box(const mano_dialog_window_t *window);
 
-#endif // MANOTETE_GAME_UI_DIALOG_WINDOW_H
+#endif // MANO_GAME_UI_DIALOG_WINDOW_H

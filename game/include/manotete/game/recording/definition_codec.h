@@ -1,94 +1,52 @@
-#ifndef MANOTETE_GAME_RECORDING_DEFINITION_CODEC_H
-#define MANOTETE_GAME_RECORDING_DEFINITION_CODEC_H
+#ifndef MANO_GAME_RECORDING_DEFINITION_CODEC_H
+#define MANO_GAME_RECORDING_DEFINITION_CODEC_H
 
-#include <cstdint>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include <nlohmann/json.hpp>
+#include "manotete/engine/core/json.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/recording/definition_types.h"
 
-#include "manotete/game/recording/definition.h"
+/// -1 is the contract value for "no spawn scene" in the package JSON on disk;
+/// in memory the field is a separate presence flag.
+#define MANO_DEFINITION_NO_SPAWN_SCENE_JSON (-1)
 
-namespace manotete::game::recording {
-/// Converts one map or character definition from the JSON stored inside a
-/// recording package, and back, so a package is read and written in exactly one
-/// place.
-class definition_codec {
-  public:
-    using json = nlohmann::ordered_json;
+/// Decodes one scene object, replacing `out` only on success.
+bool mano_definition_codec_scene_from_json(const mano_json_t *value,
+                                           mano_scene_t *out);
 
-    /// -1 is the contract value for "no spawn scene" in the package JSON on
-    /// disk; in memory the field is an empty optional.
-    static constexpr std::int32_t no_spawn_scene_json = -1;
+/// Decodes one music track object, replacing `out` only on success.
+bool mano_definition_codec_music_from_json(const mano_json_t *value,
+                                           mano_music_track_t *out);
 
-    /// @param value Borrowed JSON object of one scene.
-    /// @param out Filled with the decoded scene only when this returns true.
-    /// @return True when the object held a valid scene.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static bool scene_from_json(const json &value, scene_definition &out);
+/// Decodes one character line, replacing `out` only on success.
+bool mano_definition_codec_character_from_line(const char *line, size_t size,
+                                               mano_character_t *out);
 
-    /// @param value Borrowed JSON object of one music track.
-    /// @param out Filled with the decoded track only when this returns true.
-    /// @return True when the object held a valid music track.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static bool music_from_json(const json &value, music_definition &out);
+/// @return The JSON object for `value`, or NULL on allocation failure; caller
+/// owns it.
+mano_json_t *mano_definition_codec_scene_to_json(const mano_scene_t *value);
 
-    /// @param line Borrowed text of one character line.
-    /// @param out Filled with the decoded character only when this returns
-    /// true.
-    /// @return True when the line held a valid character record.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static bool character_from_line(std::string_view line,
-                                    character_definition &out);
+/// @return The JSON object for `value`, or NULL on allocation failure; caller
+/// owns it.
+mano_json_t *
+mano_definition_codec_music_to_json(const mano_music_track_t *value);
 
-    /// @param value Definition to encode.
-    /// @return JSON object written for that scene.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static json scene_to_json(const scene_definition &value);
+/// @return The JSON object for `value`, or NULL on allocation failure; caller
+/// owns it.
+mano_json_t *
+mano_definition_codec_character_to_json(const mano_character_t *value);
 
-    /// @param value Track to encode.
-    /// @return JSON object written for that track.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    static json music_to_json(const music_definition &value);
+/// Reads one JSON array of scenes under `key`, leaving `out` untouched when the
+/// key is absent and failing on any element the parser rejects.
+bool mano_definition_codec_read_scenes(const mano_json_t *root, const char *key,
+                                       size_t key_size, mano_scene_list_t *out);
 
-    /// Reads one JSON array of definitions, leaving `out` untouched when the
-    /// key is absent and failing on any element the parser rejects.
-    /// @param root Borrowed JSON object holding the array.
-    /// @param key Borrowed name of the array field.
-    /// @param out Caller-owned result replaced on success.
-    /// @param parse Callable decoding one element into a definition.
-    /// @return Computed count or index.
-    /// @throws std::bad_alloc when allocating state or buffers.
-    template <typename definition, typename parse_fn>
-    static bool read_definition_list(const json &root, std::string_view key,
-                                     std::vector<definition> &out,
-                                     parse_fn parse) {
-        const auto items = root.find(key);
+/// Reads one JSON array of music tracks under `key`, leaving `out` untouched
+/// when the key is absent and failing on any element the parser rejects.
+bool mano_definition_codec_read_musics(const mano_json_t *root, const char *key,
+                                       size_t key_size,
+                                       mano_music_track_list_t *out);
 
-        if (items == root.end()) {
-            return true;
-        }
-
-        if (!items->is_array()) {
-            return false;
-        }
-
-        out.reserve(items->size());
-
-        for (const json &item : *items) {
-            definition value;
-
-            if (!parse(item, value)) {
-                return false;
-            }
-
-            out.push_back(std::move(value));
-        }
-
-        return true;
-    }
-};
-} // namespace manotete::game::recording
-
-#endif // MANOTETE_GAME_RECORDING_DEFINITION_CODEC_H
+#endif // MANO_GAME_RECORDING_DEFINITION_CODEC_H

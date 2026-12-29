@@ -1,69 +1,64 @@
-#ifndef MANOTETE_GAME_UI_PLAY_ITEMS_BACKPACK_HELPERS_H
-#define MANOTETE_GAME_UI_PLAY_ITEMS_BACKPACK_HELPERS_H
+#ifndef MANO_GAME_UI_PLAY_ITEMS_BACKPACK_HELPERS_H
+#define MANO_GAME_UI_PLAY_ITEMS_BACKPACK_HELPERS_H
+
+#include <stdbool.h>
 
 #include "manotete/engine/gpu/renderer_types.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/game/item/item.h"
+#include "manotete/engine/ui/rect.h"
 
-namespace manotete::game::core {
-class game;
-}
+typedef struct mano_game mano_game_t;
+typedef struct mano_play_player mano_play_player_t;
+typedef struct mano_play_driver mano_play_driver_t;
+typedef struct mano_item_definition mano_item_definition_t;
 
-namespace manotete::game::play {
-struct player;
-struct room_driver;
-} // namespace manotete::game::play
+/// One item picture and its width/height ratio.
+typedef struct mano_play_items_picture {
+    mano_texture_id_t texture;
+    float aspect;
+} mano_play_items_picture_t;
 
-namespace manotete::game::ui {
-/// The backpack's drawing and texture-resolution helpers, shared by the strip,
-/// the detail pane and the Give target window.
-class play_items_backpack_helpers {
-  public:
-    struct item_picture {
-        engine::gpu::texture_id texture = engine::gpu::texture_none;
-        float aspect = 0.0F;
-    };
+/// Look of one selectable backpack thumbnail.
+typedef struct mano_play_items_thumb_look {
+    bool selected;
+    bool enabled;
+    float opacity;
+} mano_play_items_thumb_look_t;
 
-    struct thumb_look {
-        bool selected = false;
-        bool enabled = true;
-        float opacity = 1.0F;
-    };
+mano_texture_id_t
+mano_play_items_backpack_texture(mano_game_t *game,
+                                 const mano_play_driver_t *driver,
+                                 const mano_item_definition_t *entry);
 
-    static engine::gpu::texture_id
-    backpack_texture(core::game &game, play::room_driver &driver,
-                     const item::definition &entry);
+float mano_play_items_backpack_aspect(mano_game_t *game,
+                                      mano_texture_id_t texture);
 
-    static float texture_aspect(core::game &game,
-                                engine::gpu::texture_id texture);
+mano_play_items_picture_t
+mano_play_items_backpack_resolve_picture(mano_game_t *game,
+                                         const mano_play_driver_t *driver,
+                                         const mano_item_definition_t *entry);
 
-    static item_picture resolve_item_picture(core::game &game,
-                                             play::room_driver &driver,
-                                             const item::definition &entry);
+void mano_play_items_backpack_draw_picture(mano_frame_t *frame,
+                                           mano_play_items_picture_t picture,
+                                           mano_rect_t box, float opacity);
 
-    static void draw_item_picture(engine::ui::frame &frame,
-                                  const item_picture &picture,
-                                  const engine::ui::rect &box, float opacity);
+bool mano_play_items_backpack_draw_thumb(mano_frame_t *frame,
+                                         const mano_item_definition_t *item,
+                                         mano_play_items_picture_t picture,
+                                         mano_rect_t box,
+                                         mano_play_items_thumb_look_t look);
 
-    static bool draw_backpack_thumb(engine::ui::frame &frame,
-                                    const item::definition &item,
-                                    const item_picture &picture,
-                                    const engine::ui::rect &box,
-                                    const thumb_look &look);
+void mano_play_items_backpack_draw_text(mano_frame_t *frame,
+                                        const mano_item_definition_t *item,
+                                        mano_rect_t pane, float opacity);
 
-    static void draw_backpack_text(engine::ui::frame &frame,
-                                   const item::definition &item,
-                                   const engine::ui::rect &pane, float opacity);
+bool mano_play_items_backpack_draw_give_row(mano_frame_t *frame,
+                                            const mano_play_player_t *player,
+                                            mano_rect_t row, bool enabled,
+                                            float opacity);
 
-    static bool draw_give_row(engine::ui::frame &frame,
-                              const play::player &player,
-                              const engine::ui::rect &row, bool enabled,
-                              float opacity);
+bool mano_play_items_backpack_draw_give_cancel(mano_frame_t *frame,
+                                               mano_rect_t footer, bool ready,
+                                               float alpha);
 
-    static bool draw_give_cancel(engine::ui::frame &frame,
-                                 const engine::ui::rect &footer, bool ready,
-                                 float alpha);
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_PLAY_ITEMS_BACKPACK_HELPERS_H
+#endif // MANO_GAME_UI_PLAY_ITEMS_BACKPACK_HELPERS_H

@@ -1,31 +1,25 @@
-#ifndef MANOTETE_GAME_RECORDING_TEMP_DIRECTORY_H
-#define MANOTETE_GAME_RECORDING_TEMP_DIRECTORY_H
+#ifndef MANO_GAME_RECORDING_TEMP_DIRECTORY_H
+#define MANO_GAME_RECORDING_TEMP_DIRECTORY_H
 
-#include <string>
+#include <stddef.h>
 
-namespace manotete::game::recording {
 /// One staged directory a scope owns: the path it still holds is its deletion
-/// claim, so only the destructor removes the tree and only a commit step hands
-/// the path over before that.
-class temp_directory {
-  public:
-    /// @param path Staged directory this scope owns and removes on teardown.
-    explicit temp_directory(std::string path);
+/// claim, so only `mano_temp_directory_destroy` removes the tree and only a
+/// commit step releases the path before that.
+typedef struct mano_temp_directory mano_temp_directory_t;
 
-    temp_directory(const temp_directory &) = delete;
-    temp_directory &operator=(const temp_directory &) = delete;
-    temp_directory(temp_directory &&) = delete;
-    temp_directory &operator=(temp_directory &&) = delete;
+/// Creates a staged-directory owner holding `path` (copied); NULL on failure.
+mano_temp_directory_t *mano_temp_directory_create(const char *path,
+                                                  size_t path_size);
 
-    /// @throws std::exception when removing the tree fails.
-    ~temp_directory();
+/// Removes the owned tree when still claimed and releases `directory`; NULL is
+/// a no-op.
+void mano_temp_directory_destroy(mano_temp_directory_t *directory);
 
-    /// Keeps the staged directory at the path a successful rename moved away.
-    void release();
+/// Keeps the staged directory at the path a successful rename moved away.
+void mano_temp_directory_release(mano_temp_directory_t *directory);
 
-  private:
-    std::string dir_path_;
-};
-} // namespace manotete::game::recording
+/// @return The borrowed owned path, empty when no claim is held.
+const char *mano_temp_directory_path(const mano_temp_directory_t *directory);
 
-#endif // MANOTETE_GAME_RECORDING_TEMP_DIRECTORY_H
+#endif // MANO_GAME_RECORDING_TEMP_DIRECTORY_H

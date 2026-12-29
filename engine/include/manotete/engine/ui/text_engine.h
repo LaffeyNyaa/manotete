@@ -1,120 +1,127 @@
-#ifndef MANOTETE_ENGINE_UI_TEXT_ENGINE_H
-#define MANOTETE_ENGINE_UI_TEXT_ENGINE_H
+#ifndef MANO_ENGINE_UI_TEXT_ENGINE_H
+#define MANO_ENGINE_UI_TEXT_ENGINE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/draw_list.h"
+#include "manotete/engine/ui/text_layout_types.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui {
-/// Which end of an overlong single line `text_engine::elide` keeps.
-enum class elide_side : std::uint8_t { End, Start };
-
-struct text_layout;
+/// Which end of an overlong single line `mano_text_engine_elide` keeps.
+typedef enum mano_text_elide_side {
+    MANO_TEXT_ELIDE_END = 0,
+    MANO_TEXT_ELIDE_START
+} mano_text_elide_side_t;
 
 /// Lays out and paints text from the system fonts: it bakes glyphs into a
 /// distance-field atlas once, breaks lines for the CJK and Latin scripts the
-/// game ships in, and caches the measured layouts.
-class text_engine {
-  public:
-    /// @throws std::runtime_error when no usable system font is found.
-    /// @throws std::bad_alloc when a container or string grows.
-    explicit text_engine(gpu::renderer &target);
+/// game ships in, and caches the measured layouts. The handle is opaque and
+/// owned by the UI context.
+typedef struct mano_text_engine mano_text_engine_t;
 
-    ~text_engine();
-    text_engine(text_engine &&engine) noexcept;
-    text_engine &operator=(text_engine &&engine) noexcept;
-    text_engine(const text_engine &) = delete;
-    text_engine &operator=(const text_engine &) = delete;
+/// Creates a text engine on `target`, whose renderer must outlive it.
+/// @return The engine, or NULL when the font set, atlas, bakers or layout cache
+/// cannot be created.
+mano_text_engine_t *mano_text_engine_create(mano_renderer_t *target);
 
-    /// Sets how many pixels one dp covers; glyphs stay in the cache because
-    /// their distance fields scale to any density.
-    void set_scale(float pixels_per_dp);
+/// Releases the engine and every object it owns; NULL is a no-op.
+void mano_text_engine_destroy(mano_text_engine_t *engine);
 
-    [[nodiscard]] float scale() const;
+/// Sets how many pixels one dp covers; glyphs stay in the cache because their
+/// distance fields scale to any density.
+void mano_text_engine_set_scale(mano_text_engine_t *engine,
+                                float pixels_per_dp);
 
-    /// Height of one line of the given style in dp.
-    /// @return Line box height in dp.
-    [[nodiscard]] float line_height(const text_style &style) const;
+/// @return How many pixels one dp covers.
+float mano_text_engine_scale(const mano_text_engine_t *engine);
 
-    /// @return Single-line text width in dp.
-    [[nodiscard]] float measure(std::string_view text,
-                                const text_style &style) const;
+/// @return Line box height in dp for `style`.
+float mano_text_engine_line_height(const mano_text_engine_t *engine,
+                                   const mano_text_style_t *style);
 
-    /// @return Height in dp inside a box of the given width.
-    [[nodiscard]] float measure_height(std::string_view text,
-                                       const text_style &style,
-                                       float width) const;
+/// @return Single-line width in dp of `text` of `size` bytes.
+float mano_text_engine_measure(mano_text_engine_t *engine, const char *text,
+                               size_t size, const mano_text_style_t *style);
 
-    /// The visual rows the text wraps into inside a box of the given width,
-    /// with each row's source start, so a multi-line editor maps its caret and
-    /// selection through the same rows it draws. The shared owner keeps the
-    /// layout alive even after the cache evicts its entry.
-    [[nodiscard]] std::shared_ptr<const text_layout>
-    layout(std::string_view text, const text_style &style, float width) const;
+/// @return Height in dp of `text` of `size` bytes inside a box of `width` dp.
+float mano_text_engine_measure_height(mano_text_engine_t *engine,
+                                      const char *text, size_t size,
+                                      const mano_text_style_t *style,
+                                      float width);
 
-    /// @return Height the text occupied, in dp.
-    float draw(draw_list &out, std::string_view text, const rect &box,
-               const text_style &style);
+/// The visual rows the text wraps into inside a box of `width` dp, borrowed
+/// from the engine's layout cache. Callers release it with
+/// `mano_text_engine_release_layout`.
+const mano_text_layout_t *
+mano_text_engine_layout(mano_text_engine_t *engine, const char *text,
+                        size_t size, const mano_text_style_t *style,
+                        float width);
 
-    /// Writes the text shortened with an ellipsis so that it fits the width, or
-    /// copies it unchanged when it already fits.
-    /// @param side Which end of an overlong line to keep.
-    /// @throws std::bad_alloc when a container or string grows.
-    /// @out Elided text written to `out`.
-    void elide(std::string_view text, const text_style &style, float width,
-               std::string &out, elide_side side = elide_side::End);
+/// Ends one caller's borrow of `layout`.
+void mano_text_engine_release_layout(mano_text_engine_t *engine,
+                                     const mano_text_layout_t *layout);
 
-    /// @return Distance in dp from the text left edge to a caret before
-    /// `byte_offset`.
-    float caret_offset(std::string_view text, const text_style &style,
-                       std::size_t byte_offset);
+/// Draws `text` of `size` bytes inside `box` and returns the height occupied
+/// in dp, counting code points already revealed by `style.reveal`.
+float mano_text_engine_draw(mano_text_engine_t *engine, mano_draw_list_t *out,
+                            const char *text, size_t size, mano_rect_t box,
+                            const mano_text_style_t *style);
 
-    /// @return Byte offset of the nearest character on a single line, on a
-    /// character boundary.
-    std::size_t caret_index(std::string_view text, const text_style &style,
-                            float offset);
+/// Shortens `text` of `size` bytes with an ellipsis so that it fits `width`.
+/// The result is `malloc`ed, NUL-terminated and owned by the caller.
+/// @return OK and the elided text, or ERR_ALLOC.
+mano_status_t mano_text_engine_elide(mano_text_engine_t *engine,
+                                     const char *text, size_t size,
+                                     const mano_text_style_t *style,
+                                     float width, mano_text_elide_side_t side,
+                                     char **out);
 
-    /// Drops every cached layout, for example after a language change.
-    void clear();
+/// @return Distance in dp from the text left edge to a caret before
+/// `byte_offset`.
+float mano_text_engine_caret_offset(mano_text_engine_t *engine,
+                                    const char *text, size_t size,
+                                    const mano_text_style_t *style,
+                                    size_t byte_offset);
 
-    /// Bakes the given code points into the atlas right away, so the text drawn
-    /// before the background prebake reaches them never waits for one.
-    void prebake_now(std::span<const std::uint32_t> codepoints);
+/// @return Byte offset of the nearest character on a single line, on a
+/// character boundary.
+size_t mano_text_engine_caret_index(mano_text_engine_t *engine,
+                                    const char *text, size_t size,
+                                    const mano_text_style_t *style,
+                                    float offset);
 
-    /// Queues the given code points, plus the ASCII and symbols the interface
-    /// formats, for background rasterization.
-    void begin_prebake(std::span<const std::uint32_t> codepoints);
+/// Drops every cached layout, for example after a language change.
+void mano_text_engine_clear(mano_text_engine_t *engine);
 
-    /// @return Fraction of queued glyphs already packed, in [0, 1].
-    [[nodiscard]] float prebake_progress() const;
+/// Bakes the given code points right away, so the startup loading screen never
+/// waits for a background bake.
+void mano_text_engine_prebake_now(mano_text_engine_t *engine,
+                                  const uint32_t *points, size_t count);
 
-    [[nodiscard]] bool prebake_pending() const;
+/// Queues the given code points plus the ASCII and symbols the interface
+/// formats for background rasterization.
+void mano_text_engine_begin_prebake(mano_text_engine_t *engine,
+                                    const uint32_t *points, size_t count);
 
-    /// Whether the queue just started was served entirely from the disk cache
-    /// of baked glyphs, so a caller that also has its shaders cached can skip
-    /// the loading screen instead of presenting one already-complete frame.
-    [[nodiscard]] bool prebake_cached() const;
+/// @return Fraction of queued glyphs already packed, in [0, 1].
+float mano_text_engine_prebake_progress(const mano_text_engine_t *engine);
 
-    /// @param budget_microseconds Time budget for packing finished glyphs.
-    void advance_prebake(std::uint64_t budget_microseconds);
+/// @return True while the background glyph queue still has work.
+bool mano_text_engine_prebake_pending(const mano_text_engine_t *engine);
 
-    /// Runs once per frame before anything is laid out: it packs the glyphs
-    /// that finished in the background, so text reaches the atlas without the
-    /// frame that first prints it having to bake, and it reopens the atlas when
-    /// it ran out of pages during the previous frame.
-    void begin_frame();
+/// @return True when the startup queue was served entirely from the disk
+/// cache; meaningful only right after `begin_prebake`.
+bool mano_text_engine_prebake_cached(const mano_text_engine_t *engine);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Packs finished glyphs within `budget_microseconds`.
+void mano_text_engine_advance_prebake(mano_text_engine_t *engine,
+                                      uint64_t budget_microseconds);
 
-#endif // MANOTETE_ENGINE_UI_TEXT_ENGINE_H
+/// Runs once per frame before anything is laid out: packs finished glyphs and
+/// reopens the atlas when it ran out of pages during the previous frame.
+void mano_text_engine_begin_frame(mano_text_engine_t *engine);
+
+#endif // MANO_ENGINE_UI_TEXT_ENGINE_H

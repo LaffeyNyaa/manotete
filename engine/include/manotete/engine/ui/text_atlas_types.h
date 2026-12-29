@@ -1,36 +1,36 @@
-#ifndef MANOTETE_ENGINE_UI_TEXT_ATLAS_TYPES_H
-#define MANOTETE_ENGINE_UI_TEXT_ATLAS_TYPES_H
+#ifndef MANO_ENGINE_UI_TEXT_ATLAS_TYPES_H
+#define MANO_ENGINE_UI_TEXT_ATLAS_TYPES_H
 
-namespace manotete::engine::ui {
+#include <stdbool.h>
+
 /// One glyph inside the distance-field atlas with its metrics in em.
-struct text_glyph {
-    int page = -1;
-    float u0 = 0.0F;
-    float v0 = 0.0F;
-    float u1 = 0.0F;
-    float v1 = 0.0F;
-    float width = 0.0F;
-    float height = 0.0F;
-    float bearing_x = 0.0F;
-    float bearing_y = 0.0F;
-    float advance = 0.0F;
-    bool visible = false;
-};
+typedef struct mano_text_glyph {
+    int page;
+    float u0;
+    float v0;
+    float u1;
+    float v1;
+    float width;
+    float height;
+    float bearing_x;
+    float bearing_y;
+    float advance;
+    bool visible;
+} mano_text_glyph_t;
 
 /// Where a reserved glyph landed on an atlas page; packed so a caller cannot
 /// mix the three plain integers up.
-struct atlas_slot {
-    int page = -1;
-    int x = 0;
-    int y = 0;
-};
+typedef struct mano_atlas_slot {
+    int page;
+    int x;
+    int y;
+} mano_atlas_slot_t;
 
 /// The size of one glyph image in texels; packed so a width can never land in
 /// the height slot.
-struct texel_extent {
-    int width = 0;
-    int height = 0;
-};
-} // namespace manotete::engine::ui
+typedef struct mano_texel_extent {
+    int width;
+    int height;
+} mano_texel_extent_t;
 
-#endif // MANOTETE_ENGINE_UI_TEXT_ATLAS_TYPES_H
+#endif // MANO_ENGINE_UI_TEXT_ATLAS_TYPES_H

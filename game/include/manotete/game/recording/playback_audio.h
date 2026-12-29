@@ -1,92 +1,71 @@
-#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_AUDIO_H
-#define MANOTETE_GAME_RECORDING_PLAYBACK_AUDIO_H
+#ifndef MANO_GAME_RECORDING_PLAYBACK_AUDIO_H
+#define MANO_GAME_RECORDING_PLAYBACK_AUDIO_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::engine::core {
-class task_pool;
-}
-
-namespace manotete::engine::media {
-class audio;
-}
-
-namespace manotete::game::play {
-struct room;
-}
-
-namespace manotete::game::recording {
-struct replay_source;
+#include "manotete/engine/core/task_pool.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/play/room_types.h"
+#include "manotete/game/recording/replay_state_types.h"
 
 /// The voice track of one replay: it decodes recorded utterances ahead of their
-/// recorded start on the playback's worker pool, keeps a bounded cache of clips
-/// so a seek does not decode the same file again, and starts them on the main
-/// thread.
-class playback_audio {
-  public:
-    /// `workers` must outlive the object; a null `audio` disables voice output
-    /// but keeps decoding and scheduling working.
-    playback_audio(engine::core::task_pool &workers,
-                   engine::media::audio *audio, std::string directory);
+/// recorded start, keeps a bounded cache of clips so a seek does not decode the
+/// same file again, and starts them on the main thread.
+typedef struct mano_playback_audio mano_playback_audio_t;
 
-    ~playback_audio();
+/// Creates the audio track; `workers` must outlive it, `audio` may be NULL to
+/// disable voice output while decoding and scheduling still work.
+mano_playback_audio_t *mano_playback_audio_create(mano_task_pool_t *workers,
+                                                  mano_audio_t *audio,
+                                                  const char *directory,
+                                                  size_t directory_size);
 
-    playback_audio(const playback_audio &) = delete;
-    playback_audio &operator=(const playback_audio &) = delete;
-    playback_audio(playback_audio &&) = delete;
-    playback_audio &operator=(playback_audio &&) = delete;
+/// Releases the track and stops the voices it started; NULL is a no-op.
+void mano_playback_audio_destroy(mano_playback_audio_t *audio);
 
-    /// Hands over the loaded recording; from then on the voices follow the
-    /// start times the recording stored, never a later journal stamp.
-    void attach(std::shared_ptr<const replay_source> source);
+/// Hands over the loaded recording; voices follow the stored start times.
+void mano_playback_audio_attach(mano_playback_audio_t *audio,
+                                const mano_replay_source_t *source);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
-    /// Collects finished decodes and starts the voices the playhead reached.
-    void update(const play::room &room, std::uint64_t time_ms);
+/// Collects finished decodes and starts voices the playhead reached.
+void mano_playback_audio_update(mano_playback_audio_t *audio,
+                                const mano_play_room_t *room, uint64_t time_ms);
 
-    /// Starts the voices still sounding at a seek target and schedules the rest
-    /// after it; `voices` comes from `voices_at`.
-    void resume(const play::room &room, std::uint64_t time_ms,
-                const std::vector<std::size_t> &voices);
+/// Starts voices still sounding at a seek target and schedules the rest.
+void mano_playback_audio_resume(mano_playback_audio_t *audio,
+                                const mano_play_room_t *room, uint64_t time_ms,
+                                const size_t *voices, size_t voice_count);
 
-    /// Discards every schedule and stops the audible voices this track
-    /// started. Voices a later track started are left sounding.
-    void stop();
+/// Discards every schedule and stops the audible voices this track started.
+void mano_playback_audio_stop(mano_playback_audio_t *audio);
 
-    /// True while a seek still waits for a clip it must start.
-    [[nodiscard]] bool busy() const;
+/// True while a seek still waits for a clip it must start.
+bool mano_playback_audio_busy(const mano_playback_audio_t *audio);
 
-    /// True while the playhead is inside a voice's recorded window.
-    [[nodiscard]] bool active(std::uint64_t time_ms) const;
+/// True while the playhead is inside a voice's recorded window.
+bool mano_playback_audio_active(const mano_playback_audio_t *audio,
+                                uint64_t time_ms);
 
-    /// Whether one recorded utterance of a history line exists in the package;
-    /// a line without utterance ids, or with a removed voice file, cannot play.
-    /// The panel asks on every frame, so the file check ran on the loading
-    /// worker and this only reads its result.
-    [[nodiscard]] bool history_available(std::uint32_t utterance) const;
+/// Whether one recorded utterance of a history line exists in the package.
+bool mano_playback_audio_history_available(const mano_playback_audio_t *audio,
+                                           uint32_t utterance);
 
-    /// Decodes the utterance on the worker pool as needed and sounds it
-    /// centered and dry, replacing any history utterance already playing.
-    void play_history(std::uint32_t utterance);
+/// Decodes the utterance on the worker pool as needed and sounds it centered
+/// and dry, replacing any history utterance already playing.
+void mano_playback_audio_play_history(mano_playback_audio_t *audio,
+                                      uint32_t utterance);
 
-    /// Stops the history utterance without touching the timeline's voices.
-    void stop_history();
+/// Stops the history utterance without touching the timeline's voices.
+void mano_playback_audio_stop_history(mano_playback_audio_t *audio);
 
-    /// True while a history utterance sounds or waits for its decode.
-    [[nodiscard]] bool history_playing() const;
+/// True while a history utterance sounds or waits for its decode.
+bool mano_playback_audio_history_playing(const mano_playback_audio_t *audio);
 
-    /// Collects history decodes when the timeline is not pumping them, then
-    /// advances the utterance.
-    void pump_history(std::uint64_t now_ms);
+/// Collects history decodes when the timeline is not pumping them, then
+/// advances the utterance.
+void mano_playback_audio_pump_history(mano_playback_audio_t *audio,
+                                      uint64_t now_ms);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::recording
-
-#endif // MANOTETE_GAME_RECORDING_PLAYBACK_AUDIO_H
+#endif // MANO_GAME_RECORDING_PLAYBACK_AUDIO_H

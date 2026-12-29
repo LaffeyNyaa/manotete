@@ -1,13 +1,20 @@
-#ifndef MANOTETE_GAME_NET_SERVER_RESOURCE_READ_H
-#define MANOTETE_GAME_NET_SERVER_RESOURCE_READ_H
+#ifndef MANO_GAME_NET_SERVER_RESOURCE_READ_H
+#define MANO_GAME_NET_SERVER_RESOURCE_READ_H
 
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_state.h"
 
-/// The one read warning the room's download and read sources share: a cached
-/// file that cannot be served is reported from both halves, and the interval
-/// below keeps one broken file from filling the log.
-namespace manotete::game::net {} // namespace manotete::game::net
+/// Queues a cached file re-verification for `hash` before the room streams it.
+/// @return True when the read was submitted or already verified.
+bool mano_server_read_submit(mano_server_state_t *state, uint32_t peer_id,
+                             const uint8_t hash[MANO_HASH_SIZE],
+                             const char *rel, size_t rel_size, const char *path,
+                             size_t path_size);
 
-#endif // MANOTETE_GAME_NET_SERVER_RESOURCE_READ_H
+/// Applies completed verifications and starts their chunked transfers.
+void mano_server_read_collect(mano_server_state_t *state);
+
+#endif // MANO_GAME_NET_SERVER_RESOURCE_READ_H

@@ -1,137 +1,83 @@
-#ifndef MANOTETE_GAME_ASSETS_VOICE_H
-#define MANOTETE_GAME_ASSETS_VOICE_H
+#ifndef MANO_GAME_ASSETS_VOICE_H
+#define MANO_GAME_ASSETS_VOICE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/data/model.h"
+#include "manotete/game/assets/voice_types.h"
 
-namespace manotete::game::assets {
-enum class voice_state : std::uint8_t { Loading = 0, Ready, Failed };
+/// Synthesizes utterances on a background thread. The handle is opaque; its
+/// own functions allocate, mutate and release it.
+typedef struct mano_asset_voice mano_asset_voice_t;
 
-/// Which model the loader thread is bringing up; Speech while it runs no
-/// local load, because only translation still has one.
-enum class voice_phase : std::uint8_t { Speech = 0, Translation };
+/// Creates an idle voice runtime.
+/// @return The new handle, or NULL on allocation failure.
+mano_asset_voice_t *mano_asset_voice_create(void);
 
-/// The stage an utterance has reached on the worker thread.
-enum class voice_status : std::uint8_t { Clear = 0, Translating, Synthesizing };
+/// Cancels loading, stops the workers, joins them and releases the handle.
+/// NULL is a no-op.
+void mano_asset_voice_destroy(mano_asset_voice_t *voice);
 
-/// One streamed piece of an utterance; the closing piece carries no samples.
-struct voice_chunk {
-    std::uint32_t speaker = 0;
-    std::int32_t scene = 0;
-    std::uint32_t utterance = 0;
-    std::uint32_t sample_rate = 0;
-    std::uint32_t frame_count = 0;
-    bool last = false;
-    std::vector<std::int16_t> samples;
-};
+/// Starts the pipeline; `translation` enables the translation stage. Does
+/// nothing once loading has started or has been stopped.
+/// @param voice Handle to start.
+/// @param translation Whether translation is enabled.
+/// @param backend Provider credentials and online flags; copied.
+/// @return True when the workers started, false on allocation or thread error.
+bool mano_asset_voice_start(mano_asset_voice_t *voice, bool translation,
+                            const mano_asset_voice_backend_t *backend);
 
-/// A stage change of one utterance, reported as the worker reaches it.
-struct voice_status_event {
-    std::uint32_t speaker = 0;
-    std::int32_t scene = 0;
-    voice_status status = voice_status::Clear;
-};
+/// Cancels loading and stops synthesizing. The threads stay alive until they
+/// notice, so destroying the object still waits for them.
+void mano_asset_voice_stop(mano_asset_voice_t *voice);
 
-struct voice_online_config {
-    std::string tts_provider;
-    std::string tts_key;
-    std::string tts_model;
-    std::string mt_provider;
-    std::string mt_key;
-    std::string mt_model;
-};
+mano_asset_voice_state_t
+mano_asset_voice_state(const mano_asset_voice_t *voice);
 
-struct voice_backend {
-    bool tts_online = false;
-    bool mt_online = false;
-    voice_online_config online;
-};
+mano_asset_voice_phase_t
+mano_asset_voice_phase(const mano_asset_voice_t *voice);
 
-/// One utterance handed to the pipeline. A struct because the request is a run
-/// of same-typed strings the compiler cannot keep in order for the caller.
-struct voice_submission {
-    std::uint32_t speaker = 0;
-    std::int32_t scene = 0;
-    std::string text;
-    std::string speaker_path;
-    std::string language;
-    std::string target_language;
-    std::string reference_id;
-    std::span<const data::term> terms;
-    data::tts_tone tone = data::tts_tone::Default;
+/// Enqueues an utterance and returns the id the queue assigned; zero when
+/// nothing was queued, which is also the id a recording stores for a text that
+/// was never synthesized. A `target_language` translates the text with its
+/// glossary `terms` first; `tone` only reaches an online model that accepts a
+/// delivery prompt.
+uint32_t
+mano_asset_voice_enqueue(mano_asset_voice_t *voice,
+                         const mano_asset_voice_submission_t *submission);
 
-    /// The id the caller already reserved for this line; zero lets the queue
-    /// assign one. A script pins its reserved-range id so a client exempts the
-    /// synthesized voice the same way it exempts the line's recorded one.
-    std::uint32_t utterance = 0;
-};
+/// Queues the online clone registration of `speaker_path` before anyone
+/// speaks; Fish skips sample preparation. Utterances always go first.
+void mano_asset_voice_prepare(mano_asset_voice_t *voice, const char *path,
+                              size_t path_size);
 
-/// Synthesizes utterances on a background thread.
-class voice {
-  public:
-    voice();
+/// @return Clone registrations still queued or running.
+size_t mano_asset_voice_prepare_pending(const mano_asset_voice_t *voice);
 
-    ~voice();
-    voice(const voice &) = delete;
-    voice &operator=(const voice &) = delete;
-    voice(voice &&) = delete;
-    voice &operator=(voice &&) = delete;
+/// @return Whether sample preparation is unnecessary or settled.
+bool mano_asset_voice_prepared(const mano_asset_voice_t *voice,
+                               const char *path, size_t path_size);
 
-    /// Starts the pipeline; `translation` enables the translation stage.
-    /// Does nothing once loading has started or has been stopped.
-    /// @throws std::bad_alloc or std::runtime_error when starting the pipeline
-    /// allocates or opens a worker.
-    void start(bool translation, const voice_backend &backend);
+/// @return Why the last clone failed, in the service's own words; the text is
+/// borrowed from the voice handle.
+const char *mano_asset_voice_failure(const mano_asset_voice_t *voice);
 
-    /// Cancels loading and stops synthesizing. The threads stay alive until
-    /// they notice, so destructing the object still waits for them.
-    void stop();
+/// @return How many samples failed to prepare since this object was created.
+size_t mano_asset_voice_failure_count(const mano_asset_voice_t *voice);
 
-    [[nodiscard]] voice_state state() const;
-    [[nodiscard]] voice_phase phase() const;
+/// Takes the next streamed piece of an utterance the worker produced.
+/// @param out Receives the chunk, whose `samples` the caller releases with
+/// `mano_asset_voice_chunk_destroy`.
+/// @return True when a chunk was taken.
+bool mano_asset_voice_poll(mano_asset_voice_t *voice,
+                           mano_asset_voice_chunk_t *out);
 
-    /// Enqueues an utterance and returns the id the queue assigned; zero when
-    /// nothing was queued, which is also the id a recording stores for a text
-    /// that was never synthesized. The submission's `target_language`
-    /// translates the text with its glossary `terms` first. Its `tone` only
-    /// reaches an online model that accepts a delivery prompt.
-    /// @throws std::bad_alloc when queueing the submission allocates.
-    std::uint32_t enqueue(const voice_submission &submission);
+/// Releases the sample block of `chunk` and zeroes it.
+void mano_asset_voice_chunk_destroy(mano_asset_voice_chunk_t *chunk);
 
-    /// Queues the online clone registration of `speaker_path` before anyone
-    /// speaks; Fish skips sample preparation. Utterances always go first.
-    void prepare(const std::string &speaker_path);
+/// Takes the next stage change the worker reported, if any.
+bool mano_asset_voice_poll_status(mano_asset_voice_t *voice,
+                                  mano_asset_voice_status_event_t *out);
 
-    /// The clone registrations still queued or running.
-    [[nodiscard]] std::size_t prepare_pending() const;
-
-    /// Whether sample preparation is unnecessary or settled, so room loading
-    /// does not wait for it.
-    [[nodiscard]] bool prepared(const std::string &speaker_path) const;
-
-    /// Why the last clone failed, in the service's own words; the loading
-    /// screen shows it because an exhausted quota looks slow.
-    [[nodiscard]] std::string failure() const;
-
-    /// How many samples failed to prepare since this object was created.
-    [[nodiscard]] std::size_t failure_count() const;
-
-    /// Takes the next streamed piece of an utterance the worker produced.
-    bool poll(voice_chunk &out);
-
-    /// Takes the next stage change the worker reported, if any.
-    bool poll_status(voice_status_event &out);
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::assets
-
-#endif // MANOTETE_GAME_ASSETS_VOICE_H
+#endif // MANO_GAME_ASSETS_VOICE_H

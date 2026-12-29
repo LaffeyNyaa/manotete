@@ -1,53 +1,39 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EXPORT_LAYOUT_H
-#define MANOTETE_GAME_UI_SCRIPT_EXPORT_LAYOUT_H
-
-#include <array>
+#ifndef MANO_GAME_UI_SCRIPT_EXPORT_LAYOUT_H
+#define MANO_GAME_UI_SCRIPT_EXPORT_LAYOUT_H
 
 #include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/ui/form.h"
 
-namespace manotete::game::ui::script_export {
 /// Gap both export dialogs keep between their last content row and the footer.
-inline constexpr float footer_gap = 16.0F;
+#define MANO_SCRIPT_EXPORT_FOOTER_GAP 16.0F
 
-/// The settings dialog is measured separately from the progress dialog because
-/// it has to fit three labelled dropdown rows.
-inline constexpr float settings_width = 600.0F;
+/// Width and height of the settings dialog, measured to fit three labelled
+/// dropdown rows.
+#define MANO_SCRIPT_EXPORT_SETTINGS_WIDTH 600.0F
+#define MANO_SCRIPT_EXPORT_SETTINGS_HEIGHT                                     \
+    (MANO_FORM_DIALOG_CONTENT_TOP + MANO_FORM_ROW_GAP +                        \
+     (3.0F * (MANO_ROW_HEIGHT + MANO_FORM_ROW_GAP)) +                          \
+     MANO_SCRIPT_EXPORT_FOOTER_GAP + MANO_THEME_MODAL_FOOTER_HEIGHT +          \
+     MANO_FORM_DIALOG_PADDING + MANO_THEME_STROKE)
 
-inline constexpr float settings_height =
-    dialog_content_top + row_gap + (3.0F * (engine::ui::row_height + row_gap)) +
-    footer_gap + engine::ui::theme::modal_footer_height + dialog_padding +
-    engine::ui::theme::stroke;
-
-/// Width of the progress dialog; the settings dialog is measured separately
-/// because it has to fit three labelled dropdown rows.
-inline constexpr float progress_width = 520.0F;
+/// Width of the progress dialog.
+#define MANO_SCRIPT_EXPORT_PROGRESS_WIDTH 520.0F
 
 /// The job caps its own progress just below one while the encoder still drains
 /// frames, so the shares below split the bar without ever moving it backwards.
-inline constexpr float rendering_complete = 0.99F;
+#define MANO_SCRIPT_EXPORT_RENDERING_COMPLETE 0.99F
+#define MANO_SCRIPT_EXPORT_PREPARING_SHARE 0.08F
+#define MANO_SCRIPT_EXPORT_RENDERING_SHARE 0.86F
+#define MANO_SCRIPT_EXPORT_FINISHING_SHARE 0.06F
 
-inline constexpr float preparing_share = 0.08F;
-inline constexpr float rendering_share = 0.86F;
-inline constexpr float finishing_share = 0.06F;
+#define MANO_SCRIPT_EXPORT_RESOLUTION_COUNT 6
+#define MANO_SCRIPT_EXPORT_FRAME_RATE_COUNT 3
 
-/// The resolutions the settings dialog offers.
-inline constexpr int resolution_count = 6;
+extern const int
+    mano_script_export_resolutions[MANO_SCRIPT_EXPORT_RESOLUTION_COUNT][2];
 
-inline constexpr int frame_rate_count = 3;
+extern const int
+    mano_script_export_frame_rates[MANO_SCRIPT_EXPORT_FRAME_RATE_COUNT];
 
-inline constexpr std::array<std::array<int, 2>, resolution_count> resolutions{
-    {
-        {640, 360},
-        {854, 480},
-        {1280, 720},
-        {1920, 1080},
-        {2560, 1440},
-        {3840, 2160},
-    },
-};
-
-inline constexpr std::array<int, frame_rate_count> frame_rates{{24, 30, 60}};
-} // namespace manotete::game::ui::script_export
-
-#endif // MANOTETE_GAME_UI_SCRIPT_EXPORT_LAYOUT_H
+#endif // MANO_GAME_UI_SCRIPT_EXPORT_LAYOUT_H

@@ -1,35 +1,42 @@
-#ifndef MANOTETE_GAME_ASSETS_VOICE_PIPELINE_TYPES_H
-#define MANOTETE_GAME_ASSETS_VOICE_PIPELINE_TYPES_H
+#ifndef MANO_GAME_ASSETS_VOICE_PIPELINE_TYPES_H
+#define MANO_GAME_ASSETS_VOICE_PIPELINE_TYPES_H
 
-#include <cstddef>
-#include <cstdint>
-#include <string>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/inference/bridge.h"
-#include "manotete/game/assets/voice.h"
+#include "manotete/game/assets/voice_types.h"
 
-namespace manotete::game::assets {
-inline constexpr std::size_t request_capacity = 8;
-inline constexpr std::size_t status_capacity = request_capacity * 3;
+#define MANO_ASSET_VOICE_REQUEST_CAPACITY 8U
+#define MANO_ASSET_VOICE_STATUS_CAPACITY                                       \
+    (MANO_ASSET_VOICE_REQUEST_CAPACITY * 3U)
 
-/// One utterance waiting for the worker, with the glossary its translation
-/// receives.
-struct voice_request {
-    std::uint32_t speaker = 0;
-    std::int32_t scene = 0;
-    std::uint32_t utterance = 0;
-    std::string text;
-    std::string speaker_path;
-    std::string reference_id;
-    std::string language;
-    std::string target_language;
-    std::vector<engine::inference::term> terms;
+/// One utterance waiting for the worker, with owned copies of its texts and
+/// the glossary its translation receives.
+typedef struct mano_asset_voice_request {
+    uint32_t speaker;
+    int32_t scene;
+    uint32_t utterance;
+    char *text;
+    char *speaker_path;
+    char *reference_id;
+    char *language;
+    char *target_language;
+    mano_asset_voice_term_t *terms;
+    size_t term_count;
+    mano_tts_tone_t tone;
+} mano_asset_voice_request_t;
 
-    /// The expressive delivery the speaker asked for; only an online model
-    /// that accepts a tone prompt reads it.
-    data::tts_tone tone = data::tts_tone::Default;
-};
-} // namespace manotete::game::assets
+/// Initializes an empty request.
+void mano_asset_voice_request_init(mano_asset_voice_request_t *request);
 
-#endif // MANOTETE_GAME_ASSETS_VOICE_PIPELINE_TYPES_H
+/// Releases every string and term owned by `request` and zeroes it.
+void mano_asset_voice_request_destroy(mano_asset_voice_request_t *request);
+
+/// Copies `submission` into an owned request.
+/// @return True on success, false on allocation failure.
+bool mano_asset_voice_request_from_submission(
+    mano_asset_voice_request_t *request,
+    const mano_asset_voice_submission_t *submission);
+
+#endif // MANO_GAME_ASSETS_VOICE_PIPELINE_TYPES_H

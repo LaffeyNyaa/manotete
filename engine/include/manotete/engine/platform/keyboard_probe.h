@@ -1,35 +1,26 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_KEYBOARD_PROBE_H
-#define MANOTETE_ENGINE_PLATFORM_KEYBOARD_PROBE_H
+#ifndef MANO_ENGINE_PLATFORM_KEYBOARD_PROBE_H
+#define MANO_ENGINE_PLATFORM_KEYBOARD_PROBE_H
 
-#include <memory>
-
-namespace manotete::engine::platform {
 /// Caches the on-screen keyboard height because reading it crosses into the
 /// activity's Java layer, which is too expensive to repeat every frame. The
-/// probe is process-wide state, so it lives in a small state class reached
-/// through `instance` rather than as a bare static.
-class keyboard_probe {
-  public:
-    keyboard_probe();
-    ~keyboard_probe();
-    keyboard_probe(const keyboard_probe &) = delete;
-    keyboard_probe &operator=(const keyboard_probe &) = delete;
-    keyboard_probe(keyboard_probe &&) = delete;
-    keyboard_probe &operator=(keyboard_probe &&) = delete;
+/// handle owns that cache and its gate.
+typedef struct mano_keyboard_probe mano_keyboard_probe_t;
 
-    /// @return The process-wide probe every caller shares.
-    static keyboard_probe &instance();
+/// Creates a probe with no reading cached yet.
+/// @return The new handle, or NULL when it cannot be allocated.
+mano_keyboard_probe_t *mano_keyboard_probe_create(void);
 
-    /// Re-reads the height at most once per `50` ms, because each miss costs a
-    /// walk through the activity's Java layer.
-    /// @return Height of the on-screen keyboard in window pixels, zero when it
-    /// is hidden or the platform never reports one.
-    int height();
+/// Releases `probe`; NULL is a no-op.
+void mano_keyboard_probe_destroy(mano_keyboard_probe_t *probe);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::platform
+/// @return The process-wide probe every caller shares, created on first use;
+/// NULL only when it cannot be allocated.
+mano_keyboard_probe_t *mano_keyboard_probe_instance(void);
 
-#endif // MANOTETE_ENGINE_PLATFORM_KEYBOARD_PROBE_H
+/// Re-reads the height at most once per `50` ms, because each miss costs a walk
+/// through the activity's Java layer.
+/// @return Height of the on-screen keyboard in window pixels, zero when it is
+/// hidden or the platform never reports one.
+int mano_keyboard_probe_height(mano_keyboard_probe_t *probe);
+
+#endif // MANO_ENGINE_PLATFORM_KEYBOARD_PROBE_H

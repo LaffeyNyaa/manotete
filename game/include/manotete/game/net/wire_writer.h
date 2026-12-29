@@ -1,48 +1,59 @@
-#ifndef MANOTETE_GAME_NET_WIRE_WRITER_H
-#define MANOTETE_GAME_NET_WIRE_WRITER_H
+#ifndef MANO_GAME_NET_WIRE_WRITER_H
+#define MANO_GAME_NET_WIRE_WRITER_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <string_view>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/core/bytes.h"
 #include "manotete/game/net/protocol_core.h"
+#include "manotete/game/net/protocol_core_types.h"
 
-namespace manotete::game::net {
-/// Writes bounded text or a framed resource header into a fixed wire buffer.
-class wire_writer {
-  public:
-    explicit wire_writer(std::span<char> field);
-    wire_writer(char *field, std::size_t capacity);
-    explicit wire_writer(std::span<std::uint8_t> buffer);
-    wire_writer(std::uint8_t *buffer, std::size_t capacity);
-    ~wire_writer();
-    wire_writer(wire_writer &&) noexcept;
-    wire_writer &operator=(wire_writer &&) noexcept;
-    wire_writer(const wire_writer &) = delete;
-    wire_writer &operator=(const wire_writer &) = delete;
+/// Writes UTF-8 text and fixed packet headers into a borrowed field or buffer.
+/// The handle is opaque and borrows its destination; the caller owns the bytes
+/// and keeps them alive for the writer's lifetime.
+typedef struct mano_wire_writer mano_wire_writer_t;
 
-    /// Stores `text` in the bounded field, always leaving a terminating NUL and
-    /// cutting a multi-byte code point rather than leaving a dangling lead
-    /// byte.
-    void copy(std::string_view text);
+/// Creates a writer over a borrowed NUL-terminated text field.
+/// @param field Destination bytes; must not be NULL when `capacity` is
+/// non-zero.
+/// @param capacity Byte count of `field`, including its terminating NUL.
+/// @return The new handle, or NULL on allocation failure.
+mano_wire_writer_t *mano_wire_writer_create(char *field, size_t capacity);
 
-    /// Frames one chunk inside the bound byte buffer and reports where its
-    /// payload lies; the caller writes the payload right after the header.
-    resource_part_span frame_part(engine::core::const_byte_span hash,
-                                  const resource_chunk_header &part);
+/// Creates a writer over a borrowed byte buffer.
+/// @param buffer Destination bytes; must not be NULL when `capacity` is
+/// non-zero.
+/// @param capacity Byte count of `buffer`.
+/// @return The new handle, or NULL on allocation failure.
+mano_wire_writer_t *mano_wire_writer_create_bytes(uint8_t *buffer,
+                                                  size_t capacity);
 
-    /// Copies a borrowed digest into an owned hash field.
-    static void store_hash(engine::core::const_byte_span hash,
-                           std::array<std::uint8_t, hash_size> &out);
+/// Releases `writer`; NULL is a no-op.
+void mano_wire_writer_destroy(mano_wire_writer_t *writer);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
+/// Writes `text` into the destination as a NUL-terminated UTF-8 string,
+/// truncating at a whole code point so a trailing lead byte never survives.
+/// @param writer Writer to use; must not be NULL.
+/// @param text Borrowed text; may be NULL when `size` is zero.
+/// @param size Byte count of `text`.
+void mano_wire_writer_copy(mano_wire_writer_t *writer, const char *text,
+                           size_t size);
 
-#endif // MANOTETE_GAME_NET_WIRE_WRITER_H
+/// Writes one `mano_message_resource_part_t` header for `part` and returns the
+/// payload slice of the file it describes.
+/// @param writer Writer whose destination starts with the header; not NULL.
+/// @param hash Content digest of `MANO_HASH_SIZE` bytes; not NULL.
+/// @param part Chunk ordinal and total size; not NULL.
+/// @param out Receives the offset and byte count of the payload.
+void mano_wire_writer_frame_part(mano_wire_writer_t *writer,
+                                 const uint8_t *hash,
+                                 const mano_resource_chunk_header_t *part,
+                                 mano_resource_part_span_t *out);
+
+/// Copies up to `MANO_HASH_SIZE` bytes of `hash` into `out`, zeroing any tail.
+/// @param hash Borrowed digest bytes; not NULL.
+/// @param size Byte count of `hash`.
+/// @param out Destination of `MANO_HASH_SIZE` bytes; not NULL.
+void mano_wire_writer_store_hash(const uint8_t *hash, size_t size,
+                                 uint8_t *out);
+
+#endif // MANO_GAME_NET_WIRE_WRITER_H

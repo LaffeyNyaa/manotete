@@ -1,53 +1,28 @@
-#ifndef MANOTETE_GAME_NET_SESSION_MESSAGES_H
-#define MANOTETE_GAME_NET_SESSION_MESSAGES_H
+#ifndef MANO_GAME_NET_SESSION_MESSAGES_H
+#define MANO_GAME_NET_SESSION_MESSAGES_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/network/host_types.h"
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server_types.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session.h"
 
-namespace manotete::game::net {
-class session;
+/// Rejects client messages while the room has not been opened.
+void mano_session_reject_unopened(mano_session_t *session, uint32_t peer_id);
 
-/// Single-TU component of a live session.
-class session_messages {
-  public:
-    explicit session_messages(session &owner);
-    ~session_messages();
-    session_messages(const session_messages &) = delete;
-    session_messages &operator=(const session_messages &) = delete;
-    session_messages(session_messages &&) = delete;
-    session_messages &operator=(session_messages &&) = delete;
+/// Dispatches one raw ENet packet to the session's message handlers.
+void mano_session_handle_client_packet(mano_session_t *session,
+                                       uint32_t peer_id, uint32_t type,
+                                       const void *data, size_t size);
 
-    void reject_unopened_room(std::uint32_t peer_id);
+/// Sends one message to the server; returns false when not connected.
+bool mano_session_client_send(mano_session_t *session, uint32_t type,
+                              const void *data, size_t size);
 
-    void handle_client_message(std::uint32_t type, const void *data,
-                               std::size_t size);
+/// Processes a completed upload request from the pending queue.
+void mano_session_pump_upload_request(mano_session_t *session);
 
-    void client_send_on(msg type, const void *data, std::size_t size,
-                        std::uint32_t channel);
+/// Drains ENet events on the client host.
+void mano_session_pump_client_events(mano_session_t *session);
 
-    void client_send(msg type, const void *data, std::size_t size);
-    void pump_upload_request();
-
-    void handle_net_event(bool from_server, engine::network::event_kind kind,
-                          std::uint32_t peer, std::uint32_t type,
-                          const void *data, std::size_t size);
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SESSION_MESSAGES_H
+#endif // MANO_GAME_NET_SESSION_MESSAGES_H

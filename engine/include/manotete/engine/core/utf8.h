@@ -1,73 +1,70 @@
-#ifndef MANOTETE_ENGINE_CORE_UTF8_H
-#define MANOTETE_ENGINE_CORE_UTF8_H
+#ifndef MANO_ENGINE_CORE_UTF8_H
+#define MANO_ENGINE_CORE_UTF8_H
 
-#include <cstddef>
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/core/utf8_types.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/core/utf8_codepoint_types.h"
 
-namespace manotete::engine::core {
 /// @return Byte offset just past the code point at `offset`; a truncated
 /// sequence advances by one byte so callers always make progress.
-std::size_t utf8_next(std::string_view text, std::size_t offset);
+size_t mano_utf8_next(const char *text, size_t size, size_t offset);
 
 /// @return Byte offset of the code point before `offset`, snapping to its lead
 /// byte.
-std::size_t utf8_previous(std::string_view text, std::size_t offset);
+size_t mano_utf8_previous(const char *text, size_t size, size_t offset);
 
-/// @return Byte length of the code point at the start of `text`; one byte when
-/// truncated or empty.
-std::size_t utf8_step(std::string_view text);
+/// @return Byte length of the code point starting `text`; one when truncated.
+size_t mano_utf8_step(const char *text, size_t size);
 
-/// @param offset Byte offset of the code point to decode.
-/// @return The decoded code point and its byte length; malformed or truncated
-/// input yields U+FFFD with length 1.
-utf8_codepoint utf8_decode(std::string_view text, std::size_t offset);
+/// Decodes the code point at `offset`.
+/// @return The code point and its byte length; malformed input yields U+FFFD
+/// with length one.
+mano_utf8_codepoint_t mano_utf8_decode(const char *text, size_t size,
+                                       size_t offset);
 
-std::size_t utf8_count(std::string_view text);
+/// @return Number of code points in `text`.
+size_t mano_utf8_count(const char *text, size_t size);
 
-/// @param index Code point index.
-/// @return Byte offset of that code point.
-std::size_t utf8_byte_at(std::string_view text, std::size_t index);
+/// @return Byte offset of code point `index`, clamped to `size`.
+size_t mano_utf8_byte_at(const char *text, size_t size, size_t index);
 
-/// @param byte Byte offset to measure up to.
-/// @return Number of code points before `byte`.
-std::size_t utf8_codepoints_before(std::string_view text, std::size_t byte);
+/// @return Number of code points before byte offset `byte`.
+size_t mano_utf8_codepoints_before(const char *text, size_t size, size_t byte);
 
-/// @return True for ASCII word separators; display names compare without
-/// folding other code points.
-bool ascii_space(char character);
+/// @return True for ASCII whitespace (` `, tab, LF, CR, VT, FF).
+bool mano_utf8_ascii_space(char character);
 
-/// @return A view of `text` without leading or trailing ASCII spaces.
-std::string_view trim_ascii(std::string_view text);
+/// @return `text` without leading or trailing ASCII whitespace.
+void mano_utf8_trim_ascii(const char *text, size_t size, size_t *offset,
+                          size_t *length);
 
-/// Copies `text` with every byte that could drive a terminal or a text layout
-/// removed or replaced: C0 controls other than tab and line feed, DEL and the
-/// C1 range become `?`; the zero-width and bidirectional format code points are
-/// dropped, since they would otherwise order visible text invisibly. Used at
-/// the log boundary so network-sourced text cannot inject escape sequences.
-/// @throws std::bad_alloc when the returned string grows.
-std::string sanitize_display_text(std::string_view text);
+/// Copies `text` with terminal-driving controls replaced by `?` and zero-width
+/// or bidirectional format code points dropped.
+/// @param out Buffer receiving the sanitized bytes plus a NUL terminator.
+/// @return OK, or ERR_RANGE when `out` is too small.
+mano_status_t mano_utf8_sanitize_display(const char *text, size_t size,
+                                         char *out, size_t capacity,
+                                         size_t *written);
 
-/// @return `character` folded to ASCII lowercase, unchanged otherwise.
-char ascii_lower(char character);
+/// @return `character` folded to ASCII lowercase.
+char mano_utf8_ascii_lower(char character);
 
-std::string ascii_lower(std::string_view text);
+/// @return The encoded-size, in bytes, of `code` after mapping surrogates and
+/// out-of-range values to U+FFFD.
+size_t mano_utf8_encoded_size(uint32_t code);
 
-class utf8 {
-  public:
-    /// Appends `code` as UTF-8. A surrogate or out-of-range code point is
-    /// written as U+FFFD, so a sanitized value round-trips through
-    /// `utf8_decode` unchanged, which is what the moderation rewrite needs.
-    /// @throws std::bad_alloc when a container or string grows.
-    static void utf8_append(std::string &text, char32_t code);
+/// Encodes `code` as UTF-8, mapping surrogates and out-of-range values to
+/// U+FFFD.
+/// @return Number of bytes written (at most four).
+size_t mano_utf8_encode(uint32_t code, char out[4]);
 
-    /// Copies the first `count` code points of `text` into `out`, never
-    /// splitting one and never writing past `capacity`.
-    static void utf8_prefix(std::string_view text, std::size_t count, char *out,
-                            std::size_t capacity);
-};
-} // namespace manotete::engine::core
+/// Copies the first `count` code points of `text` into `out` without splitting
+/// one, and terminates the result.
+/// @return OK, or ERR_RANGE when `out` cannot hold the prefix.
+mano_status_t mano_utf8_prefix(const char *text, size_t size, size_t count,
+                               char *out, size_t capacity);
 
-#endif // MANOTETE_ENGINE_CORE_UTF8_H
+#endif // MANO_ENGINE_CORE_UTF8_H

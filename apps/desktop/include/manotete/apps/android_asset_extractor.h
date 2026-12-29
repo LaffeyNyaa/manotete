@@ -1,35 +1,27 @@
-#ifndef MANOTETE_APPS_ANDROID_ASSET_EXTRACTOR_H
-#define MANOTETE_APPS_ANDROID_ASSET_EXTRACTOR_H
+#ifndef MANO_APPS_ANDROID_ASSET_EXTRACTOR_H
+#define MANO_APPS_ANDROID_ASSET_EXTRACTOR_H
 
-#include <memory>
-#include <string_view>
+#include <stddef.h>
 
-namespace manotete::apps {
 /// Unpacks the APK's assets into private storage because the engine reads plain
 /// files while only SDL can read APK assets.
-class android_asset_extractor {
-  public:
-    android_asset_extractor();
-    ~android_asset_extractor();
-    android_asset_extractor(const android_asset_extractor &) = delete;
+typedef struct mano_android_asset_extractor mano_android_asset_extractor_t;
 
-    android_asset_extractor &
-    operator=(const android_asset_extractor &) = delete;
+/// Creates the extractor; release it with
+/// `mano_android_asset_extractor_destroy`.
+/// @return The new handle, or NULL on allocation failure.
+mano_android_asset_extractor_t *mano_android_asset_extractor_create(void);
 
-    android_asset_extractor(android_asset_extractor &&) = delete;
-    android_asset_extractor &operator=(android_asset_extractor &&) = delete;
+/// Releases `extractor`; NULL is a no-op.
+void mano_android_asset_extractor_destroy(
+    mano_android_asset_extractor_t *extractor);
 
-    /// Copies the listed assets unless the stored marker already matches
-    /// `version`; a missing or failed copy leaves the marker untouched.
-    /// @param version Build version stored in `assets.version`.
-    /// @throws std::exception when a path string or the asset list allocates
-    ///         or when writing the marker fails.
-    void extract(std::string_view version);
+/// Copies the listed assets unless the stored marker already matches `version`;
+/// a missing or failed copy leaves the marker untouched and logs the reason.
+/// @param version Build version stored in `assets.version`.
+/// @param version_size Byte count of `version`.
+void mano_android_asset_extractor_extract(
+    mano_android_asset_extractor_t *extractor, const char *version,
+    size_t version_size);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::apps
-
-#endif // MANOTETE_APPS_ANDROID_ASSET_EXTRACTOR_H
+#endif // MANO_APPS_ANDROID_ASSET_EXTRACTOR_H

@@ -1,359 +1,268 @@
-#ifndef MANOTETE_GAME_UI_STATE_SCRIPT_H
-#define MANOTETE_GAME_UI_STATE_SCRIPT_H
+#ifndef MANO_GAME_UI_STATE_SCRIPT_H
+#define MANO_GAME_UI_STATE_SCRIPT_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/engine/gpu/renderer.h"
-#include "manotete/engine/ui/types.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/script.h"
+#include "manotete/engine/core/background_task_set.h"
+#include "manotete/engine/gpu/renderer_types.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/engine/ui/text_buffer_types.h"
+#include "manotete/game/core/text_list_types.h"
 #include "manotete/game/ui/dialogue.h"
 #include "manotete/game/ui/fade.h"
-#include "manotete/game/ui/online_api_dialog.h"
+#include "manotete/game/ui/online_api_dialog_types.h"
 
-namespace manotete::game::video {
-class export_job;
-}
+#define MANO_SCRIPT_STATE_TEXT_CAPACITY 64U
+#define MANO_SCRIPT_STATE_MESSAGE_CAPACITY 256U
+#define MANO_SCRIPT_ACTOR_EXPRESSION_CACHE_LIMIT 8U
 
-namespace manotete::engine::core {
-class background_task_set;
-}
+/// The black mask a script preview fades through.
+typedef enum mano_preview_black_phase {
+    MANO_PREVIEW_BLACK_PHASE_NONE = 0,
+    MANO_PREVIEW_BLACK_PHASE_COVER,
+    MANO_PREVIEW_BLACK_PHASE_HOLD,
+    MANO_PREVIEW_BLACK_PHASE_REVEAL
+} mano_preview_black_phase_t;
 
-namespace manotete::game::ui {
-namespace script_edit {
-struct preview_voice_job;
-}
+typedef struct mano_preview_black {
+    mano_preview_black_phase_t phase;
+    float alpha;
+    float held;
+    bool closing;
+} mano_preview_black_t;
 
-/// The black mask a script preview fades through: it covers the editor, stays
-/// fully black while the previewed images reach VRAM, then reveals the whole
-/// stage at once, and closes the same way when the preview ends.
-enum class preview_black_phase : std::uint8_t { None, Cover, Hold, Reveal };
-
-struct preview_black {
-    preview_black_phase phase = preview_black_phase::None;
-    float alpha = 0.0F;
-
-    /// Seconds spent fully black; the mask never reveals earlier, so both ends
-    /// of a preview hold black for at least a second.
-    float held = 0.0F;
-
-    /// Set once the preview is leaving, so the mask closes and reveals the
-    /// editor again before the preview resets itself.
-    bool closing = false;
-
-    /// Whether the mask still covers the screen, which also blocks input.
-    [[nodiscard]] bool blocking() const;
-};
+/// @return True while the mask covers the editor and blocks input.
+bool mano_preview_black_blocking(const mano_preview_black_t *black);
 
 /// A stage-only black fade shown while the editor switches scenes.
-enum class stage_fade_phase : std::uint8_t { None, In, Out };
-
-/// The outgoing scene kept visible while a stage fade reaches black.
-struct stage_fade {
-    stage_fade_phase phase = stage_fade_phase::None;
-    float alpha = 0.0F;
-
-    /// Frames elapsed in the current direction of the export render, so the
-    /// offscreen preview fades on the same frame counts as the timeline.
-    int frames = 0;
-
-    std::optional<std::size_t> scene;
-    std::optional<std::size_t> line;
-    std::string background;
-};
-
-enum class voice_preview_mode : std::uint8_t { None, Line, Audition };
-
-/// One sprite of the script editor's stage; it mirrors the played stage's
-/// sprite animation so adding, hiding or moving a character and switching its
-/// expression ease instead of snapping.
-struct script_stage_actor {
-    std::string character_id;
-
-    /// Position among the line's actors, so two entries of the same character
-    /// animate as separate sprites.
-    std::size_t slot = 0;
-
-    engine::gpu::texture_id texture = engine::gpu::texture_none;
-
-    /// The texture a changed expression dissolves out of; empty once the fade
-    /// finished, because the handle itself keeps the last value it held.
-    std::optional<engine::gpu::texture_id> previous_texture;
-
-    float expression_fade = 1.0F;
-    float alpha = 0.0F;
-    float target_alpha = 0.0F;
-    float x = 0.5F;
-    float x_velocity = 0.0F;
-    float target_x = 0.5F;
-    int width = 0;
-    int height = 0;
-    int previous_width = 0;
-    int previous_height = 0;
-
-    /// Whether the sprite is drawn as a humanoid standing full height rather
-    /// than a whole picture; the previous image keeps the flag it faded in
-    /// with, so a flag change cross-fades without a size jump.
-    bool humanoid = true;
-
-    bool previous_humanoid = true;
-};
-
-struct video_export_session {
-    bool settings_open = false;
-
-    bool resolution_open = false;
-
-    bool frame_rate_open = false;
-    int resolution = 2;
-    int frame_rate = 1;
-    std::string path;
-    std::shared_ptr<video::export_job> job;
-
-    /// Set when the exit button asked the running job to stop, so the progress
-    /// dialog keeps a localized cancelling title until the job settles.
-    bool cancelling = false;
-
-    /// Set for one app frame when a pointer or key event arrived, so the
-    /// offscreen renderer does not consume that input in `begin_frame`.
-    bool input_seen = false;
-
-    /// Settings dialog and progress overlay opacity: both fade in when they
-    /// appear and fade out before they close, so neither pops.
-    fade settings{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-
-    fade progress{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-
-    /// The title the progress dialog shows, held from its last running phase
-    /// so the closing fade keeps its wording instead of following the phase a
-    /// finished job reports.
-    std::string progress_title;
-
-    /// Highest fraction the progress bar has shown, so a cancel or failure
-    /// holds it where the job stopped while the dialog fades out instead of
-    /// snapping back to zero.
-    float shown = 0.0F;
-
-    /// Set while the chosen path already exists and the export waits for the
-    /// overwrite confirmation, so the prompt survives frames and fades with
-    /// the settings dialog.
-    bool overwrite_pending = false;
-
-    fade overwrite{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-};
-
-/// The speaker cards' dropdown labels, rebuilt only when their source changed:
-/// every open card redraws its list each frame, and rebuilding one means
-/// walking every character or position and copying each name, so each list
-/// remembers the key it was built from; the containers belong to the script
-/// state rather than to a static because every test and editor instance shares
-/// one process.
-struct script_actor_options {
-    std::uint64_t characters_key = 0;
-    std::uint64_t positions_key = 0;
-    std::vector<std::string> characters;
-    std::vector<std::string> positions;
-
-    /// The expression label lists by cache key, and the slot the next one
-    /// replaces; the cap keeps a handful of characters' expressions alive
-    /// instead of growing without bound.
-    std::vector<std::pair<std::uint64_t, std::vector<std::string>>> expressions;
-
-    std::size_t expression_turn = 0;
-
-    /// The list an actor without a character shows; never allocates.
-    std::vector<std::string> no_expressions;
-};
-
-struct script_state {
-    /// The script this view last synced with. Flows that act on a script from
-    /// outside the editor follow the visible one instead of an index that moved
-    /// underneath them; empty before the editor has drawn once.
-    std::optional<std::size_t> synced_script;
-
-    std::size_t scene_index = 0;
-    std::size_t line_index = 0;
-    std::size_t rename_index = 0;
-    std::size_t preview_line = 0;
-
-    /// The exclusive end of the flat preview range; a scene preview stops at
-    /// the end of that scene instead of the end of the script.
-    std::size_t preview_end = 0;
-
-    const std::vector<double> *export_voice_durations = nullptr;
-
-    /// The line the preview typewriter last started; empty once the preview is
-    /// reset, so the same line types in again after a stop.
-    std::optional<std::size_t> preview_typer_line;
-
-    /// The line and background currently committed to the previewed stage, so a
-    /// scene change can keep drawing the outgoing stage until it is black.
-    /// Empty until a preview has committed one.
-    std::optional<std::size_t> preview_shown_scene;
-
-    std::optional<std::size_t> preview_shown_line;
-
-    std::optional<std::size_t> stage_scene;
-    std::optional<std::size_t> stage_line;
-
-    /// The line whose dialogue scroll offset is held, so a new line starts at
-    /// the top while editing a long line keeps its position.
-    std::optional<std::size_t> dialogue_scroll_scene;
-
-    std::optional<std::size_t> dialogue_scroll_line;
-    std::uint64_t voice_token = 0;
-    std::size_t voice_total = 0;
-    std::size_t voice_done = 0;
-    std::uint64_t music_options_key = 0;
-    std::uint64_t scene_options_key = 0;
-    std::uint64_t speaker_options_key = 0;
-    std::uint64_t tone_options_key = 0;
-    std::optional<std::size_t> text_scene;
-    std::optional<std::size_t> text_line;
-
-    /// The preview line whose playback was last started; empty once a stop or a
-    /// line change asks for a fresh start, so the same line can play again.
-    std::optional<std::size_t> played_token;
-
-    /// The typewriter of the previewed line and the line it belongs to, so a
-    /// new line restarts the reveal.
-    typewriter preview_typer;
-
-    /// Background decoding of the current preview or audition voice.
-    std::shared_ptr<script_edit::preview_voice_job> voice_job;
-
-    /// The threads behind `voice_job`; the editor holds them, so closing it
-    /// joins a decode that still runs instead of leaving it detached. Created
-    /// on the first preview and shared by copies of this state.
-    std::shared_ptr<engine::core::background_task_set> voice_decoders;
-
-    /// The script editor's dropdown labels, shared with their option panels
-    /// while open; each key folds the data and language they were built from,
-    /// so an edit elsewhere rebuilds only the affected list.
-    std::shared_ptr<const std::vector<std::string>> music_options;
-
-    std::shared_ptr<const std::vector<std::string>> scene_options;
-    std::shared_ptr<const std::vector<std::string>> speaker_options;
-    std::shared_ptr<const std::vector<std::string>> tone_options;
-
-    /// The cache keys the mask keeps black until they settled, so a preview
-    /// never reveals a stage whose images are still decoding.
-    std::vector<std::string> preview_assets;
-
-    /// The stage sprites of the shown line, animated like the played stage.
-    std::vector<script_stage_actor> stage_actors;
-
-    std::string create_error;
-    std::string rename_error;
-    std::string stage_background;
-    std::string background_src;
-    std::string message;
-    std::string voice_status;
-
-    /// The edited text of the selected line, kept while the keyboard types.
-    std::string line_text;
-
-    std::string preview_music_path;
-    struct stage_fade stage_fade;
-
-    /// The decoded size of each preview sprite texture, so a sprite that did
-    /// not change is not measured again.
-    std::unordered_map<engine::gpu::texture_id, std::pair<int, int>>
-        preview_sprite_sizes;
-
-    /// The speaker cards' dropdown labels; see `script_actor_options`.
-    script_actor_options actor_options;
-
-    video_export_session video_export;
-
-    online_api_state online_api;
-
-    int create_map_index = 0;
-
-    /// Frame rate of the offscreen render, so export pacing counts frames
-    /// instead of accumulating a float delta that drifts off the timeline.
-    int export_frame_rate = 30;
-
-    int preview_typer_frames = 0;
-    int preview_voice_frames = 0;
-    int preview_delay_frames = 0;
-    float preview_timer = 0.0F;
-
-    /// The script scene the preview voice is treated as spoken in, so its
-    /// reverberation matches the played stage.
-    std::optional<int> voice_source_scene;
-
-    /// The indoor echo snapshot of that script scene.
-    bool voice_source_echo = false;
-
-    voice_preview_mode voice_mode = voice_preview_mode::None;
-    float voice_remaining = 0.0F;
-    engine::gpu::texture_id background_texture = engine::gpu::texture_none;
-    int background_width = 0;
-    int background_height = 0;
-    float saved_hold = 0.0F;
-    int delete_target = 0;
-
-    /// The pointer position that last changed the chrome visibility.
-    float chrome_mouse_x = 0.0F;
-
-    float chrome_mouse_y = 0.0F;
-    fade chrome{.current = 1.0F, .target = 1.0F, .speed = 8.0F};
-    fade message_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-    fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-
-    /// The script list's creation dialog, map binding and edit buffer.
-    fade create_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-
-    /// The script list's rename dialog and its edit buffer.
-    fade rename_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-
-    /// The "saved" readout and the pending delete confirmation.
-    fade saved{.current = 0.0F, .target = 0.0F, .speed = 6.0F};
-
-    preview_black black;
-
-    /// The option panel box drawn last frame, so a press on an option does not
-    /// reach the control behind it; cleared every frame by the panel pass.
-    engine::ui::rect dropdown_area{};
-
-    /// Chrome opacity target: 1 over UI, 0 over the central stage.
-    bool chrome_visible = true;
-
-    bool create_map_open = false;
-    bool create_focus = false;
-    bool rename_focus = false;
-    bool preview_active = false;
-    bool preview_scene_only = false;
-
-    /// Set on the offscreen preview the exporter drives: live audio stays
-    /// silent and every line runs for its prepared timeline duration.
-    bool export_mode = false;
-
-    bool stage_initialized = false;
-    bool voice_pending = false;
-    bool voice_finished = false;
-    bool voice_busy = false;
-    bool music_open = false;
-
-    /// The voice panel's tone dropdown, hidden when the backend has no tone.
-    bool tone_open = false;
-
-    bool scene_open = false;
-    bool speaker_open = false;
-    bool chrome_was_visible = true;
-    std::array<std::array<bool, 3>, 4> actor_open{};
-    std::array<char, data::name_capacity> create_name{};
-    std::array<char, data::name_capacity> rename_name{};
-};
-} // namespace manotete::game::ui
-
-#endif // MANOTETE_GAME_UI_STATE_SCRIPT_H
+typedef enum mano_stage_fade_phase {
+    MANO_STAGE_FADE_PHASE_NONE = 0,
+    MANO_STAGE_FADE_PHASE_IN,
+    MANO_STAGE_FADE_PHASE_OUT
+} mano_stage_fade_phase_t;
+
+typedef struct mano_stage_fade {
+    mano_stage_fade_phase_t phase;
+    float alpha;
+    int frames;
+    bool has_scene;
+    size_t scene;
+    bool has_line;
+    size_t line;
+
+    /// Owned text path shown while the fade reaches black; NULL when empty.
+    char *background;
+} mano_stage_fade_t;
+
+typedef enum mano_voice_preview_mode {
+    MANO_VOICE_PREVIEW_MODE_NONE = 0,
+    MANO_VOICE_PREVIEW_MODE_LINE,
+    MANO_VOICE_PREVIEW_MODE_AUDITION
+} mano_voice_preview_mode_t;
+
+/// One staged sprite of the script editor's stage.
+typedef struct mano_script_stage_actor {
+    char *character_id;
+    size_t slot;
+    mano_texture_id_t texture;
+    bool has_previous_texture;
+    mano_texture_id_t previous_texture;
+    float expression_fade;
+    float alpha;
+    float target_alpha;
+    float x;
+    float x_velocity;
+    float target_x;
+    int width;
+    int height;
+    int previous_width;
+    int previous_height;
+    bool humanoid;
+    bool previous_humanoid;
+} mano_script_stage_actor_t;
+
+typedef struct mano_script_stage_actors {
+    mano_script_stage_actor_t *items;
+    size_t count;
+    size_t capacity;
+} mano_script_stage_actors_t;
+
+typedef struct mano_script_actor_expression_cache {
+    uint64_t key;
+    mano_text_list_t labels;
+} mano_script_actor_expression_cache_t;
+
+/// Cached dropdown labels of the speaker cards.
+typedef struct mano_script_actor_options {
+    uint64_t characters_key;
+    uint64_t positions_key;
+    mano_text_list_t characters;
+    mano_text_list_t positions;
+    mano_script_actor_expression_cache_t *expressions;
+    size_t expression_count;
+    size_t expression_capacity;
+    size_t expression_turn;
+    mano_text_list_t no_expressions;
+} mano_script_actor_options_t;
+
+/// Offscreen video export settings and running progress.
+typedef struct mano_video_export_session {
+    bool settings_open;
+    bool resolution_open;
+    bool frame_rate_open;
+    int resolution;
+    int frame_rate;
+    char *path;
+    void *job;
+    bool cancelling;
+    bool input_seen;
+    mano_fade_t settings;
+    mano_fade_t progress;
+    char *progress_title;
+    float shown;
+    bool overwrite_pending;
+    mano_fade_t overwrite;
+} mano_video_export_session_t;
+
+/// The script editor's view state; an aggregate POD owned by the game.
+/// `mano_script_state_reset` initializes it and `mano_script_state_destroy`
+/// releases its owned fields.
+typedef struct mano_script_state {
+    bool has_synced_script;
+    size_t synced_script;
+    size_t scene_index;
+    size_t line_index;
+    size_t rename_index;
+    size_t preview_line;
+    size_t preview_end;
+    bool has_preview_typer_line;
+    size_t preview_typer_line;
+    bool has_preview_shown_scene;
+    size_t preview_shown_scene;
+    bool has_preview_shown_line;
+    size_t preview_shown_line;
+    bool has_stage_scene;
+    size_t stage_scene;
+    bool has_stage_line;
+    size_t stage_line;
+    bool has_dialogue_scroll_scene;
+    size_t dialogue_scroll_scene;
+    bool has_dialogue_scroll_line;
+    size_t dialogue_scroll_line;
+    uint64_t voice_token;
+    size_t voice_total;
+    size_t voice_done;
+    uint64_t music_options_key;
+    uint64_t scene_options_key;
+    uint64_t speaker_options_key;
+    uint64_t tone_options_key;
+    bool has_text_scene;
+    size_t text_scene;
+    bool has_text_line;
+    size_t text_line;
+    bool has_text_scene_value;
+    size_t text_scene_value;
+    bool has_text_line_value;
+    size_t text_line_value;
+    bool has_played_token;
+    size_t played_token;
+    int create_map_index;
+    int preview_typer_frames;
+    int preview_voice_frames;
+    int preview_delay_frames;
+    int export_frame_rate;
+    int delete_target;
+    bool has_voice_source_scene;
+    int voice_source_scene;
+    float preview_timer;
+    float saved_hold;
+    float chrome_mouse_x;
+    float chrome_mouse_y;
+    float voice_remaining;
+    float shown;
+    int background_width;
+    int background_height;
+    mano_texture_id_t background_texture;
+    mano_voice_preview_mode_t voice_mode;
+    mano_rect_t dropdown_area;
+
+    bool preview_active;
+    bool preview_scene_only;
+    bool export_mode;
+    bool stage_initialized;
+    bool voice_pending;
+    bool voice_finished;
+    bool voice_busy;
+    bool music_open;
+    bool tone_open;
+    bool scene_open;
+    bool speaker_open;
+    bool chrome_visible;
+    bool chrome_was_visible;
+    bool create_map_open;
+    bool create_focus;
+    bool rename_focus;
+    bool voice_source_echo;
+    bool settings_open;
+    bool resolution_open;
+    bool frame_rate_open;
+    bool cancelling;
+    bool input_seen;
+    bool overwrite_pending;
+    bool actor_open[4][3];
+
+    char create_name[MANO_SCRIPT_STATE_TEXT_CAPACITY];
+    char rename_name[MANO_SCRIPT_STATE_TEXT_CAPACITY];
+    char create_error[MANO_SCRIPT_STATE_MESSAGE_CAPACITY];
+    char rename_error[MANO_SCRIPT_STATE_MESSAGE_CAPACITY];
+    char stage_background[MANO_SCRIPT_STATE_TEXT_CAPACITY];
+    char message[MANO_SCRIPT_STATE_MESSAGE_CAPACITY];
+    char voice_status[MANO_SCRIPT_STATE_MESSAGE_CAPACITY];
+    char preview_music_path[MANO_SCRIPT_STATE_TEXT_CAPACITY];
+    char export_path[MANO_SCRIPT_STATE_TEXT_CAPACITY];
+    char progress_title[MANO_SCRIPT_STATE_MESSAGE_CAPACITY];
+
+    mano_preview_black_t black;
+    mano_stage_fade_t stage_fade;
+    mano_fade_t chrome;
+    mano_fade_t message_modal;
+    mano_fade_t delete_modal;
+    mano_fade_t create_modal;
+    mano_fade_t rename_modal;
+    mano_fade_t saved;
+    mano_fade_t settings_fade;
+    mano_fade_t progress_fade;
+    mano_fade_t overwrite_fade;
+    mano_typewriter_t preview_typer;
+    mano_text_buffer_t line_text;
+    mano_text_list_t preview_assets;
+    mano_script_stage_actors_t stage_actors;
+    mano_script_actor_options_t actor_options;
+    mano_video_export_session_t video_export;
+    mano_online_api_state_t online_api;
+    mano_background_task_set_t *voice_decoders;
+    mano_text_list_t music_options;
+    mano_text_list_t scene_options;
+    mano_text_list_t speaker_options;
+    mano_text_list_t tone_options;
+} mano_script_state_t;
+
+/// Resets `state` to the initial editor state.
+void mano_script_state_reset(mano_script_state_t *state);
+
+/// Releases the owned fields of `state` without freeing `state` itself.
+void mano_script_state_destroy(mano_script_state_t *state);
+
+/// Reads the current scene and line indices of the editor view.
+bool mano_script_state_selection(const mano_script_state_t *state,
+                                 size_t *scene_index, size_t *line_index);
+
+/// @return The scene index of the edited dialogue line, or 0 when unset.
+size_t mano_script_state_text_scene_value(const mano_script_state_t *state);
+
+/// @return The line index of the edited dialogue line, or 0 when unset.
+size_t mano_script_state_text_line_value(const mano_script_state_t *state);
+
+#endif // MANO_GAME_UI_STATE_SCRIPT_H

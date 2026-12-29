@@ -1,58 +1,61 @@
-#ifndef MANOTETE_ENGINE_UI_TEXT_ATLAS_H
-#define MANOTETE_ENGINE_UI_TEXT_ATLAS_H
+#ifndef MANO_ENGINE_UI_TEXT_ATLAS_H
+#define MANO_ENGINE_UI_TEXT_ATLAS_H
 
-#include <cstdint>
-#include <memory>
-#include <span>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/text_atlas_types.h"
 
-namespace manotete::engine::ui {
+/// Side length in texels of every page.
+#define MANO_TEXT_ATLAS_PAGE_SIZE 2048
+
 /// Packs glyph distance fields into square pages of one single-channel texture,
-/// so a single glyph serves every dp size the interface draws.
-class text_atlas {
-  public:
-    /// Side length in texels of every page.
-    static constexpr int page_size = 2048;
+/// so a single glyph serves every dp size the interface draws. The handle is
+/// opaque and borrows the renderer it was created with.
+typedef struct mano_text_atlas mano_text_atlas_t;
 
-    /// @throws std::runtime_error when the first page cannot be created.
-    /// @throws std::bad_alloc when a container or string grows.
-    explicit text_atlas(gpu::renderer &gpu);
+/// Creates an atlas and opens its first page.
+/// @param gpu Renderer that owns every page texture; borrowed for the handle's
+/// lifetime.
+/// @param out Receives the handle only on success.
+/// @return OK, ERR_INVALID for a NULL argument, ERR_ALLOC, or ERR_STATE when
+/// the first page texture cannot be created.
+mano_status_t mano_text_atlas_create(mano_renderer_t *gpu,
+                                     mano_text_atlas_t **out);
 
-    ~text_atlas();
-    text_atlas(text_atlas &&atlas) noexcept;
-    text_atlas &operator=(text_atlas &&atlas) noexcept;
-    text_atlas(const text_atlas &) = delete;
-    text_atlas &operator=(const text_atlas &) = delete;
+/// Destroys every page texture and releases the handle; NULL is a no-op.
+void mano_text_atlas_destroy(mano_text_atlas_t *atlas);
 
-    /// @param extent Glyph extent to test.
-    /// @return False for an extent that can never fit on a page; never retry
-    /// one.
-    static bool holds(const texel_extent &extent);
+/// @param extent Glyph extent to test.
+/// @return False for an extent that can never fit on a page; never retry one.
+bool mano_text_atlas_holds(mano_texel_extent_t extent);
 
-    /// Reserves room for a glyph of this extent, opening a new page when the
-    /// current ones are full; false when the atlas is full.
-    /// @throws std::bad_alloc when a container or string grows.
-    bool reserve(const texel_extent &extent, atlas_slot &slot);
+/// Reserves room for a glyph of this extent, opening a new page when the
+/// current ones are full; false when the atlas is full.
+bool mano_text_atlas_reserve(mano_text_atlas_t *atlas,
+                             mano_texel_extent_t extent,
+                             mano_atlas_slot_t *slot);
 
-    void upload(const atlas_slot &slot, const texel_extent &extent,
-                std::span<const std::uint8_t> texels);
+/// Uploads the glyph texels into the reserved slot; an out-of-range page or
+/// empty texels are ignored.
+void mano_text_atlas_upload(mano_text_atlas_t *atlas, mano_atlas_slot_t slot,
+                            mano_texel_extent_t extent, const uint8_t *texels,
+                            size_t texels_size);
 
-    [[nodiscard]] gpu::texture_id texture(int page) const;
+/// @return The page texture, or `MANO_TEXTURE_NONE` for a page
+/// the atlas does not hold.
+mano_texture_id_t mano_text_atlas_texture(const mano_text_atlas_t *atlas,
+                                          int page);
 
-    /// @return Number of open pages; zero when reset could not reopen one.
-    [[nodiscard]] int page_count() const;
+/// @return Number of open pages; zero when reset could not reopen one.
+int mano_text_atlas_page_count(const mano_text_atlas_t *atlas);
 
-    /// Drops every page and starts over on an empty one, so the atlas can be
-    /// refilled once it ran out of room. Only safe at a frame boundary, where
-    /// no recorded geometry still refers to the old pages.
-    void reset();
+/// Drops every page and starts over on an empty one, so the atlas can be
+/// refilled once it ran out of room. Only safe at a frame boundary, where no
+/// recorded geometry still refers to the old pages.
+void mano_text_atlas_reset(mano_text_atlas_t *atlas);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
-
-#endif // MANOTETE_ENGINE_UI_TEXT_ATLAS_H
+#endif // MANO_ENGINE_UI_TEXT_ATLAS_H

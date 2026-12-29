@@ -1,38 +1,26 @@
-#ifndef MANOTETE_GAME_NET_RESOURCE_MANIFEST_H
-#define MANOTETE_GAME_NET_RESOURCE_MANIFEST_H
+#ifndef MANO_GAME_NET_RESOURCE_MANIFEST_H
+#define MANO_GAME_NET_RESOURCE_MANIFEST_H
 
-#include <string>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/game/data/model.h"
-#include "manotete/game/net/protocol.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/net/resource_manifest_types.h"
 
-/// The one spelling of every path the room's resources live at and the one
-/// walk over what a character or map package carries, so publishing, offering
-/// and bot file lists never drift apart on what belongs to a package.
-namespace manotete::game::net {
-/// One resource a package carries: its wire kind and the relative path the
-/// data library resolves it under.
-struct manifest_file {
-    resource_kind kind = resource_kind::CharacterJson;
-    std::string rel;
-};
+/// @return malloc'ed "characters/<id>/character.json"; caller frees.
+char *mano_character_json_rel(const char *id, size_t id_size);
 
-std::string character_json_rel(std::string_view id);
+/// @return malloc'ed "maps/<id>/map.json"; caller frees.
+char *mano_map_json_rel(const char *id, size_t id_size);
 
-std::string map_json_rel(std::string_view id);
+/// @return malloc'ed "scripts/<id>/script.json"; caller frees.
+char *mano_script_json_rel(const char *id, size_t id_size);
 
-std::string script_json_rel(std::string_view id);
+/// Every file one character's package carries, its document first.
+mano_manifest_file_list_t
+mano_character_manifest(const mano_character_t *character_data);
 
-/// Every file one character's package carries: its document first, then the
-/// sprites, voice sample and preset recordings its document names.
-std::vector<manifest_file>
-character_manifest(const data::character &character_data);
+/// Every file one map's package carries, its document first.
+mano_manifest_file_list_t mano_room_manifest(const mano_map_t *map_data);
 
-/// Every file one map's package carries: its document first, then the
-/// thumbnail, scene images and music tracks the map names.
-std::vector<manifest_file> room_manifest(const data::map &map_data);
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_RESOURCE_MANIFEST_H
+#endif // MANO_GAME_NET_RESOURCE_MANIFEST_H

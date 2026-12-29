@@ -1,73 +1,99 @@
-#ifndef MANOTETE_INFERENCE_MODEL_GGUF_STATE_H
-#define MANOTETE_INFERENCE_MODEL_GGUF_STATE_H
+#ifndef MANO_INFERENCE_MODEL_GGUF_STATE_H
+#define MANO_INFERENCE_MODEL_GGUF_STATE_H
 
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string_view>
-#include <vector>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
 
-#include "manotete/inference/model/gguf.h"
-#include "manotete/inference/model/gguf_state_types.h"
 #include "manotete/inference/model/gguf_types.h"
+#include "manotete/inference/ops/tensor_types.h"
+#include "manotete/inference/status.h"
 
-#ifdef _WIN32
-#define gguf_fseek _fseeki64
-#define gguf_ftell _ftelli64
-#else
-#define gguf_fseek fseeko
-#define gguf_ftell ftello
-#endif
+/// A cursor over one representation file that stops at the first format or
+/// allocation failure, so a parse step only has to inspect the sticky status.
+/// Private to the model layer: it lets `gguf.c` assemble the metadata and
+/// tensor directories while `gguf_state.c` owns the decoding primitives and
+/// their bounds.
+typedef struct mano_gguf_reader {
+    FILE *file;
+    uint64_t remaining;
+    mano_status_t status;
+} mano_gguf_reader_t;
 
-namespace manotete::inference::model {
-/// The parsed container behind one gguf handle. The state owns one open
-/// handle and never leaves its own storage, so relocating it cannot run the
-/// index maps' potentially-throwing move on an unrecoverable path.
-class gguf_state {
-  public:
-    gguf_state();
-    ~gguf_state();
+/// @param file Open representation file, positioned at the first byte.
+/// @param file_size Total file length in bytes.
+void mano_gguf_reader_init(mano_gguf_reader_t *reader, FILE *file,
+                           uint64_t file_size);
 
-    gguf_state(const gguf_state &) = delete;
-    gguf_state(gguf_state &&) = delete;
-    gguf_state &operator=(const gguf_state &) = delete;
-    gguf_state &operator=(gguf_state &&) = delete;
+/// Reads `size` bytes, failing once the file remainder runs out.
+void mano_gguf_reader_bytes(mano_gguf_reader_t *reader, void *dst,
+                            uint64_t size);
 
-    /// @param path NUL-terminated path handed byte for byte to the C open
-    /// call: whole strings or literals only, never slices.
-    /// @throws std::runtime_error on IO or format errors.
-    void open(std::string_view path);
+/// @return The next little-endian 32-bit integer, or zero once failed.
+uint32_t mano_gguf_reader_u32(mano_gguf_reader_t *reader);
 
-    /// @param key Metadata key to look up.
-    /// @return The parsed value, or nullptr when absent.
-    /// @throws std::bad_alloc when a container or string grows.
-    [[nodiscard]] const gguf_value *find_value(std::string_view key) const;
+/// @return The next little-endian 64-bit integer, or zero once failed.
+uint64_t mano_gguf_reader_u64(mano_gguf_reader_t *reader);
 
-    /// @return The parsed tensor directory.
-    [[nodiscard]] const std::vector<gguf_tensor> &tensors() const;
+/// Reads a length-prefixed string into a fresh NUL-terminated buffer; the
+/// terminator lets a stored text be handed back as a plain C string.
+/// @param text Receives the buffer, or NULL on failure.
+/// @param size Receives the byte length without the terminator.
+void mano_gguf_reader_text(mano_gguf_reader_t *reader, char **text,
+                           size_t *size);
 
-    /// @param name Tensor name to look up.
-    /// @return The directory index, or std::nullopt when absent.
-    /// @throws std::bad_alloc when a container or string grows.
-    [[nodiscard]] std::optional<std::uint64_t>
-    find_tensor(std::string_view name) const;
+/// Reads one metadata value type tag.
+/// @param out Receives the type when this returns true.
+/// @return False when the tag is out of range or reading failed.
+bool mano_gguf_reader_type(mano_gguf_reader_t *reader, mano_gguf_type_t *out);
 
-    /// Reads the raw bytes of one tensor into buffer, which must hold
-    /// byte_size bytes.
-    /// @throws std::invalid_argument on a null buffer, std::runtime_error on
-    /// IO or range errors, or manotete::inference::cancelled_error.
-    void read_tensor(const gguf_tensor &tensor, void *buffer) const;
+/// Decodes one metadata value of `type` into a zeroed value struct.
+/// @param depth Current array nesting, bounded by the reader's limit.
+/// @param value Receives the decoded value; release it with
+/// `mano_gguf_reader_value_clear`.
+void mano_gguf_reader_value(mano_gguf_reader_t *reader, mano_gguf_type_t type,
+                            uint32_t depth, mano_gguf_value_t *value);
 
-    /// @return The dequantized tensor values.
-    /// @throws std::runtime_error on IO, range or dequantization errors, or
-    /// manotete::inference::cancelled_error.
-    [[nodiscard]] std::vector<float>
-    read_tensor_float(const gguf_tensor &tensor) const;
+/// Releases the buffers a value owns and zeroes it; NULL is a no-op.
+void mano_gguf_reader_value_clear(mano_gguf_value_t *value);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::inference::model
+/// Reads the stored bytes of one tensor out of the container's open file.
+/// @param file Open representation file, positioned anywhere.
+/// @param file_size Total file length in bytes.
+/// @param data_offset Offset where the payload section starts.
+/// @param tensor Directory entry naming the tensor to read.
+/// @param buffer Caller buffer of exactly `tensor->byte_size` bytes.
+/// @param buffer_size Size of `buffer` in bytes.
+/// @return OK, ERR_INVALID for a NULL argument, ERR_RANGE when the buffer size
+/// disagrees with the tensor, ERR_PARSE when the payload lies outside the
+/// file, or ERR_IO when seeking or reading fails.
+mano_status_t mano_gguf_state_read_tensor(FILE *file, uint64_t file_size,
+                                          uint64_t data_offset,
+                                          const mano_gguf_tensor_t *tensor,
+                                          void *buffer, size_t buffer_size);
 
-#endif // MANOTETE_INFERENCE_MODEL_GGUF_STATE_H
+/// Reads one tensor in chunks and dequantizes it into single precision.
+/// @param file Open representation file, positioned anywhere.
+/// @param file_size Total file length in bytes.
+/// @param data_offset Offset where the payload section starts.
+/// @param tensor Directory entry naming the tensor to read.
+/// @param out Receives `tensor->element_count` floats the caller frees with
+/// `free`, or NULL when the tensor holds no elements.
+/// @param out_count Receives the element count.
+/// @return OK, ERR_INVALID for a NULL argument, ERR_UNSUPPORTED for a storage
+/// type this build cannot decode, ERR_CANCELLED when the probe stops the read,
+/// or the status of the underlying read (ERR_ALLOC, ERR_PARSE, ERR_IO).
+mano_status_t mano_gguf_state_read_tensor_float(
+    FILE *file, uint64_t file_size, uint64_t data_offset,
+    const mano_gguf_tensor_t *tensor, float **out, size_t *out_count);
+
+/// Maps a GGML storage type id onto the packed weight format that keeps it.
+/// @param type Raw GGML type id from the tensor directory.
+/// @param out Receives the matching weight format.
+/// @return OK, or ERR_UNSUPPORTED for a storage type the weight layer cannot
+/// keep.
+mano_status_t mano_gguf_state_weight_type(uint32_t type,
+                                          mano_weight_type_t *out);
+
+#endif // MANO_INFERENCE_MODEL_GGUF_STATE_H

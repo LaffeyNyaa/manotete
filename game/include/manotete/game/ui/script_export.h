@@ -1,14 +1,12 @@
-#ifndef MANOTETE_GAME_UI_SCRIPT_EXPORT_H
-#define MANOTETE_GAME_UI_SCRIPT_EXPORT_H
+#ifndef MANO_GAME_UI_SCRIPT_EXPORT_H
+#define MANO_GAME_UI_SCRIPT_EXPORT_H
 
-namespace manotete::game::core {
-class game;
-}
+#include <stdbool.h>
 
-namespace manotete::game::ui::script_export {
+typedef struct mano_game mano_game_t;
+
 /// Whether the dialog is visible or still fading, so the editor keeps blocking
 /// input underneath it until the fade finishes.
-bool settings_open(const core::game &game);
-} // namespace manotete::game::ui::script_export
+bool mano_script_export_settings_open(const mano_game_t *game);
 
-#endif // MANOTETE_GAME_UI_SCRIPT_EXPORT_H
+#endif // MANO_GAME_UI_SCRIPT_EXPORT_H

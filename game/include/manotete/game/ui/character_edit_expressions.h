@@ -1,15 +1,24 @@
-#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H
-#define MANOTETE_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H
+#ifndef MANO_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H
+#define MANO_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H
+
+#include <stdbool.h>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/game/core/game.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/ui/character_edit_layout.h"
-#include "manotete/game/ui/state.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/character_edit_fields.h"
 
-namespace manotete::game::ui {
-using engine::ui::frame;
-using engine::ui::rect;
-} // namespace manotete::game::ui
+typedef struct mano_game mano_game_t;
+typedef struct mano_character mano_character_t;
 
-#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H
+/// Draws the centered expression modal.
+void mano_character_edit_draw_expression_modal(mano_game_t *game,
+                                               mano_frame_t *frame,
+                                               float opacity, bool interactive);
+
+/// Draws the expression section title and the reorderable card grid.
+void mano_character_edit_draw_expressions(
+    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
+    mano_character_t *entry, mano_rect_t content,
+    const mano_character_edit_metrics_t *metrics, bool assets_ready);
+
+#endif // MANO_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H

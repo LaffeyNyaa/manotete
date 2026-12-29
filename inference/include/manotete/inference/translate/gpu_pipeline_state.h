@@ -1,80 +1,69 @@
-#ifndef MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_STATE_H
-#define MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_STATE_H
+#ifndef MANO_INFERENCE_TRANSLATE_GPU_PIPELINE_STATE_H
+#define MANO_INFERENCE_TRANSLATE_GPU_PIPELINE_STATE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/inference/gpu/device.h"
+#include "manotete/inference/gpu/device_types.h"
+#include "manotete/inference/status.h"
+#include "manotete/inference/translate/gpu_kernel_shapes.h"
 #include "manotete/inference/translate/gpu_pipeline_types.h"
 
-namespace manotete::inference::translate {
-/// Owns the GPU residency and stage transitions of a translation pass.
-class gpu_pipeline_state {
-  public:
-    /// @param state Device residency buffers, which must outlive the pipeline.
-    /// @param model Model dimensions and weights of the pass.
-    gpu_pipeline_state(gpu_state &state, const model_view &model);
+/// Owns the GPU residency and stage transitions of one translation pass.
+typedef struct mano_gpu_pipeline_state mano_gpu_pipeline_state_t;
 
-    /// @param model Model dimensions and weights.
-    /// @return Device bytes the weights and caches outside the layers require.
-    [[nodiscard]] static std::size_t fixed_bytes(const model_view &model);
+/// @param state Device residency buffers, which must outlive the pipeline.
+/// @param model Model dimensions and weights of the pass.
+/// @return NULL when the pipeline cannot be allocated.
+mano_gpu_pipeline_state_t *
+mano_gpu_pipeline_state_create(mano_gpu_state_t *state,
+                               const mano_model_view_t *model);
 
-    /// @param model Model dimensions and weights.
-    /// @param budget_bytes Maximum weight budget.
-    /// @param out_bytes Optional receiver for the weight bytes of the planned
-    /// layers.
-    /// @return How many layers fit `budget_bytes`.
-    [[nodiscard]] static std::size_t plan_layers(const model_view &model,
-                                                 std::size_t budget_bytes,
-                                                 std::size_t *out_bytes);
+void mano_gpu_pipeline_state_destroy(mano_gpu_pipeline_state_t *pipeline);
 
-    /// Releases every device buffer owned by the model.
-    /// @param state Residency buffers to release.
-    static void detach(gpu_state &state);
+/// @return Device bytes the weights and caches outside the layers require.
+size_t mano_gpu_pipeline_state_fixed_bytes(const mano_model_view_t *model);
 
-    /// @param device Device to upload onto.
-    /// @param requested_layers Upper bound on resident layers.
-    /// @return How many layers became resident.
-    /// @throws manotete::inference::cancelled_error if cancellation is
-    /// requested,
-    ///         std::runtime_error on an unsupported norm format, or any
-    ///         exception from the GPU device.
-    std::uint32_t attach(gpu::device &device, std::uint32_t requested_layers);
+/// @param budget_bytes Maximum weight budget.
+/// @param out_bytes Optional receiver for the weight bytes of the planned
+/// layers.
+/// @return How many layers fit `budget_bytes`.
+size_t mano_gpu_pipeline_state_plan_layers(const mano_model_view_t *model,
+                                           size_t budget_bytes,
+                                           size_t *out_bytes);
 
-    /// @return 0 to continue on the device, 1 to hand the stage to the host, or
-    /// a negative value on failure.
-    int begin(std::uint32_t rows, const std::uint32_t *tokens,
-              std::size_t n_past, pass_state &pass);
+/// Releases every device buffer owned by the model.
+void mano_gpu_pipeline_state_detach(mano_gpu_state_t *state);
 
-    /// Downloads the carried state when it lives on the device.
-    int sync_host(std::uint32_t rows, float *x, pass_state &pass);
+/// @param requested_layers Upper bound on resident layers.
+/// @param out_layers Receiver for the count of layers that became resident.
+/// @return OK, ERR_CANCELLED when cancellation is requested, or ERR_UNSUPPORTED
+/// on an unsupported norm format.
+mano_status_t
+mano_gpu_pipeline_state_attach(mano_gpu_pipeline_state_t *pipeline,
+                               uint32_t requested_layers, uint32_t *out_layers);
 
-    /// Runs one resident decoder block on the device.
-    int layer(std::uint32_t index, std::uint32_t rows, float *x,
-              pass_state &pass);
+mano_gpu_stage_t
+mano_gpu_pipeline_state_begin(mano_gpu_pipeline_state_t *pipeline,
+                              uint32_t rows, const uint32_t *tokens,
+                              size_t n_past, mano_pass_state_t *pass);
 
-    /// @return 0 with logits ready, 1 when the host must run the output layer,
-    /// or a negative value on failure.
-    int end(std::uint32_t rows, float *x, pass_state &pass);
+/// Downloads the carried state when it lives on the device.
+mano_gpu_stage_t
+mano_gpu_pipeline_state_sync_host(mano_gpu_pipeline_state_t *pipeline,
+                                  uint32_t rows, float *x,
+                                  mano_pass_state_t *pass);
 
-  private:
-    /// Creates a buffer and uploads its contents, dropping the buffer again
-    /// when the upload throws.
-    /// @throws Any exception from the GPU device.
-    [[nodiscard]] gpu::buffer_id push_buffer(std::span<const std::byte> data,
-                                             gpu::buffer_kind kind) const;
+/// Runs one resident decoder block on the device.
+mano_gpu_stage_t
+mano_gpu_pipeline_state_layer(mano_gpu_pipeline_state_t *pipeline,
+                              uint32_t index, uint32_t rows, float *x,
+                              mano_pass_state_t *pass);
 
-    /// Uploads one transformer block and records the weight formats it was
-    /// given.
-    /// @throws std::runtime_error or any exception from the GPU device.
-    void upload_block(std::uint32_t index);
+/// @return OK with logits ready, FALLBACK when the host must run the output
+/// layer, or ERROR.
+mano_gpu_stage_t
+mano_gpu_pipeline_state_end(mano_gpu_pipeline_state_t *pipeline, uint32_t rows,
+                            float *x, mano_pass_state_t *pass);
 
-    void report_stage_failure() const;
-
-    gpu_state *state_;
-    const model_view *model_;
-};
-} // namespace manotete::inference::translate
-
-#endif // MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_STATE_H
+#endif // MANO_INFERENCE_TRANSLATE_GPU_PIPELINE_STATE_H

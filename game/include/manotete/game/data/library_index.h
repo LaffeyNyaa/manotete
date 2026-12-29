@@ -1,50 +1,50 @@
-#ifndef MANOTETE_GAME_DATA_LIBRARY_INDEX_H
-#define MANOTETE_GAME_DATA_LIBRARY_INDEX_H
+#ifndef MANO_GAME_DATA_LIBRARY_INDEX_H
+#define MANO_GAME_DATA_LIBRARY_INDEX_H
 
-#include <memory>
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/sha256_digest_types.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text_result_types.h"
 
-namespace manotete::game::data {
 /// Indexes the content of this machine's own map and character libraries, so a
 /// resource the room shares is served from a manual import instead of being
-/// downloaded a second time. Two files are the same resource only when their
-/// bytes match, so the index is keyed by digest, never by name.
-class library_index {
-  public:
-    explicit library_index(const std::string &user_dir);
-    ~library_index();
+/// downloaded a second time. Files are keyed by digest, never by name.
+typedef struct mano_library_index mano_library_index_t;
 
-    library_index(const library_index &) = delete;
-    library_index &operator=(const library_index &) = delete;
-    library_index(library_index &&) = delete;
-    library_index &operator=(library_index &&) = delete;
+/// Creates an index for `user_dir`, which is borrowed for the index's lifetime.
+/// @param user_dir Borrowed user directory path.
+/// @param user_dir_size Byte count of `user_dir`.
+/// @param out Receives the handle on success; caller releases with
+/// `mano_library_index_destroy`.
+/// @return OK, ERR_INVALID, or ERR_ALLOC.
+mano_status_t mano_library_index_create(const char *user_dir,
+                                        size_t user_dir_size,
+                                        mano_library_index_t **out);
 
-    /// Walks the two library folders on the calling thread and hashes the files
-    /// on a worker; the walk only stats, so starting costs about a frame.
-    /// Starting twice changes nothing.
-    /// @throws std::bad_alloc when starting the hashing worker allocates.
-    void start();
+/// Stops the hashing worker and releases `index`; NULL is a no-op.
+/// @param index Index to release.
+void mano_library_index_destroy(mano_library_index_t *index);
 
-    /// Applies the hashes the worker finished; call once per frame.
-    void pump();
+/// Walks the two library folders on the calling thread and hashes the files on
+/// a worker. Starting twice changes nothing.
+/// @param index Index to start; must not be NULL.
+void mano_library_index_start(mano_library_index_t *index);
 
-    /// Whether every library file was hashed, so a miss is final. No download
-    /// may start before this turns true, or a manual import and a download
-    /// would race for one resource.
-    [[nodiscard]] bool ready() const;
+/// Applies the hashes the worker finished; call once per frame.
+/// @param index Index to pump; must not be NULL.
+void mano_library_index_pump(mano_library_index_t *index);
 
-    /// The first library file with this content, or an empty path. The same
-    /// bytes under two names collapse into the first one found, which keeps
-    /// path-keyed work such as voice cloning from seeing one file twice.
-    [[nodiscard]] std::string
-    find(const engine::core::sha256_digest &digest) const;
+/// @param index Index to read; must not be NULL.
+/// @return True when every library file was hashed, so a miss is final.
+bool mano_library_index_ready(const mano_library_index_t *index);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::data
+/// @param index Index to read; must not be NULL.
+/// @param digest Content digest to look up.
+/// @return OK and the first library path with that content, which the caller
+/// frees; empty text when no file has it; ERR_INVALID or ERR_ALLOC.
+mano_text_result_t mano_library_index_find(const mano_library_index_t *index,
+                                           mano_sha256_digest_t digest);
 
-#endif // MANOTETE_GAME_DATA_LIBRARY_INDEX_H
+#endif // MANO_GAME_DATA_LIBRARY_INDEX_H

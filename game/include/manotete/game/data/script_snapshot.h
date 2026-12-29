@@ -1,82 +1,92 @@
-#ifndef MANOTETE_GAME_DATA_SCRIPT_SNAPSHOT_H
-#define MANOTETE_GAME_DATA_SCRIPT_SNAPSHOT_H
+#ifndef MANO_GAME_DATA_SCRIPT_SNAPSHOT_H
+#define MANO_GAME_DATA_SCRIPT_SNAPSHOT_H
 
-#include <string>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
 
-#include <nlohmann/json.hpp>
+#include "manotete/engine/core/json.h"
+#include "manotete/game/data/model_types.h"
+#include "manotete/game/data/script_types.h"
 
-#include "manotete/game/data/entity_paths.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/data/naming.h"
-#include "manotete/game/data/script.h"
-
-namespace manotete::game::data {
-class store;
+typedef struct mano_store mano_store_t;
 
 /// The sidecar layout a script keeps its snapshot under, relative to the user
-/// directory: `scripts/<id>/snapshot/characters/<id>/character.json` plus the
-/// captured files, and `scripts/<id>/snapshot/map/` with the captured map.
-inline constexpr std::string_view script_snapshot_folder = "snapshot";
+/// directory: `scripts/<id>/snapshot/`.
+#define MANO_SCRIPT_SNAPSHOT_FOLDER "snapshot"
 
-/// The sidecar snapshot a script keeps of its cast and bound map.
-class script_snapshot_io {
-  public:
-    /// Reads the snapshot sidecars of one script into its document; a missing
-    /// or damaged sidecar reads as absent, because an old script has none and a
-    /// damaged one still leaves the library fallback usable.
-    static void script_snapshot_load(const store &data,
-                                     script_document &script);
+/// Reads the snapshot sidecars of one script into its document; a missing or
+/// damaged sidecar reads as absent, because an old script has none and a
+/// damaged one still leaves the library fallback usable.
+/// @param data Store holding the library; must not be NULL.
+/// @param script Script document to populate; must not be NULL.
+void mano_script_snapshot_load(const mano_store_t *data,
+                               mano_script_document_t *script);
 
-    /// Merges the local state of every referenced character and the bound map
-    /// into the script's snapshot, keeping entries the library lost, and
-    /// materializes the changed sidecars with their files; true when the
-    /// snapshot changed. The merge never removes: a locally deleted character,
-    /// expression or music survives inside the snapshot so old references keep
-    /// working.
-    static bool script_snapshot_sync(store &data, script_document &script);
+/// Merges the local state of every referenced character and the bound map into
+/// the script's snapshot, keeping entries the library lost, and materializes
+/// the changed sidecars with their files.
+/// @param data Store holding the library; must not be NULL.
+/// @param script Script document to sync; must not be NULL.
+/// @return True when the snapshot changed.
+bool mano_script_snapshot_sync(mano_store_t *data,
+                               mano_script_document_t *script);
 
-    /// Writes the snapshot documents of one script without touching its asset
-    /// files, for the load-time path repair and the package import, where the
-    /// files already sit at their rewritten paths.
-    static bool script_snapshot_write(const store &data,
-                                      const script_document &script);
+/// Writes the snapshot documents of one script without touching its asset
+/// files, for load-time path repair and package import.
+/// @param data Store holding the library; must not be NULL.
+/// @param script Script document whose snapshot is written; must not be NULL.
+/// @return True when every document landed.
+bool mano_script_snapshot_write(const mano_store_t *data,
+                                const mano_script_document_t *script);
 
-    /// Repoints one character entry inside the snapshot after its library
-    /// folder moved; the caller renames the sidecar folder first and skips the
-    /// rewrite when that fails, so the entry keeps pointing at files that
-    /// exist.
-    static void script_snapshot_rename_character(script_document &script,
-                                                 const id_pair &rename);
+/// Repoints one character entry inside the snapshot after its library folder
+/// moved; the caller renames the sidecar folder first.
+/// @param script Script document to update; must not be NULL.
+/// @param rename Owned old and new ids.
+void mano_script_snapshot_rename_character(mano_script_document_t *script,
+                                           const mano_id_pair_t *rename);
 
-    /// Repoints the snapshot's bound map after its library folder moved; the
-    /// sidecar folder is named for the script, so no file moves.
-    static void script_snapshot_rename_map(script_document &script,
-                                           const id_pair &rename);
+/// Repoints the snapshot's bound map after its library folder moved.
+/// @param script Script document to update; must not be NULL.
+/// @param rename Owned old and new ids.
+void mano_script_snapshot_rename_map(mano_script_document_t *script,
+                                     const mano_id_pair_t *rename);
 
-    static bool script_snapshot_has_character(const script_document &script,
-                                              std::string_view id);
+/// @param script Script document to inspect; must not be NULL.
+/// @param id Borrowed character id.
+/// @param id_size Byte count of `id`.
+/// @return True when the snapshot holds a character with that id.
+bool mano_script_snapshot_has_character(const mano_script_document_t *script,
+                                        const char *id, size_t id_size);
 
-    /// Moves one captured character's sidecar folder to its renamed id, under
-    /// the script folder named by `script_id`; false when the folder exists but
-    /// refuses to move, which leaves the entry and its files together.
-    static bool script_snapshot_rename_character_folder(
-        const store &data, std::string_view script_id, const id_pair &rename);
+/// Moves one captured character's sidecar folder to its renamed id, under the
+/// script folder named by `script_id`.
+/// @param data Store holding the library; must not be NULL.
+/// @param script_id Borrowed script folder id.
+/// @param script_id_size Byte count of `script_id`.
+/// @param rename Owned old and new ids.
+/// @return False when the folder exists but refuses to move.
+bool mano_script_snapshot_rename_character_folder(const mano_store_t *data,
+                                                  const char *script_id,
+                                                  size_t script_id_size,
+                                                  const mano_id_pair_t *rename);
 
-    /// Parses a packaged snapshot character document and repaths its files from
-    /// the pair's old script prefix to the new one, rewriting the root in
-    /// place; false when the root does not parse, which leaves it untouched.
-    static bool
-    script_snapshot_rewrite_character_json(nlohmann::ordered_json &root,
-                                           std::string_view id,
-                                           const path_prefix_pair &prefixes);
+/// Parses a packaged snapshot character document and repaths its files from
+/// the pair's old script prefix to the new one, rewriting the root in place.
+/// @param root JSON document to rewrite in place; must not be NULL.
+/// @param id Borrowed character id to read.
+/// @param id_size Byte count of `id`.
+/// @param prefixes Old and new folder prefix.
+/// @return False when the root does not parse, leaving it untouched.
+bool mano_script_snapshot_rewrite_character_json(
+    mano_json_t *root, const char *id, size_t id_size,
+    mano_path_prefix_pair_t prefixes);
 
-    /// The map form of the character repath for packaged
-    /// `snapshot/map/map.json`.
-    static bool
-    script_snapshot_rewrite_map_json(nlohmann::ordered_json &root,
-                                     const path_prefix_pair &prefixes);
-};
-} // namespace manotete::game::data
+/// The map form of the character repath for packaged `snapshot/map/map.json`.
+/// @param root JSON document to rewrite in place; must not be NULL.
+/// @param prefixes Old and new folder prefix.
+/// @return False when the root does not parse, leaving it untouched.
+bool mano_script_snapshot_rewrite_map_json(mano_json_t *root,
+                                           mano_path_prefix_pair_t prefixes);
 
-#endif // MANOTETE_GAME_DATA_SCRIPT_SNAPSHOT_H
+#endif // MANO_GAME_DATA_SCRIPT_SNAPSHOT_H

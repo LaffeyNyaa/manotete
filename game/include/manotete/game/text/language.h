@@ -1,15 +1,15 @@
-#ifndef MANOTETE_GAME_TEXT_LANGUAGE_H
-#define MANOTETE_GAME_TEXT_LANGUAGE_H
+#ifndef MANO_GAME_TEXT_LANGUAGE_H
+#define MANO_GAME_TEXT_LANGUAGE_H
 
-#include <cstddef>
-#include <string_view>
+#include <stddef.h>
 
-#include "manotete/engine/core/utf8.h"
+/// Guesses the language of `text` from its first identifying code point, for
+/// local speech synthesis that only needs to know whether the text already
+/// matches the requested voice language. Han code points answer `zh`, kana
+/// `ja`, Hangul `ko`, Cyrillic `ru` and anything else `en`.
+/// @param text Borrowed UTF-8 text; must outlive the call.
+/// @param size Byte count of `text`.
+/// @return A borrowed static language code, valid for the life of the process.
+const char *mano_text_guess_language(const char *text, size_t size);
 
-namespace manotete::game::text {
-/// Local speech synthesis only needs to know whether the text already matches
-/// the requested voice language, so the first identifying code point decides.
-std::string_view guess_language(std::string_view text);
-} // namespace manotete::game::text
-
-#endif // MANOTETE_GAME_TEXT_LANGUAGE_H
+#endif // MANO_GAME_TEXT_LANGUAGE_H

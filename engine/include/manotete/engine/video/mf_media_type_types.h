@@ -1,13 +1,11 @@
-#ifndef MANOTETE_ENGINE_VIDEO_MF_MEDIA_TYPE_TYPES_H
-#define MANOTETE_ENGINE_VIDEO_MF_MEDIA_TYPE_TYPES_H
+#ifndef MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_TYPES_H
+#define MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_TYPES_H
 
-namespace manotete::engine::video {
 /// Frame geometry and rate an encoder negotiates into a media type.
-struct video_mode {
-    int width = 0;
-    int height = 0;
-    int frame_rate = 0;
-};
-} // namespace manotete::engine::video
+typedef struct mano_mf_video_mode {
+    int width;
+    int height;
+    int frame_rate;
+} mano_mf_video_mode_t;
 
-#endif // MANOTETE_ENGINE_VIDEO_MF_MEDIA_TYPE_TYPES_H
+#endif // MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_TYPES_H

@@ -1,198 +1,162 @@
-#ifndef MANOTETE_GAME_NET_PROTOCOL_CORE_H
-#define MANOTETE_GAME_NET_PROTOCOL_CORE_H
+#ifndef MANO_GAME_NET_PROTOCOL_CORE_H
+#define MANO_GAME_NET_PROTOCOL_CORE_H
 
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <span>
-#include <string_view>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace manotete::game::net {
-inline constexpr std::uint32_t protocol_version = 20U;
-inline constexpr std::size_t max_players = 32;
-inline constexpr std::size_t max_roles = max_players;
-inline constexpr std::size_t name_capacity = 64;
-inline constexpr std::size_t game_version_capacity = 32;
-inline constexpr std::size_t id_capacity = 64;
-inline constexpr std::size_t rel_capacity = 512;
-inline constexpr std::size_t chat_capacity = 512;
-inline constexpr std::size_t password_capacity = 64;
-inline constexpr std::size_t reason_capacity = 128;
-inline constexpr std::size_t hash_size = 32;
-inline constexpr std::size_t hash_hex_size = 65;
-inline constexpr std::size_t chunk_size = 16384;
-inline constexpr std::uint32_t max_transfer_chunks = 4096U;
+#include "manotete/engine/core/status.h"
 
-/// How many resources one peer may have in flight at once, so a small
-/// metadata file never waits behind a large scene and a slow read of one file
-/// cannot idle the whole sync.
-inline constexpr std::uint32_t max_parallel_transfers = 4U;
+/// Wire protocol revision; both sides must agree on it and on the full game
+/// version before either accepts a join.
+#define MANO_PROTOCOL_VERSION 20U
 
-inline constexpr std::uint64_t max_offer_bytes =
-    static_cast<std::uint64_t>(chunk_size) * max_transfer_chunks;
+/// Room capacity and fixed wire field capacities.
+#define MANO_MAX_PLAYERS 32U
+#define MANO_MAX_ROLES MANO_MAX_PLAYERS
+#define MANO_NET_NAME_CAPACITY 64U
+#define MANO_GAME_VERSION_CAPACITY 32U
+#define MANO_NET_ID_CAPACITY 64U
+#define MANO_NET_REL_CAPACITY 512U
+#define MANO_NET_CHAT_CAPACITY 512U
+#define MANO_NET_PASSWORD_CAPACITY 64U
+#define MANO_NET_REASON_CAPACITY 128U
+#define MANO_HASH_SIZE 32U
+#define MANO_HASH_HEX_SIZE 65U
+#define MANO_CHUNK_SIZE 16384U
+#define MANO_MAX_TRANSFER_CHUNKS 4096U
+#define MANO_MAX_PARALLEL_TRANSFERS 4U
+#define MANO_MAX_OFFER_BYTES                                                   \
+    ((uint64_t)MANO_CHUNK_SIZE * MANO_MAX_TRANSFER_CHUNKS)
+#define MANO_MAX_SCENES 128U
+#define MANO_NO_MUSIC_INDEX UINT32_MAX
+#define MANO_MAX_SCRIPT_ACTORS 3U
+#define MANO_MSG_COUNT 69U
 
-/// How many wire chunks a file of `total_size` bytes occupies.
-std::uint32_t chunk_count_of(std::uint64_t total_size);
+/// Message identifiers carried as the ENet packet type.
+typedef enum mano_msg {
+    MANO_MSG_UNKNOWN = 0,
+    MANO_MSG_HELLO,
+    MANO_MSG_WELCOME,
+    MANO_MSG_REJECT,
+    MANO_MSG_ROOM_STATE,
+    MANO_MSG_CATALOG_ENTRY,
+    MANO_MSG_CATALOG_END,
+    MANO_MSG_CATALOG_REMOVE,
+    MANO_MSG_UPLOAD_OFFER,
+    MANO_MSG_UPLOAD_END,
+    MANO_MSG_UPLOAD_REQUEST,
+    MANO_MSG_UPLOAD_DONE,
+    MANO_MSG_RESOURCE_NEED,
+    MANO_MSG_RESOURCE_PART,
+    MANO_MSG_RESOURCE_READY,
+    MANO_MSG_CATALOG_STATE,
+    MANO_MSG_ENTER,
+    MANO_MSG_READY,
+    MANO_MSG_ENTER_ACCEPTED,
+    MANO_MSG_CHAT,
+    MANO_MSG_VOICE,
+    MANO_MSG_COOLDOWN,
+    MANO_MSG_MOVE,
+    MANO_MSG_TELEPORT,
+    MANO_MSG_STAND,
+    MANO_MSG_EXPRESSION,
+    MANO_MSG_ADMIN_LOGIN,
+    MANO_MSG_ADMIN_RESULT,
+    MANO_MSG_KICK,
+    MANO_MSG_KICKED,
+    MANO_MSG_PING,
+    MANO_MSG_PONG,
+    MANO_MSG_ROLES,
+    MANO_MSG_ROLE_DENIED,
+    MANO_MSG_ROLE_HISTORY,
+    MANO_MSG_VOICE_STATUS,
+    MANO_MSG_CHAT_REJECTED,
+    MANO_MSG_WAIT_STATUS,
+    MANO_MSG_GLOBAL_MUSIC,
+    MANO_MSG_JOIN,
+    MANO_MSG_ROOM_CLOSED,
+    MANO_MSG_BOT_ADD,
+    MANO_MSG_BOT_LIST_REQUEST,
+    MANO_MSG_BOT_HISTORY_REQUEST,
+    MANO_MSG_BOT_LIST,
+    MANO_MSG_BOT_STATE,
+    MANO_MSG_BOT_ENTRY,
+    MANO_MSG_BOT_RESULT,
+    MANO_MSG_BROADCAST,
+    MANO_MSG_SCRIPT_STATE,
+    MANO_MSG_SCRIPT_LINE,
+    MANO_MSG_QUERY,
+    MANO_MSG_QUERY_REPLY,
+    MANO_MSG_SCRIPT_ADD,
+    MANO_MSG_SCRIPT_REMOVE,
+    MANO_MSG_SCRIPT_PLAY,
+    MANO_MSG_SCRIPT_STOP,
+    MANO_MSG_SCRIPT_LIST,
+    MANO_MSG_SCRIPT_RESULT,
+    MANO_MSG_ITEM_LIST_REQUEST,
+    MANO_MSG_ITEM_CREATE,
+    MANO_MSG_ITEM_UPDATE,
+    MANO_MSG_ITEM_DELETE,
+    MANO_MSG_ITEM_ACTION,
+    MANO_MSG_ITEM_SYNC_CONFIRM,
+    MANO_MSG_ITEM_LIST,
+    MANO_MSG_ITEM_PENDING,
+    MANO_MSG_ITEM_RESULT,
+    MANO_MSG_ITEM_EVENT,
+} mano_msg_t;
 
-/// One framed resource chunk: where its payload starts inside the file and how
-/// many bytes that payload carries.
-struct resource_part_span {
-    std::uint32_t offset = 0;
-    std::uint32_t bytes = 0;
-};
+/// Resource kinds that travel through the room's content-addressed catalog.
+typedef enum mano_resource_kind {
+    MANO_RESOURCE_CHARACTER_JSON = 0,
+    MANO_RESOURCE_CHARACTER_SPRITE,
+    MANO_RESOURCE_CHARACTER_VOICE,
+    MANO_RESOURCE_MAP_JSON,
+    MANO_RESOURCE_MAP_THUMBNAIL,
+    MANO_RESOURCE_MAP_SCENE,
+    MANO_RESOURCE_MAP_MUSIC,
+    MANO_RESOURCE_CHARACTER_PRESET_VOICE,
+    MANO_RESOURCE_SCRIPT_JSON,
+    MANO_RESOURCE_SCRIPT_VOICE,
+    MANO_RESOURCE_SCRIPT_SNAPSHOT,
+    MANO_RESOURCE_ITEM_IMAGE,
+} mano_resource_kind_t;
 
-/// Which chunk of a file a frame carries: its ordinal, the file's chunk count
-/// and its total size. A struct so an ordinal can never land in the size's
-/// slot on the wire.
-struct resource_chunk_header {
-    std::uint32_t chunk_index = 0;
-    std::uint32_t chunk_count = 0;
-    std::uint32_t total_size = 0;
-};
+/// Speaking-character status the host broadcasts after queuing an utterance.
+typedef enum mano_voice_status_phase {
+    MANO_VOICE_STATUS_CLEAR = 0,
+    MANO_VOICE_STATUS_TRANSLATING,
+    MANO_VOICE_STATUS_SYNTHESIZING,
+} mano_voice_status_phase_t;
 
-inline constexpr std::size_t max_scenes = 128;
+/// Why the host holds a client on the loading screen before letting it enter.
+typedef enum mano_accept_wait {
+    MANO_ACCEPT_WAIT_NONE = 0,
+    MANO_ACCEPT_WAIT_READY,
+    MANO_ACCEPT_WAIT_RESOURCES,
+    MANO_ACCEPT_WAIT_UPLOADS,
+    MANO_ACCEPT_WAIT_VOICE_ROLE,
+    MANO_ACCEPT_WAIT_VOICE_PRINT,
+} mano_accept_wait_t;
 
-/// Ordinal in the room's global playlist; the maximum value means no track.
-inline constexpr std::uint32_t no_music_index =
-    std::numeric_limits<std::uint32_t>::max();
+/// @return Number of wire chunks a file of `total_size` bytes occupies.
+uint32_t mano_chunk_count_of(uint64_t total_size);
 
-enum class msg : std::uint8_t {
-    /// The wire never carries zero; it stays as the known-invalid value so an
-    /// inbound integer outside the protocol can be converted into a real
-    /// enumerator instead of aliasing a live message.
-    Unknown = 0,
-    Hello,
-    Welcome,
-    Reject,
-    RoomState,
-    CatalogEntry,
-    CatalogEnd,
-    CatalogRemove,
-    UploadOffer,
-    UploadEnd,
-    UploadRequest,
-    UploadDone,
-    ResourceNeed,
-    ResourcePart,
-    ResourceReady,
-    CatalogState,
-    Enter,
-    Ready,
-    EnterAccepted,
-    Chat,
-    Voice,
-    Cooldown,
-    Move,
-    Teleport,
-    Stand,
-    Expression,
-    AdminLogin,
-    AdminResult,
-    Kick,
-    Kicked,
-    Ping,
-    Pong,
-    Roles,
-    RoleDenied,
-    RoleHistory,
-    VoiceStatus,
-    ChatRejected,
-    WaitStatus,
-    GlobalMusic,
-    Join,
-    RoomClosed,
-    BotAdd,
-    BotListRequest,
-    BotHistoryRequest,
-    BotList,
-    BotState,
-    BotEntry,
-    BotResult,
-    Broadcast,
-    ScriptState,
-    ScriptLine,
-    Query,
-    QueryReply,
-    ScriptAdd,
-    ScriptRemove,
-    ScriptPlay,
-    ScriptStop,
-    ScriptList,
-    ScriptResult,
-    ItemListRequest,
-    ItemCreate,
-    ItemUpdate,
-    ItemDelete,
-    ItemAction,
-    ItemSyncConfirm,
-    ItemList,
-    ItemPending,
-    ItemResult,
-    ItemEvent,
-};
+/// @return The real message for `type`, or UNKNOWN when the wire integer is
+/// outside the protocol's numbering.
+mano_msg_t mano_msg_from_wire(uint32_t type);
 
-/// One past the highest message value, so a table indexed by `msg` can be sized
-/// and compile-time checked against the enum instead of a magic count.
-inline constexpr std::size_t msg_count =
-    static_cast<std::size_t>(msg::ItemEvent) + 1;
+/// @return The smallest payload a receiver must hold before reading a message.
+size_t mano_message_min_size(mano_msg_t type);
 
-/// Converts one inbound wire integer into a real `msg` value. The enum's narrow
-/// base would silently alias an out-of-range integer onto a live message, so
-/// every receive path must convert through here; a value the protocol does not
-/// name becomes `msg::Unknown` and takes the receiver's unknown-message path,
-/// exactly as the wide enum did before.
-msg msg_from_wire(std::uint32_t type);
+/// @return Borrowed text inside a fixed wire field, bounded by `capacity` and
+/// cut at its first NUL byte.
+const char *mano_wire_text(const char *field, size_t capacity,
+                           size_t *out_size);
 
-enum class resource_kind : std::uint8_t {
-    CharacterJson = 0,
-    CharacterSprite,
-    CharacterVoice,
-    MapJson,
-    MapThumbnail,
-    MapScene,
-    MapMusic,
-    CharacterPresetVoice,
-    ScriptJson,
-    ScriptVoice,
-    ScriptSnapshot,
-    ItemImage,
-};
+/// @return True when a fixed `hello.game_version` equals `expected` in full.
+bool mano_game_version_matches(const char *game_version,
+                               size_t game_version_size, const char *expected,
+                               size_t expected_size);
 
-/// Speaking characters one script line can stand on stage.
-inline constexpr std::size_t max_script_actors = 3;
-
-/// The stage a room reports for one utterance after the text is broadcast.
-enum class voice_status_phase : std::uint8_t {
-    Clear = 0,
-    Translating,
-    Synthesizing,
-};
-
-/// Why the host holds a client on the loading screen before letting it in.
-/// `None` means the client may enter as soon as the room allows it.
-/// `VoicePrint` is never produced anymore; its value stays so the wire enum
-/// keeps its numbering.
-enum class accept_wait : std::uint8_t {
-    None = 0,
-    Ready,
-    Resources,
-    Uploads,
-    VoiceRole,
-    VoicePrint,
-};
-
-/// The smallest payload a receiver must hold before it may read the fields of
-/// `type`; zero where the message carries nothing the receiver reads, so a
-/// handler cannot start from a packet shorter than the message it parses.
-std::size_t message_min_size(msg type);
-
-/// The text held by a fixed wire buffer, bounded by its own capacity so an
-/// unterminated buffer received from the network cannot be read past its end.
-std::string_view wire_text(std::span<const char> field);
-
-/// The same read through an explicit pointer and length, for buffers that are
-/// not a contiguous container the span can deduce from.
-std::string_view wire_text(const char *field, std::size_t capacity);
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_PROTOCOL_CORE_H
+#endif // MANO_GAME_NET_PROTOCOL_CORE_H

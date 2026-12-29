@@ -1,60 +1,51 @@
-#ifndef MANOTETE_GAME_UI_SCENE_EDIT_LAYOUT_H
-#define MANOTETE_GAME_UI_SCENE_EDIT_LAYOUT_H
+#ifndef MANO_GAME_UI_SCENE_EDIT_LAYOUT_H
+#define MANO_GAME_UI_SCENE_EDIT_LAYOUT_H
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/theme.h"
-#include "manotete/game/ui/scene_edit_adjacent.h"
-#include "manotete/game/ui/scene_edit_form.h"
-#include "manotete/game/ui/screen.h"
+#include "manotete/engine/ui/rect.h"
 
-namespace manotete::game::ui {
-/// Pure layout measurements shared by the scene editor translation units.
-struct scene_edit_layout {
-    static constexpr float body_top_gap = 16.0F;
-    static constexpr float panel_padding = 16.0F;
-    static constexpr float preview_width = 384.0F;
-    static constexpr float preview_height = 216.0F;
-    static constexpr float preview_radius = 10.0F;
-    static constexpr float import_height = 38.0F;
-    static constexpr float section_gap = 20.0F;
+/// Layout metrics shared by the scene editor translation units.
+#define MANO_SCENE_EDIT_BODY_TOP_GAP 16.0F
+#define MANO_SCENE_EDIT_PANEL_PADDING 16.0F
+#define MANO_SCENE_EDIT_PREVIEW_WIDTH 384.0F
+#define MANO_SCENE_EDIT_PREVIEW_HEIGHT 216.0F
+#define MANO_SCENE_EDIT_PREVIEW_RADIUS 10.0F
+#define MANO_SCENE_EDIT_IMPORT_HEIGHT 38.0F
+#define MANO_SCENE_EDIT_SECTION_GAP 20.0F
+#define MANO_SCENE_EDIT_SECTION_AFTER 6.0F
 
-    /// Panel, inner and scroll boxes derived from the current viewport.
-    struct panel_boxes {
-        rect panel;
-        rect inner;
-        rect scroll;
-        float content_x = 0.0F;
-        float content_w = 0.0F;
-        float content_top = 0.0F;
-    };
+/// Panel, inner and scroll boxes derived from the current viewport.
+typedef struct mano_scene_edit_panel_boxes {
+    mano_rect_t panel;
+    mano_rect_t inner;
+    mano_rect_t scroll;
+    float content_x;
+    float content_w;
+    float content_top;
+} mano_scene_edit_panel_boxes_t;
 
-    /// Vertical anchors of the scene form, measured once from the scroll
-    /// content top.
-    struct form_rows {
-        float name = 0.0F;
-        float image_section = 0.0F;
-        float preview = 0.0F;
-        float import = 0.0F;
-        float position_section = 0.0F;
-        float x = 0.0F;
-        float y = 0.0F;
-        float z = 0.0F;
-        float yaw = 0.0F;
-        float music = 0.0F;
-        float reverb_section = 0.0F;
-        float echo = 0.0F;
-        float adjacent_section = 0.0F;
-    };
+/// Vertical anchors of the scene form, measured from the scroll content top.
+typedef struct mano_scene_edit_form_rows {
+    float name;
+    float image_section;
+    float preview;
+    float import;
+    float position_section;
+    float x;
+    float y;
+    float z;
+    float yaw;
+    float music;
+    float reverb_section;
+    float echo;
+    float adjacent_section;
+} mano_scene_edit_form_rows_t;
 
-    /// Measures the panel and scroll geometry for one frame.
-    /// @param frame Current UI frame providing the viewport metrics.
-    /// @return Panel, inner, scroll and content bounds.
-    static panel_boxes measure_panel(const frame &frame);
+/// Measures the panel and scroll geometry for one frame.
+mano_scene_edit_panel_boxes_t
+mano_scene_edit_layout_measure_panel(const mano_frame_t *frame);
 
-    /// Measures the vertical anchor of every row in the scene form.
-    /// @return Anchors relative to the scroll content origin.
-    static form_rows measure_rows();
-};
-} // namespace manotete::game::ui
+/// Measures the vertical anchor of every row in the scene form.
+mano_scene_edit_form_rows_t mano_scene_edit_layout_measure_rows(void);
 
-#endif // MANOTETE_GAME_UI_SCENE_EDIT_LAYOUT_H
+#endif // MANO_GAME_UI_SCENE_EDIT_LAYOUT_H

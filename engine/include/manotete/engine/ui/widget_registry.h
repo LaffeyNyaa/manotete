@@ -1,29 +1,30 @@
-#ifndef MANOTETE_ENGINE_UI_WIDGET_REGISTRY_H
-#define MANOTETE_ENGINE_UI_WIDGET_REGISTRY_H
-
-#include <memory>
+#ifndef MANO_ENGINE_UI_WIDGET_REGISTRY_H
+#define MANO_ENGINE_UI_WIDGET_REGISTRY_H
 
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::engine::ui {
-/// Per-widget animation and editing state kept between frames.
-class widget_registry {
-  public:
-    widget_registry();
-    ~widget_registry();
-    widget_registry(const widget_registry &) = delete;
-    widget_registry &operator=(const widget_registry &) = delete;
-    widget_registry(widget_registry &&) = delete;
-    widget_registry &operator=(widget_registry &&) = delete;
+/// Per-widget animation and editing state kept between frames. The handle is
+/// opaque and owned by the frame.
+typedef struct mano_widget_registry mano_widget_registry_t;
 
-    widget_state &state(widget_id id);
-    void clear();
+/// @return An empty registry, or NULL when it cannot be allocated.
+mano_widget_registry_t *mano_widget_registry_create(void);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::engine::ui
+/// Releases `registry` and every widget state it still holds; NULL is a no-op.
+void mano_widget_registry_destroy(mano_widget_registry_t *registry);
 
-#endif // MANOTETE_ENGINE_UI_WIDGET_REGISTRY_H
+/// Looks up the state of widget `id`, creating a zeroed entry on first use.
+/// @param registry Registry to look in.
+/// @param id Stable widget id.
+/// @return The state of `id`, never NULL: when the registry cannot grow, a
+/// shared zeroed scratch state is handed back instead.
+mano_widget_state_t *
+mano_widget_registry_state(mano_widget_registry_t *registry,
+                           mano_widget_id_t id);
+
+/// Releases the blocks every state owns and empties the registry, keeping its
+/// table for the next screen.
+void mano_widget_registry_clear(mano_widget_registry_t *registry);
+
+#endif // MANO_ENGINE_UI_WIDGET_REGISTRY_H

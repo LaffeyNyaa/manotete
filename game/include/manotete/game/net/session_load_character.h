@@ -1,50 +1,32 @@
-#ifndef MANOTETE_GAME_NET_SESSION_LOAD_CHARACTER_H
-#define MANOTETE_GAME_NET_SESSION_LOAD_CHARACTER_H
+#ifndef MANO_GAME_NET_SESSION_LOAD_CHARACTER_H
+#define MANO_GAME_NET_SESSION_LOAD_CHARACTER_H
 
-#include <memory>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "manotete/game/net/character_json.h"
-#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/character_json_types.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/room_types.h"
 
-namespace manotete::game::net {
-class session;
+/// Applies parsed character.json fields to `player`, leaving omitted fields at
+/// their current values.
+void mano_session_apply_character_json(mano_play_player_t *player,
+                                       const mano_character_json_t *parsed);
 
-/// Loads a player's character.json into the wire identity, resolves its
-/// expression and voice paths, and prefetches its textures.
-class session_load_character {
-  public:
-    explicit session_load_character(session &session_ref);
-    ~session_load_character();
+/// Applies parsed expressions and presets to `player`'s character.
+void mano_session_apply_character_parts(mano_play_player_t *player,
+                                        const mano_character_json_t *parsed);
 
-    session_load_character(const session_load_character &) = delete;
-    session_load_character &operator=(const session_load_character &) = delete;
-    session_load_character(session_load_character &&) = delete;
-    session_load_character &operator=(session_load_character &&) = delete;
+/// Parses `text` as a character.json document and loads its assets.
+/// @return True when the character was loaded and ready for play.
+bool mano_session_character_load(mano_session_t *session,
+                                 mano_play_player_t *player, const char *text,
+                                 size_t size);
 
-    void preload_character(session_player &player);
+/// Resolves every sprite, voice and preset voice path for `player` from the
+/// resource catalog, updating its progress.
+void mano_session_resolve_character(mano_session_t *session,
+                                    mano_play_player_t *player);
 
-    void apply_character_json(session_player &player,
-                              const character_json &parsed);
-
-    void apply_parsed_presets(const session_player &player,
-                              const character_json &parsed,
-                              session_character &character_data);
-
-    void apply_parsed_expressions(const session_player &player,
-                                  const character_json &parsed,
-                                  session_character &character_data) const;
-
-    /// @param player Player whose character document is loaded.
-    /// @return True when the character is loaded and ready.
-    /// @throws std::bad_alloc on parsing or container growth.
-    [[nodiscard]] bool character_load(session_player &player);
-
-    void resolve_character(session_player &player);
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::game::net
-
-#endif // MANOTETE_GAME_NET_SESSION_LOAD_CHARACTER_H
+#endif // MANO_GAME_NET_SESSION_LOAD_CHARACTER_H

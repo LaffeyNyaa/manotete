@@ -1,18 +1,14 @@
-#ifndef MANOTETE_GAME_CORE_HEADLESS_OPS_H
-#define MANOTETE_GAME_CORE_HEADLESS_OPS_H
+#ifndef MANO_GAME_CORE_HEADLESS_OPS_H
+#define MANO_GAME_CORE_HEADLESS_OPS_H
 
-#include <string>
+#include <stdbool.h>
+#include <stddef.h>
 
-namespace manotete::game::core {
-/// Package import entry point for the headless command-line modes.
-class headless_ops {
-  public:
-    /// Imports one map or character package into the user data directory.
-    /// @param package_path Package file to import.
-    /// @return False after logging the already-localized reason when refused.
-    /// @throws std::bad_alloc when allocating import buffers fails.
-    static bool headless_import(const std::string &package_path);
-};
-} // namespace manotete::game::core
+/// Imports one map or character package into the user data directory for a
+/// headless command-line mode. Logs the localized reason when refused.
+/// @param package_path Borrowed archive path or content URI.
+/// @param package_path_size Byte count of `package_path`.
+/// @return True when the package was imported.
+bool mano_headless_import(const char *package_path, size_t package_path_size);
 
-#endif // MANOTETE_GAME_CORE_HEADLESS_OPS_H
+#endif // MANO_GAME_CORE_HEADLESS_OPS_H

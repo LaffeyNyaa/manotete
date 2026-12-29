@@ -1,35 +1,30 @@
-#ifndef MANOTETE_APPS_COMMAND_LINE_PARSER_H
-#define MANOTETE_APPS_COMMAND_LINE_PARSER_H
-
-#include <memory>
-#include <optional>
-#include <span>
+#ifndef MANO_APPS_COMMAND_LINE_PARSER_H
+#define MANO_APPS_COMMAND_LINE_PARSER_H
 
 #include "manotete/apps/command_line.h"
+#include "manotete/engine/core/status.h"
 
-namespace manotete::apps {
-/// Interprets the launch arguments, logging each refusal before returning no
-/// command line so a mistyped launch exits instead of opening a window.
-class command_line_parser {
-  public:
-    command_line_parser();
-    ~command_line_parser();
-    command_line_parser(const command_line_parser &) = delete;
-    command_line_parser &operator=(const command_line_parser &) = delete;
-    command_line_parser(command_line_parser &&) = delete;
-    command_line_parser &operator=(command_line_parser &&) = delete;
+/// Interprets the launch arguments, logging each refusal before returning an
+/// error so a mistyped launch exits instead of opening a window.
+typedef struct mano_command_line_parser mano_command_line_parser_t;
 
-    /// Parses `argv` starting after the program name; conflicting or unknown
-    /// options are logged here.
-    /// @param argv Full argument vector including the program name.
-    /// @return The launch request, or nullopt when the arguments were refused.
-    /// @throws std::bad_alloc when storing an option value allocates.
-    [[nodiscard]] std::optional<command_line> parse(std::span<char *> argv);
+/// Creates the parser; release it with `mano_command_line_parser_destroy`.
+/// @return The new handle, or NULL on allocation failure.
+mano_command_line_parser_t *mano_command_line_parser_create(void);
 
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-} // namespace manotete::apps
+/// Releases `parser`; NULL is a no-op.
+void mano_command_line_parser_destroy(mano_command_line_parser_t *parser);
 
-#endif // MANOTETE_APPS_COMMAND_LINE_PARSER_H
+/// Parses `argv` starting after the program name; conflicting or unknown
+/// options are logged here.
+/// @param argc Argument count including the program name.
+/// @param argv Argument vector including the program name.
+/// @param out Receives the owned request only on success; the caller releases
+///            its `argument` with `mano_command_line_clear`.
+/// @return OK when accepted, ERR_PARSE when the arguments were refused,
+///         ERR_INVALID for a NULL argument, or ERR_ALLOC.
+mano_status_t mano_command_line_parser_parse(mano_command_line_parser_t *parser,
+                                             int argc, char *argv[],
+                                             mano_command_line_t *out);
+
+#endif // MANO_APPS_COMMAND_LINE_PARSER_H

@@ -1,30 +1,34 @@
-#ifndef MANOTETE_ENGINE_UI_FRAME_TYPES_H
-#define MANOTETE_ENGINE_UI_FRAME_TYPES_H
+#ifndef MANO_ENGINE_UI_FRAME_TYPES_H
+#define MANO_ENGINE_UI_FRAME_TYPES_H
 
-#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/focus_state_types.h"
 #include "manotete/engine/ui/frame_metrics_types.h"
 #include "manotete/engine/ui/pointer_input_types.h"
+#include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui {
-class draw_list;
-class text_engine;
+/// The collected triangles of one frame; owned by the UI context.
+typedef struct mano_draw_list mano_draw_list_t;
 
-/// The render targets a frame draws through; only `frame::attach` and
-/// `surface_painter` read the draw list and text engine directly.
-struct render_targets {
-    gpu::renderer *gpu = nullptr;
-    draw_list *draw = nullptr;
-    text_engine *text = nullptr;
-};
+/// The glyph atlas and layout cache that paints text; owned by the UI context.
+typedef struct mano_text_engine mano_text_engine_t;
+
+/// The GPU renderer the UI submits through; owned by the application.
+typedef struct mano_renderer mano_renderer_t;
+
+/// The render targets a frame draws through; only the frame and its surface
+/// painter read the draw list and text engine directly.
+typedef struct mano_render_targets {
+    mano_renderer_t *gpu;
+    mano_draw_list_t *draw;
+    mano_text_engine_t *text;
+} mano_render_targets_t;
 
 /// Everything a frame resets from the platform input queue.
-struct frame_begin {
-    metrics_values metrics;
-    pointer_values pointer;
-    focus_flags focus;
-    widget_id touch_capture = 0;
-};
-} // namespace manotete::engine::ui
+typedef struct mano_frame_begin {
+    mano_metrics_values_t metrics;
+    mano_pointer_values_t pointer;
+    mano_focus_flags_t focus;
+    mano_widget_id_t touch_capture;
+} mano_frame_begin_t;
 
-#endif // MANOTETE_ENGINE_UI_FRAME_TYPES_H
+#endif // MANO_ENGINE_UI_FRAME_TYPES_H
