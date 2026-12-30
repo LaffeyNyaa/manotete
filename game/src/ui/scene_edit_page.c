@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/button_widget.h"
@@ -40,57 +41,6 @@ void mano_label_list_destroy(mano_label_list_t *list) {
     list->items = NULL;
     list->count = 0;
     list->capacity = 0;
-}
-
-char *mano_ui_text_duplicate(const char *text, size_t size) {
-    if (text == NULL) {
-        size = 0U;
-    }
-
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
-
-bool mano_ui_text_set(mano_text_buffer_t *buffer, const char *text,
-                      size_t size) {
-    if (buffer == NULL) {
-        return false;
-    }
-
-    if (text == NULL) {
-        size = 0U;
-    }
-
-    const size_t capacity = size + 1U;
-
-    if (capacity > buffer->capacity) {
-        char *block = realloc(buffer->data, capacity);
-
-        if (block == NULL) {
-            return false;
-        }
-
-        buffer->data = block;
-        buffer->capacity = capacity;
-    }
-
-    if (size > 0U) {
-        memcpy(buffer->data, text, size);
-    }
-
-    buffer->data[size] = '\0';
-    buffer->size = size;
-    return true;
 }
 
 static void init_buffer(mano_text_buffer_t *buffer) {
@@ -509,7 +459,8 @@ void mano_scene_edit_page_draw_echo_row(mano_game_t *game, mano_frame_t *frame,
     const char *label = TR("sceneIndoorEcho");
 
     const mano_toggle_row_look_t look = {
-        .row_id = mano_widget_key("scene-indoor-echo-row", 22),
+        .row_id = mano_widget_key("scene-indoor-echo-row",
+                                  sizeof("scene-indoor-echo-row") - 1U),
         .box_id = mano_widget_key("scene-indoor-echo", 17),
         .label = label,
         .label_size = strlen(label),
@@ -561,7 +512,7 @@ void mano_scene_edit_page_draw_name_row(mano_game_t *game, mano_frame_t *frame,
 
     const char *text = view->name.data != NULL ? view->name.data : "";
     char clamped[MANO_NAME_CAPACITY];
-    const size_t size = strnlen(text, sizeof(clamped) - 1U);
+    const size_t size = mano_text_length(text, sizeof(clamped) - 1U);
     memcpy(clamped, text, size);
     clamped[size] = '\0';
 

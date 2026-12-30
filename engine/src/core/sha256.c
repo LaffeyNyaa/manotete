@@ -1,8 +1,12 @@
 #include "manotete/engine/core/sha256.h"
 
-#include <stdio.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <SDL3/SDL.h>
 
 static const uint32_t round_constants[64] = {
     0x428A2F98U, 0x71374491U, 0xB5C0FBCFU, 0xE9B5DBA5U, 0x3956C25BU,
@@ -254,7 +258,7 @@ mano_status_t mano_sha256_hash_file(const char *path,
         return MANO_ERR_INVALID;
     }
 
-    FILE *file = fopen(path, "rb");
+    SDL_IOStream *file = SDL_IOFromFile(path, "rb");
 
     if (file == NULL) {
         return MANO_ERR_IO;
@@ -264,20 +268,18 @@ mano_status_t mano_sha256_hash_file(const char *path,
     uint8_t buffer[64U * 1024U];
 
     for (;;) {
-        const size_t read = fread(buffer, 1U, sizeof(buffer), file);
+        const size_t read = SDL_ReadIO(file, buffer, sizeof(buffer));
 
-        if (read > 0U) {
-            mano_sha256_update(hasher, buffer, read);
-        }
-
-        if (read < sizeof(buffer)) {
+        if (read == 0U) {
             break;
         }
+
+        mano_sha256_update(hasher, buffer, read);
     }
 
-    const int failed = ferror(file);
+    const bool failed = SDL_GetIOStatus(file) != SDL_IO_STATUS_EOF;
 
-    fclose(file);
+    SDL_CloseIO(file);
 
     if (failed) {
         mano_sha256_destroy(hasher);

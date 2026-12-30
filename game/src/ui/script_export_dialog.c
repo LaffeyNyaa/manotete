@@ -24,27 +24,11 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_export_layout.h"
 #include "manotete/game/ui/script_export_option_labels.h"
+#include "manotete/game/ui/ui_text.h"
 #include "manotete/game/video/export_job.h"
 
 #define MANO_SCRIPT_EXPORT_PATH_GAP 8.0F
 #define MANO_SCRIPT_EXPORT_PATH_TEXT_INSET 10.0F
-
-static void mano_script_export_store(char **dest, const char *text,
-                                     size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return;
-    }
-
-    if (text != NULL && size > 0) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    free(*dest);
-    *dest = copy;
-}
 
 static bool mano_script_export_target_exists(const char *path) {
     if (path == NULL || path[0] == '\0' ||
@@ -88,7 +72,7 @@ static void mano_script_export_start(mano_game_t *game,
     mano_fade_sync(&session->progress, true);
     session->shown = 0.0F;
     session->cancelling = false;
-    mano_script_export_store(&session->progress_title, "", 0);
+    (void)mano_ui_text_replace(&session->progress_title, "", 0);
 
     session->job = mano_video_export_job_create();
 
@@ -217,11 +201,14 @@ static void mano_script_export_draw_path_row(
     const mano_script_chrome_look_t look = {false, false, true, 16};
 
     if (mano_script_edit_chrome_button(
-            frame, mano_widget_key("video-export-browse", 18U), browse_box,
-            browse, strlen(browse), opacity, look)) {
+            frame,
+            mano_widget_key("video-export-browse",
+                            sizeof("video-export-browse") - 1U),
+            browse_box, browse, strlen(browse), opacity, look)) {
         mano_dialog_host_open_save_dialog(
             mano_game_dialogs(game), MANO_DIALOG_KIND_VIDEO_EXPORT,
-            "videoExportFilter", 16U, "mp4", 3U, "", 0U);
+            "videoExportFilter", sizeof("videoExportFilter") - 1U, "mp4",
+            sizeof("mp4") - 1U, "", 0U);
     }
 }
 
@@ -277,7 +264,8 @@ void mano_script_export_dialog_draw_setting_rows(
             frame, block, resolution_row,
             mano_script_tr("videoExportResolution"), resolution_labels,
             labels.resolutions.count,
-            mano_widget_key("video-export-resolution", 24U),
+            mano_widget_key("video-export-resolution",
+                            sizeof("video-export-resolution") - 1U),
             &session->resolution_open, &session->resolution, opacity);
 
         top += MANO_ROW_HEIGHT + MANO_FORM_ROW_GAP;
@@ -288,7 +276,9 @@ void mano_script_export_dialog_draw_setting_rows(
         mano_script_export_draw_choice_row(
             frame, block, frame_rate_row,
             mano_script_tr("videoExportFrameRate"), rate_labels,
-            labels.frame_rates.count, mano_widget_key("video-export-fps", 15U),
+            labels.frame_rates.count,
+            mano_widget_key("video-export-fps",
+                            sizeof("video-export-fps") - 1U),
             &session->frame_rate_open, &session->frame_rate, opacity);
     }
 

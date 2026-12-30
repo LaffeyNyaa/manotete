@@ -1,33 +1,13 @@
 #ifndef MANO_ENGINE_UI_DISTANCE_TRANSFORM_H
 #define MANO_ENGINE_UI_DISTANCE_TRANSFORM_H
 
-#include <stddef.h>
-
 #include "manotete/engine/core/status.h"
+#include "manotete/engine/ui/distance_transform_types.h"
 
 /// The stand-in for infinity a squared-distance plane starts from: finite so a
 /// texel no covered pixel reaches still computes, and far beyond any extent the
 /// field is built for.
 #define MANO_DISTANCE_FAR_AWAY 1.0e9F
-
-/// Scratch space one plane transformation reuses for every line it visits, so
-/// a plane of many lines allocates its working buffers once instead of per
-/// line. All three buffers are `malloc`ed and owned by the scratch.
-typedef struct mano_distance_scratch {
-    float *line;
-    int *hull;
-    float *bounds;
-    size_t capacity;
-} mano_distance_scratch_t;
-
-/// One strided line of the plane: where it starts, how far its neighbours sit
-/// apart, and how many values it takes in; one value so the three offsets are
-/// never handed over in the wrong order.
-typedef struct mano_distance_line {
-    size_t from;
-    size_t step;
-    size_t count;
-} mano_distance_line_t;
 
 /// Zeroes the scratch so a stack-allocated one can be passed straight in.
 void mano_distance_scratch_init(mano_distance_scratch_t *scratch);

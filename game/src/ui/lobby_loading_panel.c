@@ -133,7 +133,7 @@ void mano_lobby_loading_panel_draw_closed(mano_frame_t *frame,
     const char *text = text_or_empty(mano_session_context(current)->error);
 
     if (text == NULL || text[0] == '\0') {
-        text = mano_locale_tr(mano_locale_instance(), "netDisconnected", 16);
+        text = mano_locale_tr(mano_locale_instance(), "netDisconnected", 15);
     }
 
     const mano_rect_t center = mano_lobby_center_area(frame);

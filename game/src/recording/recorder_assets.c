@@ -15,6 +15,7 @@
 #include "manotete/game/recording/asset_index.h"
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recorder_shared.h"
 #include "manotete/game/recording/recording_text.h"
 
 static void recorder_copy_wire(char *out, size_t capacity, const char *text) {
@@ -33,11 +34,7 @@ static void recorder_copy_wire(char *out, size_t capacity, const char *text) {
 }
 
 static char *recorder_asset_copy(const char *text, size_t size) {
-    if (text == NULL || size == 0U) {
-        return NULL;
-    }
-
-    return mano_recording_text_copy(text, size).text;
+    return mano_recorder_copy_text(text, size);
 }
 
 static char *recorder_asset_copy_cstr(const char *text) {
@@ -61,7 +58,7 @@ static void recorder_warn_missing(const char *rel, size_t rel_size) {
     free(reason);
 }
 
-/// Resolves the cache path of `(owner, rel)`, mirroring session::resource_path.
+// Resolves the cache path of `(owner, rel)`, mirroring session::resource_path.
 static char *recorder_resource_path(const mano_session_context_t *context,
                                     uint32_t owner, const char *rel,
                                     size_t rel_size) {

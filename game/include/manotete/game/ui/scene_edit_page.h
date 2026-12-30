@@ -11,19 +11,18 @@
 #include "manotete/game/ui/card_grid_drawer.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/scene_edit_layout.h"
+#include "manotete/game/ui/scene_edit_page_types.h"
+#include "manotete/game/ui/ui_text.h"
 
 typedef struct mano_game mano_game_t;
-typedef struct mano_map mano_map_t;
-typedef struct mano_map_editor_state mano_map_editor_state_t;
-typedef struct mano_scene mano_scene_t;
-typedef struct mano_panel_block mano_panel_block_t;
 
-/// Owned list of NUL-terminated labels kept while a dropdown stays open.
-typedef struct mano_label_list {
-    char **items;
-    size_t count;
-    size_t capacity;
-} mano_label_list_t;
+typedef struct mano_map mano_map_t;
+
+typedef struct mano_map_editor_state mano_map_editor_state_t;
+
+typedef struct mano_scene mano_scene_t;
+
+typedef struct mano_panel_block mano_panel_block_t;
 
 /// Releases `list` and every label it owns.
 void mano_label_list_destroy(mano_label_list_t *list);
@@ -31,41 +30,6 @@ void mano_label_list_destroy(mano_label_list_t *list);
 /// Appends an owned copy of `text` to `list`.
 bool mano_label_list_push(mano_label_list_t *list, const char *text,
                           size_t size);
-
-/// Copies `text` into `buffer`, keeping it NUL-terminated and reusable by the
-/// text field widget, which may realloc it on later edits.
-bool mano_ui_text_set(mano_text_buffer_t *buffer, const char *text,
-                      size_t size);
-
-/// Returns a malloced NUL-terminated copy of `text`, or NULL on failure.
-char *mano_ui_text_duplicate(const char *text, size_t size);
-
-/// View state of one scene editor visit. Allocated by the scene editor host
-/// into `mano_game_scene_view_slot`.
-struct mano_scene_state {
-    size_t synced_scene;
-    bool preview_ready;
-    mano_fade_t preview_fade;
-    mano_fade_t adjacent_modal;
-    mano_reorder_list_view_t adjacent;
-    bool adjacent_open;
-    bool music_open;
-    bool adjacent_dialog_open;
-
-    /// Heap-owned edit buffers; the text field widget reallocs them in place.
-    mano_text_buffer_t name;
-
-    mano_text_buffer_t x;
-    mano_text_buffer_t y;
-    mano_text_buffer_t z;
-    mano_text_buffer_t yaw;
-
-    /// Cached music dropdown labels and the key they were built for.
-    mano_label_list_t music_labels;
-
-    uint64_t music_labels_key;
-};
-typedef struct mano_scene_state mano_scene_state_t;
 
 /// Initializes an empty scene view state.
 void mano_scene_state_init(mano_scene_state_t *view);

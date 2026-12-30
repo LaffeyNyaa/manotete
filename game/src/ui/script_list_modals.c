@@ -81,7 +81,7 @@ void mano_script_editor_host_draw_create(const mano_script_editor_host_t *host,
                                             content.w, alpha);
 
     const char *ok_label =
-        mano_locale_tr(mano_locale_instance(), "commonOk", 7);
+        mano_locale_tr(mano_locale_instance(), "commonOk", 8);
 
     const char *cancel_label =
         mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
@@ -97,8 +97,9 @@ void mano_script_editor_host_draw_create(const mano_script_editor_host_t *host,
 
     const mano_dialog_action_t action = mano_form_dialog_footer(
         frame, mano_dialog_window_footer_box(shell), labels, look,
-        mano_widget_key("map-dialog-confirm", 19),
-        mano_widget_key("map-dialog-cancel", 18));
+        mano_widget_key("map-dialog-confirm",
+                        sizeof("map-dialog-confirm") - 1U),
+        mano_widget_key("map-dialog-cancel", sizeof("map-dialog-cancel") - 1U));
 
     mano_script_name_dialog_apply_create_result(
         frame, game, state, action, ready, name_result.submitted, has_maps);
@@ -216,7 +217,8 @@ void mano_script_editor_host_draw_rename(const mano_script_editor_host_t *host,
     mano_screen_field_label(frame, name_row.label, label, strlen(label), alpha,
                             MANO_SCREEN_FIELD_CAPTION_SHIFT);
 
-    const mano_widget_id_t name_id = mano_widget_key("script-rename-input", 20);
+    const mano_widget_id_t name_id = mano_widget_key(
+        "script-rename-input", sizeof("script-rename-input") - 1U);
 
     if (mano_script_state_rename_focus(state) && ready) {
         mano_focus_state_set_focus_id(mano_frame_focus(frame), name_id);
@@ -255,7 +257,7 @@ void mano_script_editor_host_draw_rename(const mano_script_editor_host_t *host,
         content.w, alpha);
 
     const char *ok_label =
-        mano_locale_tr(mano_locale_instance(), "commonOk", 7);
+        mano_locale_tr(mano_locale_instance(), "commonOk", 8);
 
     const char *cancel_label =
         mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
@@ -271,8 +273,10 @@ void mano_script_editor_host_draw_rename(const mano_script_editor_host_t *host,
 
     mano_dialog_action_t action = mano_form_dialog_footer(
         frame, mano_dialog_window_footer_box(shell), labels, look,
-        mano_widget_key("script-dialog-confirm", 22),
-        mano_widget_key("script-dialog-cancel", 21));
+        mano_widget_key("script-dialog-confirm",
+                        sizeof("script-dialog-confirm") - 1U),
+        mano_widget_key("script-dialog-cancel",
+                        sizeof("script-dialog-cancel") - 1U));
 
     if (ready) {
         if (result.submitted) {

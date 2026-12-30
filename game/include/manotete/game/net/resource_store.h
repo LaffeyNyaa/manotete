@@ -7,7 +7,7 @@
 
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/protocol_core_types.h"
-#include "manotete/game/net/resource_store_state.h"
+#include "manotete/game/net/resource_store_types.h"
 
 /// Client-side content-addressed cache of room resources, verifying cached
 /// files by SHA-256 before they may count as available and storing received

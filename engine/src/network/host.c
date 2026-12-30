@@ -54,10 +54,9 @@ typedef struct mano_enet_library {
     int count;
 } mano_enet_library_t;
 
-static mano_enet_library_t g_enet_library;
-
 static mano_enet_library_t *enet_library_instance(void) {
-    return &g_enet_library;
+    static mano_enet_library_t library;
+    return &library;
 }
 
 static bool enet_library_acquire(mano_enet_library_t *library) {

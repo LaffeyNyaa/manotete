@@ -337,7 +337,7 @@
   "logGlobalMusicAdvanced": "Global music advanced to track %llu",
   "logImageDecodeFailed": "Failed to decode image file: %s",
   "logImageFileReadFailed": "Failed to read image file: %s",
-  "logImageLoadFailed": "Failed to load image after retries: %s (%s)",
+  "logImageLoadFailed": "Failed to load image after retries: %s",
   "logImportFailed": "Import failed: %s",
   "logInferenceArenaOverflow": "arena overflow: %lld bytes requested, %lld used, capacity %lld bytes",
   "logInferenceDeviceLost": "inference device lost",

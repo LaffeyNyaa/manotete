@@ -11,10 +11,6 @@
 /// place and mirror the operations the model needs on one member.
 
 /// @param text Owned text, or NULL for the empty text.
-/// @return True when `text` is NULL or holds no byte.
-bool mano_text_is_empty(const char *text);
-
-/// @param text Owned text, or NULL for the empty text.
 /// @param other Borrowed text to compare with.
 /// @param other_size Byte count of `other`.
 /// @return True when both hold the same bytes.
@@ -51,19 +47,5 @@ mano_status_t mano_text_clone(const char *source, char **out);
 /// Releases the owned block at `text` and stores NULL; NULL is a no-op.
 /// @param text Borrowed address of an owned block.
 void mano_text_release(char **text);
-
-/// Appends `size` bytes at `value` to the owned block at `text`, creating it
-/// when NULL.
-/// @param text Borrowed address of an owned block.
-/// @param value Borrowed text to append.
-/// @param size Byte count of `value`.
-/// @return OK, ERR_INVALID or ERR_ALLOC, which leaves the old value in place.
-mano_status_t mano_text_append(char **text, const char *value, size_t size);
-
-/// Keeps only the first `size` bytes of `text`, clamped to its length.
-/// @param text Owned text, NUL-terminated; NULL is a no-op.
-/// @param size New byte length.
-/// @return OK, or ERR_INVALID for a NULL `text` with a non-zero `size`.
-mano_status_t mano_text_resize(char *text, size_t size);
 
 #endif // MANO_GAME_DATA_TEXT_H

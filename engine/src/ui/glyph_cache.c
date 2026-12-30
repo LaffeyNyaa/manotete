@@ -294,6 +294,12 @@ mano_text_glyph_t *mano_glyph_cache_store_baked(mano_text_engine_state_t *state,
     // earlier dedup already packed: the save wants the whole set even when the
     // atlas deduplicates the work.
     if (cached != NULL && (cached->glyph.visible || !baked->visible)) {
+        // A freshly stamped entry carries no metrics yet, so an invisible glyph
+        // such as a space must still take the baked advance before it is used.
+        if (!baked->visible && !cached->glyph.visible) {
+            cached->glyph.advance = baked->advance;
+        }
+
         keep_texels(state, baked, steal);
         return &cached->glyph;
     }

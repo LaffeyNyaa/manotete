@@ -1,7 +1,5 @@
 #include "manotete/game/net/bot_voice_wait_queue.h"
 
-#include <SDL3/SDL.h>
-
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/trigger_jitter_source.h"
 

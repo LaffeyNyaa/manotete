@@ -232,13 +232,15 @@ void mano_map_edit_meta_draw_thumb(mano_game_t *game, mano_frame_t *frame,
                                 .padding = 12.0F,
                                 .height = MANO_ROW_HEIGHT});
 
-    if (mano_button_widget_button(mano_frame_buttons(frame),
-                                  mano_widget_key("map-thumb-upload", 17),
-                                  (mano_rect_t){.x = row.control.x,
-                                                .y = row.control.y,
-                                                .w = upload_width,
-                                                .h = MANO_ROW_HEIGHT},
-                                  upload, strlen(upload), NULL)) {
+    if (mano_button_widget_button(
+            mano_frame_buttons(frame),
+            mano_widget_key("map-thumb-upload",
+                            sizeof("map-thumb-upload") - 1U),
+            (mano_rect_t){.x = row.control.x,
+                          .y = row.control.y,
+                          .w = upload_width,
+                          .h = MANO_ROW_HEIGHT},
+            upload, strlen(upload), NULL)) {
         mano_game_start_import(game, MANO_DIALOG_KIND_MAP_THUMBNAIL, NULL, 0U);
     }
 
@@ -442,7 +444,8 @@ void mano_map_edit_meta_draw_background(mano_game_t *game, mano_frame_t *frame,
                                       .capacity = edit_capacity};
 
     const mano_text_input_result_t result = mano_text_area_widget_text_area(
-        mano_frame_text_areas(frame), mano_widget_key("map-background", 15),
+        mano_frame_text_areas(frame),
+        mano_widget_key("map-background", sizeof("map-background") - 1U),
         (mano_rect_t){.x = area.x,
                       .y = top + background_top + MANO_ROW_HEIGHT,
                       .w = area.w,

@@ -3,7 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
+
+#include "manotete/engine/core/calendar.h"
 
 #define MANO_RECORDING_WALL_CLOCK_LIMIT 1024U
 
@@ -20,22 +21,12 @@ struct mano_recording_wall_clock {
 
 static void mano_wall_clock_format(int64_t epoch_ms, char *out,
                                    size_t capacity) {
-    const time_t seconds = (time_t)(epoch_ms / 1000);
-    struct tm broken;
-    memset(&broken, 0, sizeof(broken));
+    const mano_calendar_t calendar =
+        mano_calendar_from_epoch_local(epoch_ms / 1000);
 
-#ifdef _WIN32
-    if (localtime_s(&broken, &seconds) != 0) {
-        (void)gmtime_s(&broken, &seconds);
-    }
-#else
-    if (localtime_r(&seconds, &broken) == NULL) {
-        (void)gmtime_r(&seconds, &broken);
-    }
-#endif
-
-    snprintf(out, capacity, "%04d-%02d-%02d %02d:%02d", broken.tm_year + 1900,
-             broken.tm_mon + 1, broken.tm_mday, broken.tm_hour, broken.tm_min);
+    (void)snprintf(out, capacity, "%04d-%02d-%02d %02d:%02d", calendar.year,
+                   calendar.month, calendar.day, calendar.hour,
+                   calendar.minute);
 }
 
 mano_recording_wall_clock_t *mano_recording_wall_clock_create(void) {

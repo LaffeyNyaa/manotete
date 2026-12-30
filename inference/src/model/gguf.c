@@ -87,6 +87,20 @@ static void gguf_release(mano_gguf_t *gguf) {
     free(gguf);
 }
 
+static FILE *open_binary_file(const char *path) {
+#if defined(_WIN32)
+    FILE *file = NULL;
+
+    if (fopen_s(&file, path, "rb") != 0) {
+        return NULL;
+    }
+
+    return file;
+#else
+    return fopen(path, "rb");
+#endif
+}
+
 // The file length is measured up front because every bounds check below is
 // against it; a file past LONG_MAX cannot be addressed with plain fseek.
 static bool file_length(FILE *file, uint64_t *out) {
@@ -345,7 +359,7 @@ mano_gguf_t *mano_gguf_create(const char *path) {
         return NULL;
     }
 
-    FILE *file = fopen(path, "rb");
+    FILE *file = open_binary_file(path);
 
     if (file == NULL) {
         return NULL;

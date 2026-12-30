@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -71,7 +72,7 @@ void mano_session_bot_apply_list(mano_session_t *session, const void *data,
         }
 
         const size_t name_size =
-            strnlen(src->character_name, sizeof(src->character_name));
+            mano_text_length(src->character_name, sizeof(src->character_name));
 
         char *name = mano_net_str_dup(src->character_name, name_size);
 
@@ -126,7 +127,7 @@ void mano_session_bot_apply_state(mano_session_t *session, const void *data,
 
     char *name = mano_net_str_dup(
         src->character_name,
-        strnlen(src->character_name, sizeof(src->character_name)));
+        mano_text_length(src->character_name, sizeof(src->character_name)));
 
     if (name == NULL) {
         return;
@@ -172,10 +173,10 @@ void mano_session_bot_apply_entry(mano_session_t *session, const void *data,
     }
 
     char *speaker = mano_net_str_dup(
-        src->speaker, strnlen(src->speaker, sizeof(src->speaker)));
+        src->speaker, mano_text_length(src->speaker, sizeof(src->speaker)));
 
-    char *text =
-        mano_net_str_dup(src->text, strnlen(src->text, sizeof(src->text)));
+    char *text = mano_net_str_dup(
+        src->text, mano_text_length(src->text, sizeof(src->text)));
 
     if (speaker == NULL || text == NULL) {
         free(speaker);

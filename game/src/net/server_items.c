@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/protocol.h"
@@ -47,38 +48,39 @@ void mano_server_handle_item_list_request(mano_server_state_t *state,
         memcpy(record.image_hash, definition->image_hash.bytes, MANO_HASH_SIZE);
 
         if (definition->name != NULL) {
-            memcpy(record.name, definition->name,
-                   strnlen(definition->name, sizeof(record.name) - 1U));
+            memcpy(
+                record.name, definition->name,
+                mano_text_length(definition->name, sizeof(record.name) - 1U));
         }
 
         if (definition->description != NULL) {
             memcpy(record.description, definition->description,
-                   strnlen(definition->description,
-                           sizeof(record.description) - 1U));
+                   mano_text_length(definition->description,
+                                    sizeof(record.description) - 1U));
         }
 
         if (definition->where.character_id != NULL) {
             memcpy(record.character_id, definition->where.character_id,
-                   strnlen(definition->where.character_id,
-                           sizeof(record.character_id) - 1U));
+                   mano_text_length(definition->where.character_id,
+                                    sizeof(record.character_id) - 1U));
         }
 
         if (definition->where.player_uuid != NULL) {
             memcpy(record.player_uuid, definition->where.player_uuid,
-                   strnlen(definition->where.player_uuid,
-                           sizeof(record.player_uuid) - 1U));
+                   mano_text_length(definition->where.player_uuid,
+                                    sizeof(record.player_uuid) - 1U));
         }
 
         if (definition->where.nickname != NULL) {
             memcpy(record.nickname, definition->where.nickname,
-                   strnlen(definition->where.nickname,
-                           sizeof(record.nickname) - 1U));
+                   mano_text_length(definition->where.nickname,
+                                    sizeof(record.nickname) - 1U));
         }
 
         if (definition->where.character_name != NULL) {
             memcpy(record.character_name, definition->where.character_name,
-                   strnlen(definition->where.character_name,
-                           sizeof(record.character_name) - 1U));
+                   mano_text_length(definition->where.character_name,
+                                    sizeof(record.character_name) - 1U));
         }
 
         MANO_NET_LIST_PUSH(&records, record);
@@ -171,11 +173,11 @@ void mano_server_handle_item_create(mano_server_state_t *state,
     definition->id = ++server_data->item_next_id;
 
     definition->name = mano_net_str_dup(
-        record->name, strnlen(record->name, sizeof(record->name)));
+        record->name, mano_text_length(record->name, sizeof(record->name)));
 
     definition->description = mano_net_str_dup(
         record->description,
-        strnlen(record->description, sizeof(record->description)));
+        mano_text_length(record->description, sizeof(record->description)));
 
     definition->has_image = record->has_image != 0U;
     memcpy(definition->image_hash.bytes, record->image_hash, MANO_HASH_SIZE);
@@ -184,27 +186,29 @@ void mano_server_handle_item_create(mano_server_state_t *state,
     definition->where.scene = record->scene;
 
     if (record->character_id[0] != '\0') {
-        definition->where.character_id = mano_net_str_dup(
-            record->character_id,
-            strnlen(record->character_id, sizeof(record->character_id)));
+        definition->where.character_id =
+            mano_net_str_dup(record->character_id,
+                             mano_text_length(record->character_id,
+                                              sizeof(record->character_id)));
     }
 
     if (record->player_uuid[0] != '\0') {
         definition->where.player_uuid = mano_net_str_dup(
             record->player_uuid,
-            strnlen(record->player_uuid, sizeof(record->player_uuid)));
+            mano_text_length(record->player_uuid, sizeof(record->player_uuid)));
     }
 
     if (record->nickname[0] != '\0') {
         definition->where.nickname = mano_net_str_dup(
             record->nickname,
-            strnlen(record->nickname, sizeof(record->nickname)));
+            mano_text_length(record->nickname, sizeof(record->nickname)));
     }
 
     if (record->character_name[0] != '\0') {
-        definition->where.character_name = mano_net_str_dup(
-            record->character_name,
-            strnlen(record->character_name, sizeof(record->character_name)));
+        definition->where.character_name =
+            mano_net_str_dup(record->character_name,
+                             mano_text_length(record->character_name,
+                                              sizeof(record->character_name)));
     }
 
     ++server_data->item_generation;
@@ -247,12 +251,12 @@ void mano_server_handle_item_update(mano_server_state_t *state,
     mano_item_definition_t *definition =
         &server_data->items.items[(size_t)index];
 
-    char *name = mano_net_str_dup(record->name,
-                                  strnlen(record->name, sizeof(record->name)));
+    char *name = mano_net_str_dup(
+        record->name, mano_text_length(record->name, sizeof(record->name)));
 
     char *description = mano_net_str_dup(
         record->description,
-        strnlen(record->description, sizeof(record->description)));
+        mano_text_length(record->description, sizeof(record->description)));
 
     if (name != NULL) {
         free(definition->name);

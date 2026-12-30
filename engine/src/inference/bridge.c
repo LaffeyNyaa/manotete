@@ -10,6 +10,7 @@
 
 #include "manotete/engine/core/status.h"
 #include "manotete/engine/core/term.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/inference/bridge_types.h"
 #include "manotete/engine/inference/module_abi.h"
@@ -75,25 +76,6 @@ static bool fill_term_list(const mano_glossary_term_t *terms, size_t term_count,
     list->count = term_count;
     list->capacity = term_count;
     return true;
-}
-
-static char *copy_text(const char *text, size_t size) {
-    if (size == SIZE_MAX) {
-        return NULL;
-    }
-
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
 }
 
 // SDL hands every symbol back as one generic function pointer; each slot has
@@ -296,10 +278,10 @@ mano_bridge_translate(mano_bridge_t *bridge, const char *text, size_t text_size,
         return result;
     }
 
-    char *source =
-        copy_text(text == NULL ? "" : text, text == NULL ? 0U : text_size);
+    char *source = mano_text_duplicate(text == NULL ? "" : text,
+                                       text == NULL ? 0U : text_size);
 
-    char *language = copy_text(target_language, target_language_size);
+    char *language = mano_text_duplicate(target_language, target_language_size);
 
     if (source == NULL || language == NULL) {
         free(source);
@@ -340,7 +322,7 @@ mano_bridge_translate(mano_bridge_t *bridge, const char *text, size_t text_size,
     // A successful call without text is still an answer: the caller receives
     // an empty, freed-by-the-caller block rather than a failure.
     if (translated == NULL) {
-        char *empty = copy_text("", 0U);
+        char *empty = mano_text_duplicate("", 0U);
 
         if (empty == NULL) {
             result.status = MANO_ERR_ALLOC;
@@ -353,7 +335,7 @@ mano_bridge_translate(mano_bridge_t *bridge, const char *text, size_t text_size,
     }
 
     const size_t translated_size = strlen(translated);
-    char *copy = copy_text(translated, translated_size);
+    char *copy = mano_text_duplicate(translated, translated_size);
 
     bridge->free_memory(translated);
 

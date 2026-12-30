@@ -9,6 +9,7 @@
 
 #include "manotete/engine/core/json.h"
 #include "manotete/engine/core/json_types.h"
+#include "manotete/engine/core/text.h"
 
 // An object member keeps the copied key beside the child it owns, so a node
 // knows its own name without a separate member type.
@@ -52,20 +53,6 @@ mano_json_t *mano_json_create_object(void) {
 }
 
 // Copies `size` bytes as a NUL-terminated block; NULL when allocation fails.
-static char *copy_text(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size != 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
 
 mano_json_t *mano_json_create_string(const char *text, size_t size) {
     if (text == NULL && size != 0U) {
@@ -78,7 +65,7 @@ mano_json_t *mano_json_create_string(const char *text, size_t size) {
         return NULL;
     }
 
-    node->text = copy_text(text, size);
+    node->text = mano_text_duplicate(text, size);
 
     if (node->text == NULL) {
         free(node);
@@ -153,7 +140,7 @@ mano_status_t mano_json_set(mano_json_t *object, const char *key,
         member = member->next;
     }
 
-    char *name = copy_text(key, key_size);
+    char *name = mano_text_duplicate(key, key_size);
 
     if (name == NULL) {
         return MANO_ERR_ALLOC;
@@ -197,6 +184,53 @@ mano_status_t mano_json_array_push(mano_json_t *array, mano_json_t *child) {
 
     node_link(&array->child, child);
     return MANO_OK;
+}
+
+bool mano_json_set_owned(mano_json_t *object, const char *key,
+                         mano_json_t *child) {
+    if (child == NULL) {
+        return false;
+    }
+
+    if (key == NULL ||
+        mano_json_set(object, key, strlen(key), child) != MANO_OK) {
+        if (child != object) {
+            mano_json_destroy(child);
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+bool mano_json_set_string(mano_json_t *object, const char *key,
+                          const char *text) {
+    const char *value = text != NULL ? text : "";
+
+    return mano_json_set_owned(object, key,
+                               mano_json_create_string(value, strlen(value)));
+}
+
+bool mano_json_set_number(mano_json_t *object, const char *key, double value) {
+    return mano_json_set_owned(object, key, mano_json_create_number(value));
+}
+
+bool mano_json_set_bool(mano_json_t *object, const char *key, bool value) {
+    return mano_json_set_owned(object, key, mano_json_create_bool(value));
+}
+
+bool mano_json_array_push_owned(mano_json_t *array, mano_json_t *child) {
+    if (child == NULL) {
+        return false;
+    }
+
+    if (mano_json_array_push(array, child) != MANO_OK) {
+        mano_json_destroy(child);
+        return false;
+    }
+
+    return true;
 }
 
 // The decimal separator of the active C locale, so a document written under a
@@ -321,7 +355,7 @@ mano_text_result_t mano_json_number_format(double value) {
     char candidate[40];
 
     if (value == 0.0) {
-        char *text = copy_text("0", 1U);
+        char *text = mano_text_duplicate("0", 1U);
         return text == NULL ? (mano_text_result_t){MANO_ERR_ALLOC, NULL}
                             : (mano_text_result_t){MANO_OK, text};
     }
@@ -335,7 +369,7 @@ mano_text_result_t mano_json_number_format(double value) {
 
         if (written > 0 && (size_t)written < sizeof(candidate) &&
             number_round_trips(candidate, value)) {
-            char *text = copy_text(candidate, (size_t)written);
+            char *text = mano_text_duplicate(candidate, (size_t)written);
             return text == NULL ? (mano_text_result_t){MANO_ERR_ALLOC, NULL}
                                 : (mano_text_result_t){MANO_OK, text};
         }
@@ -357,7 +391,7 @@ mano_text_result_t mano_json_number_format(double value) {
 
         tighten_exponent(candidate);
 
-        char *text = copy_text(candidate, strlen(candidate));
+        char *text = mano_text_duplicate(candidate, strlen(candidate));
 
         return text == NULL ? (mano_text_result_t){MANO_ERR_ALLOC, NULL}
                             : (mano_text_result_t){MANO_OK, text};

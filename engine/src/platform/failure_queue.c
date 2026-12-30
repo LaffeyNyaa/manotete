@@ -7,6 +7,7 @@
 #include <threads.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/text.h"
 
 // The newest few failures are kept: a writer failing in a retry loop must not
 // grow the queue without bound, while the dialog still sees the recent ones.
@@ -23,24 +24,6 @@ struct mano_file_failure_queue {
 
 // @return An owned NUL-terminated copy of `text`, or NULL when allocation or
 // the argument check fails.
-static char *copy_text(const char *text, size_t size) {
-    if (text == NULL && size != 0U) {
-        return NULL;
-    }
-
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
 
 static void release_record(mano_file_failure_record_t *record) {
     free(record->path);
@@ -52,8 +35,8 @@ static void release_record(mano_file_failure_record_t *record) {
 static bool make_record(mano_file_operation_t operation, const char *path,
                         size_t path_size, const char *detail,
                         size_t detail_size, mano_file_failure_record_t *out) {
-    out->path = copy_text(path, path_size);
-    out->detail = copy_text(detail, detail_size);
+    out->path = mano_text_duplicate(path, path_size);
+    out->detail = mano_text_duplicate(detail, detail_size);
 
     if (out->path == NULL || out->detail == NULL) {
         release_record(out);
@@ -121,16 +104,24 @@ void mano_file_failure_queue_destroy(mano_file_failure_queue_t *queue) {
 
 // The process-wide queue lives behind one gate, so every thread reports into
 // the same list the frame loop drains.
-static mano_file_failure_queue_t *g_instance = NULL;
-static once_flag g_instance_once = ONCE_FLAG_INIT;
+typedef struct mano_file_failure_queue_slot {
+    once_flag once;
+    mano_file_failure_queue_t *value;
+} mano_file_failure_queue_slot_t;
+
+static mano_file_failure_queue_slot_t *failure_queue_slot(void) {
+    static mano_file_failure_queue_slot_t slot = {ONCE_FLAG_INIT, NULL};
+    return &slot;
+}
 
 static void init_instance(void) {
-    g_instance = mano_file_failure_queue_create();
+    failure_queue_slot()->value = mano_file_failure_queue_create();
 }
 
 mano_file_failure_queue_t *mano_file_failure_queue_instance(void) {
-    call_once(&g_instance_once, init_instance);
-    return g_instance;
+    mano_file_failure_queue_slot_t *slot = failure_queue_slot();
+    call_once(&slot->once, init_instance);
+    return slot->value;
 }
 
 mano_status_t

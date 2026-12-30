@@ -52,15 +52,15 @@ void mano_script_editor_host_draw_script_delete(
     const bool scene_delete = mano_script_state_delete_target(state) == 0;
     const mano_locale_t *locale = mano_locale_instance();
 
-    const char *title = mano_locale_tr(locale,
-                                       scene_delete ? "scriptDeleteSceneTitle"
-                                                    : "scriptDeleteLineTitle",
-                                       scene_delete ? 21 : 19);
+    const char *title_key =
+        scene_delete ? "scriptDeleteSceneTitle" : "scriptDeleteLineTitle";
 
-    const char *body = mano_locale_tr(locale,
-                                      scene_delete ? "scriptDeleteSceneConfirm"
-                                                   : "scriptDeleteLineConfirm",
-                                      scene_delete ? 24 : 22);
+    const char *body_key =
+        scene_delete ? "scriptDeleteSceneConfirm" : "scriptDeleteLineConfirm";
+
+    const char *title = mano_locale_tr(locale, title_key, strlen(title_key));
+
+    const char *body = mano_locale_tr(locale, body_key, strlen(body_key));
 
     const char *confirm = mano_locale_tr(locale, "commonDelete", 12);
 

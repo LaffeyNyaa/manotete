@@ -3,10 +3,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/core/utf8.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/server_bot_ops.h"
+#include "manotete/game/net/server_ops.h"
 #include "manotete/game/net/server_packet_io.h"
 #include "manotete/game/net/server_state_accessors.h"
 #include "manotete/game/net/wire_writer.h"
@@ -68,17 +70,28 @@ mano_bot_presences(const mano_server_peer_list_t *peers,
         for (size_t index = 0U; index < peers->count; ++index) {
             const mano_server_peer_t *peer = &peers->items[index];
 
-            if (!peer->entered || !peer->ingame || peer->observer) {
+            if (!peer->entered || !peer->ingame || peer->observer ||
+                !mano_holds_slot(peer)) {
+                continue;
+            }
+
+            const size_t character_size = mano_text_length(
+                peer->info.character_name, sizeof(peer->info.character_name));
+
+            if (character_size == 0U) {
                 continue;
             }
 
             mano_bot_presence_t presence;
             memset(&presence, 0, sizeof(presence));
             presence.id = peer->id;
+            presence.gender = MANO_GENDER_OTHER;
+            presence.perceives = true;
 
             presence.name = mano_net_str_dup(
-                peer->info.nickname,
-                strnlen(peer->info.nickname, sizeof(peer->info.nickname)));
+                peer->info.character_name,
+                mano_text_length(peer->info.character_name,
+                                 sizeof(peer->info.character_name)));
 
             presence.has_scene = true;
             presence.scene = peer->info.scene;
@@ -90,18 +103,19 @@ mano_bot_presences(const mano_server_peer_list_t *peers,
         for (size_t index = 0U; index < bots->count; ++index) {
             const mano_server_bot_t *bot = &bots->items[index];
 
-            if (!mano_bot_in_room(bot->status)) {
+            if (!mano_bot_in_room(bot->status) || bot->character_name == NULL ||
+                bot->character_name[0] == '\0') {
                 continue;
             }
 
             mano_bot_presence_t presence;
             memset(&presence, 0, sizeof(presence));
             presence.id = bot->player_id;
+            presence.gender = bot->character.gender;
+            presence.perceives = true;
 
-            presence.name = bot->character_name != NULL
-                                ? mano_net_str_dup(bot->character_name,
-                                                   strlen(bot->character_name))
-                                : NULL;
+            presence.name = mano_net_str_dup(bot->character_name,
+                                             strlen(bot->character_name));
 
             presence.has_scene = true;
             presence.scene = bot->info.scene;

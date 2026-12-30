@@ -18,6 +18,7 @@
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_models.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/ui_text.h"
 
 static mano_online_config_modal_t *
 modal_of(mano_online_api_state_t *state, mano_online_config_dialog_t dialog) {
@@ -60,21 +61,6 @@ static const char *title_of(mano_online_config_dialog_t dialog) {
     return mano_locale_tr(mano_locale_instance(), key, strlen(key));
 }
 
-static char *copy_text(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
-
 static void store_settings(mano_game_t *game,
                            mano_online_config_dialog_t dialog,
                            const mano_online_config_form_t *form) {
@@ -115,11 +101,13 @@ static void store_settings(mano_game_t *game,
     free(*setting_provider);
     free(*setting_model);
     free(*setting_key);
-    *setting_provider = copy_text(provider, strlen(provider));
-    *setting_model = model.status == MANO_OK ? model.text : copy_text("", 0U);
+    *setting_provider = mano_ui_text_duplicate(provider, strlen(provider));
 
-    *setting_key =
-        copy_text(form->key.data != NULL ? form->key.data : "", form->key.size);
+    *setting_model =
+        model.status == MANO_OK ? model.text : mano_ui_text_duplicate("", 0U);
+
+    *setting_key = mano_ui_text_duplicate(
+        form->key.data != NULL ? form->key.data : "", form->key.size);
 
     mano_game_save_settings(game);
 }
@@ -127,7 +115,7 @@ static void store_settings(mano_game_t *game,
 static void open_voices(mano_online_api_state_t *state,
                         const mano_online_config_form_t *form) {
     const char *key = form->key.data != NULL ? form->key.data : "";
-    char *copy = copy_text(key, strlen(key));
+    char *copy = mano_ui_text_duplicate(key, strlen(key));
 
     if (copy == NULL) {
         return;
@@ -222,10 +210,11 @@ void mano_online_config_window_draw_popup(
         .h = MANO_ROW_HEIGHT,
     };
 
-    if (mano_button_widget_button(mano_frame_buttons(frame),
-                                  mano_widget_key("online-config-voices", 21),
-                                  voices_box, voices_label,
-                                  strlen(voices_label), &button_style)) {
+    if (mano_button_widget_button(
+            mano_frame_buttons(frame),
+            mano_widget_key("online-config-voices",
+                            sizeof("online-config-voices") - 1U),
+            voices_box, voices_label, strlen(voices_label), &button_style)) {
         open_voices(state, &form);
     }
 
@@ -244,10 +233,11 @@ void mano_online_config_window_draw_popup(
         .opacity = alpha,
     };
 
-    const mano_dialog_action_t action =
-        mano_form_dialog_footer(frame, footer, labels, look,
-                                mano_widget_key("online-config-confirm", 21),
-                                mano_widget_key("online-config-cancel", 21));
+    const mano_dialog_action_t action = mano_form_dialog_footer(
+        frame, footer, labels, look,
+        mano_widget_key("online-config-confirm", 21),
+        mano_widget_key("online-config-cancel",
+                        sizeof("online-config-cancel") - 1U));
 
     const bool ready_now = mano_dialog_window_ready(shell);
     const bool escape = ready_now && mano_screen_consume_escape(frame);
@@ -262,8 +252,8 @@ void mano_online_config_window_draw_popup(
     modal->provider_index = form.provider_index;
     modal->model_index = form.model_index;
 
-    char *updated =
-        copy_text(form.key.data != NULL ? form.key.data : "", form.key.size);
+    char *updated = mano_ui_text_duplicate(
+        form.key.data != NULL ? form.key.data : "", form.key.size);
 
     mano_online_config_form_destroy(&form);
     free(modal->key);

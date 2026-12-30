@@ -182,6 +182,7 @@ static bool read_music_items(const mano_json_t *items,
         }
 
         mano_music_track_t *slot = &result.items[result.count];
+        memset(slot, 0, sizeof(*slot));
         slot->gain = 1.0F;
 
         if (!mano_definition_codec_music_from_json(item, slot)) {

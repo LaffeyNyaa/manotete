@@ -1,42 +1,7 @@
 import pathlib
 import sys
-import zlib
 
-LINE_BYTES = 16
-
-
-def read_normalized(path: pathlib.Path) -> bytes:
-    """Return the file's bytes with CRLF endings folded to LF, matching the
-    normalization the previous cmake-only embedder applied."""
-    return path.read_bytes().replace(b"\r\n", b"\n")
-
-
-def c_string(value: str) -> str:
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def byte_array(value: bytes, indent: str) -> str:
-    rows = []
-
-    for start in range(0, len(value), LINE_BYTES):
-        row = value[start : start + LINE_BYTES]
-        joined = ", ".join(f"0x{byte:02x}" for byte in row)
-
-        rows.append(f"{indent}{joined},")
-
-    return "\n".join(rows)
-
-
-def compress(raw: bytes) -> bytes:
-    compressor = zlib.compressobj(9, zlib.DEFLATED, -15)
-    blob = compressor.compress(raw) + compressor.flush()
-    restored = zlib.decompressobj(-15).decompress(blob)
-
-    if restored != raw:
-        raise SystemExit("error: deflate round-trip check failed")
-
-    return blob
-
+from embed_common import EmbedError, byte_array, c_string, compress, write_if_changed
 
 HEADER = """#ifndef MANO_GAME_ABOUT_LICENSES_EMBEDDED_H
 #define MANO_GAME_ABOUT_LICENSES_EMBEDDED_H
@@ -63,6 +28,11 @@ extern const uint32_t mano_about_licenses_raw_size;
 """
 
 
+def read_normalized(path: pathlib.Path) -> bytes:
+    """Return the file's bytes with CRLF endings folded to LF."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
 def build_source(entries, blob: bytes, raw_size: int) -> str:
     rows = []
     cursor = 0
@@ -81,7 +51,7 @@ def build_source(entries, blob: bytes, raw_size: int) -> str:
         "#include <stdint.h>\n"
         "\n"
         "const unsigned char mano_about_licenses_blob[] = {\n"
-        f"{byte_array(blob, '    ')}\n"
+        f"{byte_array(blob)}\n"
         "};\n"
         "\n"
         "const uint32_t mano_about_licenses_blob_size =\n"
@@ -99,16 +69,8 @@ def build_source(entries, blob: bytes, raw_size: int) -> str:
     )
 
 
-def write_if_changed(path: pathlib.Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = content.encode("utf-8")
-
-    if not path.is_file() or path.read_bytes() != payload:
-        path.write_bytes(payload)
-
-
 def main(argv: list[str]) -> int:
-    if len(argv) < 4:
+    if len(argv) < 6:
         sys.stderr.write("usage: embed_licenses.py <output.h> <output.c> <source>...\n")
 
         return 1
@@ -117,9 +79,6 @@ def main(argv: list[str]) -> int:
     entries = [(source.name, read_normalized(source)) for source in sources]
     raw = b"".join(payload for _, payload in entries)
     blob = compress(raw)
-
-    if not blob:
-        raise SystemExit("error: embedded license set is empty")
 
     write_if_changed(pathlib.Path(argv[1]), HEADER)
     write_if_changed(pathlib.Path(argv[2]), build_source(entries, blob, len(raw)))
@@ -133,4 +92,8 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    try:
+        sys.exit(main(sys.argv))
+    except EmbedError as error:
+        sys.stderr.write(f"licenses error: {error}\n")
+        sys.exit(1)

@@ -2,7 +2,7 @@
 #define MANO_GAME_UI_SERVER_PANEL_H
 
 #include "manotete/engine/ui/rect.h"
-#include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_layout_types.h"
 #include "manotete/game/ui/play_view_types.h"
 
 typedef struct mano_frame mano_frame_t;

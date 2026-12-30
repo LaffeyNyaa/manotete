@@ -22,6 +22,7 @@
 #include "manotete/game/ui/recording_manager_list.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/ui_text.h"
 
 void mano_recording_manager_state_init(mano_recording_manager_state_t *state) {
     memset(state, 0, sizeof(*state));
@@ -49,21 +50,6 @@ void mano_recording_manager_state_destroy(
     state->shown_directory = NULL;
     state->details_directory = NULL;
     state->thumbnail_path_shown = NULL;
-}
-
-static char *mano_recording_dup(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size != 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
 }
 
 void mano_lobby_host_enter_recording_manager(const mano_lobby_host_t *host) {
@@ -116,6 +102,21 @@ void mano_lobby_host_draw_recording_manager(const mano_lobby_host_t *host) {
         flow == NULL ? NULL : mano_recording_flow_library(flow);
 
     if (library == NULL) {
+        mano_draw_list_fill(
+            mano_surface_painter_draw(mano_frame_surfaces(frame)),
+            mano_surface_painter_viewport(mano_frame_surfaces(frame)),
+            mano_theme_backdrop);
+
+        const char *empty_title =
+            mano_locale_tr(mano_locale_instance(), "menuRecordingManager",
+                           sizeof("menuRecordingManager") - 1U);
+
+        if (mano_screen_page_header(
+                frame, empty_title,
+                empty_title == NULL ? 0U : strlen(empty_title), true, 1.0F)) {
+            mano_game_set_screen(game, MANO_SCREEN_MENU);
+        }
+
         return;
     }
 
@@ -144,8 +145,8 @@ void mano_lobby_host_draw_recording_manager(const mano_lobby_host_t *host) {
                selected_directory) != 0) {
         free(state->shown_directory);
 
-        state->shown_directory =
-            mano_recording_dup(selected_directory, strlen(selected_directory));
+        state->shown_directory = mano_ui_text_duplicate(
+            selected_directory, strlen(selected_directory));
 
         state->reveal_selection = true;
 

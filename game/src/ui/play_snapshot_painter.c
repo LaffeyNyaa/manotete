@@ -1,5 +1,6 @@
 #include "manotete/game/ui/play_snapshot_painter.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "manotete/engine/ui/draw_list.h"
@@ -16,8 +17,8 @@
 #define MANO_PLAY_STAGE_NON_HUMANOID_HEIGHT 0.55F
 #define MANO_PLAY_STAGE_NON_HUMANOID_WIDTH 0.85F
 
-/// Where one sprite box is centred horizontally and the width/height ratio it
-/// is sized by.
+// Where one sprite box is centred horizontally and the width/height ratio it
+// is sized by.
 typedef struct mano_play_sprite_fit {
     float center_x;
     float aspect;

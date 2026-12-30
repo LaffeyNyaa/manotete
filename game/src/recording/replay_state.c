@@ -344,7 +344,7 @@ static void replay_collect_voice_schedule(mano_replay_source_t *source) {
                                       sizeof(*source->utterance_events)) ||
             !mano_replay_list_reserve(
                 (void **)&source->utterance_event_indices,
-                &source->utterance_event_capacity,
+                &source->utterance_event_index_capacity,
                 source->utterance_event_count + 1U,
                 sizeof(*source->utterance_event_indices))) {
             continue;

@@ -19,7 +19,7 @@ typedef struct package_worker_context {
 } package_worker_context_t;
 
 struct mano_package_flow {
-    mano_game_hooks_t hooks;
+    const mano_game_hooks_t *hooks;
     mano_task_pool_t *tasks;
     mano_package_import_job_t *import_job;
     mano_package_export_job_t *export_job;
@@ -197,7 +197,7 @@ static void submit_probe(mano_package_flow_t *flow) {
         return;
     }
 
-    worker->hooks = &flow->hooks;
+    worker->hooks = flow->hooks;
     worker->job = flow->import_job;
 
     const mano_task_pool_job_t work = {probe_work, worker};
@@ -221,7 +221,7 @@ static void submit_import(mano_package_flow_t *flow) {
         return;
     }
 
-    worker->hooks = &flow->hooks;
+    worker->hooks = flow->hooks;
     worker->job = flow->import_job;
 
     const mano_task_pool_job_t work = {import_work, worker};
@@ -246,7 +246,7 @@ mano_package_flow_t *mano_package_flow_create(const mano_game_hooks_t *hooks,
         return NULL;
     }
 
-    flow->hooks = *hooks;
+    flow->hooks = hooks;
     flow->tasks = tasks;
     flow->active_modal = MANO_PACKAGE_MODAL_NONE;
     return flow;
@@ -264,7 +264,7 @@ void mano_package_flow_destroy(mano_package_flow_t *flow) {
 }
 
 void *mano_package_flow_owner(const mano_package_flow_t *flow) {
-    return flow != NULL ? flow->hooks.user : NULL;
+    return flow != NULL ? flow->hooks->user : NULL;
 }
 
 void mano_package_flow_close_modal(mano_package_flow_t *flow) {
@@ -486,21 +486,21 @@ void mano_package_flow_export_package(mano_package_flow_t *flow,
 
     const bool is_map = job->kind == MANO_DIALOG_KIND_MAP_EXPORT;
 
-    if (flow->hooks.capture_package_export != NULL) {
+    if (flow->hooks->capture_package_export != NULL) {
         worker->snapshot =
-            flow->hooks.capture_package_export(flow->hooks.user, is_map);
+            flow->hooks->capture_package_export(flow->hooks->user, is_map);
     }
 
-    worker->hooks = &flow->hooks;
+    worker->hooks = flow->hooks;
     worker->job = job;
     const mano_task_pool_job_t work = {export_work, worker};
     const mano_task_pool_job_t discard = {NULL, worker};
 
     if (flow->tasks == NULL || worker->snapshot == NULL ||
         mano_task_pool_submit(flow->tasks, work, discard) != MANO_OK) {
-        if (flow->hooks.release_package_export != NULL) {
-            flow->hooks.release_package_export(flow->hooks.user,
-                                               worker->snapshot);
+        if (flow->hooks->release_package_export != NULL) {
+            flow->hooks->release_package_export(flow->hooks->user,
+                                                worker->snapshot);
         }
 
         free(worker);
@@ -537,7 +537,7 @@ void mano_package_flow_import_script_package(mano_package_flow_t *flow,
         return;
     }
 
-    worker->hooks = &flow->hooks;
+    worker->hooks = flow->hooks;
     worker->job = job;
     const mano_task_pool_job_t work = {script_import_work, worker};
     const mano_task_pool_job_t discard = {NULL, worker};
@@ -558,26 +558,26 @@ void mano_package_flow_export_script_package(mano_package_flow_t *flow,
         return;
     }
 
-    if (flow->hooks.script_export_index == NULL) {
+    if (flow->hooks->script_export_index == NULL) {
         return;
     }
 
-    const size_t index = flow->hooks.script_export_index(flow->hooks.user);
+    const size_t index = flow->hooks->script_export_index(flow->hooks->user);
     char *document = NULL;
 
-    if (flow->hooks.script_document_json == NULL ||
-        flow->hooks.script_document_json(flow->hooks.user, index, &document) !=
-            MANO_OK ||
+    if (flow->hooks->script_document_json == NULL ||
+        flow->hooks->script_document_json(flow->hooks->user, index,
+                                          &document) != MANO_OK ||
         document == NULL) {
-        if (flow->hooks.on_script_message != NULL) {
+        if (flow->hooks->on_script_message != NULL) {
             const char *key = "scriptNoSelection";
 
             const char *message =
                 mano_locale_tr(mano_locale_instance(), key, strlen(key));
 
             if (message != NULL) {
-                flow->hooks.on_script_message(flow->hooks.user, message,
-                                              strlen(message));
+                flow->hooks->on_script_message(flow->hooks->user, message,
+                                               strlen(message));
             }
         }
 
@@ -611,7 +611,7 @@ void mano_package_flow_export_script_package(mano_package_flow_t *flow,
         return;
     }
 
-    worker->hooks = &flow->hooks;
+    worker->hooks = flow->hooks;
     worker->job = job;
     const mano_task_pool_job_t work = {script_export_work, worker};
     const mano_task_pool_job_t discard = {NULL, worker};
@@ -660,15 +660,15 @@ void mano_package_flow_poll_script_package(mano_package_flow_t *flow) {
     flow->busy = false;
     flow->export_busy = false;
 
-    if (importing && ok && flow->hooks.add_script_document != NULL) {
-        flow->hooks.add_script_document(
-            flow->hooks.user, document != NULL ? document : "",
+    if (importing && ok && flow->hooks->add_script_document != NULL) {
+        flow->hooks->add_script_document(
+            flow->hooks->user, document != NULL ? document : "",
             document != NULL ? strlen(document) : 0U,
             imported_id != NULL ? imported_id : "",
             imported_id != NULL ? strlen(imported_id) : 0U);
     }
 
-    if (flow->hooks.on_script_message != NULL) {
+    if (flow->hooks->on_script_message != NULL) {
         const char *key = NULL;
 
         if (!ok) {
@@ -683,8 +683,8 @@ void mano_package_flow_poll_script_package(mano_package_flow_t *flow) {
                 : mano_locale_tr(mano_locale_instance(), key, strlen(key));
 
         if (message != NULL) {
-            flow->hooks.on_script_message(flow->hooks.user, message,
-                                          strlen(message));
+            flow->hooks->on_script_message(flow->hooks->user, message,
+                                           strlen(message));
         }
     }
 

@@ -2,6 +2,7 @@
 #define MANO_GAME_UI_MAP_EDIT_OVERLAYS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/ui/map_edit_layout.h"

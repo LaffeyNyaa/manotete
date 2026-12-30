@@ -35,18 +35,13 @@ typedef struct rename_ops {
     void (*restore)(void *entity, const void *original);
 } rename_ops_t;
 
-static const char *localized(const char *key) {
-    const mano_locale_t *locale = mano_locale_instance();
-    return locale != NULL ? mano_locale_tr(locale, key, strlen(key)) : NULL;
-}
-
 static const char *validate_name(const char *value, size_t value_size) {
     if (value_size == 0U) {
-        return localized(mano_i18n_embedded_key_errNameEmpty);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errNameEmpty);
     }
 
     if (!mano_name_usable(value, value_size)) {
-        return localized(mano_i18n_embedded_key_errNameInvalid);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errNameInvalid);
     }
 
     return "";
@@ -63,7 +58,7 @@ static const char *trimmed_name(const char *name, size_t name_size, char **out,
     const mano_text_result_t value = mano_name_trim(name, name_size);
 
     if (value.status != MANO_OK) {
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     invalid = validate_name(value.text, strlen(value.text));
@@ -160,7 +155,7 @@ commit_rename(mano_store_t *data, void *target, const void *original,
         mano_rename_transaction_restore_scripts(data, scripts);
     }
 
-    return localized(mano_i18n_embedded_key_errRenameFailed);
+    return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
 }
 
 static void character_rewrite(void *entity, const mano_id_pair_t *rename) {
@@ -190,7 +185,7 @@ static void character_restore(void *entity, const void *original) {
 const char *mano_rename_character(mano_store_t *store, size_t index,
                                   const char *name, size_t name_size) {
     if (store == NULL || index >= mano_store_characters(store)->count) {
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     char *value = NULL;
@@ -216,7 +211,9 @@ const char *mano_rename_character(mano_store_t *store, size_t index,
     if (mano_store_character_name_taken(store, value, value_size, old_id,
                                         old_id_size)) {
         free(value);
-        return localized(mano_i18n_embedded_key_errNameDuplicateCharacter);
+
+        return mano_locale_instance_tr(
+            mano_i18n_embedded_key_errNameDuplicateCharacter);
     }
 
     const bool moved =
@@ -227,14 +224,14 @@ const char *mano_rename_character(mano_store_t *store, size_t index,
 
     if (mano_character_clone(target, &original) != MANO_OK) {
         free(value);
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     if (moved && !move_category(store, "characters", sizeof("characters") - 1U,
                                 old_id, old_id_size, value, value_size)) {
         mano_character_destroy(&original);
         free(value);
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     const mano_script_list_t *scripts = mano_store_scripts(store);
@@ -281,7 +278,7 @@ static void map_restore(void *entity, const void *original) {
 const char *mano_rename_map(mano_store_t *store, size_t index, const char *name,
                             size_t name_size) {
     if (store == NULL || index >= mano_store_maps(store)->count) {
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     char *value = NULL;
@@ -307,7 +304,9 @@ const char *mano_rename_map(mano_store_t *store, size_t index, const char *name,
     if (mano_store_map_name_taken(store, value, value_size, old_id,
                                   old_id_size)) {
         free(value);
-        return localized(mano_i18n_embedded_key_errNameDuplicateMap);
+
+        return mano_locale_instance_tr(
+            mano_i18n_embedded_key_errNameDuplicateMap);
     }
 
     const bool moved =
@@ -318,14 +317,14 @@ const char *mano_rename_map(mano_store_t *store, size_t index, const char *name,
 
     if (mano_map_clone(target, &original) != MANO_OK) {
         free(value);
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     if (moved && !move_category(store, "maps", sizeof("maps") - 1U, old_id,
                                 old_id_size, value, value_size)) {
         mano_map_destroy(&original);
         free(value);
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     const mano_script_list_t *scripts = mano_store_scripts(store);
@@ -372,7 +371,7 @@ static void script_restore(void *entity, const void *original) {
 const char *mano_rename_script(mano_store_t *store, size_t index,
                                const char *name, size_t name_size) {
     if (store == NULL || index >= mano_store_scripts(store)->count) {
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     char *value = NULL;
@@ -385,7 +384,9 @@ const char *mano_rename_script(mano_store_t *store, size_t index,
 
     if (!mano_script_name_available(store, value, value_size, true, index)) {
         free(value);
-        return localized(mano_i18n_embedded_key_scriptErrorNameTaken);
+
+        return mano_locale_instance_tr(
+            mano_i18n_embedded_key_scriptErrorNameTaken);
     }
 
     mano_script_document_t *target = mano_store_script_at(store, index);
@@ -408,14 +409,14 @@ const char *mano_rename_script(mano_store_t *store, size_t index,
 
     if (mano_script_document_clone(target, &original) != MANO_OK) {
         free(value);
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     if (moved && !move_category(store, "scripts", sizeof("scripts") - 1U,
                                 old_id, old_id_size, value, value_size)) {
         mano_script_document_destroy(&original);
         free(value);
-        return localized(mano_i18n_embedded_key_errRenameFailed);
+        return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
 
     const mano_script_list_t empty_scripts = {NULL, 0U, 0U};

@@ -436,56 +436,6 @@ bool mano_store_map_scene_echo_changed(mano_store_t *store,
     return saved;
 }
 
-static bool set_json_string(mano_json_t *object, const char *key,
-                            const char *text) {
-    const size_t size = text != NULL ? strlen(text) : 0U;
-
-    mano_json_t *child =
-        mano_json_create_string(text != NULL ? text : "", size);
-
-    if (child == NULL ||
-        mano_json_set(object, key, strlen(key), child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
-static bool set_json_number(mano_json_t *object, const char *key,
-                            double value) {
-    mano_json_t *child = mano_json_create_number(value);
-
-    if (child == NULL ||
-        mano_json_set(object, key, strlen(key), child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
-static bool set_json_bool(mano_json_t *object, const char *key, bool value) {
-    mano_json_t *child = mano_json_create_bool(value);
-
-    if (child == NULL ||
-        mano_json_set(object, key, strlen(key), child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
-static bool push_json_child(mano_json_t *array, mano_json_t *child) {
-    if (child == NULL || mano_json_array_push(array, child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
 bool mano_store_script_save_document(const mano_store_t *store,
                                      const mano_script_document_t *script) {
     if (store == NULL || script == NULL) {
@@ -501,9 +451,9 @@ bool mano_store_script_save_document(const mano_store_t *store,
         return false;
     }
 
-    bool ok = set_json_string(root, "id", script->id) &&
-              set_json_string(root, "name", script->name) &&
-              set_json_string(root, "map_id", script->map_id);
+    bool ok = mano_json_set_string(root, "id", script->id) &&
+              mano_json_set_string(root, "name", script->name) &&
+              mano_json_set_string(root, "map_id", script->map_id);
 
     for (size_t scene_index = 0U; ok && scene_index < script->scenes.count;
          ++scene_index) {
@@ -520,12 +470,12 @@ bool mano_store_script_save_document(const mano_store_t *store,
             break;
         }
 
-        ok = set_json_string(item, "name", entry->name) &&
-             set_json_number(item, "map_scene",
-                             (double)(entry->has_map_scene
-                                          ? entry->map_scene
-                                          : MANO_NO_MAP_SCENE_VALUE)) &&
-             set_json_bool(item, "indoor_echo", entry->indoor_echo);
+        ok = mano_json_set_string(item, "name", entry->name) &&
+             mano_json_set_number(item, "map_scene",
+                                  (double)(entry->has_map_scene
+                                               ? entry->map_scene
+                                               : MANO_NO_MAP_SCENE_VALUE)) &&
+             mano_json_set_bool(item, "indoor_echo", entry->indoor_echo);
 
         for (size_t line_index = 0U; ok && line_index < entry->lines.count;
              ++line_index) {
@@ -542,7 +492,7 @@ bool mano_store_script_save_document(const mano_store_t *store,
                 break;
             }
 
-            ok = push_json_child(lines, line_item);
+            ok = mano_json_array_push_owned(lines, line_item);
         }
 
         if (ok) {
@@ -557,7 +507,7 @@ bool mano_store_script_save_document(const mano_store_t *store,
         mano_json_destroy(lines);
 
         if (ok) {
-            ok = push_json_child(scenes, item);
+            ok = mano_json_array_push_owned(scenes, item);
         } else {
             mano_json_destroy(item);
         }

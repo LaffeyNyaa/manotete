@@ -13,6 +13,7 @@
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/dialog_host.h"
 #include "manotete/game/core/game_core.h"
+#include "manotete/game/core/game_state.h"
 #include "manotete/game/core/lobby_form.h"
 #include "manotete/game/core/menu_backdrop.h"
 #include "manotete/game/core/package_flow.h"
@@ -22,9 +23,8 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/editor/import_flow.h"
 #include "manotete/game/editor/pending_deletion.h"
+#include "manotete/game/ui/about.h"
 #include "manotete/game/ui/state_join.h"
-
-#include "game_internal.h"
 
 #define MANO_SETTINGS_FILE_NAME "settings.json"
 #define MANO_DEFAULT_VERSION ""
@@ -43,15 +43,18 @@ mano_game_t *mano_game_create(void) {
     game->backdrop = mano_menu_backdrop_create(&game->hooks, game->screens);
     game->recordings = mano_recording_flow_create(&game->hooks, NULL);
     game->lobby = mano_lobby_form_create();
+    game->about = calloc(1U, sizeof(*game->about));
 
     if (game->screens == NULL || game->dialogs == NULL ||
         game->packages == NULL || game->backdrop == NULL ||
-        game->recordings == NULL || game->lobby == NULL) {
+        game->recordings == NULL || game->lobby == NULL ||
+        game->about == NULL) {
         mano_game_destroy(game);
         return NULL;
     }
 
     mano_settings_init(&game->settings);
+    mano_about_state_init(game->about);
     mano_character_editor_state_init(&game->character_editor);
     mano_map_editor_state_init(&game->map_editor);
     mano_script_editor_state_init(&game->script_editor);
@@ -75,6 +78,12 @@ void mano_game_destroy(mano_game_t *game) {
     mano_character_editor_state_destroy(&impl->character_editor);
     mano_map_editor_state_destroy(&impl->map_editor);
     mano_settings_destroy(&impl->settings);
+
+    if (impl->about != NULL) {
+        mano_about_state_destroy(impl->about);
+        free(impl->about);
+    }
+
     mano_store_destroy(impl->data);
     mano_lobby_form_destroy(impl->lobby);
     mano_recording_flow_destroy(impl->recordings);

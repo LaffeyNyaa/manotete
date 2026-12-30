@@ -165,17 +165,6 @@ bool mano_definition_read_map(const char *directory, size_t directory_size,
     return true;
 }
 
-static bool set_text(mano_json_t *root, const char *key, const char *text) {
-    const char *value = text != NULL ? text : "";
-    mano_json_t *node = mano_json_create_string(value, strlen(value));
-
-    if (node == NULL) {
-        return false;
-    }
-
-    return mano_json_set(root, key, strlen(key), node) == MANO_OK;
-}
-
 static bool append_array(mano_json_t *root, const char *key,
                          mano_json_t *array) {
     if (array == NULL) {
@@ -202,9 +191,10 @@ bool mano_definition_write_map(const char *directory, size_t directory_size,
     mano_json_t *spawn_node = mano_json_create_number((double)spawn);
 
     bool ok = root != NULL && scenes != NULL && musics != NULL &&
-              spawn_node != NULL && set_text(root, "id", value->id) &&
-              set_text(root, "name", value->name) &&
-              set_text(root, "thumbnail", value->thumbnail) &&
+              spawn_node != NULL &&
+              mano_json_set_string(root, "id", value->id) &&
+              mano_json_set_string(root, "name", value->name) &&
+              mano_json_set_string(root, "thumbnail", value->thumbnail) &&
               mano_json_set(root, "spawn_scene", sizeof("spawn_scene") - 1U,
                             spawn_node) == MANO_OK;
 
@@ -355,11 +345,15 @@ bool mano_definition_read_characters(const char *directory,
 
     bool exists = false;
 
-    bool ok =
-        mano_file_io_exists(path.text, strlen(path.text), &exists) == MANO_OK &&
-        !exists;
+    if (mano_file_io_exists(path.text, strlen(path.text), &exists) != MANO_OK ||
+        !exists) {
+        free(path.text);
+        return true;
+    }
 
-    if (ok) {
+    bool ok = true;
+
+    {
         mano_recording_text_list_t lines = {0};
 
         ok = mano_recording_io_read_lines(path.text, strlen(path.text), &lines);

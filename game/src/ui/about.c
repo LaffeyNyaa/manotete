@@ -13,6 +13,7 @@
 #include "manotete/game/ui/about_page.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_ABOUT_LEFT_SHARE 0.3F
 #define MANO_ABOUT_BODY_GAP 16.0F
@@ -31,22 +32,20 @@ void mano_about_state_init(mano_about_state_t *state) {
 }
 
 void mano_about_state_destroy(mano_about_state_t *state) {
+    if (state == NULL) {
+        return;
+    }
+
     free(state->document_text);
     state->document_text = NULL;
 }
 
 void mano_about_state_set_document_text(mano_about_state_t *state,
                                         const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
+    if (!mano_ui_text_replace(&state->document_text, text, size)) {
         return;
     }
 
-    memcpy(copy, text, size);
-    copy[size] = '\0';
-    free(state->document_text);
-    state->document_text = copy;
     state->document_text_width = 0.0F;
 }
 

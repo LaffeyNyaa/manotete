@@ -1,17 +1,18 @@
 #include "manotete/apps/game_wiring.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include <SDL3/SDL.h>
 
-#include "manotete/apps/game_wiring_internal.h"
-#include "manotete/engine/core/log.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/dialog_host.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/lobby_form.h"
+#include "manotete/game/core/recording_flow.h"
+#include "manotete/game/net/session.h"
 #include "manotete/game/play/music.h"
 #include "manotete/game/play/music_arbitrator.h"
 #include "manotete/game/play/net_driver.h"
@@ -37,6 +38,8 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
+
+#include "manotete/apps/game_wiring_state.h"
 
 mano_game_wiring_t *mano_game_wiring_of(void *user) {
     return (mano_game_wiring_t *)user;
@@ -204,8 +207,8 @@ static void hook_on_screen_enter(void *user, mano_screen_t screen,
     mano_game_wiring_t *wiring = mano_game_wiring_of(user);
     (void)from;
 
-    if (screen == MANO_SCREEN_RECORDING_MANAGER && wiring->library != NULL) {
-        mano_library_refresh(wiring->library);
+    if (screen == MANO_SCREEN_RECORDING_MANAGER) {
+        mano_lobby_host_enter_recording_manager(wiring->lobby_ui);
     }
 
     if (screen == MANO_SCREEN_NEW_GAME) {
@@ -377,8 +380,15 @@ static void hook_begin_session_recording(void *user) {
 
     mano_session_t *session = mano_game_session(wiring->game);
 
-    if (session != NULL) {
-        wiring->recorder = mano_recorder_create(wiring->game, session);
+    if (session == NULL) {
+        return;
+    }
+
+    wiring->recorder = mano_recorder_create(wiring->game, session);
+
+    if (wiring->recorder != NULL) {
+        mano_recording_flow_set_recorder(mano_game_recordings(wiring->game),
+                                         wiring->recorder);
     }
 }
 
@@ -386,8 +396,40 @@ static void hook_end_session_recording(void *user) {
     mano_game_wiring_t *wiring = mano_game_wiring_of(user);
 
     if (wiring->recorder != NULL) {
+        // The flow keeps the recorder until a later update reports it done,
+        // so only finishing here leaves no dangling handle behind.
         mano_recorder_finish(wiring->recorder);
-        wiring->recorder = NULL;
+    }
+}
+
+static void hook_recorder_update(void *user, void *recorder, bool *finished,
+                                 char **directory) {
+    mano_game_wiring_t *wiring = mano_game_wiring_of(user);
+    mano_recorder_t *active = recorder;
+
+    mano_recorder_update(active);
+    *finished = mano_recorder_finished(active);
+
+    const char *path = mano_recorder_directory(active);
+    const size_t size = path != NULL ? strlen(path) : 0U;
+    char *copy = malloc(size + 1U);
+
+    if (copy != NULL) {
+        if (size > 0U) {
+            memcpy(copy, path, size);
+        }
+
+        copy[size] = '\0';
+    }
+
+    *directory = copy;
+
+    if (*finished) {
+        if (wiring->recorder == active) {
+            wiring->recorder = NULL;
+        }
+
+        mano_recorder_destroy(active);
 
         if (wiring->library != NULL) {
             mano_library_refresh(wiring->library);
@@ -395,18 +437,16 @@ static void hook_end_session_recording(void *user) {
     }
 }
 
-static void hook_recorder_update(void *user, void *recorder, bool *finished,
-                                 char **directory) {
-    (void)user;
-    mano_recorder_update(recorder);
-    *finished = mano_recorder_finished(recorder);
-    *directory = (char *)mano_recorder_directory(recorder);
-}
-
 static void hook_library_prune_short(void *user,
                                      const mano_text_list_t *paths) {
+    mano_game_wiring_t *wiring = mano_game_wiring_of(user);
+
+    if (wiring->library == NULL) {
+        return;
+    }
+
     // Both text list types share the same POD layout: {items, count, capacity}.
-    mano_library_prune_short(mano_game_wiring_of(user)->library,
+    mano_library_prune_short(wiring->library,
                              (const mano_recording_text_list_t *)paths);
 }
 
@@ -510,15 +550,6 @@ static void hook_on_script_message(void *user, const char *message,
     }
 }
 
-static void hook_on_event(void *user, const void *event) {
-    mano_game_wiring_t *wiring = mano_game_wiring_of(user);
-    const SDL_Event *sdl_event = event;
-
-    if (sdl_event != NULL && wiring->game != NULL) {
-        mano_game_handle_event(wiring->game, sdl_event);
-    }
-}
-
 static void hook_close_served_room(void *user, const char *reason_key) {
     mano_game_close_served_room(mano_game_wiring_of(user)->game, reason_key);
 }
@@ -572,7 +603,6 @@ mano_game_wiring_t *mano_game_wiring_create(mano_game_t *game) {
 
     if (wiring->overlays != NULL) {
         mano_overlay_state_init(wiring->overlays);
-        *mano_game_overlays_slot(game) = wiring->overlays;
     }
 
     wiring->screens_ui = mano_screen_host_create(game);
@@ -588,6 +618,7 @@ mano_game_wiring_t *mano_game_wiring_create(mano_game_t *game) {
         return NULL;
     }
 
+    *mano_game_overlays_slot(game) = wiring->overlays;
     mano_game_set_screens_ui(game, wiring->screens_ui);
     mano_game_set_editors_ui(game, wiring->editors_ui);
     mano_game_set_script_ui(game, wiring->script_ui);
@@ -638,7 +669,6 @@ mano_game_wiring_t *mano_game_wiring_create(mano_game_t *game) {
         .playback_directory = hook_playback_directory,
         .script_export_update = hook_script_export_update,
         .on_script_message = hook_on_script_message,
-        .on_event = hook_on_event,
         .close_served_room = hook_close_served_room,
     };
 

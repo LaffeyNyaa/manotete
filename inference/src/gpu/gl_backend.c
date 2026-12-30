@@ -250,6 +250,11 @@ static bool gl_ensure_current(struct mano_infer_gl_backend *gl) {
     (void)eglMakeCurrent(gl->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
                          EGL_NO_CONTEXT);
 
+    if (eglMakeCurrent(gl->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
+                       gl->context) == EGL_TRUE) {
+        return true;
+    }
+
     if (eglMakeCurrent(gl->display, gl->surface, gl->surface, gl->context) ==
         EGL_TRUE) {
         return true;

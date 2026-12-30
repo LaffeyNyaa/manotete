@@ -1,6 +1,8 @@
 #ifndef MANO_ENGINE_VIDEO_MF_SAMPLE_H
 #define MANO_ENGINE_VIDEO_MF_SAMPLE_H
 
+#if defined(_WIN32)
+
 #include <stdbool.h>
 
 #include <mfidl.h>
@@ -34,5 +36,7 @@ bool mano_mf_sample_lock(mano_mf_sample_t *sample, DWORD byte_count,
 /// @return True when the sample was written.
 bool mano_mf_sample_write(mano_mf_sample_t *sample, IMFSinkWriter *writer,
                           const mano_mf_sample_request_t *request);
+
+#endif
 
 #endif // MANO_ENGINE_VIDEO_MF_SAMPLE_H

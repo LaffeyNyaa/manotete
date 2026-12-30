@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/roles.h"
@@ -205,7 +206,7 @@ void mano_session_set_bot_offer_pending(mano_session_t *session,
     }
 
     (void)mano_net_str_set(&ctx->bot_offer_pending, id,
-                           strnlen(id, sizeof(id)));
+                           mano_text_length(id, sizeof(id)));
 
     mano_session_bot_offer_character(session);
 }
@@ -240,7 +241,7 @@ void mano_session_script_added(const mano_session_t *session,
 
     for (size_t index = 0U; index < ctx->room_scripts_count; ++index) {
         const mano_message_script_entry_t *src = &ctx->room_scripts[index];
-        const size_t name_size = strnlen(src->name, sizeof(src->name));
+        const size_t name_size = mano_text_length(src->name, sizeof(src->name));
 
         if (name_size == 0U) {
             continue;

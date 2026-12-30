@@ -352,7 +352,7 @@ mano_script_actor_draw_field(mano_game_t *game, mano_frame_t *frame,
 
     mano_script_edit_chrome_dropdown(
         frame,
-        mano_widget_key_index("script-actor", 11,
+        mano_widget_key_index("script-actor", sizeof("script-actor") - 1U,
                               (row * MANO_SCRIPT_EDIT_ACTOR_FIELDS) + field),
         box, options, selected, &open, style->alpha, mano_script_actor_on_pick,
         (void *)&pick, !position_field || actors > 1, true, insets, NULL);
@@ -418,7 +418,9 @@ static bool mano_script_actor_draw_card(
                                             MANO_THEME_BODY_SIZE};
 
     if (mano_script_edit_chrome_button(
-            frame, mano_widget_key_index("script-actor-remove", 18, row),
+            frame,
+            mano_widget_key_index("script-actor-remove",
+                                  sizeof("script-actor-remove") - 1U, row),
             remove_box, style->remove_label, strlen(style->remove_label),
             style->alpha, look)) {
         mano_script_line_t *line =

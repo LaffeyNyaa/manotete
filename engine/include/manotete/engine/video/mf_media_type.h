@@ -1,6 +1,8 @@
 #ifndef MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_H
 #define MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_H
 
+#if defined(_WIN32)
+
 #include <stdbool.h>
 
 #include <mfidl.h>
@@ -45,5 +47,7 @@ bool mano_mf_media_type_set_uint32(mano_mf_media_type_t *media_type,
 /// @return The borrowed COM type, or NULL before one is created; the handle
 /// keeps ownership.
 IMFMediaType *mano_mf_media_type_get(const mano_mf_media_type_t *media_type);
+
+#endif
 
 #endif // MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_H

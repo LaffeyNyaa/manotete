@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <SDL3/SDL.h>
+
 #include "manotete/tests/test_harness.h"
 
 extern const mano_tests_case_t mano_tests_cases[];
@@ -9,10 +11,14 @@ extern const size_t mano_tests_case_count;
 
 static void isolate_log_directory(void) {
 #if defined(_WIN32)
-    _putenv_s("MANO_LOG_DIR", "c:/temp/manotete-test-logs");
+    const char *path = "c:/temp/manotete-test-logs";
 #else
-    setenv("MANO_LOG_DIR", "/tmp/manotete-test-logs", 1);
+    const char *path = "/tmp/manotete-test-logs";
 #endif
+
+    // SDL owns the process environment the log sink reads, so its setter
+    // replaces the platform-specific POSIX and CRT calls.
+    (void)SDL_setenv_unsafe("MANO_LOG_DIR", path, 1);
 }
 
 int main(int argc, char **argv) {

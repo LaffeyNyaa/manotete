@@ -325,8 +325,14 @@ void mano_menu_background_update(mano_menu_background_t *bg) {
     advance_camera(bg, dt);
 
     const mano_play_room_t *room = mano_playback_room(bg->playback);
-    const char *speaker = room != NULL ? room->dialog_speaker_name : "";
-    const char *text = room != NULL ? room->dialog_text : "";
+
+    const char *speaker = room != NULL && room->dialog_speaker_name != NULL
+                              ? room->dialog_speaker_name
+                              : "";
+
+    const char *text =
+        room != NULL && room->dialog_text != NULL ? room->dialog_text : "";
+
     int scene = 0;
 
     if (room != NULL && room->shown.active && room->has_listener_scene) {

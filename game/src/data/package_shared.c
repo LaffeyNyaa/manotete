@@ -25,13 +25,8 @@
 
 #define MANO_JSON_FIELD(key) key, sizeof(key) - 1U
 
-static const char *localized(const char *key) {
-    const mano_locale_t *locale = mano_locale_instance();
-    return locale != NULL ? mano_locale_tr(locale, key, strlen(key)) : NULL;
-}
-
 char *mano_package_io_fail(const char *key) {
-    const char *text = localized(key);
+    const char *text = mano_locale_instance_tr(key);
     char *copy = NULL;
 
     if (text == NULL) {

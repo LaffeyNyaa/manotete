@@ -10,7 +10,7 @@
 #include "manotete/engine/ui/rect.h"
 #include "manotete/game/item/item_types.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_layout_types.h"
 #include "manotete/game/ui/play_view_types.h"
 
 typedef struct mano_game mano_game_t;

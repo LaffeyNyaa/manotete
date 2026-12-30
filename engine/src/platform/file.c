@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file_api_adapter.h"
 
 struct mano_file_stream {
@@ -22,20 +23,6 @@ static mano_text_result_t make_result(mano_status_t status, char *text) {
 
 // @return An owned NUL-terminated copy of the first `size` bytes at `data`, or
 // NULL when allocation fails.
-static char *copy_text(const char *data, size_t size) {
-    char *text = malloc(size + 1U);
-
-    if (text == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(text, data, size);
-    }
-
-    text[size] = '\0';
-    return text;
-}
 
 static bool range_valid(const char *text, size_t size) {
     return text != NULL || size == 0U;
@@ -161,8 +148,8 @@ mano_text_result_t mano_file_stem(const char *path, size_t path_size) {
         }
     }
 
-    char *text = copy_text(path == NULL ? "" : path + start,
-                           (has_dot ? cut : path_size) - start);
+    char *text = mano_text_duplicate(path == NULL ? "" : path + start,
+                                     (has_dot ? cut : path_size) - start);
 
     return text == NULL ? make_result(MANO_ERR_ALLOC, NULL)
                         : make_result(MANO_OK, text);
@@ -227,7 +214,7 @@ mano_text_result_t mano_file_parent_path(const char *path, size_t path_size) {
     }
 
     if (!has_separator) {
-        char *empty = copy_text("", 0U);
+        char *empty = mano_text_duplicate("", 0U);
 
         return empty == NULL ? make_result(MANO_ERR_ALLOC, NULL)
                              : make_result(MANO_OK, empty);
@@ -237,7 +224,7 @@ mano_text_result_t mano_file_parent_path(const char *path, size_t path_size) {
     // its `C:/` root.
     if (cut == 0U) {
         const bool root = path[0] == '/' || path[0] == '\\';
-        char *text = copy_text(root ? path : "", root ? 1U : 0U);
+        char *text = mano_text_duplicate(root ? path : "", root ? 1U : 0U);
 
         return text == NULL ? make_result(MANO_ERR_ALLOC, NULL)
                             : make_result(MANO_OK, text);
@@ -247,7 +234,7 @@ mano_text_result_t mano_file_parent_path(const char *path, size_t path_size) {
         cut == 2U && path[1] == ':' && (path[2] == '/' || path[2] == '\\');
 
     const size_t size = is_drive_root ? 3U : cut;
-    char *text = copy_text(path, size);
+    char *text = mano_text_duplicate(path, size);
 
     return text == NULL ? make_result(MANO_ERR_ALLOC, NULL)
                         : make_result(MANO_OK, text);

@@ -76,4 +76,16 @@ mano_server_bot_list_t *mano_server_bots_list(mano_server_bots_t *controller);
 mano_server_bot_t *mano_server_bots_by_id(mano_server_bots_t *controller,
                                           uint32_t player_id);
 
+/// Handles an admin's request to add one bot from a claim.
+void mano_server_handle_bot_add(mano_server_state_t *state, uint32_t peer_id,
+                                const mano_message_claim_t *claim);
+
+/// Handles an admin's bot list request.
+void mano_server_handle_bot_list(mano_server_state_t *state, uint32_t peer_id);
+
+/// Handles an admin's bot history request.
+void mano_server_handle_bot_history(mano_server_state_t *state,
+                                    uint32_t peer_id,
+                                    const mano_message_bot_request_t *request);
+
 #endif // MANO_GAME_NET_SERVER_BOTS_H

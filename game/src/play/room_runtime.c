@@ -70,6 +70,9 @@ static bool grow_items(void **items, size_t *capacity, size_t element_size) {
         return false;
     }
 
+    memset((char *)block + *capacity * element_size, 0,
+           (next - *capacity) * element_size);
+
     *items = block;
     *capacity = next;
     return true;

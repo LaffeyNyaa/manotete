@@ -119,13 +119,17 @@ IncludeCategories:
     Priority:        2
     SortPriority:    2
     CaseSensitive:   false
+  - Regex:           '^"manotete/apps/'
+    Priority:        4
+    SortPriority:    4
+    CaseSensitive:   false
   - Regex:           '^"manotete/'
     Priority:        3
     SortPriority:    3
     CaseSensitive:   false
   - Regex:           '.*'
-    Priority:        4
-    SortPriority:    4
+    Priority:        5
+    SortPriority:    5
     CaseSensitive:   false
 IncludeIsMainRegex: '(Test)?$'
 IncludeIsMainSourceRegex: ''

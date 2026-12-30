@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/protocol.h"
@@ -114,12 +115,12 @@ void mano_session_net_try_claim(mano_session_t *session) {
     if (!ctx->observer_requested) {
         const size_t id_size =
             ctx->claim.id != NULL
-                ? strnlen(ctx->claim.id, MANO_NET_ID_CAPACITY - 1U)
+                ? mano_text_length(ctx->claim.id, MANO_NET_ID_CAPACITY - 1U)
                 : 0U;
 
         const size_t name_size =
             ctx->claim.name != NULL
-                ? strnlen(ctx->claim.name, MANO_NET_NAME_CAPACITY - 1U)
+                ? mano_text_length(ctx->claim.name, MANO_NET_NAME_CAPACITY - 1U)
                 : 0U;
 
         memcpy(claim.character_id, ctx->claim.id, id_size);

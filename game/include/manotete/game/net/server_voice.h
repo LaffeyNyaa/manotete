@@ -35,6 +35,16 @@ void mano_server_voice_stream_publish(mano_server_state_t *state,
                                       uint32_t frame_count,
                                       uint32_t sample_rate, bool last);
 
+/// Resolves when `utterance` has fully drained from the room's audio, writing
+/// its finish tick including the tail margin into `out`.
+/// @return True once finished, false while still playing.
+bool mano_server_voice_stream_finished_at(const mano_server_data_t *data,
+                                          uint32_t utterance, uint64_t *out);
+
+/// Forgets every tracked voice stream spoken by `speaker`.
+void mano_server_voice_forget_speaker(mano_server_data_t *data,
+                                      uint32_t speaker);
+
 /// Advances the global music playlist, probing track lengths when needed.
 void mano_server_music_update(mano_server_state_t *state);
 

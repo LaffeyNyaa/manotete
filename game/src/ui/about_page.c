@@ -58,41 +58,41 @@ typedef struct mano_about_license_row_order {
      .file = file_text,                                                        \
      .markdown = is_markdown}
 
-static const mano_about_license_row_t
-    license_rows[MANO_ABOUT_LICENSE_ROW_CAPACITY] = {
-        MANO_ABOUT_ROW("aboutManotete", "AGPL-3.0-or-later", "LICENSE.txt",
-                       false),
-        MANO_ABOUT_ROW("aboutSourceOffer", "", "SOURCE_OFFER.md", true),
-        MANO_ABOUT_ROW("aboutSdl", "Zlib AND BSD-3-Clause AND SunPro",
-                       "sdl.txt", false),
-        MANO_ABOUT_ROW("aboutFreetype", "FTL OR GPL-2.0-or-later",
-                       "freetype.txt", false),
-        MANO_ABOUT_ROW("aboutZlib", "Zlib", "zlib.txt", false),
-        MANO_ABOUT_ROW("aboutMiniz", "MIT", "miniz.txt", false),
-        MANO_ABOUT_ROW("aboutWebp", "BSD-3-Clause", "libwebp.txt", false),
-        MANO_ABOUT_ROW("aboutLibyuv", "BSD-3-Clause", "libyuv.txt", false),
-        MANO_ABOUT_ROW("aboutVorbis", "BSD-3-Clause", "libvorbis.txt", false),
-        MANO_ABOUT_ROW("aboutOgg", "BSD-3-Clause", "libogg.txt", false),
-        MANO_ABOUT_ROW("aboutSpeexdsp", "BSD-3-Clause", "speexdsp.txt", false),
-        MANO_ABOUT_ROW("aboutEnet", "MIT", "enet.txt", false),
-        MANO_ABOUT_ROW("aboutCurl", "curl AND ISC", "libcurl.txt", false),
-        MANO_ABOUT_ROW("aboutMbedtls", "Apache-2.0 OR GPL-2.0-or-later",
-                       "mbedtls.txt", false),
-        MANO_ABOUT_ROW("aboutOpenssl", "Apache-2.0", "openssl.txt", false),
-        MANO_ABOUT_ROW("aboutJson", "MIT", "nlohmann-json.txt", false),
-        MANO_ABOUT_ROW("aboutPicosha2", "MIT", "picosha2.txt", false),
-        MANO_ABOUT_ROW("aboutCppBase64", "", "cpp-base64.txt", false),
-        MANO_ABOUT_ROW("aboutUtfcpp", "BSL-1.0", "utfcpp.txt", false),
-        MANO_ABOUT_ROW("aboutSpdlog", "MIT", "spdlog.txt", false),
-        MANO_ABOUT_ROW("aboutStb", "MIT OR Unlicense", "stb.txt", false),
-        MANO_ABOUT_ROW("aboutOcticons", "MIT", "octicons.txt", false),
-        MANO_ABOUT_ROW("aboutHunyuanMt", "Apache-2.0", "hy-mt2.txt", false),
+static const mano_about_license_row_t license_rows[] = {
+    MANO_ABOUT_ROW("aboutManotete", "AGPL-3.0-or-later", "LICENSE.txt", false),
+    MANO_ABOUT_ROW("aboutSourceOffer", "", "SOURCE_OFFER.md", true),
+    MANO_ABOUT_ROW("aboutSdl", "Zlib AND BSD-3-Clause AND SunPro", "sdl.txt",
+                   false),
+    MANO_ABOUT_ROW("aboutFreetype", "FTL OR GPL-2.0-or-later", "freetype.txt",
+                   false),
+    MANO_ABOUT_ROW("aboutZlib", "Zlib", "zlib.txt", false),
+    MANO_ABOUT_ROW("aboutMiniz", "MIT", "miniz.txt", false),
+    MANO_ABOUT_ROW("aboutWebp", "BSD-3-Clause", "libwebp.txt", false),
+    MANO_ABOUT_ROW("aboutLibyuv", "BSD-3-Clause", "libyuv.txt", false),
+    MANO_ABOUT_ROW("aboutVorbis", "BSD-3-Clause", "libvorbis.txt", false),
+    MANO_ABOUT_ROW("aboutOgg", "BSD-3-Clause", "libogg.txt", false),
+    MANO_ABOUT_ROW("aboutSpeexdsp", "BSD-3-Clause", "speexdsp.txt", false),
+    MANO_ABOUT_ROW("aboutEnet", "MIT", "enet.txt", false),
+    MANO_ABOUT_ROW("aboutCurl", "curl AND ISC", "libcurl.txt", false),
+    MANO_ABOUT_ROW("aboutMbedtls", "Apache-2.0 OR GPL-2.0-or-later",
+                   "mbedtls.txt", false),
+    MANO_ABOUT_ROW("aboutOpenssl", "Apache-2.0", "openssl.txt", false),
+    MANO_ABOUT_ROW("aboutJson", "MIT", "nlohmann-json.txt", false),
+    MANO_ABOUT_ROW("aboutPicosha2", "MIT", "picosha2.txt", false),
+    MANO_ABOUT_ROW("aboutCppBase64", "", "cpp-base64.txt", false),
+    MANO_ABOUT_ROW("aboutUtfcpp", "BSL-1.0", "utfcpp.txt", false),
+    MANO_ABOUT_ROW("aboutSpdlog", "MIT", "spdlog.txt", false),
+    MANO_ABOUT_ROW("aboutStb", "MIT OR Unlicense", "stb.txt", false),
+    MANO_ABOUT_ROW("aboutOcticons", "MIT", "octicons.txt", false),
+    MANO_ABOUT_ROW("aboutHunyuanMt", "Apache-2.0", "hy-mt2.txt", false),
 };
 
 static mano_about_license_row_order_t visible_license_rows(void) {
     mano_about_license_row_order_t order = {.count = 0U};
 
-    for (size_t row = 0U; row < MANO_ABOUT_LICENSE_ROW_CAPACITY; ++row) {
+    const size_t row_count = sizeof(license_rows) / sizeof(license_rows[0]);
+
+    for (size_t row = 0U; row < row_count; ++row) {
         const size_t file_size = strlen(license_rows[row].file);
 
         if (mano_about_embedded_license_present(license_rows[row].file,
@@ -105,8 +105,10 @@ static mano_about_license_row_order_t visible_license_rows(void) {
 }
 
 static const mano_about_license_row_t *row_at(size_t index) {
-    if (index >= MANO_ABOUT_LICENSE_ROW_CAPACITY) {
-        index = MANO_ABOUT_LICENSE_ROW_CAPACITY - 1U;
+    const size_t row_count = sizeof(license_rows) / sizeof(license_rows[0]);
+
+    if (index >= row_count) {
+        index = row_count - 1U;
     }
 
     return &license_rows[index];

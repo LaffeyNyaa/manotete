@@ -26,7 +26,7 @@
 /// @param centered True to center the label and use the centered insets.
 /// @param insets Text and arrow insets the skin keeps.
 /// @param panel_area Receives the animated panel box, or NULL.
-void mano_script_chrome_dropdown_impl(
+void mano_script_chrome_dropdown_draw(
     mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
     const mano_text_list_t *options, const char *shown, size_t count,
     int selected, bool *open, float alpha, mano_script_pick_fn on_pick,

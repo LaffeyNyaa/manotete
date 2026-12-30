@@ -14,6 +14,8 @@
 #include <windows.h>
 #endif
 
+#include "manotete/engine/core/text.h"
+
 // Android's ContentResolver only accepts modes without the stdio "b" suffix.
 #if defined(SDL_PLATFORM_ANDROID)
 #define INPUT_MODE "r"
@@ -25,24 +27,6 @@
 
 // SDL's path API takes NUL-terminated text while every caller passes borrowed
 // bytes, so each crossing copies the bytes into one owned buffer.
-static char *duplicate_text(const char *text, size_t size) {
-    if (text == NULL && size != 0U) {
-        return NULL;
-    }
-
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
 
 static SDL_IOStream *open_stream(const char *path, size_t path_size,
                                  const char *mode) {
@@ -52,7 +36,7 @@ static SDL_IOStream *open_stream(const char *path, size_t path_size,
         return NULL;
     }
 
-    char *text = duplicate_text(path, path_size);
+    char *text = mano_text_duplicate(path, path_size);
 
     if (text == NULL) {
         errno = ENOMEM;
@@ -117,7 +101,7 @@ mano_status_t mano_file_api_info(const char *path, size_t path_size,
         return MANO_OK;
     }
 
-    char *text = duplicate_text(path, path_size);
+    char *text = mano_text_duplicate(path, path_size);
 
     if (text == NULL) {
         errno = ENOMEM;
@@ -157,7 +141,7 @@ bool mano_file_api_is_link(const char *path, size_t path_size) {
 
     // A junction reports itself as a plain directory, so the reparse attribute
     // is the only way to see it before the write follows it.
-    char *text = duplicate_text(path, path_size);
+    char *text = mano_text_duplicate(path, path_size);
 
     if (text == NULL) {
         return false;
@@ -233,7 +217,7 @@ mano_status_t mano_file_api_write(const char *path, size_t path_size,
 }
 
 mano_status_t mano_file_api_remove(const char *path, size_t path_size) {
-    char *text = duplicate_text(path, path_size);
+    char *text = mano_text_duplicate(path, path_size);
 
     if (text == NULL) {
         errno = path == NULL && path_size != 0U ? EINVAL : ENOMEM;
@@ -263,7 +247,7 @@ mano_status_t mano_file_api_remove(const char *path, size_t path_size) {
 }
 
 mano_status_t mano_file_api_make_directory(const char *path, size_t path_size) {
-    char *text = duplicate_text(path, path_size);
+    char *text = mano_text_duplicate(path, path_size);
 
     if (text == NULL || text[0] == '\0') {
         free(text);
@@ -304,8 +288,8 @@ mano_status_t mano_file_api_make_directory(const char *path, size_t path_size) {
 mano_status_t mano_file_api_rename(const char *source, size_t source_size,
                                    const char *destination,
                                    size_t destination_size) {
-    char *source_text = duplicate_text(source, source_size);
-    char *destination_text = duplicate_text(destination, destination_size);
+    char *source_text = mano_text_duplicate(source, source_size);
+    char *destination_text = mano_text_duplicate(destination, destination_size);
 
     if (source_text == NULL || destination_text == NULL) {
         free(source_text);
@@ -388,7 +372,7 @@ mano_status_t mano_file_api_enumerate(const char *directory,
         return MANO_ERR_INVALID;
     }
 
-    char *text = duplicate_text(directory, directory_size);
+    char *text = mano_text_duplicate(directory, directory_size);
 
     if (text == NULL) {
         errno = ENOMEM;

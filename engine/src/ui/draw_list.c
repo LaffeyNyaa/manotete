@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/draw_list_state.h"
 
@@ -16,18 +17,6 @@ static const float SHAPE_MARGIN = 1.0F;
 static float smaller(float a, float b) { return a < b ? a : b; }
 
 static float larger(float a, float b) { return a > b ? a : b; }
-
-static float clamp_between(float value, float low, float high) {
-    if (value < low) {
-        return low;
-    }
-
-    if (value > high) {
-        return high;
-    }
-
-    return value;
-}
 
 static bool grow_block(void **items, size_t *capacity, size_t count,
                        size_t item_size) {
@@ -117,10 +106,15 @@ static mano_corners_t clamp_corners(mano_rect_t area, mano_corners_t radius) {
     const float limit = larger(smaller(area.w, area.h) * 0.5F, 0.0F);
     mano_corners_t result;
 
-    result.top_left = clamp_between(radius.top_left, 0.0F, limit);
-    result.top_right = clamp_between(radius.top_right, 0.0F, limit);
-    result.bottom_right = clamp_between(radius.bottom_right, 0.0F, limit);
-    result.bottom_left = clamp_between(radius.bottom_left, 0.0F, limit);
+    result.top_left = mano_scalar_clamp_float(radius.top_left, 0.0F, limit);
+    result.top_right = mano_scalar_clamp_float(radius.top_right, 0.0F, limit);
+
+    result.bottom_right =
+        mano_scalar_clamp_float(radius.bottom_right, 0.0F, limit);
+
+    result.bottom_left =
+        mano_scalar_clamp_float(radius.bottom_left, 0.0F, limit);
+
     return result;
 }
 

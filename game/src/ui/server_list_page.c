@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/button_widget.h"
 #include "manotete/engine/ui/color.h"
@@ -17,8 +18,6 @@
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
-
-static float max_float(float a, float b) { return a > b ? a : b; }
 
 static float min_float(float a, float b) { return a < b ? a : b; }
 
@@ -68,7 +67,7 @@ void mano_server_list_page_open_delete_dialog(mano_game_t *game,
         &settings->lobby_servers.items[view->selected];
 
     const char *address = entry->address != NULL ? entry->address : "";
-    const char *fallback = mano_server_default_name(game, view->selected);
+    const char *fallback = mano_server_default_name(settings, view->selected);
 
     const mano_server_probe_status_t *status =
         mano_server_rows_probe(game, address, strlen(address));
@@ -148,16 +147,18 @@ bool mano_server_list_page_row_pressed(mano_frame_t *frame, mano_widget_id_t id,
     const float blend = paint.blend;
     const float right_edge = box.w + box.x - MANO_SERVER_LIST_ROW_PADDING;
 
-    const float players_column = min_float(MANO_SERVER_LIST_PLAYERS_WIDTH,
-                                           max_float(54.0F, box.w * 0.2F));
+    const float players_column =
+        min_float(MANO_SERVER_LIST_PLAYERS_WIDTH,
+                  mano_scalar_max_float(54.0F, box.w * 0.2F));
 
-    const float latency_column = min_float(MANO_SERVER_LIST_LATENCY_WIDTH,
-                                           max_float(90.0F, box.w * 0.32F));
+    const float latency_column =
+        min_float(MANO_SERVER_LIST_LATENCY_WIDTH,
+                  mano_scalar_max_float(90.0F, box.w * 0.32F));
 
-    const float text_width =
-        max_float(48.0F, right_edge - latency_column - players_column -
-                             (MANO_SERVER_LIST_COLUMN_GAP * 2.0F) -
-                             (box.x + MANO_SERVER_LIST_ROW_PADDING));
+    const float text_width = mano_scalar_max_float(
+        48.0F, right_edge - latency_column - players_column -
+                   (MANO_SERVER_LIST_COLUMN_GAP * 2.0F) -
+                   (box.x + MANO_SERVER_LIST_ROW_PADDING));
 
     const mano_rect_t name_box = {
         .x = box.x + MANO_SERVER_LIST_ROW_PADDING,
@@ -227,7 +228,7 @@ void mano_server_list_page_draw_toolbar(mano_game_t *game, mano_rect_t area,
     const mano_settings_t *settings = mano_game_settings(game);
 
     const char *labels[4] = {
-        mano_locale_tr(mano_locale_instance(), "commonAdd", 8),
+        mano_locale_tr(mano_locale_instance(), "commonAdd", 9),
         mano_locale_tr(mano_locale_instance(), "commonRefresh", 13),
         mano_locale_tr(mano_locale_instance(), "commonDelete", 12),
         mano_locale_tr(mano_locale_instance(), "serverJoin", 10),

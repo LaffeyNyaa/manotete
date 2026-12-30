@@ -361,7 +361,7 @@ void mano_script_voice_batch_begin(mano_script_voice_job_manager_t *manager,
     mano_script_state_set_voice_done(view, 0);
 
     const char *busy =
-        mano_locale_tr(mano_locale_instance(), "scriptVoiceBusy", 14);
+        mano_locale_tr(mano_locale_instance(), "scriptVoiceBusy", 15);
 
     mano_script_state_set_voice_status(view, busy, strlen(busy));
 }

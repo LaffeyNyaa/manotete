@@ -41,6 +41,10 @@ void mano_bot_call_result_destroy(mano_bot_call_result_t *result) {
         return;
     }
 
+    if (atomic_fetch_sub_explicit(&result->refs, 1, memory_order_acq_rel) > 1) {
+        return;
+    }
+
     mano_bot_release_call_result(result);
     free(result);
 }
@@ -55,56 +59,15 @@ size_t mano_bot_open_reply(mano_server_bot_t *bot,
     mano_bot_fold_entries(bot);
     const size_t assistant_index = bot->messages.count;
 
-    if (reply_text != NULL && reply_size != 0U) {
-        char *line = mano_net_str_dup(reply_text, reply_size);
+    const mano_chat_tool_call_list_t *calls =
+        result != NULL ? &result->result.tool_calls : NULL;
 
-        if (line != NULL) {
-            MANO_NET_LIST_PUSH(&bot->messages, line);
-        }
-    } else {
-        MANO_NET_LIST_PUSH(&bot->messages, mano_net_str_dup("", 0U));
-    }
-
-    if (result != NULL) {
-        for (size_t index = 0U; index < result->result.tool_calls.count;
-             ++index) {
-            const mano_chat_tool_call_t *call =
-                &result->result.tool_calls.items[index];
-
-            char *rendered = NULL;
-            size_t rendered_size = 0U;
-
-            if (call->name != NULL) {
-                rendered_size = call->name != NULL ? strlen(call->name) : 0U;
-            }
-
-            if (call->arguments != NULL) {
-                rendered_size += 3U + strlen(call->arguments);
-            }
-
-            rendered = malloc(rendered_size + 1U);
-
-            if (rendered != NULL) {
-                size_t used = 0U;
-
-                if (call->name != NULL) {
-                    const size_t name_size = strlen(call->name);
-                    memcpy(rendered, call->name, name_size);
-                    used = name_size;
-                }
-
-                if (call->arguments != NULL) {
-                    rendered[used++] = '(';
-                    const size_t arg_size = strlen(call->arguments);
-                    memcpy(rendered + used, call->arguments, arg_size);
-                    used += arg_size;
-                    rendered[used++] = ')';
-                }
-
-                rendered[used] = '\0';
-                MANO_NET_LIST_PUSH(&bot->messages, rendered);
-            }
-        }
+    if (!mano_bot_message_list_push_calls(&bot->messages,
+                                          reply_text != NULL ? reply_text : "",
+                                          reply_text != NULL ? reply_size : 0U,
+                                          calls != NULL ? calls->items : NULL,
+                                          calls != NULL ? calls->count : 0U)) {
+        return bot->messages.count;
     }
 
     return assistant_index;
@@ -116,8 +79,23 @@ void mano_bot_drop_refused_reply(mano_server_bot_t *bot,
         return;
     }
 
-    free(bot->messages.items[assistant_index]);
-    MANO_NET_LIST_REMOVE_AT(&bot->messages, assistant_index);
+    mano_bot_message_t *message = &bot->messages.items[assistant_index];
+
+    if (message->tool_calls.count == 0U) {
+        free(message->content);
+        free(message->tool_call_id);
+        mano_chat_tool_call_list_destroy(&message->tool_calls);
+
+        for (size_t index = assistant_index + 1U; index < bot->messages.count;
+             ++index) {
+            bot->messages.items[index - 1U] = bot->messages.items[index];
+        }
+
+        --bot->messages.count;
+    } else {
+        free(message->content);
+        message->content = mano_net_str_dup("", 0U);
+    }
 
     if (bot->context.count != 0U) {
         const mano_bot_context_entry_t *last =
@@ -144,16 +122,12 @@ void mano_bot_note_compression_failure(mano_server_bot_t *bot,
         return;
     }
 
-    for (size_t index = 0U; index < bot->messages.count; ++index) {
-        free(bot->messages.items[index]);
-    }
+    mano_bot_message_list_destroy(&bot->messages);
 
-    MANO_NET_LIST_RESET(&bot->messages);
-
-    MANO_NET_LIST_PUSH(
-        &bot->messages,
-        mano_net_str_dup(system_prompt != NULL ? system_prompt : "",
-                         system_size));
+    (void)mano_bot_message_list_push(&bot->messages, MANO_BOT_ROLE_SYSTEM,
+                                     system_prompt != NULL ? system_prompt : "",
+                                     system_prompt != NULL ? system_size : 0U,
+                                     NULL, 0U);
 
     // The watermark stays where the last fold left it: the lines heard while
     // compression ran are still unfolded and must be handed to the rebuild.

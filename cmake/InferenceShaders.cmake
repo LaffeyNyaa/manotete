@@ -1,3 +1,5 @@
+include("${CMAKE_CURRENT_LIST_DIR}/ShaderCommon.cmake")
+
 set(MANO_INFERENCE_SHADER_DIR "${PROJECT_SOURCE_DIR}/inference/shaders")
 set(MANO_INFERENCE_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated/inference")
 
@@ -13,53 +15,12 @@ set(MANO_INFERENCE_SHADER_SOURCES
     "${MANO_INFERENCE_SHADER_DIR}/split_heads.comp"
     "${MANO_INFERENCE_SHADER_DIR}/swiglu.comp")
 
-if(WIN32)
-    set(MANO_INFERENCE_EMBED_MODE binary)
-else()
-    set(MANO_INFERENCE_EMBED_MODE text)
-endif()
-
 set(MANO_INFERENCE_GENERATED_SHADERS "")
 
 foreach(source ${MANO_INFERENCE_SHADER_SOURCES})
-    get_filename_component(name "${source}" NAME)
-    get_filename_component(stem "${source}" NAME_WE)
-    set(spv "${MANO_INFERENCE_GENERATED_DIR}/${stem}.spv")
+    mano_add_shader_command("${source}" "${MANO_INFERENCE_GENERATED_DIR}" ""
+                            cs_5_0 final)
 
-    if(MANO_INFERENCE_EMBED_MODE STREQUAL "binary")
-        set(hlsl "${MANO_INFERENCE_GENERATED_DIR}/${stem}.hlsl")
-        set(final "${MANO_INFERENCE_GENERATED_DIR}/${stem}.cso")
-
-        add_custom_command(
-            OUTPUT "${final}"
-            COMMAND "${CMAKE_COMMAND}" -E make_directory
-                    "${MANO_INFERENCE_GENERATED_DIR}"
-            COMMAND "${MANO_GLSLANG_VALIDATOR}" -V --target-env vulkan1.0 -o
-                    "${spv}" "${source}"
-            COMMAND "${MANO_SPIRV_CROSS}" --hlsl --shader-model 50 "${spv}"
-                    --output "${hlsl}"
-            COMMAND "${MANO_FXC}" /nologo /T cs_5_0 /E main /O3 /Fo "${final}"
-                    "${hlsl}"
-            BYPRODUCTS "${spv}" "${hlsl}"
-            DEPENDS "${source}"
-            COMMENT "Generating ${name} (DXBC)"
-            VERBATIM)
-    else()
-        set(final "${MANO_INFERENCE_GENERATED_DIR}/${name}")
-
-        add_custom_command(
-            OUTPUT "${final}"
-            COMMAND "${CMAKE_COMMAND}" -E make_directory
-                    "${MANO_INFERENCE_GENERATED_DIR}"
-            COMMAND "${MANO_GLSLANG_VALIDATOR}" -V --target-env vulkan1.0 -o
-                    "${spv}" "${source}"
-            COMMAND "${MANO_SPIRV_CROSS}" ${MANO_SPIRV_CROSS_FLAGS} "${spv}"
-                    --output "${final}"
-            BYPRODUCTS "${spv}"
-            DEPENDS "${source}"
-            COMMENT "Generating ${name} (${MANO_SPIRV_CROSS_FLAGS})"
-            VERBATIM)
-    endif()
     list(APPEND MANO_INFERENCE_GENERATED_SHADERS "${final}")
 endforeach()
 
@@ -71,10 +32,11 @@ add_custom_command(
     COMMAND
         "${CMAKE_COMMAND}" -P
         "${PROJECT_SOURCE_DIR}/cmake/InferenceEmbedShaders.cmake"
-        "${MANO_INFERENCE_SHADER_HEADER}" "${MANO_INFERENCE_EMBED_MODE}"
+        "${MANO_INFERENCE_SHADER_HEADER}" "${MANO_SHADER_EMBED_MODE}"
         ${MANO_INFERENCE_GENERATED_SHADERS}
     DEPENDS ${MANO_INFERENCE_GENERATED_SHADERS}
             "${PROJECT_SOURCE_DIR}/cmake/InferenceEmbedShaders.cmake"
+            "${PROJECT_SOURCE_DIR}/cmake/EmbedCommon.cmake"
     COMMENT "Embedding inference shaders"
     VERBATIM)
 

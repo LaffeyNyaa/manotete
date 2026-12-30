@@ -1,6 +1,7 @@
 #include "manotete/game/ui/recording_manager_info.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "manotete/engine/i18n/locale.h"
@@ -52,7 +53,9 @@ void mano_lobby_host_draw_details_column(const mano_lobby_host_t *host,
 
     const float play_width = mano_screen_button_width(
         frame, play_label, play_label == NULL ? 0U : strlen(play_label),
-        (mano_button_metrics_t){0});
+        (mano_button_metrics_t){.size = MANO_THEME_BODY_SIZE,
+                                .padding = 12.0F,
+                                .height = MANO_ROW_HEIGHT});
 
     const mano_rect_t play_box = {
         .x = mano_rect_right(boxes->right_content) - play_width,

@@ -7,10 +7,6 @@
 
 #include "manotete/engine/core/status.h"
 
-bool mano_text_is_empty(const char *text) {
-    return text == NULL || text[0] == '\0';
-}
-
 bool mano_text_equals(const char *text, const char *other, size_t other_size) {
     if (other_size == 0U) {
         return text == NULL || text[0] == '\0';
@@ -94,41 +90,4 @@ void mano_text_release(char **text) {
 
     free(*text);
     *text = NULL;
-}
-
-mano_status_t mano_text_append(char **text, const char *value, size_t size) {
-    if (text == NULL || (value == NULL && size != 0U)) {
-        return MANO_ERR_INVALID;
-    }
-
-    if (size == 0U) {
-        return MANO_OK;
-    }
-
-    const size_t old_size = *text != NULL ? strlen(*text) : 0U;
-    char *grown = realloc(*text, old_size + size + 1U);
-
-    if (grown == NULL) {
-        return MANO_ERR_ALLOC;
-    }
-
-    memcpy(grown + old_size, value, size);
-    grown[old_size + size] = '\0';
-    *text = grown;
-    return MANO_OK;
-}
-
-mano_status_t mano_text_resize(char *text, size_t size) {
-    if (text == NULL) {
-        return MANO_OK;
-    }
-
-    const size_t current = strlen(text);
-
-    if (size >= current) {
-        return MANO_OK;
-    }
-
-    text[size] = '\0';
-    return MANO_OK;
 }

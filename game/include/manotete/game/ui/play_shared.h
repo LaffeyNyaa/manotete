@@ -12,35 +12,48 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/room_types.h"
 #include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/play_shared_types.h"
 #include "manotete/game/ui/play_view_types.h"
 
 typedef struct mano_game mano_game_t;
+
 typedef struct mano_play_view mano_play_view_t;
+
 typedef struct mano_bot_info mano_bot_info_t;
 
 /// The colors the main game adds on top of the theme.
 extern const mano_color_t mano_play_stage_fill;
 
 extern const mano_color_t mano_play_overlay_dim;
+
 extern const mano_color_t mano_play_modal_dim;
+
 extern const mano_color_t mano_play_chat_divider;
 
 /// Longest chat line that may be sent, in code points.
 #define MANO_PLAY_CHAT_MAX_CHARACTERS 60U
 
 #define MANO_BOTS_TEXT_PADDING 12.0F
+
 #define MANO_PLAY_MODAL_MARGIN 18.0F
+
 #define MANO_BOTS_NO_ORDINAL 0xFFFFFFFFU
+
 #define MANO_BOTS_APPEAR_FADE_SECONDS 0.25F
+
 #define MANO_BOTS_APPEAR_SLIDE 8.0F
+
 #define MANO_BOTS_APPEAR_SECONDS 0.6F
+
 #define MANO_BOTS_VIEW_LIMIT 2000U
+
 #define MANO_BOTS_SPRING_OMEGA MANO_PLAY_STAGE_SPRITE_SLIDE_OMEGA
 
 /// Starts a key that folds everything a cached label depends on.
 uint64_t mano_play_label_key_seed(void);
 
 uint64_t mano_play_label_key_value(uint64_t key, uint64_t value);
+
 uint64_t mano_play_label_key_text(uint64_t key, const char *text, size_t size);
 
 /// Replaces `text` with a copy of `value`; realloc failures leave `text`
@@ -49,6 +62,7 @@ mano_status_t mano_play_text_set(mano_text_buffer_t *text, const char *value,
                                  size_t size);
 
 void mano_play_text_clear(mano_text_buffer_t *text);
+
 void mano_play_text_release(mano_text_buffer_t *text);
 
 /// @return The borrowed NUL-terminated text, or "" when empty.
@@ -65,8 +79,11 @@ const char *mano_play_tr(const char *key);
 void mano_play_fade_sync(mano_fade_t *fade, bool open);
 
 float mano_play_fade_advance(mano_fade_t *fade, float delta);
+
 bool mano_play_fade_visible(const mano_fade_t *fade);
+
 bool mano_play_fade_revealed(const mano_fade_t *fade);
+
 void mano_play_fade_reset(mano_fade_t *fade);
 
 /// The area a play panel draws into, below the page header.
@@ -127,12 +144,14 @@ float mano_bots_appear_alpha(float age);
 bool mano_play_chat_blocked(const mano_play_view_t *state);
 
 bool mano_play_layers_visible(const mano_play_view_t *state);
+
 bool mano_play_menu_open(const mano_play_view_t *state);
 
 /// Role queries shared by the panels, kick list and people counts.
 bool mano_play_room_role(const mano_play_player_t *player);
 
 bool mano_play_observer_role(const mano_play_player_t *player);
+
 bool mano_play_listed_player(const mano_play_player_t *player);
 
 bool mano_play_present_character(const mano_play_room_t *room,
@@ -142,26 +161,6 @@ bool mano_play_present_character(const mano_play_room_t *room,
 const char *mano_play_display_character_name(const mano_play_player_t *player);
 
 const char *mano_play_display_player_name(const mano_play_player_t *player);
-
-/// Measurements a centered modal's list and footer depend on.
-typedef struct mano_play_modal_layout_input {
-    float viewport_height;
-    float margin;
-    float dialog_overhead;
-    float fixed_body;
-    float rows_height;
-    float header_height;
-    float footer_gap;
-    float content_y;
-    bool clamp_to_viewport;
-} mano_play_modal_layout_input_t;
-
-typedef struct mano_play_modal_list_layout {
-    float height;
-    float list_height;
-    float list_y;
-    float footer_top;
-} mano_play_modal_list_layout_t;
 
 mano_play_modal_list_layout_t
 mano_play_modal_list_layout(mano_play_modal_layout_input_t input);

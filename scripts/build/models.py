@@ -29,7 +29,7 @@ def _sha256(path: pathlib.Path) -> str:
 
 def _download_command(url: str, path: pathlib.Path) -> list[str]:
     """Build one resumable curl command; curl applies its own proxy configuration."""
-    command = [
+    return [
         "curl",
         "--fail",
         "--location",
@@ -39,10 +39,8 @@ def _download_command(url: str, path: pathlib.Path) -> list[str]:
         "-",
         "--output",
         str(path),
+        url,
     ]
-
-    command.append(url)
-    return command
 
 
 def ensure_models(root: pathlib.Path) -> int:
@@ -75,7 +73,14 @@ def ensure_models(root: pathlib.Path) -> int:
 
         expected = MODEL_SHA256.get(name)
 
-        if expected is not None and _sha256(path) != expected:
+        if expected is None:
+            sys.stderr.write(
+                f"error: no pinned sha256 for {name}; add it to MODEL_SHA256.\n"
+            )
+
+            return 1
+
+        if _sha256(path) != expected:
             path.unlink(missing_ok=True)
 
             sys.stderr.write(

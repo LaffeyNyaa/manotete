@@ -79,6 +79,16 @@ void mano_server_handle_item_action(
     mano_server_state_t *state, uint32_t peer_id,
     const mano_message_item_action_request_t *request);
 
+/// Runs one authoritative item action for a peer or bot.
+mano_item_error_t mano_server_item_action(mano_server_state_t *state,
+                                          uint32_t player_id,
+                                          mano_item_action_kind_t kind,
+                                          mano_item_action_request_t request);
+
+/// @return True when `player_id` may search its scene again now.
+bool mano_server_item_search_ready(const mano_server_state_t *state,
+                                   uint32_t player_id);
+
 void mano_server_handle_item_sync_confirm(mano_server_state_t *state,
                                           uint32_t peer_id,
                                           uint32_t generation);

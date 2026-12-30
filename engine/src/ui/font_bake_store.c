@@ -8,6 +8,7 @@
 
 #include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/file_io.h"
@@ -49,14 +50,7 @@ static char *copy_text(const char *text) {
         return NULL;
     }
 
-    const size_t size = strlen(text);
-    char *copy = (char *)malloc(size + 1U);
-
-    if (copy != NULL) {
-        memcpy(copy, text, size + 1U);
-    }
-
-    return copy;
+    return mano_text_duplicate(text, strlen(text));
 }
 
 static void release_job(mano_bake_save_job_t *job) {

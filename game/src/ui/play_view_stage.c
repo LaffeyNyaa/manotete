@@ -17,6 +17,7 @@
 #include "manotete/game/ui/play_stage.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/stage_sprite_layout.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_PLAY_SCRIPT_ACTOR_SNAP_OPACITY 0.05F
 
@@ -182,13 +183,9 @@ void mano_play_view_capture_stage(mano_play_view_t *view,
 
     if (state->stage.background_src.data != NULL) {
         const size_t size = state->stage.background_src.size;
-        snapshot->background = malloc(size + 1U);
 
-        if (snapshot->background != NULL) {
-            memcpy(snapshot->background,
-                   mano_play_text_cstr(&state->stage.background_src),
-                   size + 1U);
-        }
+        snapshot->background = mano_ui_text_duplicate(
+            mano_play_text_cstr(&state->stage.background_src), size);
     }
 
     size_t used = 0U;

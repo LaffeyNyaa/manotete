@@ -546,8 +546,7 @@ mano_status_t mano_gguf_state_read_tensor_float(
         return MANO_OK;
     }
 
-    if (tensor->element_count > (uint64_t)SIZE_MAX ||
-        tensor->element_count > (uint64_t)UINT64_MAX / sizeof(float)) {
+    if (tensor->element_count > (uint64_t)(SIZE_MAX / sizeof(float))) {
         return MANO_ERR_PARSE;
     }
 

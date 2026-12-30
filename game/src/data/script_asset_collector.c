@@ -17,14 +17,6 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/data/text.h"
 
-static bool same_text(const char *left, const char *right) {
-    if (left == NULL || left[0] == '\0') {
-        return right == NULL || right[0] == '\0';
-    }
-
-    return right != NULL && strcmp(left, right) == 0;
-}
-
 static const mano_map_t *find_map(const mano_store_t *data, const char *id) {
     const mano_map_list_t *maps = mano_store_maps(data);
 
@@ -77,7 +69,8 @@ static const char *find_expression(const mano_character_t *owner,
     for (size_t index = 0U; index < owner->expressions.count; ++index) {
         const mano_expression_t *item = &owner->expressions.items[index];
 
-        if (same_text(item->name, wanted) || same_text(item->sprite, wanted)) {
+        if (mano_text_same(item->name, wanted) ||
+            mano_text_same(item->sprite, wanted)) {
             return item->sprite;
         }
     }

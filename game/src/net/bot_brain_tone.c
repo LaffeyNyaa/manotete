@@ -5,10 +5,7 @@
 
 #include "manotete/game/net/net_collections.h"
 
-typedef struct mano_tone_token_entry mano_tone_token_entry_t;
-
 static const mano_tone_token_entry_t TONE_TOKENS[] = {
-    {"default", 7U, MANO_TTS_TONE_DEFAULT},
     {"happy", 5U, MANO_TTS_TONE_HAPPY},
     {"sad", 3U, MANO_TTS_TONE_SAD},
     {"angry", 5U, MANO_TTS_TONE_ANGRY},
@@ -65,4 +62,22 @@ const mano_tone_token_entry_t *mano_tone_token_find(const char *token,
     }
 
     return NULL;
+}
+
+mano_tts_tone_t mano_bot_tone_from_token(const char *token, size_t token_size) {
+    const mano_tone_token_entry_t *entry =
+        mano_tone_token_find(token, token_size);
+
+    return entry != NULL ? entry->tone : MANO_TTS_TONE_DEFAULT;
+}
+
+const char *mano_bot_tone_token(mano_tts_tone_t tone) {
+    static const char *const TOKENS[] = {"",       "happy",   "sad",    "angry",
+                                         "gentle", "excited", "fearful"};
+
+    if ((size_t)tone < sizeof(TOKENS) / sizeof(TOKENS[0])) {
+        return TOKENS[tone];
+    }
+
+    return "";
 }

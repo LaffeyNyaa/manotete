@@ -11,22 +11,8 @@
 #include "manotete/game/core/text_list_types.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/online_api_dialog_types.h"
+#include "manotete/game/ui/ui_text.h"
 #include "manotete/game/ui/voice_completion_queue.h"
-
-static char *mano_voice_dup(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size != 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
 
 void mano_voice_call_destroy(mano_voice_call_t *call) {
     if (call == NULL) {
@@ -55,7 +41,7 @@ static bool mano_voice_completion_push_id(mano_voice_completion_t *completion,
         list->capacity = next;
     }
 
-    char *copy = mano_voice_dup(id, size);
+    char *copy = mano_ui_text_duplicate(id, size);
 
     if (copy == NULL) {
         return false;
@@ -69,9 +55,9 @@ static void mano_voice_run_job(void *context) {
     mano_voice_call_t *call = context;
     mano_voice_completion_t completion = {0};
 
-    completion.screen =
-        mano_voice_dup(call->screen == NULL ? "" : call->screen,
-                       call->screen == NULL ? 0U : strlen(call->screen));
+    completion.screen = mano_ui_text_duplicate(
+        call->screen == NULL ? "" : call->screen,
+        call->screen == NULL ? 0U : strlen(call->screen));
 
     completion.session = call->session;
     completion.delete_operation = call->delete_operation;
@@ -134,21 +120,6 @@ static void mano_voice_run_job(void *context) {
         mano_voice_completion_queue_instance(), completion);
 
     mano_voice_call_destroy(call);
-}
-
-static char *mano_voice_job_dup(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size != 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
 }
 
 static void mano_voice_job_discard(void *context) {
@@ -219,9 +190,9 @@ void mano_voice_job_runner_submit(mano_game_t *game,
         pending->voice_id == NULL ? 0U : strlen(pending->voice_id);
 
     jobs->items[jobs->count] = (mano_online_voice_job_t){
-        .api_key = mano_voice_job_dup(
+        .api_key = mano_ui_text_duplicate(
             pending->api_key == NULL ? "" : pending->api_key, api_size),
-        .voice_id = mano_voice_job_dup(
+        .voice_id = mano_ui_text_duplicate(
             pending->voice_id == NULL ? "" : pending->voice_id, voice_size),
         .delete_operation = pending->delete_operation,
         .delete_all_operation = pending->delete_all_operation,

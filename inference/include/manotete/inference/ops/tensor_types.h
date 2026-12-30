@@ -1,5 +1,5 @@
-#ifndef MANO_INFERENCE_TENSOR_TYPES_H
-#define MANO_INFERENCE_TENSOR_TYPES_H
+#ifndef MANO_INFERENCE_OPS_TENSOR_TYPES_H
+#define MANO_INFERENCE_OPS_TENSOR_TYPES_H
 
 #include <stdint.h>
 
@@ -56,4 +56,16 @@ typedef struct mano_head_layout {
     int head_dim;
 } mano_head_layout_t;
 
-#endif // MANO_INFERENCE_TENSOR_TYPES_H
+/// Bundled so a Q4_K 6-bit scale can never land in the min slot.
+typedef struct mano_k4_scale_pair {
+    unsigned char *scale;
+    unsigned char *min;
+} mano_k4_scale_pair_t;
+
+/// Bundled so a dequantization's first row and row count cannot be exchanged.
+typedef struct mano_row_window {
+    uint64_t row_begin;
+    uint64_t row_count;
+} mano_row_window_t;
+
+#endif // MANO_INFERENCE_OPS_TENSOR_TYPES_H

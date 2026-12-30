@@ -69,6 +69,3 @@ android {
         }
     }
 }
-
-dependencies {
-}

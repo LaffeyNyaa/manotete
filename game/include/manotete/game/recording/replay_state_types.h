@@ -27,6 +27,7 @@ typedef struct mano_replay_source {
     size_t *utterance_event_indices;
     size_t utterance_event_count;
     size_t utterance_event_capacity;
+    size_t utterance_event_index_capacity;
     uint32_t *available_utterances;
     size_t available_utterance_count;
     size_t available_utterance_capacity;

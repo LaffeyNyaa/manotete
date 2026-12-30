@@ -238,12 +238,15 @@ void mano_character_edit_expression_modal_draw_controls(
     };
 
     if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("expression-import", 16),
+            mano_frame_buttons(frame),
+            mano_widget_key("expression-import",
+                            sizeof("expression-import") - 1U),
             import_box, import_label,
             import_label != NULL ? strlen(import_label) : 0U, &import_style)) {
         mano_dialog_host_open_dialog(
             mano_game_dialogs(game), MANO_DIALOG_KIND_CHARACTER_SPRITE,
-            "filterImages", 12U, "jpg;jpeg;png;webp", 16U);
+            "filterImages", sizeof("filterImages") - 1U, "jpg;jpeg;png;webp",
+            sizeof("jpg;jpeg;png;webp") - 1U);
     }
 
     const float framing_top =
@@ -252,8 +255,10 @@ void mano_character_edit_expression_modal_draw_controls(
     const char *framing_label = TR("expressionNonHumanoidSprite");
 
     const mano_toggle_row_look_t look = {
-        .row_id = mano_widget_key("expression-framing-row", 21),
-        .box_id = mano_widget_key("expression-framing", 17),
+        .row_id = mano_widget_key("expression-framing-row",
+                                  sizeof("expression-framing-row") - 1U),
+        .box_id = mano_widget_key("expression-framing",
+                                  sizeof("expression-framing") - 1U),
         .label = framing_label,
         .label_size = framing_label != NULL ? strlen(framing_label) : 0U,
         .value = mano_game_character_editor(game)->expression_non_humanoid,
@@ -311,7 +316,9 @@ void mano_character_edit_expression_modal_draw_footer(mano_game_t *game,
         frame,
         (mano_rect_t){content.x, footer_top, content.w,
                       MANO_THEME_MODAL_FOOTER_HEIGHT},
-        labels, look, mano_widget_key("expressions-dialog-confirm", 27),
+        labels, look,
+        mano_widget_key("expressions-dialog-confirm",
+                        sizeof("expressions-dialog-confirm") - 1U),
         mano_widget_key("expressions-dialog-cancel", 25));
 
     if (!ready) {

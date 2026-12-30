@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <string.h>
 
 #include "manotete/engine/core/text_result_types.h"

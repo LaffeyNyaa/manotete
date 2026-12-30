@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/resource_store.h"
@@ -54,14 +55,14 @@ void mano_session_room_mirror_catalog(mano_session_t *session) {
     for (size_t index = 0U; index < catalog_count; ++index) {
         const mano_server_catalog_entry_t *entry = &data->catalog.items[index];
 
-        int local =
-            mano_resource_store_find(store, entry->owner, entry->rel,
-                                     strnlen(entry->rel, sizeof(entry->rel)));
+        int local = mano_resource_store_find(
+            store, entry->owner, entry->rel,
+            mano_text_length(entry->rel, sizeof(entry->rel)));
 
         if (local < 0) {
             local = mano_resource_store_add(
                 store, entry->hash, entry->size, entry->kind, entry->owner,
-                entry->rel, strnlen(entry->rel, sizeof(entry->rel)));
+                entry->rel, mano_text_length(entry->rel, sizeof(entry->rel)));
         }
 
         if (local >= 0) {
@@ -72,7 +73,7 @@ void mano_session_room_mirror_catalog(mano_session_t *session) {
                 resource->path[0] != '\0') {
                 mano_resource_store_set_path(
                     store, local, resource->path,
-                    strnlen(resource->path, sizeof(resource->path)));
+                    mano_text_length(resource->path, sizeof(resource->path)));
             }
         }
     }
@@ -191,7 +192,7 @@ bool mano_session_room_repair_text(mano_session_t *session, uint32_t speaker,
         return false;
     }
 
-    const size_t size = strnlen(text, capacity - 1U);
+    const size_t size = mano_text_length(text, capacity - 1U);
     const mano_text_result_t clean = mano_play_sanitize_room_text(text, size);
 
     if (clean.status != MANO_OK || clean.text == NULL) {
@@ -226,7 +227,8 @@ void mano_session_room_chat_rejected(mano_session_t *session, uint32_t reason) {
     ctx->chat_pending = false;
 
     (void)mano_net_str_set(&ctx->room->moderation_notice,
-                           "playModerationRejected", 23U);
+                           "playModerationRejected",
+                           sizeof("playModerationRejected") - 1U);
 
     ctx->room->moderation_notice_ticks = mano_net_ticks();
     (void)reason;

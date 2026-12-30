@@ -74,7 +74,7 @@ void mano_script_edit_chrome_dropdown(
 
     const char *shown = count > 0 ? options->items[(size_t)selected] : "";
 
-    mano_script_chrome_dropdown_impl(frame, id, box, options, shown, count,
+    mano_script_chrome_dropdown_draw(frame, id, box, options, shown, count,
                                      selected, open, alpha, on_pick, user,
                                      enabled, centered, insets, panel_area);
 }

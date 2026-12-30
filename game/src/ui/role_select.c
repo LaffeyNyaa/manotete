@@ -69,8 +69,8 @@ void mano_role_select_draw(mano_game_t *game,
     const mano_role_select_boxes_t boxes =
         mano_role_select_measure_boxes(frame);
 
-    if (mano_screen_page_header(frame, title, title != NULL ? 15 : 0, true,
-                                1.0F) &&
+    if (mano_screen_page_header(frame, title, title != NULL ? strlen(title) : 0,
+                                true, 1.0F) &&
         !info->leaving) {
         mano_game_set_screen(game, MANO_SCREEN_MENU);
     }

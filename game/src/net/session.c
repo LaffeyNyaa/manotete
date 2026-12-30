@@ -5,6 +5,7 @@
 
 #include <enet/enet.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -86,7 +87,8 @@ mano_session_t *mano_session_create(const mano_session_config_t *config) {
     session->context.voice_playing_utterance = 0U;
 
     memcpy(session->room.room_name, config->room_name,
-           strnlen(config->room_name, sizeof(session->room.room_name) - 1U));
+           mano_text_length(config->room_name,
+                            sizeof(session->room.room_name) - 1U));
 
     session->room.capacity =
         (uint32_t)(config->capacity > 0 ? config->capacity : MANO_MAX_PLAYERS);
@@ -95,24 +97,26 @@ mano_session_t *mano_session_create(const mano_session_config_t *config) {
     session->room.voice_translation = config->voice_translation;
     session->room.global_music_index = MANO_NO_MUSIC_INDEX;
 
-    session->context.join_host =
-        mano_net_str_dup(config->join_host,
-                         strnlen(config->join_host, sizeof(config->join_host)));
+    session->context.join_host = mano_net_str_dup(
+        config->join_host,
+        mano_text_length(config->join_host, sizeof(config->join_host)));
 
-    session->context.admin_password = mano_net_str_dup(
-        config->admin_password,
-        strnlen(config->admin_password, sizeof(config->admin_password)));
+    session->context.admin_password =
+        mano_net_str_dup(config->admin_password,
+                         mano_text_length(config->admin_password,
+                                          sizeof(config->admin_password)));
 
     session->context.bots_provider = mano_net_str_dup(
         config->bots_provider,
-        strnlen(config->bots_provider, sizeof(config->bots_provider)));
+        mano_text_length(config->bots_provider, sizeof(config->bots_provider)));
 
     session->context.bots_model = mano_net_str_dup(
         config->bots_model,
-        strnlen(config->bots_model, sizeof(config->bots_model)));
+        mano_text_length(config->bots_model, sizeof(config->bots_model)));
 
     session->context.bots_key = mano_net_str_dup(
-        config->bots_key, strnlen(config->bots_key, sizeof(config->bots_key)));
+        config->bots_key,
+        mano_text_length(config->bots_key, sizeof(config->bots_key)));
 
     return session;
 }

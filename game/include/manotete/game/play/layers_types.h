@@ -2,6 +2,7 @@
 #define MANO_GAME_PLAY_LAYERS_TYPES_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct mano_play_view mano_play_view_t;

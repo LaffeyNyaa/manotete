@@ -2,6 +2,7 @@
 #define MANO_GAME_UI_SCRIPT_VOICE_WORKER_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "manotete/game/ui/script_voice_job.h"

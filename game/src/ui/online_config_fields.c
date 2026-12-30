@@ -15,23 +15,9 @@
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_ONLINE_MAX_OPTIONS 16U
-
-static char *copy_bytes(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
 
 void mano_online_config_form_init(mano_online_config_form_t *form,
                                   int provider_index, int model_index,
@@ -45,7 +31,7 @@ void mano_online_config_form_init(mano_online_config_form_t *form,
         key_size = 0U;
     }
 
-    char *copy = copy_bytes(key, key_size);
+    char *copy = mano_ui_text_duplicate(key, key_size);
 
     if (copy != NULL) {
         form->key.data = copy;
@@ -100,9 +86,9 @@ void mano_online_config_fields_sync_labels(mano_online_api_state_t *state) {
     replace_labels(&state->bots_provider_labels, bots, 3U);
     free(state->label_language);
 
-    state->label_language =
-        copy_bytes(mano_locale_language(mano_locale_instance()),
-                   strlen(mano_locale_language(mano_locale_instance())));
+    state->label_language = mano_ui_text_duplicate(
+        mano_locale_language(mano_locale_instance()),
+        strlen(mano_locale_language(mano_locale_instance())));
 }
 
 const mano_text_list_t *
@@ -271,7 +257,7 @@ void mano_online_config_fields_draw_form(mano_frame_t *frame,
                             opacity, MANO_SCREEN_FIELD_CAPTION_SHIFT);
 
     if (form->key.data == NULL) {
-        form->key.data = copy_bytes("", 0U);
+        form->key.data = mano_ui_text_duplicate("", 0U);
         form->key.capacity = form->key.data != NULL ? 1U : 0U;
     }
 

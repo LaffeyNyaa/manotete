@@ -692,6 +692,11 @@ mano_playback_t *mano_playback_create(mano_game_t *game, const char *directory,
     job->sink = playback->sink;
     job->directory = malloc(directory_size + 1U);
 
+    if (job->directory != NULL) {
+        memcpy(job->directory, directory, directory_size);
+        job->directory[directory_size] = '\0';
+    }
+
     if (job->directory == NULL ||
         !playback_submit(
             playback,

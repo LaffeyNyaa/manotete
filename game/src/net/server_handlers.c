@@ -1,10 +1,12 @@
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/moderation.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots_speech.h"
 #include "manotete/game/net/server_catalog.h"
 #include "manotete/game/net/server_limits.h"
 #include "manotete/game/net/server_ops.h"
@@ -36,7 +38,7 @@ void mano_server_handle_hello(mano_server_state_t *state, uint32_t peer_id,
 
     if (!mano_game_version_matches(
             hello->game_version,
-            strnlen(hello->game_version, sizeof(hello->game_version)),
+            mano_text_length(hello->game_version, sizeof(hello->game_version)),
             MANO_PROJECT_VERSION, strlen(MANO_PROJECT_VERSION))) {
         mano_server_reject_peer(state, peer_id, "netVersionMismatch", 18U);
         return;
@@ -45,7 +47,7 @@ void mano_server_handle_hello(mano_server_state_t *state, uint32_t peer_id,
     peer->hello = true;
 
     memcpy(peer->player_uuid, hello->player_uuid,
-           strnlen(hello->player_uuid, sizeof(hello->player_uuid)));
+           mano_text_length(hello->player_uuid, sizeof(hello->player_uuid)));
 
     mano_message_welcome_t welcome;
     memset(&welcome, 0, sizeof(welcome));
@@ -61,13 +63,13 @@ void mano_server_handle_hello(mano_server_state_t *state, uint32_t peer_id,
     memcpy(welcome.thumbnail, data->thumbnail_hash, sizeof(welcome.thumbnail));
 
     memcpy(welcome.room_name, data->room_name,
-           strnlen(data->room_name, sizeof(welcome.room_name)));
+           mano_text_length(data->room_name, sizeof(welcome.room_name)));
 
     memcpy(welcome.map_id, data->map_id,
-           strnlen(data->map_id, sizeof(welcome.map_id)));
+           mano_text_length(data->map_id, sizeof(welcome.map_id)));
 
     memcpy(welcome.map_name, data->map_name,
-           strnlen(data->map_name, sizeof(welcome.map_name)));
+           mano_text_length(data->map_name, sizeof(welcome.map_name)));
 
     (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_WELCOME,
                                      &welcome, sizeof(welcome), true);
@@ -77,7 +79,7 @@ void mano_server_handle_hello(mano_server_state_t *state, uint32_t peer_id,
     peer->info.resource_owner = peer_id;
 
     memcpy(peer->info.nickname, hello->nickname,
-           strnlen(hello->nickname, sizeof(peer->info.nickname)));
+           mano_text_length(hello->nickname, sizeof(peer->info.nickname)));
 
     mano_server_catalog_send_all(state, peer_id);
     (void)mano_server_accept_try(state);
@@ -123,7 +125,7 @@ void mano_server_handle_enter(mano_server_state_t *state, uint32_t peer_id,
     }
 
     const size_t id_size =
-        strnlen(claim->character_id, sizeof(claim->character_id));
+        mano_text_length(claim->character_id, sizeof(claim->character_id));
 
     mano_server_role_t *role =
         id_size > 0U
@@ -148,11 +150,12 @@ void mano_server_handle_enter(mano_server_state_t *state, uint32_t peer_id,
         peer->info.resource_owner = peer_id;
     } else {
         memcpy(peer->info.character_id, claim->character_id,
-               strnlen(claim->character_id, sizeof(peer->info.character_id)));
+               mano_text_length(claim->character_id,
+                                sizeof(peer->info.character_id)));
 
-        memcpy(
-            peer->info.character_name, claim->character_name,
-            strnlen(claim->character_name, sizeof(peer->info.character_name)));
+        memcpy(peer->info.character_name, claim->character_name,
+               mano_text_length(claim->character_name,
+                                sizeof(peer->info.character_name)));
 
         memcpy(peer->info.color, claim->color, sizeof(peer->info.color));
         peer->info.id = peer_id;
@@ -233,6 +236,17 @@ void mano_server_handle_chat(mano_server_state_t *state, uint32_t peer_id,
 
     (void)mano_server_state_send(state, 0U, MANO_MSG_CHAT, &out, sizeof(out),
                                  true);
+
+    const char *speaker_name = peer->info.character_name[0] != '\0'
+                                   ? peer->info.character_name
+                                   : peer->info.nickname;
+
+    const mano_chat_source_t source = {peer_id, scene >= 0, scene};
+
+    mano_bot_hear_chat(
+        state, &source, speaker_name,
+        mano_text_length(speaker_name, sizeof(peer->info.nickname)), text,
+        strlen(text), out.utterance);
 }
 
 void mano_server_handle_move(mano_server_state_t *state, uint32_t peer_id,
@@ -259,10 +273,20 @@ void mano_server_handle_move(mano_server_state_t *state, uint32_t peer_id,
         return;
     }
 
+    const int32_t from_scene = peer->info.scene;
     ((mano_server_peer_t *)peer)->info.scene = move->scene;
 
     (void)mano_server_state_send(state, 0U, MANO_MSG_MOVE, move, sizeof(*move),
                                  true);
+
+    const char *mover_name = peer->info.character_name[0] != '\0'
+                                 ? peer->info.character_name
+                                 : peer->info.nickname;
+
+    mano_bot_observe_move(
+        state, peer_id, mover_name,
+        mano_text_length(mover_name, sizeof(peer->info.nickname)), from_scene,
+        move->scene);
 }
 
 void mano_server_handle_teleport(mano_server_state_t *state, uint32_t peer_id,

@@ -54,8 +54,9 @@ void mano_script_editor_host_draw_voice_actions(
     };
 
     if (mano_script_edit_chrome_button(
-            frame, mano_widget_key("voice-audition", 15U), button_box,
-            button_label, strlen(button_label), alpha, look) &&
+            frame,
+            mano_widget_key("voice-audition", sizeof("voice-audition") - 1U),
+            button_box, button_label, strlen(button_label), alpha, look) &&
         line != NULL) {
         if (auditioning) {
             mano_script_editor_host_stop_voice_preview(host, state);

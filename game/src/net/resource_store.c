@@ -10,7 +10,7 @@
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
-#include "manotete/game/net/resource_store_state.h"
+#include "manotete/game/net/resource_store_types.h"
 #include "manotete/game/net/server_limits.h"
 
 #define MANO_RESOURCE_STORE_LIMIT 4096U

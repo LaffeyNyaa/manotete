@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/anim.h"
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/presentation.h"
@@ -55,18 +56,6 @@ static void script_line_destroy(mano_play_script_line_t *line) {
     line->actors.items = NULL;
     line->actors.count = 0;
     line->actors.capacity = 0;
-}
-
-static float clamp_float(float value, float low, float high) {
-    if (value < low) {
-        return low;
-    }
-
-    if (value > high) {
-        return high;
-    }
-
-    return value;
 }
 
 static const mano_play_scene_t *scene_at(const mano_play_room_t *room,
@@ -506,11 +495,11 @@ void mano_play_room_update_animations(mano_play_room_t *room, float delta) {
         const float alpha_step = delta * MANO_PLAY_STAGE_SPRITE_FADE_RATE;
 
         if (member->alpha < member->target_alpha) {
-            member->alpha = clamp_float(member->alpha + alpha_step, 0.0F,
-                                        member->target_alpha);
+            member->alpha = mano_scalar_clamp_float(member->alpha + alpha_step,
+                                                    0.0F, member->target_alpha);
         } else if (member->alpha > member->target_alpha) {
-            member->alpha = clamp_float(member->alpha - alpha_step,
-                                        member->target_alpha, 1.0F);
+            member->alpha = mano_scalar_clamp_float(member->alpha - alpha_step,
+                                                    member->target_alpha, 1.0F);
         }
 
         member->x = mano_anim_spring_step(

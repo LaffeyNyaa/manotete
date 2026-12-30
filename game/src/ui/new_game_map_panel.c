@@ -1,5 +1,6 @@
 #include "manotete/game/ui/new_game_map_panel.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 

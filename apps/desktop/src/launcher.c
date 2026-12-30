@@ -8,9 +8,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "manotete/apps/console_host.h"
-#include "manotete/apps/exit_code.h"
-#include "manotete/apps/game_wiring.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
@@ -21,6 +18,10 @@
 #include "manotete/game/core/headless.h"
 #include "manotete/game/core/headless_ops.h"
 #include "manotete/game/play/voice_rules.h"
+
+#include "manotete/apps/console_host.h"
+#include "manotete/apps/exit_code.h"
+#include "manotete/apps/game_wiring.h"
 
 // One frame may spend only this long packing baked glyphs so the progress bar
 // keeps animating.
@@ -325,9 +326,24 @@ static int mano_launcher_drive_windowed(const mano_launcher_t *launcher,
 
     mano_game_t *game = mano_game_create();
 
-    if (game == NULL || !mano_game_configure(game, &game_config)) {
+    if (game == NULL) {
         mano_log_message_args(MANO_LOG_LEVEL_ERROR, "logUnexpectedError",
                               "game startup");
+
+        mano_audio_destroy(audio);
+        mano_context_destroy(ui);
+        mano_renderer_destroy(gpu);
+        mano_app_destroy(app);
+        return MANO_EXIT_CODE_FAILED;
+    }
+
+    // The wiring installs the hooks the game reads while configuring its
+    // services, so it has to exist before the game is configured.
+    mano_game_wiring_t *wiring = mano_game_wiring_create(game);
+
+    if (wiring == NULL) {
+        mano_log_message_args(MANO_LOG_LEVEL_ERROR, "logUnexpectedError",
+                              "game wiring");
 
         mano_game_destroy(game);
         mano_audio_destroy(audio);
@@ -337,13 +353,12 @@ static int mano_launcher_drive_windowed(const mano_launcher_t *launcher,
         return MANO_EXIT_CODE_FAILED;
     }
 
-    mano_game_wiring_t *wiring = mano_game_wiring_create(game);
-
-    if (wiring == NULL) {
+    if (!mano_game_configure(game, &game_config)) {
         mano_log_message_args(MANO_LOG_LEVEL_ERROR, "logUnexpectedError",
-                              "game wiring");
+                              "game startup");
 
         mano_game_destroy(game);
+        mano_game_wiring_destroy(wiring);
         mano_audio_destroy(audio);
         mano_context_destroy(ui);
         mano_renderer_destroy(gpu);

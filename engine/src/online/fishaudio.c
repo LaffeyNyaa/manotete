@@ -74,25 +74,25 @@ mano_fishaudio_tts_request(const mano_fishaudio_speech_t *speech) {
         return result;
     }
 
-    mano_status_t status =
-        mano_json_set_string(body, "text", speech->text, speech->text_size);
+    mano_status_t status = mano_json_writer_set_string(
+        body, "text", speech->text, speech->text_size);
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(body, "reference_id", speech->voice,
-                                      speech->voice_size);
+        status = mano_json_writer_set_string(body, "reference_id",
+                                             speech->voice, speech->voice_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(body, "format", "pcm", 3U);
+        status = mano_json_writer_set_string(body, "format", "pcm", 3U);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_number(body, "sample_rate",
-                                      (double)MANO_FISHAUDIO_SAMPLE_RATE);
+        status = mano_json_writer_set_number(
+            body, "sample_rate", (double)MANO_FISHAUDIO_SAMPLE_RATE);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(body, "latency", "balanced", 8U);
+        status = mano_json_writer_set_string(body, "latency", "balanced", 8U);
     }
 
     if (status != MANO_OK) {

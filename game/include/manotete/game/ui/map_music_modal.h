@@ -8,56 +8,58 @@
 #include "manotete/engine/ui/rect.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widget_common.h"
+#include "manotete/game/ui/map_music_modal_types.h"
 
 typedef struct mano_game mano_game_t;
+
 typedef struct mano_map mano_map_t;
 
 #define MANO_MAP_MUSIC_PANEL_WIDTH 560.0F
+
 #define MANO_MAP_MUSIC_MODAL_MARGIN 12.0F
+
 #define MANO_MAP_MUSIC_CONTENT_TITLE_HEIGHT 80.0F
+
 #define MANO_MAP_MUSIC_HEADER_TOP 8.0F
+
 #define MANO_MAP_MUSIC_BAR_HEADER_HEIGHT 36.0F
+
 #define MANO_MAP_MUSIC_HEAD_TOP 56.0F
+
 #define MANO_MAP_MUSIC_HEAD_HEIGHT 24.0F
+
 #define MANO_MAP_MUSIC_LIST_TOP 88.0F
+
 #define MANO_MAP_MUSIC_LIST_MAX_HEIGHT 320.0F
+
 #define MANO_MAP_MUSIC_ROW_HEIGHT 36.0F
+
 #define MANO_MAP_MUSIC_ROW_PITCH 44.0F
+
 #define MANO_MAP_MUSIC_ROW_INSET 8.0F
+
 #define MANO_MAP_MUSIC_COLUMN_GAP 8.0F
+
 #define MANO_MAP_MUSIC_PREVIEW_WIDTH 78.0F
+
 #define MANO_MAP_MUSIC_DELETE_WIDTH 28.0F
+
 #define MANO_MAP_MUSIC_GLOBAL_WIDTH 24.0F
+
 #define MANO_MAP_MUSIC_EMPTY_TOP 34.0F
+
 #define MANO_MAP_MUSIC_EMPTY_HEIGHT 26.0F
+
 #define MANO_MAP_MUSIC_FOOTER_GAP 16.0F
+
 #define MANO_MAP_MUSIC_BUTTON_HEIGHT 34.0F
+
 #define MANO_MAP_MUSIC_HEAD_SIZE 14
+
 #define MANO_MAP_MUSIC_HOVER_SPEED 8.0F
 
 /// Token identifying the editor's music preview to the arbitrator.
 extern const char mano_map_music_preview_owner;
-
-/// Boxes of the controls inside one music row.
-typedef struct mano_map_music_row_boxes {
-    float global_x;
-    float preview_x;
-    float delete_x;
-    mano_rect_t global_box;
-    mano_rect_t preview_box;
-    mano_rect_t delete_box;
-} mano_map_music_row_boxes_t;
-
-/// Measured shell and list geometry of the music modal.
-typedef struct mano_map_music_modal_layout {
-    float rows_height;
-    float chrome;
-    float shell_height;
-    float list_height;
-    mano_rect_t list_box;
-    float rows_width;
-    mano_rect_t add_box;
-} mano_map_music_modal_layout_t;
 
 /// Stops the preview and clears the preview index.
 void mano_map_music_stop_preview(mano_game_t *game);

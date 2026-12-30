@@ -11,22 +11,12 @@
 // a borrowed const source needs no cast that would drop the qualifier.
 #define ZLIB_CONST
 
-// The installed zconf.h tests HAVE_UNISTD_H with no default, which -Wundef
-// turns into a diagnostic from inside the third-party header.
-#if defined(__clang__)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wundef"
-#elif defined(__GNUC__)
-#pragma GCC diagnostic ignored "-Wundef"
-#endif
+// zconf.h tests HAVE_UNISTD_H-0 with the macro undefined, which -Wundef turns
+// into a diagnostic from inside the third-party header; spelling out the
+// configured value keeps the test defined without suppressing warnings.
+#define HAVE_UNISTD_H 0
 
 #include <zlib.h>
-
-#if defined(__clang__)
-#pragma clang diagnostic pop
-#elif defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
 
 #define MANO_RAW_ZLIB_CHUNK 16384U
 #define MANO_RAW_ZLIB_INITIAL 1024U

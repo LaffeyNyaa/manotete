@@ -200,7 +200,7 @@ void mano_session_pump_client_events(mano_session_t *session) {
 
             break;
 
-        case ENET_EVENT_TYPE_DISCONNECT:
+        case ENET_EVENT_TYPE_DISCONNECT: {
             mano_session_context_t *ctx = mano_session_context(session);
 
             if (ctx != NULL) {
@@ -209,6 +209,7 @@ void mano_session_pump_client_events(mano_session_t *session) {
             }
 
             break;
+        }
 
         case ENET_EVENT_TYPE_CONNECT:
         case ENET_EVENT_TYPE_NONE:

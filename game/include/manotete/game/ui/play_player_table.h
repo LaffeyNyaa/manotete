@@ -6,29 +6,18 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/rect.h"
-#include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_layout_types.h"
+#include "manotete/game/ui/play_player_table_types.h"
 
 /// The table's row metrics; the kick window draws the same table as the server
 /// panel.
 #define MANO_PLAY_TABLE_GAP 16.0F
-#define MANO_PLAY_TABLE_ROW_HEIGHT 30.0F
 
-typedef struct mano_play_player_table_width {
-    float row;
-    float action;
-    bool include_action;
-} mano_play_player_table_width_t;
+#define MANO_PLAY_TABLE_ROW_HEIGHT 30.0F
 
 /// The four column widths of a player table.
 float *mano_play_player_table_columns(mano_play_player_table_width_t width,
                                       float out[4]);
-
-/// One player row's three borrowed text cells.
-typedef struct mano_play_player_row_text {
-    const char *player;
-    const char *character;
-    const char *ping;
-} mano_play_player_row_text_t;
 
 /// Formats a player's ping into `buffer`, borrowed from it.
 const char *mano_play_player_table_ping_text(uint32_t ping, char *buffer,

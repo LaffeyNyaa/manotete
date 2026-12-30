@@ -38,7 +38,7 @@ void mano_server_panel_draw_server_thumb(mano_game_t *game, mano_frame_t *frame,
 
     if (thumbnail == NULL || thumbnail[0] == '\0') {
         const char *loading =
-            mano_locale_tr(mano_locale_instance(), "loadingTitle", 13);
+            mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
 
         mano_screen_label(
             frame, mano_rect_inset_uniform(box, MANO_THEME_STROKE), loading,
@@ -54,7 +54,7 @@ void mano_server_panel_draw_server_thumb(mano_game_t *game, mano_frame_t *frame,
 
     if (image.texture == MANO_TEXTURE_NONE) {
         const char *loading =
-            mano_locale_tr(mano_locale_instance(), "loadingTitle", 13);
+            mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
 
         mano_screen_label(
             frame, mano_rect_inset_uniform(box, MANO_THEME_STROKE), loading,
@@ -154,8 +154,8 @@ float mano_server_panel_draw_common_admin_buttons(
 
     const char *labels[4] = {
         mano_locale_tr(mano_locale_instance(), "adminLogin", 10),
-        mano_locale_tr(mano_locale_instance(), "adminKickPlayer", 16),
-        mano_locale_tr(mano_locale_instance(), "adminBroadcast", 15),
+        mano_locale_tr(mano_locale_instance(), "adminKickPlayer", 15),
+        mano_locale_tr(mano_locale_instance(), "adminBroadcast", 14),
         mano_locale_tr(mano_locale_instance(), "itemsAdminTitle", 15),
     };
 
@@ -236,7 +236,8 @@ void mano_server_panel_draw_optional_admin_buttons(
 
         if (mano_button_widget_button(
                 mano_frame_buttons(frame),
-                mano_widget_key("play-admin-script", 16),
+                mano_widget_key("play-admin-script",
+                                sizeof("play-admin-script") - 1U),
                 (mano_rect_t){.x = body.x,
                               .y = y,
                               .w = metrics.column_width,

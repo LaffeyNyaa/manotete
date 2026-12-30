@@ -22,24 +22,8 @@
 #include "manotete/game/ui/script_export_dialog.h"
 #include "manotete/game/ui/script_export_layout.h"
 #include "manotete/game/ui/script_export_progress_dialog.h"
+#include "manotete/game/ui/ui_text.h"
 #include "manotete/game/video/export_job.h"
-
-static void mano_script_export_store(char **dest, const char *text,
-                                     size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return;
-    }
-
-    if (text != NULL && size > 0) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    free(*dest);
-    *dest = copy;
-}
 
 mano_text_result_t mano_script_export_dialog_default_path(mano_game_t *game) {
     const mano_text_result_t root = mano_paths_pref_directory();
@@ -139,8 +123,8 @@ void mano_script_export_dialog_open(mano_game_t *game,
             mano_script_export_dialog_default_path(game);
 
         if (path.status == MANO_OK && path.text != NULL) {
-            mano_script_export_store(&session->path, path.text,
-                                     strlen(path.text));
+            (void)mano_ui_text_replace(&session->path, path.text,
+                                       strlen(path.text));
         }
 
         free(path.text);
@@ -284,5 +268,5 @@ void mano_script_export_progress_dialog_update(mano_game_t *game) {
     mano_video_export_job_destroy(session->job);
     session->job = NULL;
     session->cancelling = false;
-    mano_script_export_store(&session->progress_title, "", 0);
+    (void)mano_ui_text_replace(&session->progress_title, "", 0);
 }

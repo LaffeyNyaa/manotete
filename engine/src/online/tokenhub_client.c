@@ -125,22 +125,22 @@ static mano_status_t build_references(const mano_glossary_term_t *terms,
         }
 
         mano_status_t status =
-            mano_json_set_string(reference, "type", "term", 4U);
+            mano_json_writer_set_string(reference, "type", "term", 4U);
 
         if (status == MANO_OK) {
-            status =
-                mano_json_set_string(reference, "text", terms[index].source,
-                                     terms[index].source_size);
+            status = mano_json_writer_set_string(reference, "text",
+                                                 terms[index].source,
+                                                 terms[index].source_size);
         }
 
         if (status == MANO_OK) {
-            status = mano_json_set_string(reference, "translation",
-                                          terms[index].target,
-                                          terms[index].target_size);
+            status = mano_json_writer_set_string(reference, "translation",
+                                                 terms[index].target,
+                                                 terms[index].target_size);
         }
 
         if (status == MANO_OK) {
-            status = mano_json_push_child(references, reference);
+            status = mano_json_writer_push_child(references, reference);
             reference = NULL;
         }
 
@@ -208,19 +208,20 @@ bool mano_tokenhub_client_translate(const mano_tokenhub_client_t *client,
         return false;
     }
 
-    mano_status_t status =
-        mano_json_set_string(body, "model", call->model, call->model_size);
+    mano_status_t status = mano_json_writer_set_string(
+        body, "model", call->model, call->model_size);
 
     if (status == MANO_OK) {
-        status =
-            mano_json_set_string(body, "text", call->text, call->text_size);
+        status = mano_json_writer_set_string(body, "text", call->text,
+                                             call->text_size);
     }
 
     if (status == MANO_OK) {
         const borrowed_text code =
             target_code(call->target_language, call->target_language_size);
 
-        status = mano_json_set_string(body, "target", code.text, code.size);
+        status =
+            mano_json_writer_set_string(body, "target", code.text, code.size);
     }
 
     if (status == MANO_OK && terms != NULL && term_count > 0U) {
@@ -228,7 +229,7 @@ bool mano_tokenhub_client_translate(const mano_tokenhub_client_t *client,
     }
 
     if (status == MANO_OK && references != NULL) {
-        status = mano_json_set_child(body, "references", references);
+        status = mano_json_writer_set_child(body, "references", references);
         references = NULL;
     }
 

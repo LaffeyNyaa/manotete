@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <threads.h>
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/status.h"
@@ -151,16 +152,6 @@ static void mutation_work(void *context) {
     atomic_store(&job->finished, true);
 }
 
-static void submit_discard(void *context) {
-    scan_job_t *job = (scan_job_t *)context;
-    atomic_store(&job->finished, true);
-}
-
-static void submit_mutation_discard(void *context) {
-    mano_mutation_job_t *job = (mano_mutation_job_t *)context;
-    atomic_store(&job->finished, true);
-}
-
 static bool submit_scan(mano_library_t *library) {
     scan_job_t *job = calloc(1U, sizeof(*job));
 
@@ -182,8 +173,11 @@ static bool submit_scan(mano_library_t *library) {
     library->in_flight = true;
     library->scan_pending = true;
 
-    mano_task_pool_job_t work = {scan_work, job};
-    mano_task_pool_job_t discard = {submit_discard, job};
+    // The job is freed as soon as its finished flag is observed, and the shared
+    // pool's done ring can still hold this job's entry at that point, so the
+    // discard callback must not dereference the context.
+    const mano_task_pool_job_t work = {scan_work, job};
+    const mano_task_pool_job_t discard = {NULL, NULL};
 
     if (mano_task_pool_submit(library->workers, work, discard) != MANO_OK) {
         scan_job_destroy(library->active_scan);
@@ -236,8 +230,8 @@ static bool submit_mutation(mano_library_t *library,
     library->active_mutation = job;
     library->in_flight = true;
 
-    mano_task_pool_job_t work = {mutation_work, job};
-    mano_task_pool_job_t discard = {submit_mutation_discard, job};
+    const mano_task_pool_job_t work = {mutation_work, job};
+    const mano_task_pool_job_t discard = {NULL, NULL};
 
     if (mano_task_pool_submit(library->workers, work, discard) != MANO_OK) {
         mano_text_result_t message =
@@ -286,7 +280,8 @@ static void collect(mano_library_t *library) {
             return;
         }
 
-        mano_task_pool_poll(library->workers);
+        while (mano_task_pool_poll(library->workers)) {
+        }
 
         if (library->active_scan->ok) {
             replace_entries(library, &library->active_scan->entries);
@@ -305,7 +300,8 @@ static void collect(mano_library_t *library) {
         return;
     }
 
-    mano_task_pool_poll(library->workers);
+    while (mano_task_pool_poll(library->workers)) {
+    }
 
     if (library->active_mutation->refreshed) {
         replace_entries(library, &library->active_mutation->entries);
@@ -447,8 +443,25 @@ void mano_library_destroy(mano_library_t *library) {
     }
 
     free(library->results);
-    scan_job_destroy(library->active_scan);
-    mano_mutation_job_destroy(library->active_mutation);
+
+    // A worker may still be filling the in-flight job; the pool outlives the
+    // library, so wait for the completion flag before releasing it.
+    if (library->active_scan != NULL) {
+        while (!atomic_load(&library->active_scan->finished)) {
+            thrd_yield();
+        }
+
+        scan_job_destroy(library->active_scan);
+    }
+
+    if (library->active_mutation != NULL) {
+        while (!atomic_load(&library->active_mutation->finished)) {
+            thrd_yield();
+        }
+
+        mano_mutation_job_destroy(library->active_mutation);
+    }
+
     free(library);
 }
 

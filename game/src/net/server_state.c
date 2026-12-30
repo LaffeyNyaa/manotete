@@ -10,6 +10,7 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots_private.h"
 #include "manotete/game/net/server_catalog.h"
 #include "manotete/game/net/server_packet_io.h"
 #include "manotete/game/net/server_peers.h"
@@ -41,6 +42,20 @@ mano_server_state_t *mano_server_state_create(mano_server_data_t *data) {
 
     state->data = data;
     data->ticks = 0;
+
+    if (data->bots == NULL) {
+        mano_server_bots_t *bots = mano_server_bots_create(data);
+
+        if (bots != NULL) {
+            data->bots = bots;
+        }
+    }
+
+    if (data->bots != NULL) {
+        mano_server_bots_private_attach_state((mano_server_bots_t *)data->bots,
+                                              state);
+    }
+
     return state;
 }
 
@@ -52,6 +67,11 @@ void mano_server_state_destroy(mano_server_state_t *state) {
     if (state->host != NULL) {
         enet_host_destroy(state->host);
         state->host = NULL;
+    }
+
+    if (state->data != NULL && state->data->bots != NULL) {
+        mano_server_bots_destroy((mano_server_bots_t *)state->data->bots);
+        state->data->bots = NULL;
     }
 
     mano_byte_list_destroy(&state->room_buffer);
@@ -233,6 +253,26 @@ void mano_server_state_receive(mano_server_state_t *state, uint32_t peer_id,
 
         break;
 
+    case MANO_MSG_BOT_ADD:
+        if (size >= sizeof(mano_message_claim_t)) {
+            mano_server_handle_bot_add(state, peer_id,
+                                       (const mano_message_claim_t *)data);
+        }
+
+        break;
+
+    case MANO_MSG_BOT_LIST_REQUEST:
+        mano_server_handle_bot_list(state, peer_id);
+        break;
+
+    case MANO_MSG_BOT_HISTORY_REQUEST:
+        if (size >= sizeof(mano_message_bot_request_t)) {
+            mano_server_handle_bot_history(
+                state, peer_id, (const mano_message_bot_request_t *)data);
+        }
+
+        break;
+
     case MANO_MSG_ITEM_SYNC_CONFIRM:
         if (size >= sizeof(uint32_t)) {
             uint32_t generation = 0U;
@@ -336,6 +376,11 @@ void mano_server_state_client_connected(mano_server_state_t *state,
 
 void mano_server_state_client_disconnected(mano_server_state_t *state,
                                            uint32_t peer_id) {
+    if (state != NULL && state->data != NULL && state->data->bots != NULL) {
+        mano_server_bots_drop_orphans((mano_server_bots_t *)state->data->bots,
+                                      peer_id);
+    }
+
     (void)mano_server_peers_drop(state, peer_id);
 }
 
@@ -405,6 +450,11 @@ void mano_server_state_update(mano_server_state_t *state) {
     }
 
     mano_server_peers_heartbeat(state);
+
+    if (state->data->bots != NULL) {
+        mano_server_bots_update((mano_server_bots_t *)state->data->bots);
+    }
+
     mano_server_service_uploads(state);
     mano_server_read_collect(state);
     mano_server_update_downloads(state);

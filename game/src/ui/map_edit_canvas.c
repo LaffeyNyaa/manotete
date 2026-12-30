@@ -1,4 +1,4 @@
-#include "manotete/game/ui/map_edit_canvas.h"
+﻿#include "manotete/game/ui/map_edit_canvas.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -46,7 +46,12 @@ static bool ensure_buffer(bool **ghosts, size_t *capacity, size_t count) {
         return true;
     }
 
-    const size_t next = *capacity == 0U ? 8U : *capacity * 2U;
+    size_t next = *capacity == 0U ? 8U : *capacity * 2U;
+
+    while (next < count) {
+        next *= 2U;
+    }
+
     bool *block = realloc(*ghosts, next * sizeof(*block));
 
     if (block == NULL) {
@@ -64,7 +69,12 @@ static bool ensure_places(mano_link_card_t **places, size_t *capacity,
         return true;
     }
 
-    const size_t next = *capacity == 0U ? 8U : *capacity * 2U;
+    size_t next = *capacity == 0U ? 8U : *capacity * 2U;
+
+    while (next < count) {
+        next *= 2U;
+    }
+
     mano_link_card_t *block = realloc(*places, next * sizeof(*block));
 
     if (block == NULL) {
@@ -82,13 +92,20 @@ static bool ensure_cards(mano_map_card_fade_t **cards, size_t *capacity,
         return true;
     }
 
-    const size_t next = *capacity == 0U ? 8U : *capacity * 2U;
+    const size_t old = *capacity;
+    size_t next = old == 0U ? 8U : old * 2U;
+
+    while (next < count) {
+        next *= 2U;
+    }
+
     mano_map_card_fade_t *block = realloc(*cards, next * sizeof(*block));
 
     if (block == NULL) {
         return false;
     }
 
+    memset(block + old, 0, (next - old) * sizeof(*block));
     *cards = block;
     *capacity = next;
     return true;

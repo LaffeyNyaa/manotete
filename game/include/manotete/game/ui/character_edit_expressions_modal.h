@@ -6,25 +6,16 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/character_edit_expressions_modal_types.h"
 #include "manotete/game/ui/character_edit_fields.h"
 #include "manotete/game/ui/modal_metrics.h"
 
 #define MANO_CHARACTER_EXPRESSION_PREVIEW_HEIGHT 220.0F
+
 #define MANO_CHARACTER_EXPRESSION_PANEL_WIDTH 460.0F
 
-/// Measured body of the expression modal.
-typedef struct mano_character_expression_modal_layout {
-    float message_line;
-    mano_modal_list_layout_t list;
-} mano_character_expression_modal_layout_t;
-
-/// The name row and preview anchor of the expression editor.
-typedef struct mano_character_name_preview_row {
-    float track_width;
-    float row_top;
-} mano_character_name_preview_row_t;
-
 typedef struct mano_game mano_game_t;
+
 typedef struct mano_character_state mano_character_state_t;
 
 /// Measures the modal body from the fonts the current bake provides.

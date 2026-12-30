@@ -1,5 +1,6 @@
 #include "manotete/game/ui/preset_voice_row.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,11 +50,12 @@ float mano_preset_voice_row_label_share(mano_frame_t *frame, mano_rect_t pane) {
     const char *voice_key =
         mano_locale_tr(mano_locale_instance(), "presetsVoice", 12);
 
-    const float widest =
-        fmaxf(mano_text_engine_measure(engine, name_key,
-                                       name_key != NULL ? 11 : 0, &style),
-              mano_text_engine_measure(engine, voice_key,
-                                       voice_key != NULL ? 12 : 0, &style));
+    const float widest = fmaxf(
+        mano_text_engine_measure(
+            engine, name_key, name_key != NULL ? strlen(name_key) : 0, &style),
+        mano_text_engine_measure(engine, voice_key,
+                                 voice_key != NULL ? strlen(voice_key) : 0,
+                                 &style));
 
     if (pane.w <= 0.0F) {
         return 0.0F;
@@ -72,7 +74,7 @@ mano_preset_voice_row_measure_boxes(mano_frame_t *frame, mano_rect_t control,
         mano_locale_tr(mano_locale_instance(), "commonImport", 12);
 
     const char *remove_key =
-        mano_locale_tr(mano_locale_instance(), "scriptVoiceDelete", 18);
+        mano_locale_tr(mano_locale_instance(), "scriptVoiceDelete", 17);
 
     const char *play_key =
         mano_locale_tr(mano_locale_instance(), "presetsVoicePlay", 16);
@@ -84,20 +86,24 @@ mano_preset_voice_row_measure_boxes(mano_frame_t *frame, mano_rect_t control,
                                            MANO_ROW_HEIGHT};
 
     const float import_width =
-        mano_screen_button_width(frame, import_key, import_key != NULL ? 12 : 0,
+        mano_screen_button_width(frame, import_key,
+                                 import_key != NULL ? strlen(import_key) : 0,
                                  metrics) +
         MANO_PRESETS_SIDE_BUTTON_EXTRA;
 
     const float remove_width =
-        mano_screen_button_width(frame, remove_key, remove_key != NULL ? 18 : 0,
+        mano_screen_button_width(frame, remove_key,
+                                 remove_key != NULL ? strlen(remove_key) : 0,
                                  metrics) +
         MANO_PRESETS_SIDE_BUTTON_EXTRA;
 
     const float play_width =
         fmaxf(mano_screen_button_width(frame, play_key,
-                                       play_key != NULL ? 16 : 0, metrics),
+                                       play_key != NULL ? strlen(play_key) : 0,
+                                       metrics),
               mano_screen_button_width(frame, stop_key,
-                                       stop_key != NULL ? 16 : 0, metrics)) +
+                                       stop_key != NULL ? strlen(stop_key) : 0,
+                                       metrics)) +
         MANO_PRESETS_SIDE_BUTTON_EXTRA;
 
     const float row_left = control.x;
@@ -154,7 +160,7 @@ void mano_preset_voice_row_draw_display(mano_frame_t *frame,
 
     if (voice == NULL || voice_size == 0) {
         label = mano_locale_tr(mano_locale_instance(), "presetsVoiceNone", 16);
-        label_size = label != NULL ? 16 : 0;
+        label_size = label != NULL ? strlen(label) : 0;
     } else {
         label = file_name(voice, voice_size, &label_size);
     }
@@ -175,16 +181,15 @@ void mano_preset_voice_row_draw_buttons(
     bool previewing, float alpha, bool ready,
     const mano_preset_voice_actions_t *actions) {
     const char *play_key = previewing ? "presetsVoiceStop" : "presetsVoicePlay";
-    const size_t play_size = 16;
 
     const char *play_label =
-        mano_locale_tr(mano_locale_instance(), play_key, play_size);
+        mano_locale_tr(mano_locale_instance(), play_key, strlen(play_key));
 
     const char *import_label =
         mano_locale_tr(mano_locale_instance(), "commonImport", 12);
 
     const char *remove_label =
-        mano_locale_tr(mano_locale_instance(), "scriptVoiceDelete", 18);
+        mano_locale_tr(mano_locale_instance(), "scriptVoiceDelete", 17);
 
     const mano_button_style_t play_style = {
         false, false, !has_voice || !ready, 0, MANO_TEXT_ALIGN_CENTER,
@@ -201,22 +206,24 @@ void mano_preset_voice_row_draw_buttons(
 
     if (mano_button_widget_button(
             buttons, mano_widget_key("preset-voice-play", 17), boxes->play,
-            play_label, play_label != NULL ? play_size : 0, &play_style) &&
+            play_label, play_label != NULL ? strlen(play_label) : 0,
+            &play_style) &&
         actions != NULL && actions->play != NULL) {
         actions->play(actions->user);
     }
 
     if (mano_button_widget_button(
             buttons, mano_widget_key("preset-voice-import", 19),
-            boxes->import_box, import_label, import_label != NULL ? 12 : 0,
-            &import_style) &&
+            boxes->import_box, import_label,
+            import_label != NULL ? strlen(import_label) : 0, &import_style) &&
         actions != NULL && actions->import_voice != NULL) {
         actions->import_voice(actions->user);
     }
 
     if (mano_button_widget_button(
             buttons, mano_widget_key("preset-voice-remove", 19), boxes->remove,
-            remove_label, remove_label != NULL ? 18 : 0, &remove_style) &&
+            remove_label, remove_label != NULL ? strlen(remove_label) : 0,
+            &remove_style) &&
         actions != NULL && actions->remove_voice != NULL) {
         actions->remove_voice(actions->user);
     }

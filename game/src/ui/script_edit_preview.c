@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/engine/ui/draw_list.h"
@@ -17,6 +18,7 @@
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_preview_flow.h"
 #include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_SCRIPT_PREVIEW_BLACK_FADE 0.5F
 #define MANO_SCRIPT_PREVIEW_BLACK_HOLD 1.0F
@@ -30,10 +32,6 @@ mano_script_edit_total_lines(const mano_script_document_t *script) {
     }
 
     return total;
-}
-
-static float mano_script_edit_clamp01(float value) {
-    return value < 0.0F ? 0.0F : (value > 1.0F ? 1.0F : value);
 }
 
 void mano_script_edit_preview_start_stage_fade(
@@ -53,14 +51,7 @@ void mano_script_edit_preview_start_stage_fade(
 
     if (background != NULL && background_size > 0) {
         const size_t size = background_size < 512U ? background_size : 511U;
-        char *copy = malloc(size + 1U);
-
-        if (copy != NULL) {
-            memcpy(copy, background, size);
-            copy[size] = '\0';
-            free(fade->background);
-            fade->background = copy;
-        }
+        (void)mano_ui_text_replace(&fade->background, background, size);
     }
 }
 
@@ -259,7 +250,7 @@ void mano_script_editor_host_draw_script_preview_black(
     }
 
     const float alpha =
-        mano_script_edit_clamp01(mano_script_state_black(state)->alpha);
+        mano_scalar_clamp_unit(mano_script_state_black(state)->alpha);
 
     if (alpha <= 0.0F) {
         return;

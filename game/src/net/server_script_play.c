@@ -1,11 +1,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/server_bots_speech.h"
 #include "manotete/game/net/server_packet_io.h"
 #include "manotete/game/net/server_scripts.h"
 #include "manotete/game/net/server_state_accessors.h"
@@ -100,8 +102,9 @@ mano_server_script_state_message(const mano_server_state_t *state) {
     message.total_lines = (uint32_t)data->playback.lines.count;
 
     if (data->playback.name != NULL) {
-        memcpy(message.name, data->playback.name,
-               strnlen(data->playback.name, sizeof(message.name) - 1U));
+        memcpy(
+            message.name, data->playback.name,
+            mano_text_length(data->playback.name, sizeof(message.name) - 1U));
     }
 
     return message;
@@ -138,18 +141,19 @@ bool mano_server_script_line_message(const mano_server_state_t *state,
     memcpy(out->color, line->color, sizeof(out->color));
 
     if (line->background != NULL) {
-        memcpy(out->background, line->background,
-               strnlen(line->background, sizeof(out->background) - 1U));
+        memcpy(
+            out->background, line->background,
+            mano_text_length(line->background, sizeof(out->background) - 1U));
     }
 
     if (line->text != NULL) {
         memcpy(out->text, line->text,
-               strnlen(line->text, sizeof(out->text) - 1U));
+               mano_text_length(line->text, sizeof(out->text) - 1U));
     }
 
     if (line->name != NULL) {
         memcpy(out->name, line->name,
-               strnlen(line->name, sizeof(out->name) - 1U));
+               mano_text_length(line->name, sizeof(out->name) - 1U));
     }
 
     const size_t actor_count = line->actors.count < MANO_MAX_SCRIPT_ACTORS
@@ -164,9 +168,9 @@ bool mano_server_script_line_message(const mano_server_state_t *state,
         out->actors[index].humanoid = actor->humanoid ? 1U : 0U;
 
         if (actor->sprite != NULL) {
-            memcpy(
-                out->actors[index].sprite, actor->sprite,
-                strnlen(actor->sprite, sizeof(out->actors[index].sprite) - 1U));
+            memcpy(out->actors[index].sprite, actor->sprite,
+                   mano_text_length(actor->sprite,
+                                    sizeof(out->actors[index].sprite) - 1U));
         }
     }
 
@@ -196,6 +200,12 @@ void mano_server_script_playback_update(mano_server_state_t *state) {
     if (mano_server_script_line_message(state, &line)) {
         (void)mano_server_state_send(state, 0U, MANO_MSG_SCRIPT_LINE, &line,
                                      sizeof(line), true);
+
+        const char *name = mano_wire_text(line.name, sizeof(line.name), NULL);
+        const char *text = mano_wire_text(line.text, sizeof(line.text), NULL);
+
+        mano_bot_hear_script_line(state, name, strlen(name), text,
+                                  strlen(text));
 
         ++data->playback.utterance;
         ++data->playback.line;

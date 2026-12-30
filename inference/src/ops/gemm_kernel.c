@@ -53,8 +53,8 @@ typedef struct mano_gemm_dot_targets {
     float *acc_min;
 } mano_gemm_dot_targets_t;
 
-#define MATMUL_BLOCK_FLOATS 16384
-#define MATMUL_BLOCK_MAX_ROWS 64
+#define MANO_GEMM_BLOCK_FLOATS 16384
+#define MANO_GEMM_BLOCK_MAX_ROWS 64
 
 // The magic-bias rounding trick the reference uses to reach the nearest int
 // without a branch.
@@ -260,14 +260,14 @@ size_t mano_gemm_block_bytes(mano_weight_type_t type) {
 }
 
 int mano_gemm_row_block(int in_dim) {
-    int rows = MATMUL_BLOCK_FLOATS / in_dim;
+    int rows = MANO_GEMM_BLOCK_FLOATS / in_dim;
 
     if (rows < 1) {
         rows = 1;
     }
 
-    if (rows > MATMUL_BLOCK_MAX_ROWS) {
-        rows = MATMUL_BLOCK_MAX_ROWS;
+    if (rows > MANO_GEMM_BLOCK_MAX_ROWS) {
+        rows = MANO_GEMM_BLOCK_MAX_ROWS;
     }
 
     return rows;

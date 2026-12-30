@@ -11,7 +11,7 @@
 // while it is parsed recursively.
 static const size_t MAX_DEPTH = 256U;
 
-/// The parser's cursor over the document plus the reason it stopped.
+// The parser's cursor over the document plus the reason it stopped.
 typedef struct json_reader {
     const char *text;
     size_t size;
@@ -55,9 +55,47 @@ static bool literal(json_reader *reader, const char *word) {
     return true;
 }
 
+// Grows `*text` so `extra` more bytes and the terminator fit past `length`,
+// keeping one spare slot for the terminator every caller writes at the end.
+static bool reserve_string(json_reader *reader, char **text, size_t *capacity,
+                           size_t length, size_t extra) {
+    if (*capacity - length > extra) {
+        return true;
+    }
+
+    size_t grown_capacity = *capacity == 0U ? 16U : *capacity;
+
+    if (length > SIZE_MAX - extra - 1U) {
+        reader->status = MANO_ERR_RANGE;
+        return false;
+    }
+
+    const size_t needed = length + extra + 1U;
+
+    while (grown_capacity < needed) {
+        if (grown_capacity > SIZE_MAX / 2U) {
+            grown_capacity = needed;
+            break;
+        }
+
+        grown_capacity *= 2U;
+    }
+
+    char *grown = realloc(*text, grown_capacity);
+
+    if (grown == NULL) {
+        reader->status = MANO_ERR_ALLOC;
+        return false;
+    }
+
+    *text = grown;
+    *capacity = grown_capacity;
+    return true;
+}
+
 // One UTF-8 sequence is copied from the document, so a string node always
 // stores valid text; a malformed sequence ends the parse.
-static bool copy_utf8(json_reader *reader, char **text, size_t *length) {
+static bool copy_utf8(json_reader *reader, char *text, size_t *length) {
     const mano_utf8_codepoint_t point =
         mano_utf8_decode(reader->text, reader->size, reader->cursor);
 
@@ -67,7 +105,7 @@ static bool copy_utf8(json_reader *reader, char **text, size_t *length) {
     }
 
     for (size_t index = 0U; index < point.length; ++index) {
-        (*text)[(*length)++] = reader->text[reader->cursor + index];
+        text[(*length)++] = reader->text[reader->cursor + index];
     }
 
     reader->cursor += point.length;
@@ -210,18 +248,9 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
                     code = 0xFFFDU;
                 }
 
-                if (capacity - length < 4U) {
-                    capacity *= 2U;
-
-                    char *grown = realloc(text, capacity);
-
-                    if (grown == NULL) {
-                        reader->status = MANO_ERR_ALLOC;
-                        free(text);
-                        return false;
-                    }
-
-                    text = grown;
+                if (!reserve_string(reader, &text, &capacity, length, 4U)) {
+                    free(text);
+                    return false;
                 }
 
                 length += mano_utf8_encode(code, text + length);
@@ -232,18 +261,9 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
                 return false;
             }
 
-            if (capacity - length < 1U) {
-                capacity *= 2U;
-
-                char *grown = realloc(text, capacity);
-
-                if (grown == NULL) {
-                    reader->status = MANO_ERR_ALLOC;
-                    free(text);
-                    return false;
-                }
-
-                text = grown;
+            if (!reserve_string(reader, &text, &capacity, length, 1U)) {
+                free(text);
+                return false;
             }
 
             text[length++] = escaped;
@@ -256,21 +276,12 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
             return false;
         }
 
-        if (capacity - length < 5U) {
-            capacity *= 2U;
-
-            char *grown = realloc(text, capacity);
-
-            if (grown == NULL) {
-                reader->status = MANO_ERR_ALLOC;
-                free(text);
-                return false;
-            }
-
-            text = grown;
+        if (!reserve_string(reader, &text, &capacity, length, 4U)) {
+            free(text);
+            return false;
         }
 
-        if (!copy_utf8(reader, &text, &length)) {
+        if (!copy_utf8(reader, text, &length)) {
             free(text);
             return false;
         }

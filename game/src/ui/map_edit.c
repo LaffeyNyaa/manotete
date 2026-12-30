@@ -1,4 +1,4 @@
-#include "manotete/game/ui/map_edit.h"
+﻿#include "manotete/game/ui/map_edit.h"
 
 #include <math.h>
 #include <stdlib.h>

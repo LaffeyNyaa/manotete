@@ -227,14 +227,24 @@ void mano_keyboard_probe_destroy(mano_keyboard_probe_t *probe) {
 
 // The process-wide probe, created once behind a gate so the Java-layer cache is
 // shared by every caller rather than duplicated per frame.
-static mano_keyboard_probe_t *g_instance = NULL;
-static once_flag g_instance_once = ONCE_FLAG_INIT;
+typedef struct mano_keyboard_probe_slot {
+    once_flag once;
+    mano_keyboard_probe_t *value;
+} mano_keyboard_probe_slot_t;
 
-static void init_instance(void) { g_instance = mano_keyboard_probe_create(); }
+static mano_keyboard_probe_slot_t *keyboard_probe_slot(void) {
+    static mano_keyboard_probe_slot_t slot = {ONCE_FLAG_INIT, NULL};
+    return &slot;
+}
+
+static void init_instance(void) {
+    keyboard_probe_slot()->value = mano_keyboard_probe_create();
+}
 
 mano_keyboard_probe_t *mano_keyboard_probe_instance(void) {
-    call_once(&g_instance_once, init_instance);
-    return g_instance;
+    mano_keyboard_probe_slot_t *slot = keyboard_probe_slot();
+    call_once(&slot->once, init_instance);
+    return slot->value;
 }
 
 int mano_keyboard_probe_height(mano_keyboard_probe_t *probe) {

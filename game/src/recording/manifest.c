@@ -201,37 +201,6 @@ bool mano_manifest_format_version(const char *directory, size_t directory_size,
     return ok;
 }
 
-static bool set_number(mano_json_t *root, const char *key, double number) {
-    mano_json_t *value = mano_json_create_number(number);
-
-    if (value == NULL) {
-        return false;
-    }
-
-    return mano_json_set(root, key, strlen(key), value) == MANO_OK;
-}
-
-static bool set_text(mano_json_t *root, const char *key, const char *text) {
-    const char *value = text != NULL ? text : "";
-    mano_json_t *node = mano_json_create_string(value, strlen(value));
-
-    if (node == NULL) {
-        return false;
-    }
-
-    return mano_json_set(root, key, strlen(key), node) == MANO_OK;
-}
-
-static bool set_bool(mano_json_t *root, const char *key, bool value) {
-    mano_json_t *node = mano_json_create_bool(value);
-
-    if (node == NULL) {
-        return false;
-    }
-
-    return mano_json_set(root, key, strlen(key), node) == MANO_OK;
-}
-
 bool mano_manifest_write(const char *directory, size_t directory_size,
                          const mano_manifest_t *value, char **error) {
     if (value == NULL) {
@@ -245,18 +214,20 @@ bool mano_manifest_write(const char *directory, size_t directory_size,
     }
 
     bool ok =
-        set_number(root, "format_version", (double)value->format_version) &&
-        set_number(root, "protocol_version", (double)value->protocol_version) &&
-        set_text(root, "name", value->name) &&
-        set_text(root, "room_name", value->room_name) &&
-        set_text(root, "map_id", value->map_id) &&
-        set_text(root, "map_name", value->map_name) &&
-        set_number(root, "start_ms", (double)value->start_ms) &&
-        set_number(root, "end_ms", (double)value->end_ms) &&
-        set_number(root, "duration_ms", (double)value->duration_ms) &&
-        set_text(root, "thumbnail", value->thumbnail) &&
-        set_bool(root, "voice_synthesis", value->voice_synthesis) &&
-        set_bool(root, "recovered", value->recovered);
+        mano_json_set_number(root, "format_version",
+                             (double)value->format_version) &&
+        mano_json_set_number(root, "protocol_version",
+                             (double)value->protocol_version) &&
+        mano_json_set_string(root, "name", value->name) &&
+        mano_json_set_string(root, "room_name", value->room_name) &&
+        mano_json_set_string(root, "map_id", value->map_id) &&
+        mano_json_set_string(root, "map_name", value->map_name) &&
+        mano_json_set_number(root, "start_ms", (double)value->start_ms) &&
+        mano_json_set_number(root, "end_ms", (double)value->end_ms) &&
+        mano_json_set_number(root, "duration_ms", (double)value->duration_ms) &&
+        mano_json_set_string(root, "thumbnail", value->thumbnail) &&
+        mano_json_set_bool(root, "voice_synthesis", value->voice_synthesis) &&
+        mano_json_set_bool(root, "recovered", value->recovered);
 
     if (ok) {
         mano_package_json_io_t *io = mano_package_json_io_create();

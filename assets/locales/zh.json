@@ -337,7 +337,7 @@
   "logGlobalMusicAdvanced": "全局音乐切换到第 %llu 首",
   "logImageDecodeFailed": "无法解码图片文件：%s",
   "logImageFileReadFailed": "无法读取图片文件：%s",
-  "logImageLoadFailed": "重试后仍无法加载图片：%s（%s）",
+  "logImageLoadFailed": "重试后仍无法加载图片：%s",
   "logImportFailed": "导入失败：%s",
   "logInferenceArenaOverflow": "推理内存池溢出：请求 %lld 字节，已用 %lld 字节，容量 %lld 字节",
   "logInferenceDeviceLost": "推理设备已丢失",

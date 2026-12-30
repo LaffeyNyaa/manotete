@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/ui/color.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/focus_state.h"
@@ -39,34 +40,6 @@ static const float ARROW_WIDTH = 30.0F;
 // U+25BC BLACK DOWN-POINTING TRIANGLE, the open indicator a common font block
 // covers, so no obscure symbol reaches the atlas.
 static const char DROPDOWN_ARROW[] = "\xE2\x96\xBC";
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
-
-static float clamp_between(float value, float minimum, float maximum) {
-    if (value < minimum) {
-        return minimum;
-    }
-
-    if (value > maximum) {
-        return maximum;
-    }
-
-    return value;
-}
-
-static float maximum_of(float value, float floor_value) {
-    return value > floor_value ? value : floor_value;
-}
 
 typedef struct visible_rows {
     size_t begin;
@@ -110,7 +83,8 @@ static visible_rows visible_row_range(size_t option_count, float offset,
 
     range.begin = option_count < first ? option_count : first;
 
-    const float last = maximum_of(offset + height, 0.0F) / ITEM_HEIGHT;
+    const float last =
+        mano_scalar_max_float(offset + height, 0.0F) / ITEM_HEIGHT;
 
     // Rounding up before the cast keeps the row the panel's bottom edge cuts
     // through, so a half-visible row is still painted.
@@ -243,8 +217,8 @@ static dropdown_view measure_dropdown(mano_dropdown_widget_t *widget,
                                       mano_widget_id_t id,
                                       mano_rect_t value_box,
                                       size_t option_count, dropdown_fade fade) {
-    const float shown = clamp_unit(fade.reveal);
-    const float tone = clamp_unit(fade.opacity);
+    const float shown = mano_scalar_clamp_unit(fade.reveal);
+    const float tone = mano_scalar_clamp_unit(fade.opacity);
 
     const mano_rect_t panel = mano_layout_engine_dropdown_panel_box(
         mano_frame_metrics_of_const(widget->frame), value_box, option_count,
@@ -327,13 +301,13 @@ bool mano_dropdown_widget_button(mano_dropdown_widget_t *widget,
     const bool activated =
         mano_widget_pressable(widget->frame, id, box, state, enabled);
 
-    const float alpha = clamp_unit(opacity);
+    const float alpha = mano_scalar_clamp_unit(opacity);
 
     if (activated) {
         *open = !*open;
     }
 
-    const float on = clamp_unit(state->enabled);
+    const float on = mano_scalar_clamp_unit(state->enabled);
 
     mano_color_t face = mano_widget_with_state(
         mano_theme_control, mano_theme_control_hover, mano_theme_control_press,
@@ -504,9 +478,9 @@ int mano_dropdown_widget_panel_pick(mano_dropdown_widget_t *widget,
 
     const float content = (float)option_count * ITEM_HEIGHT;
 
-    const float maximum = maximum_of(content - inner.h, 0.0F);
+    const float maximum = mano_scalar_max_float(content - inner.h, 0.0F);
 
-    const float scroll = clamp_between(
+    const float scroll = mano_scalar_clamp_float(
         mano_frame_state(widget->frame, id)->scroll_shown, 0.0F, maximum);
 
     const float row_width = mano_scroll_content_width(inner, content);

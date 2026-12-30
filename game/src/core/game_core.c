@@ -26,10 +26,7 @@
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/recording/paths.h"
-
-// Declared by game/ui/script_editor_host.h, which is landing in parallel.
-bool mano_script_state_input_seen(const mano_script_state_t *state);
-void mano_script_state_set_input_seen(mano_script_state_t *state, bool value);
+#include "manotete/game/ui/script_editor_host.h"
 
 #define MANO_SETTINGS_FILE_NAME "settings.json"
 
@@ -169,11 +166,7 @@ bool mano_game_core_setup_saved_state(mano_game_t *game) {
     bool renamed;
     size_t language_size;
 
-    if (!mano_game_load_settings_and_store(game)) {
-        return false;
-    }
-
-    renamed = false;
+    renamed = mano_game_load_settings_and_store(game);
     settings = mano_game_settings_const(game);
     nickname = mano_settings_text(settings->nickname);
 
@@ -253,7 +246,11 @@ bool mano_game_core_start_services(mano_game_t *game,
         return false;
     }
 
-    mano_game_set_assets(game, mano_asset_cache_create(source->gpu));
+    user_dir = mano_store_user_dir(mano_game_data(game));
+
+    mano_game_set_assets(game, mano_asset_cache_create(
+                                   source->gpu, user_dir,
+                                   user_dir != NULL ? strlen(user_dir) : 0U));
 
     if (mano_task_pool_create(1, &tasks) != MANO_OK) {
         return false;
@@ -269,7 +266,6 @@ bool mano_game_core_start_services(mano_game_t *game,
     mano_package_flow_set_tasks(mano_game_packages(game), tasks);
     mano_recording_flow_set_tasks(mano_game_recordings(game), tasks);
 
-    user_dir = mano_store_user_dir(mano_game_data(game));
     root = mano_recordings_root(user_dir, strlen(user_dir));
 
     if (root.status != MANO_OK) {
@@ -333,11 +329,6 @@ void mano_game_core_handle_event(mano_game_t *game, const SDL_Event *event) {
 
     if (mano_game_ui(game) != NULL) {
         mano_context_handle_event(mano_game_ui(game), event);
-    }
-
-    if (mano_game_hooks(game) != NULL &&
-        mano_game_hooks(game)->on_event != NULL) {
-        mano_game_hooks(game)->on_event(mano_game_hooks(game)->user, event);
     }
 
     if (mano_game_script_view(game) != NULL && is_input_event(event->type)) {

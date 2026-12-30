@@ -40,7 +40,7 @@ void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
     const float height = address_dialog_height();
 
     const char *title =
-        mano_locale_tr(mano_locale_instance(), "serverAddTitle", 15);
+        mano_locale_tr(mano_locale_instance(), "serverAddTitle", 14);
 
     const mano_dialog_shape_t shape = {
         .width = MANO_SERVER_ADD_DIALOG_WIDTH,
@@ -64,8 +64,8 @@ void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
         mano_form_split_row(content, content.y + MANO_FORM_ROW_GAP,
                             (mano_row_share_t){.value = 0.32F});
 
-    const mano_widget_id_t address_id =
-        mano_widget_key("server-add-address", 19);
+    const mano_widget_id_t address_id = mano_widget_key(
+        "server-add-address", sizeof("server-add-address") - 1U);
 
     if (view->add_focus && ready) {
         mano_focus_state_set_focus_id(mano_frame_focus(frame), address_id);
@@ -99,8 +99,8 @@ void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
     const mano_rect_t footer = mano_dialog_window_footer_box(shell);
 
     const mano_dialog_labels_t dialog_labels = {
-        .confirm = mano_locale_tr(mano_locale_instance(), "commonAdd", 8),
-        .confirm_size = 8U,
+        .confirm = mano_locale_tr(mano_locale_instance(), "commonAdd", 9),
+        .confirm_size = 9U,
         .cancel = mano_locale_tr(mano_locale_instance(), "commonCancel", 12),
         .cancel_size = 12U,
     };
@@ -111,10 +111,11 @@ void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
         .opacity = alpha,
     };
 
-    mano_dialog_action_t action =
-        mano_form_dialog_footer(frame, footer, dialog_labels, look,
-                                mano_widget_key("server-add-confirm", 19),
-                                mano_widget_key("server-add-cancel", 18));
+    mano_dialog_action_t action = mano_form_dialog_footer(
+        frame, footer, dialog_labels, look,
+        mano_widget_key("server-add-confirm",
+                        sizeof("server-add-confirm") - 1U),
+        mano_widget_key("server-add-cancel", sizeof("server-add-cancel") - 1U));
 
     if (ready) {
         if (typed.submitted) {

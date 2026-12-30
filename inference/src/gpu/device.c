@@ -450,10 +450,11 @@ mano_status_t mano_device_create_buffer(mano_device_t *device, size_t bytes,
         buffer_new(device, bytes, kind, false, false, (uint32_t)owner);
 
     note_failure(device);
+    const bool lost = device->lost;
     (void)mtx_unlock(&device->mutex);
 
     if (id == 0U) {
-        return device->lost ? MANO_ERR_STATE : MANO_ERR_ALLOC;
+        return lost ? MANO_ERR_STATE : MANO_ERR_ALLOC;
     }
 
     *out_id = id;
@@ -534,10 +535,11 @@ mano_status_t mano_device_buffer_upload(mano_device_t *device,
     }
 
     note_failure(device);
+    const bool lost = device->lost;
     (void)mtx_unlock(&device->mutex);
 
     if (!ok) {
-        return device->lost ? MANO_ERR_STATE : MANO_ERR_IO;
+        return lost ? MANO_ERR_STATE : MANO_ERR_IO;
     }
 
     return MANO_OK;
@@ -582,10 +584,11 @@ mano_status_t mano_device_buffer_download(mano_device_t *device,
     }
 
     note_failure(device);
+    const bool lost = device->lost;
     (void)mtx_unlock(&device->mutex);
 
     if (!ok) {
-        return device->lost ? MANO_ERR_STATE : MANO_ERR_IO;
+        return lost ? MANO_ERR_STATE : MANO_ERR_IO;
     }
 
     return MANO_OK;

@@ -1,5 +1,5 @@
-#ifndef MANO_INFERENCE_QUANT_H
-#define MANO_INFERENCE_QUANT_H
+#ifndef MANO_INFERENCE_OPS_QUANT_H
+#define MANO_INFERENCE_OPS_QUANT_H
 
 #include <stdint.h>
 
@@ -17,4 +17,4 @@ float mano_quant_fp16_to_fp32(uint16_t value);
 /// @return The half precision bits.
 uint16_t mano_quant_fp32_to_fp16(float value);
 
-#endif // MANO_INFERENCE_QUANT_H
+#endif // MANO_INFERENCE_OPS_QUANT_H

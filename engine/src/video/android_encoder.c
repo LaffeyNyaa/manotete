@@ -677,7 +677,7 @@ static void android_do_cancel(mano_encoder_t *encoder, void *platform) {
     teardown(platform);
 }
 
-const mano_t mano_android_ops = {
+const mano_platform_encoder_ops_t mano_android_ops = {
     android_create,    android_destroy,        android_time_base,
     android_do_open,   android_do_write_video, android_do_write_audio,
     android_do_finish, android_do_cancel,

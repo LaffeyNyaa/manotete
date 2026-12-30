@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "manotete/inference/ops/dequantizer.h"
 #include "manotete/inference/ops/quant.h"
 #include "manotete/inference/ops/tensor_state.h"
 
@@ -73,62 +72,6 @@ uint64_t mano_packed_weight_bytes(const mano_packed_weight_t *weight,
 
     return (uint64_t)mano_weight_row_offset(mano_packed_weight_type(weight),
                                             span);
-}
-
-mano_status_t mano_packed_weight_row(const mano_packed_weight_t *weight,
-                                     uint64_t row_elems, uint64_t row,
-                                     float *dst) {
-    if (weight == NULL || dst == NULL) {
-        return MANO_ERR_INVALID;
-    }
-
-    const char *base = (const char *)weight->data;
-
-    if (weight->type == MANO_WEIGHT_TYPE_F32) {
-        if (base == NULL) {
-            return MANO_ERR_INVALID;
-        }
-
-        memcpy(dst, base + row * row_elems * 4ULL,
-               (size_t)row_elems * sizeof(float));
-
-        return MANO_OK;
-    }
-
-    if (base == NULL) {
-        return MANO_ERR_INVALID;
-    }
-
-    if (weight->type == MANO_WEIGHT_TYPE_F16) {
-        mano_dequantizer_t *decoder = mano_dequantizer_create();
-
-        if (decoder == NULL) {
-            return MANO_ERR_ALLOC;
-        }
-
-        mano_dequantizer_set_output(decoder, dst);
-
-        const mano_status_t status =
-            mano_dequantizer_run(decoder, MANO_WEIGHT_TYPE_F16,
-                                 base + row * row_elems * 2ULL, row_elems);
-
-        mano_dequantizer_destroy(decoder);
-        return status;
-    }
-
-    mano_dequantizer_t *decoder = mano_dequantizer_create();
-
-    if (decoder == NULL) {
-        return MANO_ERR_ALLOC;
-    }
-
-    mano_dequantizer_set_output(decoder, dst);
-
-    const mano_status_t status = mano_dequantizer_run_rows(
-        decoder, weight->type, base, row_elems, row, 1ULL);
-
-    mano_dequantizer_destroy(decoder);
-    return status;
 }
 
 size_t mano_weight_row_bytes(mano_weight_type_t type, uint64_t row_elems) {

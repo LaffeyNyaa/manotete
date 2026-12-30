@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -131,7 +132,7 @@ void mano_server_script_list_send(mano_server_state_t *state,
 
         if (script->name != NULL) {
             memcpy(entry->name, script->name,
-                   strnlen(script->name, sizeof(entry->name) - 1U));
+                   mano_text_length(script->name, sizeof(entry->name) - 1U));
         }
 
         entry->scenes = script->scenes;

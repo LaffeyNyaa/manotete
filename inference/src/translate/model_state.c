@@ -16,7 +16,7 @@
 #include "manotete/inference/ops/weights.h"
 #include "manotete/inference/translate/cache_table.h"
 #include "manotete/inference/translate/gpu_pipeline_state.h"
-#include "manotete/inference/translate/model_state_data.h"
+#include "manotete/inference/translate/model_state_types.h"
 
 #define MANO_GGUF_KEY(literal) literal, sizeof(literal) - 1U
 
@@ -139,9 +139,15 @@ static mano_status_t read_config(mano_model_state_t *state,
                           ? state->n_embd / state->n_head
                           : 0U;
 
-    if (!gguf_u32(ctx, MANO_GGUF_KEY("hunyuan-dense.attention.key_length"),
-                  &state->head_dim) ||
-        state->head_dim == 0U) {
+    uint32_t key_length = 0U;
+
+    if (gguf_u32(ctx, MANO_GGUF_KEY("hunyuan-dense.attention.key_length"),
+                 &key_length) &&
+        key_length != 0U) {
+        state->head_dim = key_length;
+    }
+
+    if (state->head_dim == 0U) {
         return MANO_ERR_INVALID;
     }
 

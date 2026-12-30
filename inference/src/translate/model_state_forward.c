@@ -13,7 +13,7 @@
 #include "manotete/inference/translate/cache_table.h"
 #include "manotete/inference/translate/gpu_pipeline_state.h"
 #include "manotete/inference/translate/model_state.h"
-#include "manotete/inference/translate/model_state_data.h"
+#include "manotete/inference/translate/model_state_types.h"
 
 typedef struct mano_model_scratch {
     float *x;
@@ -364,8 +364,8 @@ static mano_status_t embed_tokens(const mano_model_state_t *state,
     return MANO_OK;
 }
 
-static mano_status_t forward_impl(mano_model_state_t *state,
-                                  const uint32_t *tokens, size_t seq) {
+static mano_status_t forward_tokens(mano_model_state_t *state,
+                                    const uint32_t *tokens, size_t seq) {
     if (tokens == NULL || seq == 0U) {
         return MANO_ERR_INVALID;
     }
@@ -376,6 +376,12 @@ static mano_status_t forward_impl(mano_model_state_t *state,
 
     if (seq > state->batch_size) {
         return MANO_ERR_RANGE;
+    }
+
+    for (size_t t = 0U; t < seq; ++t) {
+        if (tokens[t] >= state->vocab_size) {
+            return MANO_ERR_RANGE;
+        }
     }
 
     mano_arena_reset(state->arena);
@@ -464,11 +470,12 @@ mano_status_t mano_model_state_forward(mano_model_state_t *state,
         return MANO_ERR_INVALID;
     }
 
-    return forward_impl(state, tokens, seq);
+    return forward_tokens(state, tokens, seq);
 }
 
-static mano_status_t prefill_impl(mano_model_state_t *state,
-                                  const uint32_t *tokens, size_t token_count) {
+static mano_status_t prefill_tokens(mano_model_state_t *state,
+                                    const uint32_t *tokens,
+                                    size_t token_count) {
     if (tokens == NULL && token_count != 0U) {
         return MANO_ERR_INVALID;
     }
@@ -490,7 +497,7 @@ static mano_status_t prefill_impl(mano_model_state_t *state,
     }
 
     state->n_past = same;
-    const uint32_t *rest = tokens + same;
+    const uint32_t *rest = tokens != NULL ? tokens + same : NULL;
     const size_t rest_size = token_count - same;
     size_t offset = 0U;
 
@@ -500,7 +507,8 @@ static mano_status_t prefill_impl(mano_model_state_t *state,
         const size_t chunk =
             remaining < state->batch_size ? remaining : state->batch_size;
 
-        const mano_status_t status = forward_impl(state, rest + offset, chunk);
+        const mano_status_t status =
+            forward_tokens(state, rest + offset, chunk);
 
         if (status != MANO_OK) {
             return status;
@@ -534,5 +542,5 @@ mano_status_t mano_model_state_prefill_prompt(mano_model_state_t *state,
         return MANO_ERR_INVALID;
     }
 
-    return prefill_impl(state, tokens, token_count);
+    return prefill_tokens(state, tokens, token_count);
 }

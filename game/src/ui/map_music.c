@@ -77,7 +77,8 @@ void mano_map_music_draw_modal(mano_game_t *game, mano_frame_t *frame,
     const mano_button_style_t add_style = {.alpha = opacity};
 
     if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("music-add", 8),
+            mano_frame_buttons(frame),
+            mano_widget_key("music-add", sizeof("music-add") - 1U),
             layout.add_box, add, strlen(add), &add_style)) {
         mano_game_start_import(game, MANO_DIALOG_KIND_MAP_MUSIC, NULL, 0U);
     }

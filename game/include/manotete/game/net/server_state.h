@@ -12,56 +12,6 @@
 #include "manotete/game/net/server_types.h"
 #include "manotete/game/play/room_types.h"
 
-/// One connected peer as the host tracks it, from the first silent socket to a
-/// participating player. `enet_peer` is borrowed from ENet for the connection's
-/// lifetime.
-typedef struct mano_server_peer {
-    uint32_t id;
-    bool hello;
-    uint64_t connected_ticks;
-    char player_uuid[MANO_NET_ID_CAPACITY];
-    bool joined;
-    bool entered;
-    bool ready;
-    bool ingame;
-    bool admin;
-    bool observer;
-    bool manifest_done;
-    bool uploads_complete;
-    uint32_t missing;
-    uint32_t catalog_state_seq;
-    uint64_t ping_sent;
-    uint32_t ping_token;
-    uint64_t disconnect_at;
-    uint64_t state_change_ticks;
-    uint64_t item_search_ready_ms;
-    uint32_t admin_attempts;
-    uint64_t admin_next_try_ticks;
-    uint64_t offer_ticks;
-    size_t offer_credit;
-    bool wait_sent;
-    mano_accept_wait_t wait_reason;
-    uint32_t wait_player;
-    uint32_t wait_missing;
-    bool room_snapshot_due;
-    mano_message_player_t info;
-    mano_server_transfer_list_t transfers;
-    mano_server_sent_transfer_t recent_transfers[MANO_MAX_PLAYERS];
-    uint8_t recent_transfer_cursor;
-    bool uploading;
-    uint8_t uploading_hash[MANO_HASH_SIZE];
-    uint64_t upload_ticks;
-    uint64_t upload_progress_ticks;
-    uint8_t pending_hash[MANO_HASH_SIZE];
-    void *enet_peer;
-} mano_server_peer_t;
-
-typedef struct mano_server_peer_list {
-    mano_server_peer_t *items;
-    size_t count;
-    size_t capacity;
-} mano_server_peer_list_t;
-
 /// Aggregate host-side state owned by the server and borrowed by its
 /// components. Every text and list member is released by the owning server.
 typedef struct mano_server_data {

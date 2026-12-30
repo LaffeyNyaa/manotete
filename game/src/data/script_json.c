@@ -17,34 +17,6 @@
 
 #define MANO_JSON_FIELD(key) key, sizeof(key) - 1U
 
-static bool set_child(mano_json_t *object, const char *key, size_t key_size,
-                      mano_json_t *child) {
-    if (child == NULL ||
-        mano_json_set(object, key, key_size, child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
-static bool set_string(mano_json_t *object, const char *key, size_t key_size,
-                       const char *text) {
-    return set_child(object, key, key_size,
-                     mano_json_create_string(text != NULL ? text : "",
-                                             text != NULL ? strlen(text) : 0U));
-}
-
-static bool set_bool(mano_json_t *object, const char *key, size_t key_size,
-                     bool value) {
-    return set_child(object, key, key_size, mano_json_create_bool(value));
-}
-
-static bool set_number(mano_json_t *object, const char *key, size_t key_size,
-                       double value) {
-    return set_child(object, key, key_size, mano_json_create_number(value));
-}
-
 static void release_actors(mano_script_actor_list_t *actors) {
     for (size_t index = 0U; index < actors->count; ++index) {
         free(actors->items[index].character_id);
@@ -216,13 +188,13 @@ mano_json_t *mano_script_json_line_to_json(const mano_script_line_t *line) {
     }
 
     const bool ok =
-        set_string(object, MANO_JSON_FIELD("text"), line->text) &&
-        set_string(object, MANO_JSON_FIELD("speaker"), line->speaker) &&
-        set_string(object, MANO_JSON_FIELD("spoken_text"), line->spoken_text) &&
-        set_string(object, MANO_JSON_FIELD("voice"), line->voice) &&
-        set_bool(object, MANO_JSON_FIELD("voice_ready"), line->voice_ready) &&
-        set_number(object, MANO_JSON_FIELD("tone"), (double)line->tone) &&
-        set_string(object, MANO_JSON_FIELD("music_id"), line->music_id);
+        mano_json_set_string(object, "text", line->text) &&
+        mano_json_set_string(object, "speaker", line->speaker) &&
+        mano_json_set_string(object, "spoken_text", line->spoken_text) &&
+        mano_json_set_string(object, "voice", line->voice) &&
+        mano_json_set_bool(object, "voice_ready", line->voice_ready) &&
+        mano_json_set_number(object, "tone", (double)line->tone) &&
+        mano_json_set_string(object, "music_id", line->music_id);
 
     if (!ok) {
         mano_json_destroy(object);
@@ -248,13 +220,11 @@ mano_script_json_line_actors_to_json(const mano_script_line_t *line) {
         const mano_script_actor_t *actor = &line->actors.items[index];
         mano_json_t *object = mano_json_create_object();
 
-        const bool ok = object != NULL &&
-                        set_string(object, MANO_JSON_FIELD("character_id"),
-                                   actor->character_id) &&
-                        set_string(object, MANO_JSON_FIELD("expression"),
-                                   actor->expression) &&
-                        set_number(object, MANO_JSON_FIELD("position"),
-                                   (double)actor->position);
+        const bool ok =
+            object != NULL &&
+            mano_json_set_string(object, "character_id", actor->character_id) &&
+            mano_json_set_string(object, "expression", actor->expression) &&
+            mano_json_set_number(object, "position", (double)actor->position);
 
         if (!ok || mano_json_array_push(array, object) != MANO_OK) {
             mano_json_destroy(object);

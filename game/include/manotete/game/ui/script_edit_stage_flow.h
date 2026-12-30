@@ -5,27 +5,17 @@
 #include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/game/ui/script_edit_stage_flow_types.h"
 
 typedef struct mano_game mano_game_t;
+
 typedef struct mano_map mano_map_t;
+
 typedef struct mano_script_document mano_script_document_t;
+
 typedef struct mano_script_line mano_script_line_t;
+
 typedef struct mano_script_state mano_script_state_t;
-
-/// Where a flat preview index lands in the script; a struct so the two out
-/// indices cannot be handed to each other's place.
-typedef struct mano_script_edit_flat_place {
-    size_t scene;
-    size_t line;
-} mano_script_edit_flat_place_t;
-
-/// What the stage should show this frame: the scene, line and map image.
-typedef struct mano_script_edit_stage_target {
-    size_t scene;
-    size_t line_index;
-    const mano_script_line_t *line;
-    const char *image;
-} mano_script_edit_stage_target_t;
 
 bool mano_script_edit_stage_flow_flat_line_location(
     const mano_script_document_t *script, size_t index,

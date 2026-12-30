@@ -1,5 +1,5 @@
-#ifndef MANO_INFERENCE_GGUF_TYPES_H
-#define MANO_INFERENCE_GGUF_TYPES_H
+#ifndef MANO_INFERENCE_MODEL_GGUF_TYPES_H
+#define MANO_INFERENCE_MODEL_GGUF_TYPES_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -93,4 +93,4 @@ typedef struct mano_gguf_value {
     size_t packed_size;
 } mano_gguf_value_t;
 
-#endif // MANO_INFERENCE_GGUF_TYPES_H
+#endif // MANO_INFERENCE_MODEL_GGUF_TYPES_H

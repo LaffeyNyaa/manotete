@@ -8,6 +8,7 @@
 #include "manotete/game/ui/script_assets.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_flow.h"
+#include "manotete/game/ui/ui_text.h"
 
 struct mano_script_editor_host {
     mano_game_t *owner;
@@ -88,19 +89,7 @@ void mano_script_editor_host_enter_list(const mano_script_editor_host_t *host) {
 }
 
 char *mano_script_strdup(const char *text, size_t size) {
-    if (text == NULL) {
-        return NULL;
-    }
-
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    memcpy(copy, text, size);
-    copy[size] = '\0';
-    return copy;
+    return text == NULL ? NULL : mano_ui_text_duplicate(text, size);
 }
 
 void mano_script_state_reset(mano_script_state_t *state) {

@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text.h"
 
 /// Owned text under construction: a `malloc`ed block that always holds a
 /// terminator, so a partial result stays readable as a C string. Build it with
@@ -22,14 +23,6 @@ typedef struct mano_online_text_buffer {
     /// Bytes the block can hold, terminator included.
     size_t capacity;
 } mano_online_text_buffer_t;
-
-/// Copies `size` bytes at `text` into a new terminated block. Recorded
-/// once: every owned text this module hands out is made here, so a caller can
-/// always release it with `free`.
-/// @param text Bytes to copy; NULL is allowed only with a zero `size`.
-/// @return The block, or NULL on a NULL `text` with a non-zero `size`, a `size`
-/// whose copy would overflow, or when allocation fails.
-char *mano_text_duplicate(const char *text, size_t size);
 
 /// Makes room for `extra` more bytes plus a terminator.
 /// @param buffer Buffer to grow; must not be NULL.

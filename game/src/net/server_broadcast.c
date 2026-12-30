@@ -8,6 +8,7 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots_speech.h"
 #include "manotete/game/net/server_packet_io.h"
 #include "manotete/game/net/server_state_accessors.h"
 #include "manotete/game/net/wire_writer.h"
@@ -71,6 +72,7 @@ void mano_server_handle_broadcast(mano_server_state_t *state, uint32_t peer_id,
             break;
         }
 
+        data->cooldown_until[scene] = now + MANO_SERVER_CHAT_COOLDOWN_MS;
         mano_message_cooldown_t cooldown;
         memset(&cooldown, 0, sizeof(cooldown));
         cooldown.scene = (int32_t)scene;
@@ -89,6 +91,5 @@ void mano_server_handle_broadcast(mano_server_state_t *state, uint32_t peer_id,
     }
 
     free(cooldowns.items);
-    (void)now;
-    (void)buffer;
+    mano_bot_hear_broadcast(state, text, text_size);
 }

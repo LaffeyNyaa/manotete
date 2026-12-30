@@ -18,11 +18,13 @@ add_executable(
     src/test_game_text.c
     src/test_game_about.c
     src/test_game_item.c
+    src/test_bots.c
     src/test_media_image.c
     src/test_media_audio.c
     src/test_online.c
     src/test_gpu_gl.c
-    src/test_inference_bridge.c)
+    src/test_inference_bridge.c
+    src/test_text_layout.c)
 
 target_include_directories(
     mano_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -31,7 +33,6 @@ target_include_directories(
 target_link_libraries(mano_tests PRIVATE mano_core mano_engine mano_game)
 
 mano_configure_target(mano_tests)
-mano_silence_crt_deprecation(src/harness.c)
 
 set_target_properties(mano_tests PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
 
@@ -54,11 +55,13 @@ set(MANO_TEST_CASES
     game_text
     game_about
     game_item
+    bots
     media_image
     media_audio
     online
     gpu_gl
-    inference_bridge)
+    inference_bridge
+    text_layout)
 
 foreach(test_case ${MANO_TEST_CASES})
     add_test(NAME mano_${test_case} COMMAND mano_tests ${test_case})

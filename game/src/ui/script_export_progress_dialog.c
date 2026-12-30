@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/progress_draw.h"
@@ -14,30 +15,26 @@
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_export_layout.h"
+#include "manotete/game/ui/ui_text.h"
 #include "manotete/game/video/export_job.h"
-
-static float mano_script_export_clamp01(float value) {
-    return value < 0.0F ? 0.0F : (value > 1.0F ? 1.0F : value);
-}
 
 static float
 mano_script_export_overall_progress(const mano_video_export_job_t *job) {
     switch (mano_video_export_job_phase(job)) {
     case MANO_VIDEO_EXPORT_PHASE_PREPARING:
         return MANO_SCRIPT_EXPORT_PREPARING_SHARE *
-               mano_script_export_clamp01(
+               mano_scalar_clamp_unit(
                    mano_video_export_job_audio_progress(job));
     case MANO_VIDEO_EXPORT_PHASE_RENDERING:
         return MANO_SCRIPT_EXPORT_PREPARING_SHARE +
                (MANO_SCRIPT_EXPORT_RENDERING_SHARE *
-                mano_script_export_clamp01(
-                    mano_video_export_job_progress(job) /
-                    MANO_SCRIPT_EXPORT_RENDERING_COMPLETE));
+                mano_scalar_clamp_unit(mano_video_export_job_progress(job) /
+                                       MANO_SCRIPT_EXPORT_RENDERING_COMPLETE));
     case MANO_VIDEO_EXPORT_PHASE_FINISHING:
         return MANO_SCRIPT_EXPORT_PREPARING_SHARE +
                MANO_SCRIPT_EXPORT_RENDERING_SHARE +
                (MANO_SCRIPT_EXPORT_FINISHING_SHARE *
-                mano_script_export_clamp01(
+                mano_scalar_clamp_unit(
                     (mano_video_export_job_progress(job) -
                      MANO_SCRIPT_EXPORT_RENDERING_COMPLETE) /
                     (1.0F - MANO_SCRIPT_EXPORT_RENDERING_COMPLETE)));
@@ -50,7 +47,7 @@ mano_script_export_overall_progress(const mano_video_export_job_t *job) {
 
 void mano_script_export_progress_dialog_draw_bar(
     mano_frame_t *frame, mano_rect_t box, mano_script_export_bar_fade_t fade) {
-    const float amount = mano_script_export_clamp01(fade.fraction);
+    const float amount = mano_scalar_clamp_unit(fade.fraction);
 
     const mano_text_result_t percent =
         mano_script_format("videoExportPercent", (int)lroundf(amount * 100.0F));
@@ -133,14 +130,8 @@ void mano_script_export_progress_dialog_sync_title(
 
     if (!terminal || session->progress_title == NULL ||
         session->progress_title[0] == '\0') {
-        const size_t size = strlen(title);
-        char *copy = malloc(size + 1U);
-
-        if (copy != NULL) {
-            memcpy(copy, title, size + 1U);
-            free(session->progress_title);
-            session->progress_title = copy;
-        }
+        (void)mano_ui_text_replace(&session->progress_title, title,
+                                   strlen(title));
     }
 }
 

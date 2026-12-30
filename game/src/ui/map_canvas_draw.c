@@ -320,9 +320,13 @@ void mano_map_canvas_draw_scene_card(mano_game_t *game, mano_frame_t *frame,
         mano_card_geometry_flush(content, radius);
 
     const mano_card_face_look_t look = {
+        .tint = mano_theme_surface,
+        .has_border = false,
+        .border = mano_theme_border,
         .image = asset.texture,
         .image_aspect = mano_image_aspect(&asset),
         .fit = MANO_CARD_FIT_COVER,
+        .image_dim = 1.0F,
         .opacity = opacity,
     };
 
@@ -342,6 +346,7 @@ void mano_map_canvas_draw_scene_card(mano_game_t *game, mano_frame_t *frame,
     const mano_card_bar_look_t bar = {
         .name = name,
         .name_size = strlen(name),
+        .tint = mano_theme_body_text,
         .height = MANO_EDITOR_CARD_LABEL_BAR * unit,
         .font = (int)lroundf(MANO_EDITOR_CARD_LABEL_SIZE * unit),
         .clip = true,

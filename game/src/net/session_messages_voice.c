@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/script_host_types.h"
@@ -118,9 +119,10 @@ void mano_session_apply_chat_voice(mano_session_t *session, const void *data,
     (void)mano_session_room_repair_text(session, chat->speaker, text,
                                         sizeof(text));
 
-    (void)mano_play_room_handle_chat(
-        ctx->room, chat->speaker, text, strnlen(text, sizeof(text) - 1U),
-        chat->utterance, chat->preset_voiced != 0U);
+    (void)mano_play_room_handle_chat(ctx->room, chat->speaker, text,
+                                     mano_text_length(text, sizeof(text) - 1U),
+                                     chat->utterance,
+                                     chat->preset_voiced != 0U);
 }
 
 void mano_session_apply_chat_rejected(mano_session_t *session, const void *data,

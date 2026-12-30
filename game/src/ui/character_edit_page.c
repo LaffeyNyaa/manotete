@@ -1,5 +1,6 @@
 #include "manotete/game/ui/character_edit_page.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "manotete/engine/i18n/locale.h"
@@ -41,8 +42,9 @@ void mano_character_edit_draw_persona_field(
 
     const char *label = TR("characterPersona");
 
-    mano_screen_field_label(frame, row.label, label, label != NULL ? 13U : 0U,
-                            1.0F, MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    mano_screen_field_label(frame, row.label, label,
+                            label != NULL ? strlen(label) : 0U, 1.0F,
+                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
 
     const mano_rect_t box = {
         row.control.x,

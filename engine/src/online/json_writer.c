@@ -10,8 +10,8 @@
 // The core functions keep the child when they fail; this layer promises to
 // take ownership in every outcome, so it releases the child on failure.
 
-mano_status_t mano_json_set_child(mano_json_t *object, const char *key,
-                                  mano_json_t *child) {
+mano_status_t mano_json_writer_set_child(mano_json_t *object, const char *key,
+                                         mano_json_t *child) {
     if (child == NULL) {
         return MANO_ERR_INVALID;
     }
@@ -32,7 +32,8 @@ mano_status_t mano_json_set_child(mano_json_t *object, const char *key,
     return status;
 }
 
-mano_status_t mano_json_push_child(mano_json_t *array, mano_json_t *child) {
+mano_status_t mano_json_writer_push_child(mano_json_t *array,
+                                          mano_json_t *child) {
     if (child == NULL) {
         return MANO_ERR_INVALID;
     }
@@ -46,8 +47,9 @@ mano_status_t mano_json_push_child(mano_json_t *array, mano_json_t *child) {
     return status;
 }
 
-mano_status_t mano_json_set_string(mano_json_t *object, const char *key,
-                                   const char *value, size_t value_size) {
+mano_status_t mano_json_writer_set_string(mano_json_t *object, const char *key,
+                                          const char *value,
+                                          size_t value_size) {
     if (object == NULL || key == NULL || (value == NULL && value_size != 0U)) {
         return MANO_ERR_INVALID;
     }
@@ -58,11 +60,11 @@ mano_status_t mano_json_set_string(mano_json_t *object, const char *key,
         return MANO_ERR_ALLOC;
     }
 
-    return mano_json_set_child(object, key, node);
+    return mano_json_writer_set_child(object, key, node);
 }
 
-mano_status_t mano_json_set_bool(mano_json_t *object, const char *key,
-                                 bool value) {
+mano_status_t mano_json_writer_set_bool(mano_json_t *object, const char *key,
+                                        bool value) {
     if (object == NULL || key == NULL) {
         return MANO_ERR_INVALID;
     }
@@ -73,11 +75,11 @@ mano_status_t mano_json_set_bool(mano_json_t *object, const char *key,
         return MANO_ERR_ALLOC;
     }
 
-    return mano_json_set_child(object, key, node);
+    return mano_json_writer_set_child(object, key, node);
 }
 
-mano_status_t mano_json_set_number(mano_json_t *object, const char *key,
-                                   double value) {
+mano_status_t mano_json_writer_set_number(mano_json_t *object, const char *key,
+                                          double value) {
     if (object == NULL || key == NULL) {
         return MANO_ERR_INVALID;
     }
@@ -88,11 +90,12 @@ mano_status_t mano_json_set_number(mano_json_t *object, const char *key,
         return MANO_ERR_ALLOC;
     }
 
-    return mano_json_set_child(object, key, node);
+    return mano_json_writer_set_child(object, key, node);
 }
 
-mano_status_t mano_json_push_string(mano_json_t *array, const char *value,
-                                    size_t value_size) {
+mano_status_t mano_json_writer_push_string(mano_json_t *array,
+                                           const char *value,
+                                           size_t value_size) {
     if (array == NULL || (value == NULL && value_size != 0U)) {
         return MANO_ERR_INVALID;
     }
@@ -103,5 +106,5 @@ mano_status_t mano_json_push_string(mano_json_t *array, const char *value,
         return MANO_ERR_ALLOC;
     }
 
-    return mano_json_push_child(array, node);
+    return mano_json_writer_push_child(array, node);
 }

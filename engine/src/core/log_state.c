@@ -42,7 +42,7 @@ static const size_t LOG_HEAD_CAPACITY = 64U;
 
 struct mano_log_state {
     SDL_Mutex *mutex;
-    SDL_IOStream *stream;
+    FILE *stream;
     char *directory;
     mano_log_localizer_t localizer;
     void *localizer_context;
@@ -53,7 +53,6 @@ struct mano_log_state {
     bool open;
     bool closed;
     bool warned;
-    bool routed;
 };
 
 static size_t build_head(mano_log_level_t level,
@@ -206,7 +205,7 @@ static void prune_logs(const char *directory, const char *current) {
 // Resolves the log folder once per open; the caller releases the result with
 // free.
 static char *resolve_directory(void) {
-    const char *relocated = getenv(LOG_DIRECTORY_ENV);
+    const char *relocated = SDL_getenv(LOG_DIRECTORY_ENV);
 
     if (relocated != NULL && relocated[0] != '\0') {
         return copy_string(relocated);
@@ -235,6 +234,20 @@ static char *resolve_directory(void) {
     return out;
 }
 
+static FILE *open_append_file(const char *path) {
+#if defined(_WIN32)
+    FILE *file = NULL;
+
+    if (fopen_s(&file, path, "ab") != 0) {
+        return NULL;
+    }
+
+    return file;
+#else
+    return fopen(path, "ab");
+#endif
+}
+
 static bool open_stream(mano_log_state_t *state) {
     char name[LOG_NAME_CAPACITY];
 
@@ -252,7 +265,7 @@ static bool open_stream(mano_log_state_t *state) {
         return false;
     }
 
-    state->stream = SDL_IOFromFile(path, "a");
+    state->stream = open_append_file(path);
     free(path);
 
     if (state->stream == NULL) {
@@ -289,8 +302,8 @@ static bool open_file(mano_log_state_t *state) {
 
 static void rotate_file(mano_log_state_t *state) {
     if (state->stream != NULL) {
-        SDL_FlushIO(state->stream);
-        SDL_CloseIO(state->stream);
+        (void)fflush(state->stream);
+        (void)fclose(state->stream);
         state->stream = NULL;
     }
 
@@ -302,12 +315,12 @@ static void rotate_file(mano_log_state_t *state) {
     state->open = open_stream(state);
 }
 
-static bool write_bytes(SDL_IOStream *stream, const char *data, size_t size) {
+static bool write_bytes(FILE *stream, const char *data, size_t size) {
     if (size == 0U) {
         return true;
     }
 
-    return SDL_WriteIO(stream, data, size) == size;
+    return fwrite(data, 1U, size, stream) == size;
 }
 
 static void write_record(mano_log_state_t *state, const char *head,
@@ -318,14 +331,14 @@ static void write_record(mano_log_state_t *state, const char *head,
 
     const bool complete = write_bytes(state->stream, head, head_size) &&
                           write_bytes(state->stream, body, body_size) &&
-                          SDL_WriteIO(state->stream, "\n", 1U) == 1U;
+                          fputc('\n', state->stream) != EOF;
 
     if (!complete) {
         ++state->consecutive_write_failures;
 
         if (state->consecutive_write_failures >=
             MAX_CONSECUTIVE_WRITE_FAILURES) {
-            SDL_CloseIO(state->stream);
+            (void)fclose(state->stream);
             state->stream = NULL;
             state->open = false;
             warn_open_failure(state);
@@ -357,7 +370,7 @@ static void maybe_flush(mano_log_state_t *state, mano_log_level_t level) {
     }
 
     state->last_flush = now;
-    SDL_FlushIO(state->stream);
+    (void)fflush(state->stream);
 }
 
 static void warn_open_failure(mano_log_state_t *state) {
@@ -396,6 +409,9 @@ static void warn_open_failure(mano_log_state_t *state) {
 
     free(rendered.text);
 }
+
+static void sdl_log_output(void *userdata, int category,
+                           SDL_LogPriority priority, const char *message);
 
 static void sdl_log_output(void *userdata, int category,
                            SDL_LogPriority priority, const char *message) {
@@ -524,6 +540,13 @@ mano_log_state_t *mano_log_state_instance(void) {
 
     if (instance == NULL) {
         instance = mano_log_state_create();
+
+        if (instance != NULL) {
+            // The SDL output callback runs with SDL's own logging mutex held,
+            // so it must never call back into SDL; registering it here keeps
+            // that setup on the creating thread and outside the callback.
+            SDL_SetLogOutputFunction(sdl_log_output, NULL);
+        }
     }
 
     SDL_UnlockSpinlock(&gate);
@@ -559,11 +582,6 @@ void mano_log_state_write(mano_log_state_t *state, mano_log_level_t level,
     }
 
     SDL_LockMutex(state->mutex);
-
-    if (!state->routed) {
-        state->routed = true;
-        SDL_SetLogOutputFunction(sdl_log_output, NULL);
-    }
 
     const char *source = text == NULL ? "" : text;
 
@@ -638,8 +656,8 @@ void mano_log_state_close(mano_log_state_t *state) {
     state->closed = true;
 
     if (state->stream != NULL) {
-        SDL_FlushIO(state->stream);
-        SDL_CloseIO(state->stream);
+        (void)fflush(state->stream);
+        (void)fclose(state->stream);
         state->stream = NULL;
     }
 

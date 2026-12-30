@@ -5,6 +5,7 @@
 
 #include <enet/enet.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -24,7 +25,10 @@ mano_catalog_message(const mano_server_catalog_entry_t *entry,
     out.owner = entry->owner;
     out.kind = entry->kind;
     out.available = resource != NULL && resource->available ? 1U : 0U;
-    memcpy(out.rel, entry->rel, strnlen(entry->rel, sizeof(entry->rel)));
+
+    memcpy(out.rel, entry->rel,
+           mano_text_length(entry->rel, sizeof(entry->rel)));
+
     return out;
 }
 
@@ -36,7 +40,8 @@ char *mano_presence_name(const mano_message_player_t *info) {
     const char *source =
         info->character_name[0] != '\0' ? info->character_name : info->nickname;
 
-    return mano_net_str_dup(source, strnlen(source, sizeof(info->nickname)));
+    return mano_net_str_dup(source,
+                            mano_text_length(source, sizeof(info->nickname)));
 }
 
 uint8_t mano_online_flag(bool enabled, bool online) {
@@ -172,13 +177,13 @@ void mano_server_broadcast_room(mano_server_state_t *state) {
     mano_server_build_room_state(data, &snapshot);
 
     memcpy(snapshot.room_name, data->room_name,
-           strnlen(data->room_name, sizeof(snapshot.room_name)));
+           mano_text_length(data->room_name, sizeof(snapshot.room_name)));
 
     memcpy(snapshot.map_id, data->map_id,
-           strnlen(data->map_id, sizeof(snapshot.map_id)));
+           mano_text_length(data->map_id, sizeof(snapshot.map_id)));
 
     memcpy(snapshot.map_name, data->map_name,
-           strnlen(data->map_name, sizeof(snapshot.map_name)));
+           mano_text_length(data->map_name, sizeof(snapshot.map_name)));
 
     snapshot.capacity = data->capacity;
     snapshot.voice_synthesis = data->voice_synthesis ? 1U : 0U;

@@ -5,17 +5,18 @@
 #include <string.h>
 #include <time.h>
 
-/// The callback the game installed and the context handed back to it. The
-/// module forwards from the thread that runs a load, and the game installs the
-/// callback once before that, so the two fields need no lock.
+// The callback the game installed and the context handed back to it. The
+// module forwards from the thread that runs a load, and the game installs the
+// callback once before that, so the two fields need no lock.
 struct mano_log_sink {
     mano_log_callback_t callback;
     void *userdata;
 };
 
-static mano_log_sink_t g_sink;
-
-mano_log_sink_t *mano_log_sink_instance(void) { return &g_sink; }
+mano_log_sink_t *mano_log_sink_instance(void) {
+    static mano_log_sink_t sink;
+    return &sink;
+}
 
 void mano_log_sink_install(mano_log_sink_t *sink, mano_log_callback_t callback,
                            void *userdata) {

@@ -75,8 +75,8 @@ void mano_card_dialog_drawer_draw_body(
 
     const float content_height = DIALOG_TEXT_GAP + text_height;
 
-    const mano_widget_id_t scroll_id =
-        mano_widget_key("panel-dialog-scroll", 21);
+    const mano_widget_id_t scroll_id = mano_widget_key(
+        "panel-dialog-scroll", sizeof("panel-dialog-scroll") - 1U);
 
     const float offset = mano_scroll_widget_area(
         mano_frame_scrolling(frame), scroll_id, view, content_height);
@@ -162,7 +162,7 @@ mano_card_dialog_action_t mano_card_dialog_drawer_draw_footer(
 
     const bool canceled = mano_button_widget_button(
         mano_frame_buttons(frame), cancel_id, cancel_box, cancel_label,
-        cancel_label != NULL ? 12 : 0, &cancel_style);
+        cancel_label != NULL ? strlen(cancel_label) : 0, &cancel_style);
 
     if (interactive && mano_screen_enter_pressed(frame)) {
         return MANO_CARD_DIALOG_ACTION_CONFIRM;

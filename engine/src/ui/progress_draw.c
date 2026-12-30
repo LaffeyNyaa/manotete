@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/ui/color.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/text_engine.h"
@@ -11,18 +12,6 @@
 
 // Font size of the percentage caption drawn inside every progress bar.
 static const int LABEL_FONT_SIZE = 14;
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
 
 mano_progress_bar_style_t mano_progress_bar_style_default(void) {
     mano_progress_bar_style_t style = {0};
@@ -42,8 +31,8 @@ void mano_progress_bar_paint(mano_draw_list_t *draw, mano_text_engine_t *text,
         return;
     }
 
-    const float amount = clamp_unit(fraction);
-    const float opacity = clamp_unit(style->opacity);
+    const float amount = mano_scalar_clamp_unit(fraction);
+    const float opacity = mano_scalar_clamp_unit(style->opacity);
 
     mano_draw_list_fill_rounded(draw, box,
                                 mano_color_scaled_alpha(style->track, opacity),

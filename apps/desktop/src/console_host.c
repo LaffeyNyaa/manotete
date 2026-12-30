@@ -1,12 +1,13 @@
 #include "manotete/apps/console_host.h"
 
+#include <stdlib.h>
+
 #ifdef _WIN32
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN

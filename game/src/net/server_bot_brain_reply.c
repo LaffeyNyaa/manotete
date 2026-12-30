@@ -22,6 +22,24 @@ char *mano_bot_display_name(const mano_server_bot_t *bot) {
     return mano_net_str_dup(source, strlen(source));
 }
 
+mano_string_list_t mano_bot_preset_names(const mano_server_bot_t *bot) {
+    mano_string_list_t names = {0};
+
+    if (bot == NULL) {
+        return names;
+    }
+
+    for (size_t index = 0U; index < bot->parsed.presets.count; ++index) {
+        const char *name = bot->parsed.presets.items[index].name;
+
+        if (name != NULL && name[0] != '\0') {
+            MANO_NET_LIST_PUSH(&names, mano_net_str_dup(name, strlen(name)));
+        }
+    }
+
+    return names;
+}
+
 mano_bot_reply_speech_t
 mano_bot_reply_speech_resolve(const mano_server_bot_t *bot, const char *text,
                               size_t text_size, uint32_t utterance,
@@ -34,6 +52,11 @@ mano_bot_reply_speech_resolve(const mano_server_bot_t *bot, const char *text,
     }
 
     const size_t spoken = mano_bot_spoken_text(text, text_size);
+
+    if (spoken == 0U) {
+        return speech;
+    }
+
     speech.text = mano_net_str_dup(text, spoken);
     speech.has_scene = scene >= 0;
     speech.scene = scene;

@@ -179,6 +179,7 @@ static void play_draw_character_card(mano_play_view_t *view, mano_game_t *game,
     const mano_card_bar_look_t bar = {
         .name = character,
         .name_size = strlen(character),
+        .tint = mano_theme_body_text,
         .height = MANO_PLAY_CHARACTER_BAR_HEIGHT,
         .font = MANO_THEME_BODY_SIZE,
         .ellipsis = true,

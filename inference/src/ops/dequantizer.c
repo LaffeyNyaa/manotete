@@ -165,10 +165,10 @@ static mano_status_t dequant_q6_k(float *out, const void *blocks,
                 const int q2 = (int)u2 - 32;
                 const int q3 = (int)u3 - 32;
                 const int q4 = (int)u4 - 32;
-                const float c0 = d * (float)scales[is * 2U];
-                const float c2 = d * (float)scales[(is * 2U) + 1U];
-                const float c4 = d * (float)scales[(is * 2U) + 2U];
-                const float c6 = d * (float)scales[(is * 2U) + 3U];
+                const float c0 = d * (float)scales[is];
+                const float c2 = d * (float)scales[is + 2U];
+                const float c4 = d * (float)scales[is + 4U];
+                const float c6 = d * (float)scales[is + 6U];
 
                 *o0++ = c0 * (float)q1;
                 *o1++ = c2 * (float)q2;
@@ -235,11 +235,10 @@ static mano_status_t dequant_rows_range(float *dst, mano_weight_type_t type,
 
     case MANO_WEIGHT_TYPE_F16: {
         const unsigned char *source = (const unsigned char *)weights;
-        const uint16_t *halfs = (const uint16_t *)(const void *)(source);
 
         for (size_t i = 0; i < count; ++i) {
             uint16_t bits;
-            memcpy(&bits, halfs + start + i, sizeof(bits));
+            memcpy(&bits, source + (start + i) * 2U, sizeof(bits));
             dst[i] = mano_quant_fp16_to_fp32(bits);
         }
 

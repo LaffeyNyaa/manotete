@@ -1,6 +1,7 @@
 #ifndef MANO_INFERENCE_OPS_WEIGHTS_H
 #define MANO_INFERENCE_OPS_WEIGHTS_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "manotete/inference/ops/tensor_types.h"
@@ -35,14 +36,6 @@ mano_weight_type_t mano_packed_weight_type(const mano_packed_weight_t *weight);
 /// @param rows How many rows the span covers.
 uint64_t mano_packed_weight_bytes(const mano_packed_weight_t *weight,
                                   uint64_t row_elems, uint64_t rows);
-
-/// Dequantizes one row into `dst`, which holds `row_elems` floats.
-/// @param row Row index.
-/// @return OK, ERR_INVALID for a NULL argument, or ERR_RANGE when the row lies
-/// outside the buffer.
-mano_status_t mano_packed_weight_row(const mano_packed_weight_t *weight,
-                                     uint64_t row_elems, uint64_t row,
-                                     float *dst);
 
 /// @return Bytes the row span at `span` starts at.
 size_t mano_weight_row_offset(mano_weight_type_t type,

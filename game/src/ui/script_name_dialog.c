@@ -20,6 +20,7 @@
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/ui/ui_text.h"
 
 mano_text_result_t mano_script_name_dialog_localized_message(const char *key,
                                                              const char *name) {
@@ -28,18 +29,13 @@ mano_text_result_t mano_script_name_dialog_localized_message(const char *key,
     if (name == NULL || name[0] == '\0') {
         const char *text = mano_locale_tr(locale, key, strlen(key));
         const size_t size = text != NULL ? strlen(text) : 0;
-        char *copy = malloc(size + 1U);
+        char *copy = mano_ui_text_duplicate(text, size);
 
         if (copy == NULL) {
             const mano_text_result_t fail = {MANO_ERR_ALLOC, NULL};
             return fail;
         }
 
-        if (size > 0) {
-            memcpy(copy, text, size);
-        }
-
-        copy[size] = '\0';
         const mano_text_result_t ok = {MANO_OK, copy};
         return ok;
     }
@@ -248,7 +244,8 @@ void mano_script_name_dialog_draw_rows(mano_game_t *game, mano_frame_t *frame,
                             strlen(name_label), alpha,
                             MANO_SCREEN_FIELD_CAPTION_SHIFT);
 
-    const mano_widget_id_t name_id = mano_widget_key("script-create-input", 20);
+    const mano_widget_id_t name_id = mano_widget_key(
+        "script-create-input", sizeof("script-create-input") - 1U);
 
     if (mano_script_state_create_focus(state) && ready) {
         mano_focus_state_set_focus_id(mano_frame_focus(frame), name_id);
@@ -341,8 +338,10 @@ void mano_script_name_dialog_draw_rows(mano_game_t *game, mano_frame_t *frame,
         }
 
         mano_form_dropdown_field(
-            frame, mano_widget_key("script-create-map", 18), map_row.control,
-            labels, options.count, &dropdown,
+            frame,
+            mano_widget_key("script-create-map",
+                            sizeof("script-create-map") - 1U),
+            map_row.control, labels, options.count, &dropdown,
             mano_script_name_dialog_apply_map_pick, state, count > 0, alpha);
 
         mano_panel_block_destroy(covered);

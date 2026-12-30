@@ -50,11 +50,6 @@ def android_configure(
     return command, environment
 
 
-def copy_tree(source: pathlib.Path, target: pathlib.Path) -> None:
-    """Copy a directory tree, creating parents as needed."""
-    shutil.copytree(source, target, dirs_exist_ok=True)
-
-
 def properties_value(path: pathlib.Path) -> str:
     """Escape a filesystem path for a Java properties value.
 
@@ -140,10 +135,7 @@ def stage_jni_libs(
     destination = apk / "app" / "libs" / build.constants.ANDROID_ABI
     destination.mkdir(parents=True, exist_ok=True)
 
-    host = "windows-x86_64" if os.name == "nt" else "linux-x86_64"
-    suffix = ".exe" if os.name == "nt" else ""
-    tools = ndk / "toolchains" / "llvm" / "prebuilt" / host / "bin"
-    readelf = tools / f"llvm-readelf{suffix}"
+    readelf = ndk_tool(ndk, "llvm-readelf")
 
     wanted = runtime_closure(main_library, [libraries], readelf)
     wanted.discard(main_library.name)
@@ -162,6 +154,13 @@ def stage_jni_libs(
         return strip_shared_libraries(destination, ndk)
 
     return 0
+
+
+def ndk_tool(ndk: pathlib.Path, name: str) -> pathlib.Path:
+    """Return the NDK LLVM tool binary for the host platform."""
+    host = "windows-x86_64" if os.name == "nt" else "linux-x86_64"
+    executable = f"{name}.exe" if os.name == "nt" else name
+    return ndk / "toolchains" / "llvm" / "prebuilt" / host / "bin" / executable
 
 
 def needed_libraries(library: pathlib.Path, readelf: pathlib.Path) -> list[str]:
@@ -230,9 +229,7 @@ def runtime_closure(
 
 def strip_shared_libraries(destination: pathlib.Path, ndk: pathlib.Path) -> int:
     """Strip staged shared libraries with the NDK llvm-strip tool."""
-    host = "windows-x86_64" if os.name == "nt" else "linux-x86_64"
-    binary = "llvm-strip.exe" if os.name == "nt" else "llvm-strip"
-    tool = ndk / "toolchains" / "llvm" / "prebuilt" / host / "bin" / binary
+    tool = ndk_tool(ndk, "llvm-strip")
 
     if not tool.is_file():
         sys.stderr.write(f"error: llvm-strip not found at {tool}\n")
@@ -296,7 +293,7 @@ def stage_apk_project(
         shutil.rmtree(apk)
 
     apk.mkdir(parents=True)
-    copy_tree(root / "apps" / "android", apk)
+    shutil.copytree(root / "apps" / "android", apk, dirs_exist_ok=True)
     write_gradle_properties(apk, root)
     write_local_properties(apk, sdk)
 

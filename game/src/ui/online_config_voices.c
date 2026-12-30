@@ -6,21 +6,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/screen_host.h"
-
-static char *copy_bytes(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
+#include "manotete/game/ui/ui_text.h"
 
 bool mano_online_voice_jobs_submit(
     mano_online_voice_job_list_t *jobs,
@@ -39,8 +25,11 @@ bool mano_online_voice_jobs_submit(
         jobs->capacity = capacity;
     }
 
-    char *api_key = copy_bytes(target->api_key, target->api_key_size);
-    char *voice_id = copy_bytes(target->voice_id, target->voice_id_size);
+    char *api_key =
+        mano_ui_text_duplicate(target->api_key, target->api_key_size);
+
+    char *voice_id =
+        mano_ui_text_duplicate(target->voice_id, target->voice_id_size);
 
     if (api_key == NULL || voice_id == NULL) {
         free(api_key);

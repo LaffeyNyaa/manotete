@@ -95,7 +95,8 @@ void mano_role_select_page_draw_grid(
         scroll.h - (frame_inset * 2.0F),
     };
 
-    const mano_widget_id_t scroll_id = mano_widget_key("role-scroll", 12);
+    const mano_widget_id_t scroll_id =
+        mano_widget_key("role-scroll", sizeof("role-scroll") - 1U);
 
     const float offset = mano_scroll_widget_area(
         mano_frame_scrolling(frame), scroll_id, scroll, layout.height);
@@ -121,7 +122,7 @@ void mano_role_select_page_draw_grid(
         const mano_rect_t box = {content.x, content.y + MANO_ROLE_EMPTY_GAP,
                                  content.w, MANO_ROLE_SUMMARY_LINE};
 
-        mano_screen_label(frame, box, empty, empty != NULL ? 15 : 0,
+        mano_screen_label(frame, box, empty, empty != NULL ? strlen(empty) : 0,
                           MANO_THEME_BODY_SIZE, mano_theme_secondary,
                           MANO_TEXT_ALIGN_CENTER);
     }
@@ -139,7 +140,7 @@ void mano_role_select_page_draw_observer_button(
     const char *label =
         mano_locale_tr(mano_locale_instance(), "roleSelectObserver", 18);
 
-    const size_t label_size = label != NULL ? 18 : 0;
+    const size_t label_size = label != NULL ? strlen(label) : 0;
 
     const mano_button_metrics_t metrics = {MANO_THEME_BODY_SIZE, 16.0F,
                                            MANO_ROW_HEIGHT};
@@ -160,9 +161,10 @@ void mano_role_select_page_draw_observer_button(
     };
 
     if (!leaving && actions != NULL && actions->observe != NULL &&
-        mano_button_widget_button(mano_frame_buttons(frame),
-                                  mano_widget_key("role-observer", 14), box,
-                                  label, label_size, &style) &&
+        mano_button_widget_button(
+            mano_frame_buttons(frame),
+            mano_widget_key("role-observer", sizeof("role-observer") - 1U), box,
+            label, label_size, &style) &&
         actions->observe(actions->user)) {
         mano_game_set_screen(game, MANO_SCREEN_LOADING);
     }

@@ -46,14 +46,24 @@ void mano_temp_name_destroy(mano_temp_name_t *counter) { free(counter); }
 // claim the same name even when they start in the same clock tick. This is the
 // C equivalent of the original `instance()` singleton: the process owns it for
 // its whole life.
-static mano_temp_name_t *g_instance = NULL;
-static once_flag g_instance_once = ONCE_FLAG_INIT;
+typedef struct mano_temp_name_slot {
+    once_flag once;
+    mano_temp_name_t *value;
+} mano_temp_name_slot_t;
 
-static void init_instance(void) { g_instance = mano_temp_name_create(); }
+static mano_temp_name_slot_t *temp_name_slot(void) {
+    static mano_temp_name_slot_t slot = {ONCE_FLAG_INIT, NULL};
+    return &slot;
+}
+
+static void init_instance(void) {
+    temp_name_slot()->value = mano_temp_name_create();
+}
 
 mano_temp_name_t *mano_temp_name_instance(void) {
-    call_once(&g_instance_once, init_instance);
-    return g_instance;
+    mano_temp_name_slot_t *slot = temp_name_slot();
+    call_once(&slot->once, init_instance);
+    return slot->value;
 }
 
 // The name keeps the second and nanosecond halves of SDL's tick reading apart

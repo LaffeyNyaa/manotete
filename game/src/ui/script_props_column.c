@@ -454,8 +454,8 @@ void mano_script_props_column_draw_speaker_row(
     const mano_script_props_pick_context_t context = {game, state};
 
     mano_script_edit_chrome_dropdown(
-        frame, mano_widget_key("script-speaker", 15U), row.box,
-        mano_script_props_column_cached_speaker_options(state, game),
+        frame, mano_widget_key("script-speaker", sizeof("script-speaker") - 1U),
+        row.box, mano_script_props_column_cached_speaker_options(state, game),
         mano_script_props_column_speaker_selected(game, line), speaker_open,
         alpha, mano_script_props_speaker_pick, (void *)&context, true, true,
         mano_script_props_dropdown_insets, dropdown_area);
@@ -499,8 +499,10 @@ void mano_script_props_column_draw_dialogue_text_row(
         line != NULL && !mano_script_state_preview_active(state);
 
     if (mano_script_edit_chrome_text_area(
-            frame, mano_widget_key("script-line-text", 15U), area, state,
-            enabled, alpha) &&
+            frame,
+            mano_widget_key("script-line-text",
+                            sizeof("script-line-text") - 1U),
+            area, state, enabled, alpha) &&
         line != NULL) {
         const char *text = mano_script_state_line_text(state)->data;
 

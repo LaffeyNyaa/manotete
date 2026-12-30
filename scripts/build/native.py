@@ -9,6 +9,17 @@ import build.environment
 import common.process
 
 
+def recorded_toolchain_file(cache_file: pathlib.Path) -> str:
+    """Return the toolchain path recorded in an existing CMake cache."""
+    text = cache_file.read_text(encoding="utf-8", errors="replace")
+
+    for line in text.splitlines():
+        if line.startswith("CMAKE_TOOLCHAIN_FILE:FILEPATH="):
+            return line.split("=", 1)[1].strip().replace("\\", "/")
+
+    return ""
+
+
 def native_flow(
     root: pathlib.Path,
     toolchain: build.constants.Toolchain,
@@ -54,14 +65,7 @@ def native_flow(
                 pathlib.Path(vcpkg_root) / "scripts" / "buildsystems" / "vcpkg.cmake"
             ).as_posix()
 
-            recorded = ""
-
-            for line in cache_file.read_text(
-                encoding="utf-8", errors="replace"
-            ).splitlines():
-                if line.startswith("CMAKE_TOOLCHAIN_FILE:FILEPATH="):
-                    recorded = line.split("=", 1)[1].strip().replace("\\", "/")
-                    break
+            recorded = recorded_toolchain_file(cache_file)
 
             if recorded and recorded.casefold() != expected.casefold():
                 sys.stderr.write(

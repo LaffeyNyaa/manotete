@@ -57,8 +57,8 @@ void mano_character_edit_update_dialogs(mano_game_t *game, mano_frame_t *frame,
             frame, mano_fade_alpha(&view->package_message_modal),
             mano_package_flow_active_modal(packages) ==
                 MANO_PACKAGE_MODAL_MESSAGE,
-            title, title != NULL ? 14U : 0U, view->package_message_text,
-            strlen(view->package_message_text));
+            title, title != NULL ? strlen(title) : 0U,
+            view->package_message_text, strlen(view->package_message_text));
 
         if (action != MANO_CARD_DIALOG_ACTION_NONE) {
             mano_package_flow_close_modal(packages);

@@ -141,7 +141,7 @@ mano_presets_modal_page_draw_footer(mano_frame_t *frame, const char *message,
     }
 
     const char *confirm_label =
-        mano_locale_tr(mano_locale_instance(), "commonConfirm", 14);
+        mano_locale_tr(mano_locale_instance(), "commonConfirm", 13);
 
     const char *cancel_label =
         mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
@@ -169,13 +169,15 @@ mano_presets_modal_page_draw_footer(mano_frame_t *frame, const char *message,
         ready &&
         mano_button_widget_button(
             buttons, mano_widget_key("presets-dialog-confirm", 22), confirm_box,
-            confirm_label, confirm_label != NULL ? 14 : 0, &confirm_style);
+            confirm_label, confirm_label != NULL ? strlen(confirm_label) : 0,
+            &confirm_style);
 
     const bool canceled =
         ready &&
         mano_button_widget_button(
             buttons, mano_widget_key("presets-dialog-cancel", 21), cancel_box,
-            cancel_label, cancel_label != NULL ? 12 : 0, &cancel_style);
+            cancel_label, cancel_label != NULL ? strlen(cancel_label) : 0,
+            &cancel_style);
 
     if (confirmed) {
         return MANO_PRESETS_MODAL_ACTION_CONFIRM;

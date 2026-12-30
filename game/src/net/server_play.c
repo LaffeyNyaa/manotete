@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_limits.h"
@@ -77,8 +78,8 @@ void mano_server_play_restore_roles(mano_server_state_t *state) {
             continue;
         }
 
-        const size_t id_size =
-            strnlen(peer->info.character_id, sizeof(peer->info.character_id));
+        const size_t id_size = mano_text_length(
+            peer->info.character_id, sizeof(peer->info.character_id));
 
         if (id_size == 0U) {
             continue;

@@ -9,19 +9,6 @@
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/protocol_wire_types.h"
 
-/// The tag-length-value primitives shared by the bulk wire packets. A writer
-/// borrows a growable byte list; a reader borrows a packet buffer.
-typedef struct mano_wire_tlv_writer {
-    mano_byte_list_t *packet;
-} mano_wire_tlv_writer_t;
-
-typedef struct mano_wire_tlv_reader {
-    const uint8_t *bytes;
-    size_t size;
-    size_t offset;
-    bool failed;
-} mano_wire_tlv_reader_t;
-
 /// Reserves `needed` bytes in `list`.
 mano_status_t mano_byte_list_reserve(mano_byte_list_t *list, size_t needed);
 

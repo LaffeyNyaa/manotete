@@ -254,6 +254,7 @@ static void draw_voice_row(mano_frame_t *frame, const mano_lobby_host_t *host,
     const mano_button_style_t style = {
         .disabled = !flags->config_enabled,
         .font_size = config_size,
+        .alpha = 1.0F,
     };
 
     if (mano_button_widget_button(mano_frame_buttons(frame), widgets->config_id,
@@ -418,12 +419,14 @@ static void draw_host_roles_row(mano_frame_t *frame,
     };
 
     lobby->host_roles = mano_button_widget_checkbox(
-        mano_frame_buttons(frame), mano_widget_key("new-host-roles", 15),
+        mano_frame_buttons(frame),
+        mano_widget_key("new-host-roles", sizeof("new-host-roles") - 1U),
         roles_box, lobby->host_roles, true, 1.0F);
 
     const mano_button_style_t list_style = {
         .disabled = !lobby->host_roles,
         .font_size = MANO_THEME_SMALL_SIZE,
+        .alpha = 1.0F,
     };
 
     if (mano_button_widget_button(

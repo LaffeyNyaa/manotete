@@ -1,5 +1,5 @@
-#ifndef MANO_INFERENCE_WEIGHTS_TYPES_H
-#define MANO_INFERENCE_WEIGHTS_TYPES_H
+#ifndef MANO_INFERENCE_OPS_WEIGHTS_TYPES_H
+#define MANO_INFERENCE_OPS_WEIGHTS_TYPES_H
 
 #include <stdint.h>
 
@@ -10,4 +10,4 @@ typedef struct mano_weight_row_span {
     uint64_t row_offset;
 } mano_weight_row_span_t;
 
-#endif // MANO_INFERENCE_WEIGHTS_TYPES_H
+#endif // MANO_INFERENCE_OPS_WEIGHTS_TYPES_H

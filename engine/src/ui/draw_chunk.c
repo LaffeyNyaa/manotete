@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/draw_list_state.h"
 #include "manotete/engine/ui/draw_list_types.h"
@@ -14,18 +15,6 @@ static const size_t VERTEX_CHUNK_LIMIT = 16384U;
 
 // Two triangles per quad, so a chunk of quads fills exactly this many indices.
 static const size_t INDEX_CHUNK_LIMIT = (VERTEX_CHUNK_LIMIT / 2U) * 3U;
-
-static float clamp_between(float value, float low, float high) {
-    if (value < low) {
-        return low;
-    }
-
-    if (value > high) {
-        return high;
-    }
-
-    return value;
-}
 
 // The parts list is cleared on every gather, so its capacity has to grow here
 // instead of inside a push helper the other file keeps private.
@@ -222,16 +211,16 @@ void mano_draw_list_state_draw_chunk_parts(const mano_draw_list_state_t *state,
 
         const mano_batch_t *current = &state->batches.items[part->batch];
 
-        const float left =
-            clamp_between(floorf(current->clip.x * scale), 0.0F, pixel_width);
+        const float left = mano_scalar_clamp_float(
+            floorf(current->clip.x * scale), 0.0F, pixel_width);
 
-        const float right = clamp_between(
+        const float right = mano_scalar_clamp_float(
             ceilf(mano_rect_right(current->clip) * scale), 0.0F, pixel_width);
 
-        const float top = clamp_between(floorf((current->clip.y - pan) * scale),
-                                        0.0F, pixel_height);
+        const float top = mano_scalar_clamp_float(
+            floorf((current->clip.y - pan) * scale), 0.0F, pixel_height);
 
-        const float bottom = clamp_between(
+        const float bottom = mano_scalar_clamp_float(
             ceilf((mano_rect_bottom(current->clip) - pan) * scale), 0.0F,
             pixel_height);
 

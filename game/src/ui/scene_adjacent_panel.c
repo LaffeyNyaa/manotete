@@ -330,6 +330,7 @@ void mano_scene_adjacent_draw_add_controls(
 
     const mano_button_style_t style = {
         .disabled = !mano_scene_has_candidates(map_data, editor->scene_index),
+        .alpha = 1.0F,
     };
 
     if (mano_button_widget_button(

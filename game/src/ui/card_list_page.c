@@ -125,7 +125,10 @@ void mano_card_list_page_enter_character_edit(mano_game_t *game, size_t index) {
 
 void mano_card_list_page_enter_map_edit(mano_game_t *game, size_t index) {
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
+    // Move the floor memory out before destroy so the retained map entries stay
+    // owned instead of being freed and then restored as dangling pointers.
     const mano_map_floor_memory_t remembered = editor->floor_memory;
+    editor->floor_memory = (mano_map_floor_memory_t){0};
 
     mano_map_editor_state_destroy(editor);
     mano_map_editor_state_init(editor);
@@ -218,7 +221,7 @@ void mano_card_list_page_draw_loading(mano_frame_t *frame,
     const char *label =
         mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
 
-    const size_t label_size = label != NULL ? 12 : 0;
+    const size_t label_size = label != NULL ? strlen(label) : 0;
 
     const mano_text_style_t style =
         mano_make_text_style(MANO_THEME_BODY_SIZE, mano_theme_secondary,
@@ -320,9 +323,10 @@ void mano_card_list_page_update_package_modals(mano_game_t *game,
 
         const mano_card_dialog_action_t action = mano_cards_draw_package_modal(
             frame, mano_fade_alpha(&view->import_modal),
-            mano_fade_revealed(&view->import_modal), title, 18,
-            view->import_text, strlen(view->import_text), confirm, 8, false,
-            false);
+            mano_fade_revealed(&view->import_modal), title,
+            title != NULL ? strlen(title) : 0, view->import_text,
+            strlen(view->import_text), confirm,
+            confirm != NULL ? strlen(confirm) : 0, false, false);
 
         if (action != MANO_CARD_DIALOG_ACTION_NONE) {
             mano_package_flow_close_modal(mano_game_packages(game));
@@ -338,9 +342,10 @@ void mano_card_list_page_update_package_modals(mano_game_t *game,
 
         const mano_card_dialog_action_t action = mano_cards_draw_package_modal(
             frame, mano_fade_alpha(&view->overwrite_modal),
-            mano_fade_revealed(&view->overwrite_modal), title, 21,
-            view->overwrite_text, strlen(view->overwrite_text), confirm, 12,
-            true, false);
+            mano_fade_revealed(&view->overwrite_modal), title,
+            title != NULL ? strlen(title) : 0, view->overwrite_text,
+            strlen(view->overwrite_text), confirm,
+            confirm != NULL ? strlen(confirm) : 0, true, false);
 
         if (action == MANO_CARD_DIALOG_ACTION_CONFIRM) {
             mano_package_flow_confirm_overwrite(mano_game_packages(game));
@@ -355,8 +360,9 @@ void mano_card_list_page_update_package_modals(mano_game_t *game,
 
         const mano_card_dialog_action_t action = mano_cards_draw_message_modal(
             frame, mano_fade_alpha(&view->message_modal),
-            mano_fade_revealed(&view->message_modal), title, 18,
-            view->message_text, strlen(view->message_text));
+            mano_fade_revealed(&view->message_modal), title,
+            title != NULL ? strlen(title) : 0, view->message_text,
+            strlen(view->message_text));
 
         if (action != MANO_CARD_DIALOG_ACTION_NONE) {
             mano_package_flow_close_modal(mano_game_packages(game));
@@ -382,17 +388,17 @@ void mano_card_list_page_draw_chrome(mano_game_t *game, mano_frame_t *frame,
     const char *title = mano_locale_tr(mano_locale_instance(), spec->title_key,
                                        spec->title_key_size);
 
-    if (mano_screen_page_header(frame, title,
-                                title != NULL ? spec->title_key_size : 0, true,
-                                1.0F)) {
+    if (mano_screen_page_header(frame, title, title != NULL ? strlen(title) : 0,
+                                true, 1.0F)) {
         mano_game_set_screen(game, MANO_SCREEN_MENU);
     }
 
     const char *import_label =
         mano_locale_tr(mano_locale_instance(), "commonImport", 12);
 
-    if (mano_screen_draw_header_action(frame, spec->import_id, import_label,
-                                       import_label != NULL ? 12 : 0)) {
+    if (mano_screen_draw_header_action(
+            frame, spec->import_id, import_label,
+            import_label != NULL ? strlen(import_label) : 0)) {
         mano_dialog_host_open_dialog(mano_game_dialogs(game), spec->import_kind,
                                      spec->import_filter_key,
                                      spec->import_filter_key_size, NULL, 0);
@@ -435,7 +441,7 @@ void mano_card_list_page_draw_grid(mano_game_t *game, mano_frame_t *frame,
     const mano_card_grid_result_t result =
         mano_cards_draw_grid(frame, spec->card_family, spec->card_family_size,
                              grid_area, cards->items, cards->count, plus_label,
-                             plus_label != NULL ? spec->plus_key_size : 0,
+                             plus_label != NULL ? strlen(plus_label) : 0,
                              &spec->style, NULL, reveal);
 
     if (result.has_deleted) {

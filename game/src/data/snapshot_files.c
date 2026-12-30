@@ -26,14 +26,6 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/data/text.h"
 
-static bool same_text(const char *left, const char *right) {
-    if (left == NULL || left[0] == '\0') {
-        return right == NULL || right[0] == '\0';
-    }
-
-    return right != NULL && strcmp(left, right) == 0;
-}
-
 static bool append_text(char ***items, size_t *count, size_t *capacity,
                         const char *text, size_t text_size) {
     if (text == NULL || text_size == 0U) {
@@ -461,7 +453,8 @@ static bool merge_character_entry(mano_character_t *captured,
         bool kept = false;
 
         for (size_t other = 0U; other < updated.expressions.count; ++other) {
-            if (same_text(updated.expressions.items[other].name, old->name)) {
+            if (mano_text_same(updated.expressions.items[other].name,
+                               old->name)) {
                 kept = true;
                 break;
             }
@@ -582,7 +575,7 @@ bool mano_snapshot_files_merge_snapshot_map(
     // A fresh binding or a rebound map captures the library map whole; a map
     // the library lost leaves no snapshot behind to freeze stale scenes from.
     if (!merged->has_bound_map ||
-        !same_text(merged->bound_map.id, script->map_id)) {
+        !mano_text_same(merged->bound_map.id, script->map_id)) {
         mano_map_destroy(&merged->bound_map);
         merged->has_bound_map = false;
 
@@ -610,8 +603,8 @@ bool mano_snapshot_files_merge_snapshot_map(
 
         for (size_t other = 0U; other < merged->bound_map.musics.count;
              ++other) {
-            if (same_text(merged->bound_map.musics.items[other].id,
-                          track->id)) {
+            if (mano_text_same(merged->bound_map.musics.items[other].id,
+                               track->id)) {
                 known = true;
                 break;
             }

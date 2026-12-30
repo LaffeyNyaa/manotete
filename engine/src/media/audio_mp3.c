@@ -3,8 +3,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include "manotete/engine/media/audio_codec.h"
-
 // dr_mp3's implementation lives in `mp3_decoder.c`; this file only needs its
 // declarations for the streaming path.
 #define DR_MP3_NO_STDIO
@@ -13,6 +11,7 @@
 
 #include "manotete/engine/core/status.h"
 #include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_codec.h"
 #include "manotete/engine/media/audio_music.h"
 #include "manotete/engine/media/audio_pcm.h"
 #include "manotete/engine/media/audio_result_types.h"

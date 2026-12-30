@@ -29,14 +29,6 @@
 
 #define MANO_JSON_FIELD(key) key, sizeof(key) - 1U
 
-static bool same_text(const char *left, const char *right) {
-    if (left == NULL || left[0] == '\0') {
-        return right == NULL || right[0] == '\0';
-    }
-
-    return right != NULL && strcmp(left, right) == 0;
-}
-
 typedef struct snapshot_name_list {
     char **items;
     size_t count;
@@ -68,7 +60,7 @@ static const mano_map_t *find_map(const mano_map_list_t *items,
     }
 
     for (size_t index = 0U; index < items->count; ++index) {
-        if (same_text(items->items[index].id, id)) {
+        if (mano_text_same(items->items[index].id, id)) {
             return &items->items[index];
         }
     }
@@ -278,6 +270,7 @@ void mano_script_snapshot_load(const mano_store_t *data,
                            entry, entry_size);
 
         if (folder.status != MANO_OK) {
+            free(entry);
             continue;
         }
 
@@ -455,7 +448,7 @@ bool mano_script_snapshot_write(const mano_store_t *data,
             const mano_text_result_t full =
                 mano_store_path(data, path, strlen(path));
 
-            if (full.status == MANO_OK &&
+            if (full.status != MANO_OK ||
                 !mano_snapshot_files_write_document_file(
                     full.text, strlen(full.text), text.text,
                     text.text != NULL ? strlen(text.text) : 0U)) {
@@ -511,7 +504,7 @@ bool mano_script_snapshot_write(const mano_store_t *data,
             const mano_text_result_t full =
                 mano_store_path(data, rel, strlen(rel));
 
-            if (full.status == MANO_OK &&
+            if (full.status != MANO_OK ||
                 !mano_snapshot_files_write_document_file(
                     full.text, strlen(full.text), text.text,
                     text.text != NULL ? strlen(text.text) : 0U)) {
@@ -576,7 +569,7 @@ void mano_script_snapshot_rename_map(mano_script_document_t *script,
     }
 
     if (script->snapshot.has_bound_map &&
-        same_text(script->snapshot.bound_map.id, rename->from)) {
+        mano_text_same(script->snapshot.bound_map.id, rename->from)) {
         (void)mano_text_assign(&script->snapshot.bound_map.id, rename->to,
                                rename->to != NULL ? strlen(rename->to) : 0U);
     }

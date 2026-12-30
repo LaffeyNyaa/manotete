@@ -182,7 +182,7 @@ void mano_script_list_page_draw_actions(mano_game_t *game, mano_frame_t *frame,
     const mano_locale_t *locale = mano_locale_instance();
 
     const char *labels[7] = {
-        mano_locale_tr(locale, "commonAdd", 8),
+        mano_locale_tr(locale, "commonAdd", 9),
         mano_locale_tr(locale, "commonDelete", 12),
         mano_locale_tr(locale, "scriptActionRename", 18),
         mano_locale_tr(locale, "scriptActionDuplicate", 21),
@@ -200,6 +200,7 @@ void mano_script_list_page_draw_actions(mano_game_t *game, mano_frame_t *frame,
     for (size_t index = 0; index < 7; ++index) {
         mano_button_style_t style = {0};
         style.font_size = 18;
+        style.alpha = 1.0F;
         style.primary = index == 6;
         style.disabled = !available && index != 0 && index != 4;
 
@@ -238,7 +239,8 @@ void mano_script_list_page_draw_actions(mano_game_t *game, mano_frame_t *frame,
         case 4:
             mano_dialog_host_open_dialog(
                 mano_game_dialogs(game), MANO_DIALOG_KIND_SCRIPT_IMPORT,
-                "scriptPackageFilter", 18, "manotetescript", 14);
+                "scriptPackageFilter", sizeof("scriptPackageFilter") - 1U,
+                "manotetescript", sizeof("manotetescript") - 1U);
 
             break;
 
@@ -265,7 +267,8 @@ void mano_script_list_page_draw_actions(mano_game_t *game, mano_frame_t *frame,
 
             mano_dialog_host_open_save_dialog(
                 mano_game_dialogs(game), MANO_DIALOG_KIND_SCRIPT_EXPORT,
-                "scriptPackageFilter", 18, "manotetescript", 14, suggested,
+                "scriptPackageFilter", sizeof("scriptPackageFilter") - 1U,
+                "manotetescript", sizeof("manotetescript") - 1U, suggested,
                 suggested != NULL ? strlen(suggested) : 0);
 
             free(suggested);

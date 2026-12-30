@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/ui/color.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/pointer_input.h"
@@ -35,18 +36,6 @@ typedef struct slider_geometry {
     float thumb_radius;
     float track_height;
 } slider_geometry;
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
 
 static mano_state_shares_t shares_of(const mano_widget_state_t *state) {
     const mano_state_shares_t shares = {
@@ -133,7 +122,8 @@ static slider_geometry measure_slider(mano_rect_t box,
     const float span = range.maximum - range.minimum;
 
     const float fraction =
-        span > 0.0F ? clamp_unit((value - range.minimum) / span) : 0.0F;
+        span > 0.0F ? mano_scalar_clamp_unit((value - range.minimum) / span)
+                    : 0.0F;
 
     geometry.thumb_x = geometry.track.x + (fraction * geometry.track.w);
     geometry.thumb_y = box.y + ((box.h - SLIDER_THUMB_SIZE) * 0.5F);
@@ -185,7 +175,7 @@ static bool drive_slider(mano_button_widget_t *widget, mano_widget_id_t id,
     const float span = range.maximum - range.minimum;
 
     if (state->dragging && geometry->track.w > 0.0F) {
-        const float position = clamp_unit(
+        const float position = mano_scalar_clamp_unit(
             (mano_pointer_input_mouse(pointer).x - geometry->track.x) /
             geometry->track.w);
 
@@ -310,7 +300,7 @@ bool mano_button_widget_button(mano_button_widget_t *widget,
         text = mano_theme_on_danger;
     }
 
-    const float on = clamp_unit(state->enabled);
+    const float on = mano_scalar_clamp_unit(state->enabled);
 
     face = mano_color_mix(mano_theme_control_disabled, face, on);
 
@@ -318,8 +308,11 @@ bool mano_button_widget_button(mano_button_widget_t *widget,
 
     text = mano_color_mix(mano_theme_disabled_text, text, on);
 
-    const float alpha = clamp_unit(look->alpha);
-    const float face_alpha = clamp_unit(look->face_alpha);
+    const float alpha = mano_scalar_clamp_unit(look->alpha);
+    const float face_alpha = mano_scalar_clamp_unit(look->face_alpha);
+
+    const int font_size =
+        look->font_size > 0 ? look->font_size : MANO_THEME_BODY_SIZE;
 
     const mano_corners_t radius =
         mano_uniform_corners(MANO_THEME_CONTROL_RADIUS);
@@ -350,8 +343,7 @@ bool mano_button_widget_button(mano_button_widget_t *widget,
                                  });
 
         mano_surface_painter_label_centered(widget->painter, inner, label,
-                                            label_size, look->font_size,
-                                            text_tint);
+                                            label_size, font_size, text_tint);
     }
 
     return activated;
@@ -381,8 +373,8 @@ bool mano_button_widget_checkbox(mano_button_widget_t *widget,
     const mano_color_t line =
         mano_color_mix(idle_line, primary_line(state), blend);
 
-    const float on = clamp_unit(state->enabled);
-    const float alpha = clamp_unit(opacity);
+    const float on = mano_scalar_clamp_unit(state->enabled);
+    const float alpha = mano_scalar_clamp_unit(opacity);
 
     const mano_color_t face_tint =
         mano_color_mix(mano_theme_control_disabled, face, on);

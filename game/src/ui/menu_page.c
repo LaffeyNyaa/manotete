@@ -113,6 +113,7 @@ void mano_menu_page_draw_column(mano_game_t *game, mano_widget_id_t id,
 
         const mano_button_style_t style = {
             .font_size = MANO_MENU_FONT,
+            .alpha = 1.0F,
             .face_alpha = MANO_MENU_FACE_ALPHA,
         };
 

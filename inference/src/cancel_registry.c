@@ -2,8 +2,8 @@
 
 #include <stddef.h>
 
-/// The probe one thread installed for its current load. The type is opaque
-/// outside this file because only the thread that owns it may touch it.
+// The probe one thread installed for its current load. The type is opaque
+// outside this file because only the thread that owns it may touch it.
 struct mano_cancel_registry {
     mano_cancelled_fn_t callback;
     void *userdata;
@@ -11,10 +11,9 @@ struct mano_cancel_registry {
 
 // The probe belongs to the thread running the load, so a cancelled load never
 // needs a second thread to reach into the load's state.
-static _Thread_local mano_cancel_registry_t g_registry;
-
 mano_cancel_registry_t *mano_cancel_registry_instance(void) {
-    return &g_registry;
+    static _Thread_local mano_cancel_registry_t registry;
+    return &registry;
 }
 
 void mano_cancel_registry_install(mano_cancel_registry_t *registry,

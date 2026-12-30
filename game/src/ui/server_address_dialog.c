@@ -14,26 +14,14 @@
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/ui_text.h"
 
 static bool set_owned_text(char **slot, const char *text, size_t size) {
     if (size == SIZE_MAX) {
         size = text != NULL ? strlen(text) : 0U;
     }
 
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return false;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    free(*slot);
-    *slot = copy;
-    return true;
+    return mano_ui_text_replace(slot, text, size);
 }
 
 void mano_server_address_dialog_draw_add_error(mano_frame_t *frame,
@@ -44,7 +32,7 @@ void mano_server_address_dialog_draw_add_error(mano_frame_t *frame,
 
     const char *text = has_error ? error
                                  : mano_locale_tr(mano_locale_instance(),
-                                                  "serverAddressHint", 18);
+                                                  "serverAddressHint", 17);
 
     const mano_color_t tint =
         has_error ? mano_theme_error : mano_theme_secondary;
@@ -69,7 +57,7 @@ mano_server_address_dialog_submit_address(mano_game_t *game,
 
         set_owned_text(
             &view->add_error,
-            mano_locale_tr(mano_locale_instance(), "serverAddressInvalid", 21),
+            mano_locale_tr(mano_locale_instance(), "serverAddressInvalid", 20),
             SIZE_MAX);
 
         return MANO_SERVER_EDIT_INVALID;
@@ -90,7 +78,7 @@ mano_server_address_dialog_submit_address(mano_game_t *game,
 
             set_owned_text(
                 &view->add_error,
-                mano_locale_tr(mano_locale_instance(), "serverDuplicate", 16),
+                mano_locale_tr(mano_locale_instance(), "serverDuplicate", 15),
                 SIZE_MAX);
 
             return MANO_SERVER_EDIT_DUPLICATE;
@@ -102,7 +90,7 @@ mano_server_address_dialog_submit_address(mano_game_t *game,
 
         set_owned_text(
             &view->add_error,
-            mano_locale_tr(mano_locale_instance(), "serverLimitReached", 19),
+            mano_locale_tr(mano_locale_instance(), "serverLimitReached", 18),
             SIZE_MAX);
 
         return MANO_SERVER_EDIT_FULL;
@@ -126,15 +114,12 @@ mano_server_address_dialog_submit_address(mano_game_t *game,
     }
 
     const size_t size = strlen(canonical.text);
-    char *stored = malloc(size + 1U);
+    char *stored = mano_ui_text_duplicate(canonical.text, size);
 
     if (stored == NULL) {
         free(canonical.text);
         return MANO_SERVER_EDIT_INVALID;
     }
-
-    memcpy(stored, canonical.text, size);
-    stored[size] = '\0';
 
     settings->lobby_servers.items[settings->lobby_servers.count++] =
         (mano_lobby_server_t){.address = stored, .name = NULL};

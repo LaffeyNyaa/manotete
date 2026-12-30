@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/json.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/data/model_json.h"
 #include "manotete/game/net/character_json.h"
@@ -47,7 +48,7 @@ char *mano_session_private_resource_path(const mano_session_t *session,
     }
 
     return mano_net_str_dup(entry->path,
-                            strnlen(entry->path, sizeof(entry->path)));
+                            mano_text_length(entry->path, sizeof(entry->path)));
 }
 
 mano_text_result_t
@@ -93,8 +94,8 @@ void mano_session_load_character(mano_session_t *session,
         return;
     }
 
-    const size_t id_size =
-        strnlen(player->info.character_id, sizeof(player->info.character_id));
+    const size_t id_size = mano_text_length(player->info.character_id,
+                                            sizeof(player->info.character_id));
 
     char *rel = mano_character_json_rel(player->info.character_id, id_size);
 

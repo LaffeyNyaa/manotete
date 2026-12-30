@@ -44,10 +44,64 @@ char *mano_bot_tool_argument(const char *arguments, size_t arguments_size,
     return out;
 }
 
+static bool raw_number_is_integer(const char *arguments, size_t arguments_size,
+                                  const char *name, size_t name_size) {
+    if (arguments == NULL || name == NULL) {
+        return true;
+    }
+
+    for (size_t index = 0U; index + name_size + 1U < arguments_size; ++index) {
+        if (arguments[index] != '"' ||
+            memcmp(arguments + index + 1U, name, name_size) != 0 ||
+            arguments[index + 1U + name_size] != '"') {
+            continue;
+        }
+
+        size_t cursor = index + name_size + 2U;
+
+        while (cursor < arguments_size &&
+               (arguments[cursor] == ' ' || arguments[cursor] == '\t' ||
+                arguments[cursor] == '\n' || arguments[cursor] == '\r')) {
+            ++cursor;
+        }
+
+        if (cursor >= arguments_size || arguments[cursor] != ':') {
+            continue;
+        }
+
+        ++cursor;
+
+        while (cursor < arguments_size &&
+               (arguments[cursor] == ' ' || arguments[cursor] == '\t' ||
+                arguments[cursor] == '\n' || arguments[cursor] == '\r')) {
+            ++cursor;
+        }
+
+        for (size_t at = cursor; at < arguments_size && arguments[at] != ',' &&
+                                 arguments[at] != '}' && arguments[at] != ' ' &&
+                                 arguments[at] != '\t' &&
+                                 arguments[at] != '\n' && arguments[at] != '\r';
+             ++at) {
+            if (arguments[at] == '.' || arguments[at] == 'e' ||
+                arguments[at] == 'E') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    return true;
+}
+
 bool mano_bot_tool_uint_argument(const char *arguments, size_t arguments_size,
                                  const char *name, size_t name_size,
                                  uint32_t *out) {
     if (arguments == NULL || name == NULL || out == NULL) {
+        return false;
+    }
+
+    if (!raw_number_is_integer(arguments, arguments_size, name, name_size)) {
         return false;
     }
 
@@ -81,24 +135,7 @@ mano_bot_action_t
 mano_bot_apply_tool_calls(const mano_chat_tool_call_list_t *calls,
                           const mano_map_t *map, int32_t scene,
                           const mano_bot_repertoire_t *repertoire) {
-    (void)map;
-    (void)scene;
-    (void)repertoire;
-    mano_bot_action_t action;
-    memset(&action, 0, sizeof(action));
-
-    if (calls == NULL) {
-        return action;
-    }
-
-    for (size_t index = 0U; index < calls->count; ++index) {
-        MANO_NET_LIST_PUSH(&action.results, mano_net_str_dup("", 0U));
-        MANO_NET_LIST_PUSH(&action.result_kinds, MANO_BOT_TOOL_RESULT_NOTHING);
-        MANO_NET_LIST_PUSH(&action.result_params, mano_net_str_dup("", 0U));
-        MANO_NET_LIST_PUSH(&action.result_targets, mano_net_str_dup("", 0U));
-    }
-
-    return action;
+    return mano_tool_call_apply(calls, map, scene, repertoire);
 }
 
 int32_t *mano_bot_path_to_scene(const mano_map_t *map, int32_t from, int32_t to,

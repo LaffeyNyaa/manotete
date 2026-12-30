@@ -32,36 +32,6 @@
 
 #include "locales_embedded.h"
 
-static bool set_child(mano_json_t *object, const char *key,
-                      mano_json_t *child) {
-    if (child == NULL ||
-        mano_json_set(object, key, strlen(key), child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
-static bool set_string(mano_json_t *object, const char *key, const char *text) {
-    return set_child(object, key,
-                     mano_json_create_string(text != NULL ? text : "",
-                                             text != NULL ? strlen(text) : 0U));
-}
-
-static bool set_number(mano_json_t *object, const char *key, double value) {
-    return set_child(object, key, mano_json_create_number(value));
-}
-
-static bool push_child(mano_json_t *array, mano_json_t *child) {
-    if (child == NULL || mano_json_array_push(array, child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
 mano_status_t mano_storage_json_read_document(const char *directory,
                                               size_t directory_size,
                                               const char *file_name,
@@ -645,28 +615,31 @@ mano_storage_json_map_document_to_json(const mano_map_t *map_data) {
         return NULL;
     }
 
-    bool ok = set_string(object, "id", map_data->id) &&
-              set_string(object, "name", map_data->name) &&
-              set_string(object, "thumbnail", map_data->thumbnail) &&
-              set_string(object, "background", map_data->background) &&
-              set_number(object, "spawn_scene",
-                         (double)(map_data->has_spawn_scene
-                                      ? map_data->spawn_scene
-                                      : MANO_NO_SPAWN_SCENE_VALUE));
+    bool ok =
+        mano_json_set_string(object, "id", map_data->id) &&
+        mano_json_set_string(object, "name", map_data->name) &&
+        mano_json_set_string(object, "thumbnail", map_data->thumbnail) &&
+        mano_json_set_string(object, "background", map_data->background) &&
+        mano_json_set_number(object, "spawn_scene",
+                             (double)(map_data->has_spawn_scene
+                                          ? map_data->spawn_scene
+                                          : MANO_NO_SPAWN_SCENE_VALUE));
 
     for (size_t index = 0U; ok && index < map_data->scenes.count; ++index) {
-        ok = push_child(scenes, mano_model_json_scene_to_json(
-                                    &map_data->scenes.items[index]));
+        ok = mano_json_array_push_owned(
+            scenes,
+            mano_model_json_scene_to_json(&map_data->scenes.items[index]));
     }
 
     for (size_t index = 0U; ok && index < map_data->musics.count; ++index) {
-        ok = push_child(musics, mano_model_json_music_to_json(
-                                    &map_data->musics.items[index]));
+        ok = mano_json_array_push_owned(
+            musics,
+            mano_model_json_music_to_json(&map_data->musics.items[index]));
     }
 
     if (ok) {
-        ok = set_child(object, "scenes", scenes) &&
-             set_child(object, "musics", musics);
+        ok = mano_json_set_owned(object, "scenes", scenes) &&
+             mano_json_set_owned(object, "musics", musics);
 
         if (ok) {
             scenes = NULL;

@@ -22,14 +22,6 @@
 
 #define MANO_MIGRATION_PREFIX_CAPACITY 128U
 
-static bool same_text(const char *left, const char *right) {
-    if (left == NULL || left[0] == '\0') {
-        return right == NULL || right[0] == '\0';
-    }
-
-    return right != NULL && strcmp(left, right) == 0;
-}
-
 static size_t bounded_length(const char *text, size_t size) {
     if (text == NULL) {
         return 0U;
@@ -153,7 +145,8 @@ bool mano_migration_renamer_character_name_changed(const mano_character_t *item,
 
     const size_t length = bounded_length(desired, desired_size);
 
-    return !same_text(item->id, desired) || !same_text(item->name, desired) ||
+    return !mano_text_same(item->id, desired) ||
+           !mano_text_same(item->name, desired) ||
            (desired != NULL && desired_size != length);
 }
 
@@ -166,7 +159,8 @@ bool mano_migration_renamer_map_name_changed(const mano_map_t *item,
 
     const size_t length = bounded_length(desired, desired_size);
 
-    return !same_text(item->id, desired) || !same_text(item->name, desired) ||
+    return !mano_text_same(item->id, desired) ||
+           !mano_text_same(item->name, desired) ||
            (desired != NULL && desired_size != length);
 }
 
@@ -179,7 +173,8 @@ bool mano_migration_renamer_script_name_changed(
 
     const size_t length = bounded_length(desired, desired_size);
 
-    return !same_text(item->id, desired) || !same_text(item->name, desired) ||
+    return !mano_text_same(item->id, desired) ||
+           !mano_text_same(item->name, desired) ||
            (desired != NULL && desired_size != length);
 }
 
@@ -193,7 +188,7 @@ bool mano_migration_renamer_stage_folder_moves(
     }
 
     for (size_t index = 0U; index < ids->count; ++index) {
-        if (same_text(ids->items[index], desired->items[index])) {
+        if (mano_text_same(ids->items[index], desired->items[index])) {
             continue;
         }
 
@@ -249,7 +244,7 @@ bool mano_migration_renamer_rename_character(mano_store_t *data,
         return false;
     }
 
-    if (!same_text(item->id, desired)) {
+    if (!mano_text_same(item->id, desired)) {
         const mano_id_pair_t rename = {item->id, (char *)desired};
         mano_entity_paths_rewrite_character_paths(item, &rename);
         (void)mano_text_assign(&item->id, desired, desired_size);
@@ -267,7 +262,7 @@ bool mano_migration_renamer_rename_map(mano_store_t *data, mano_map_t *item,
         return false;
     }
 
-    if (!same_text(item->id, desired)) {
+    if (!mano_text_same(item->id, desired)) {
         const mano_id_pair_t rename = {item->id, (char *)desired};
         mano_entity_paths_rewrite_map_paths(item, &rename);
         (void)mano_text_assign(&item->id, desired, desired_size);
@@ -320,7 +315,7 @@ bool mano_migration_renamer_rename_script(mano_store_t *data,
 
             const bool held =
                 item->snapshot.has_bound_map &&
-                same_text(item->snapshot.bound_map.id, pair->from);
+                mano_text_same(item->snapshot.bound_map.id, pair->from);
 
             mano_script_snapshot_rename_map(item, pair);
             snapshot_moved = snapshot_moved || held;
@@ -333,7 +328,7 @@ bool mano_migration_renamer_rename_script(mano_store_t *data,
         return true;
     }
 
-    if (!same_text(item->id, desired)) {
+    if (!mano_text_same(item->id, desired)) {
         const mano_id_pair_t rename = {item->id, (char *)desired};
         mano_entity_paths_rewrite_script_voice_paths(item, &rename);
         (void)mano_text_assign(&item->id, desired, desired_size);

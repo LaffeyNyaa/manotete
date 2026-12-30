@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/engine/ui/draw_list.h"
@@ -40,21 +41,12 @@ typedef struct mano_channel_blend {
     float y;
 } mano_channel_blend_t;
 
-static float clamp_float(float value, float low, float high) {
-    if (value < low) {
-        return low;
-    }
-
-    if (value > high) {
-        return high;
-    }
-
-    return value;
-}
-
 static mano_axis_tap_t sample_axis(int coordinate, int extent, float ratio) {
     const float source = (((float)coordinate + 0.5F) * ratio) - 0.5F;
-    const float clamped = clamp_float(source, 0.0F, (float)(extent - 1));
+
+    const float clamped =
+        mano_scalar_clamp_float(source, 0.0F, (float)(extent - 1));
+
     const int first = (int)clamped;
 
     return (mano_axis_tap_t){

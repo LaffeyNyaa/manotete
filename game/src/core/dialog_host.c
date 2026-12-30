@@ -14,7 +14,7 @@
 #include "manotete/game/core/settings.h"
 
 struct mano_dialog_host {
-    mano_game_hooks_t hooks;
+    const mano_game_hooks_t *hooks;
     SDL_Mutex *dialog_mutex;
     char *dialog_path;
     char *filter_name;
@@ -142,7 +142,7 @@ mano_dialog_host_t *mano_dialog_host_create(const mano_game_hooks_t *hooks) {
         return NULL;
     }
 
-    host->hooks = *hooks;
+    host->hooks = hooks;
     host->dialog_type = MANO_DIALOG_KIND_NONE;
     host->dialog_mutex = SDL_CreateMutex();
 
@@ -242,9 +242,9 @@ void mano_dialog_host_process_dialog_result(mano_dialog_host_t *host) {
     SDL_UnlockMutex(host->dialog_mutex);
 
     if (path != NULL) {
-        if (host->hooks.on_dialog_job != NULL) {
-            host->hooks.on_dialog_job(host->hooks.user, kind, path,
-                                      strlen(path));
+        if (host->hooks->on_dialog_job != NULL) {
+            host->hooks->on_dialog_job(host->hooks->user, kind, path,
+                                       strlen(path));
         }
 
         free(path);
@@ -254,12 +254,12 @@ void mano_dialog_host_process_dialog_result(mano_dialog_host_t *host) {
 void mano_dialog_host_show_error(mano_dialog_host_t *host, const char *title,
                                  size_t title_size, const char *message,
                                  size_t message_size) {
-    if (host == NULL || host->hooks.on_error == NULL) {
+    if (host == NULL || host->hooks->on_error == NULL) {
         return;
     }
 
-    host->hooks.on_error(host->hooks.user, title, title_size, message,
-                         message_size);
+    host->hooks->on_error(host->hooks->user, title, title_size, message,
+                          message_size);
 }
 
 void mano_dialog_host_pump_file_failures(mano_dialog_host_t *host) {

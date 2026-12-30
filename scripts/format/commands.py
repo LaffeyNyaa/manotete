@@ -28,9 +28,8 @@ def cmake_command(root: pathlib.Path, files: list[pathlib.Path]) -> list[str]:
     ]
 
 
-def python_command(root: pathlib.Path, files: list[pathlib.Path]) -> list[str]:
+def python_command(files: list[pathlib.Path]) -> list[str]:
     """Build the black command for ``files``; black reads no configuration."""
-    # ``root`` stays in the signature so every stage builds commands the same way.
     return [format.constants.BLACK, *[str(path) for path in files]]
 
 

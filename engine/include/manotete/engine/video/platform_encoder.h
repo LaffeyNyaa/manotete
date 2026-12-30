@@ -5,9 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "manotete/engine/video/encoder.h"
-#include "manotete/engine/video/encoder_base_types.h"
-#include "manotete/engine/video/encoder_types.h"
+#include "manotete/engine/video/platform_encoder_types.h"
 
 /// Shared audio format of both platform encoders: 48 kHz stereo 16-bit PCM,
 /// fed in chunks of at most `MANO_AUDIO_CHUNK_FRAMES` per
@@ -18,31 +16,6 @@ enum {
     MANO_AUDIO_BYTES_PER_FRAME = 4,
     MANO_AUDIO_CHUNK_FRAMES = 16384
 };
-
-/// One platform's MP4 writer behind the public encoder, selected at build time
-/// so the Media Foundation and MediaCodec code stays out of the shared source
-/// file. `create` returns the platform state, or NULL when it cannot allocate;
-/// every other entry point receives that state and the encoder handle it
-/// belongs to, because the shared timing lives on the handle.
-typedef struct mano {
-    void *(*create)(void);
-    void (*destroy)(void *state);
-
-    /// @return Ticks per second the platform's sample timestamps use.
-    int64_t (*time_base)(void);
-
-    bool (*do_open)(mano_encoder_t *encoder, void *state,
-                    const mano_encoder_config_t *settings);
-
-    bool (*do_write_video)(mano_encoder_t *encoder, void *state,
-                           const mano_frame_request_t *frame);
-
-    bool (*do_write_audio)(mano_encoder_t *encoder, void *state,
-                           const int16_t *pcm, size_t frames);
-
-    bool (*do_finish)(mano_encoder_t *encoder, void *state);
-    void (*do_cancel)(mano_encoder_t *encoder, void *state);
-} mano_t;
 
 /// Latches the first failure on the handle so a later call cannot overwrite
 /// it.

@@ -1,6 +1,8 @@
 #ifndef MANO_INFERENCE_MODEL_WEIGHTS_H
 #define MANO_INFERENCE_MODEL_WEIGHTS_H
 
+#include <stddef.h>
+
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/ops/weights.h"
 #include "manotete/inference/status.h"

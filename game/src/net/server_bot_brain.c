@@ -27,13 +27,13 @@ void mano_bot_brain_prepare(mano_server_bot_t *bot, const char *provider,
                                (mano_gender_kind_t)bot->character.gender,
                                background, strlen(background));
 
-    mano_net_str_list_destroy(bot->messages.items, bot->messages.count);
-    bot->messages.items = NULL;
-    bot->messages.count = 0U;
-    bot->messages.capacity = 0U;
+    mano_bot_message_list_destroy(&bot->messages);
 
     if (prompt != NULL) {
-        MANO_NET_LIST_PUSH(&bot->messages, prompt);
+        (void)mano_bot_message_list_push(&bot->messages, MANO_BOT_ROLE_SYSTEM,
+                                         prompt, strlen(prompt), NULL, 0U);
+
+        free(prompt);
     }
 
     /* Entries fed before the persona arrived stay unfolded so the first update
@@ -57,9 +57,5 @@ void mano_bot_brain_detach(mano_server_bot_t *bot) {
     mano_bot_call_result_destroy(bot->pending);
     bot->pending = NULL;
     bot->call_running = false;
-
-    mano_net_str_list_destroy(bot->messages.items, bot->messages.count);
-    bot->messages.items = NULL;
-    bot->messages.count = 0U;
-    bot->messages.capacity = 0U;
+    mano_bot_message_list_destroy(&bot->messages);
 }

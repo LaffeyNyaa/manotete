@@ -204,8 +204,8 @@ static void draw_role_row(mano_frame_t *frame, const mano_lobby_state_t *lobby,
         name, strlen(name), &name_style);
 
     const char *unique =
-        role->unique ? mano_locale_tr(mano_locale_instance(), "commonYes", 8)
-                     : mano_locale_tr(mano_locale_instance(), "commonNo", 7);
+        role->unique ? mano_locale_tr(mano_locale_instance(), "commonYes", 9)
+                     : mano_locale_tr(mano_locale_instance(), "commonNo", 8);
 
     (void)mano_button_widget_button(
         mano_frame_buttons(frame),
@@ -353,7 +353,7 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
                                 list_view, view, opacity);
 
     const float footer_y = footer_top;
-    const char *add = mano_locale_tr(mano_locale_instance(), "commonAdd", 8);
+    const char *add = mano_locale_tr(mano_locale_instance(), "commonAdd", 9);
     const char *ok = mano_locale_tr(mano_locale_instance(), "commonOk", 8);
 
     const char *cancel =
@@ -373,7 +373,8 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
     }
 
     if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("role-confirm", 13),
+            mano_frame_buttons(frame),
+            mano_widget_key("role-confirm", sizeof("role-confirm") - 1U),
             (mano_rect_t){.x = mano_rect_right(box) - 220.0F,
                           .y = footer_y,
                           .w = 100.0F,
@@ -383,7 +384,8 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
     }
 
     if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("role-cancel", 12),
+            mano_frame_buttons(frame),
+            mano_widget_key("role-cancel", sizeof("role-cancel") - 1U),
             (mano_rect_t){.x = mano_rect_right(box) - 110.0F,
                           .y = footer_y,
                           .w = 100.0F,
@@ -446,10 +448,12 @@ void mano_new_game_roles_draw_role_add_modal(mano_frame_t *frame,
         label, strlen(label), MANO_THEME_SECTION_SIZE, mano_theme_body_text,
         MANO_TEXT_ALIGN_LEFT);
 
-    const char *add = mano_locale_tr(mano_locale_instance(), "commonAdd", 8);
+    const char *add = mano_locale_tr(mano_locale_instance(), "commonAdd", 9);
 
     if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("role-add-confirm", 17),
+            mano_frame_buttons(frame),
+            mano_widget_key("role-add-confirm",
+                            sizeof("role-add-confirm") - 1U),
             (mano_rect_t){.x = box.x + MANO_ROLE_DIALOG_PADDING,
                           .y = mano_rect_bottom(box) -
                                MANO_THEME_MODAL_FOOTER_HEIGHT - 8.0F,
@@ -511,7 +515,8 @@ void mano_new_game_roles_draw_role_add_modal(mano_frame_t *frame,
     }
 
     if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("role-add-cancel", 16),
+            mano_frame_buttons(frame),
+            mano_widget_key("role-add-cancel", sizeof("role-add-cancel") - 1U),
             (mano_rect_t){.x = mano_rect_right(box) - MANO_ROLE_DIALOG_PADDING -
                                100.0F,
                           .y = mano_rect_bottom(box) -

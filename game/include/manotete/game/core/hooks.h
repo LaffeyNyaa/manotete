@@ -160,9 +160,6 @@ typedef struct mano_game_hooks {
                                 size_t json_size, const char *imported_id,
                                 size_t imported_id_size);
 
-    /// Forwards an SDL event to any view that needs raw input.
-    void (*on_event)(void *user, const void *event);
-
     /// Closes the room a headless server is serving, with a localized reason.
     void (*close_served_room)(void *user, const char *reason_key);
 } mano_game_hooks_t;

@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/server_bots.h"
@@ -55,9 +56,9 @@ mano_server_catalog_entry_t *mano_server_catalog_find(mano_server_data_t *data,
         mano_server_catalog_entry_t *entry = &data->catalog.items[index];
 
         if (entry->owner == owner &&
-            mano_net_text_equal(entry->rel,
-                                strnlen(entry->rel, sizeof(entry->rel)), rel,
-                                rel_size)) {
+            mano_net_text_equal(
+                entry->rel, mano_text_length(entry->rel, sizeof(entry->rel)),
+                rel, rel_size)) {
             return entry;
         }
     }
@@ -107,10 +108,10 @@ mano_server_role_t *mano_server_role_by_id(mano_server_data_t *data,
     for (size_t index = 0U; index < data->roles.count; ++index) {
         mano_server_role_t *role = &data->roles.items[index];
 
-        if (mano_net_text_equal(
-                role->character_id,
-                strnlen(role->character_id, sizeof(role->character_id)),
-                character_id, character_id_size)) {
+        if (mano_net_text_equal(role->character_id,
+                                mano_text_length(role->character_id,
+                                                 sizeof(role->character_id)),
+                                character_id, character_id_size)) {
             return role;
         }
     }

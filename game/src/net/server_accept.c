@@ -1,10 +1,12 @@
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/accept_wait.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots_speech.h"
 #include "manotete/game/net/server_limits.h"
 #include "manotete/game/net/server_ops.h"
 #include "manotete/game/net/server_packet_io.h"
@@ -183,6 +185,16 @@ static bool mano_accept_ready_peer(mano_server_state_t *state, int32_t spawn,
     peer->info.scene = start;
     peer->info.expression = unique ? role->info.expression : 0U;
     peer->info.stand = 0U;
+
+    if (!peer->observer) {
+        const char *name = peer->info.character_name[0] != '\0'
+                               ? peer->info.character_name
+                               : peer->info.nickname;
+
+        mano_bot_observe_join(
+            state, name, mano_text_length(name, sizeof(peer->info.nickname)),
+            peer->id);
+    }
 
     /* A player entering the middle of a playback joins it at once. */
     mano_server_script_list_send(state, peer->id);

@@ -7,6 +7,7 @@
 #include "manotete/engine/core/status.h"
 #include "manotete/game/data/map.h"
 #include "manotete/game/data/scene.h"
+#include "manotete/game/ui/ui_text.h"
 
 void mano_scene_candidates_destroy(mano_scene_candidates_t *list) {
     if (list == NULL) {
@@ -68,14 +69,12 @@ mano_text_result_t mano_scene_candidate_signature(const mano_map_t *map_data,
         }
     }
 
-    char *copy = malloc(size + 1U);
+    char *copy = mano_ui_text_duplicate(buffer, size);
 
     if (copy == NULL) {
         return (mano_text_result_t){.status = MANO_ERR_ALLOC, .text = NULL};
     }
 
-    memcpy(copy, buffer, size);
-    copy[size] = '\0';
     return (mano_text_result_t){.status = MANO_OK, .text = copy};
 }
 

@@ -48,7 +48,7 @@ void mano_lobby_host_draw_loading(const mano_lobby_host_t *host) {
     }
 
     const char *title =
-        mano_locale_tr(mano_locale_instance(), "loadingTitle", 13);
+        mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
 
     if (mano_screen_page_header(frame, title, strlen(title), true, 1.0F) &&
         !leaving) {

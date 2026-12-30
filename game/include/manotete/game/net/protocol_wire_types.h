@@ -1,6 +1,7 @@
 #ifndef MANO_GAME_NET_PROTOCOL_WIRE_TYPES_H
 #define MANO_GAME_NET_PROTOCOL_WIRE_TYPES_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -14,6 +15,19 @@ typedef struct mano_byte_list {
     size_t count;
     size_t capacity;
 } mano_byte_list_t;
+
+/// The tag-length-value primitives shared by the bulk wire packets. A writer
+/// borrows a growable byte list; a reader borrows a packet buffer.
+typedef struct mano_wire_tlv_writer {
+    mano_byte_list_t *packet;
+} mano_wire_tlv_writer_t;
+
+typedef struct mano_wire_tlv_reader {
+    const uint8_t *bytes;
+    size_t size;
+    size_t offset;
+    bool failed;
+} mano_wire_tlv_reader_t;
 
 /// One decoded batch of catalog rows.
 typedef struct mano_catalog_entry_list {

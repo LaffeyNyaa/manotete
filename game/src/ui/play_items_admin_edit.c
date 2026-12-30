@@ -29,10 +29,11 @@
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_items_admin.h"
-#include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_layout_types.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_PLAY_ITEMS_EDITOR_WIDTH 560.0F
 #define MANO_PLAY_ITEMS_EDITOR_HEIGHT 620.0F
@@ -529,23 +530,21 @@ bool mano_play_items_admin_build_definition(mano_items_admin_state_t *state) {
     }
 
     mano_item_definition_destroy(&state->draft);
-    state->draft.name = malloc(length + 1U);
+    state->draft.name = mano_ui_text_duplicate(name + offset, length);
 
     if (state->draft.name == NULL) {
         return false;
     }
 
-    memcpy(state->draft.name, name + offset, length);
-    state->draft.name[length] = '\0';
     const char *description = mano_play_text_cstr(&state->description);
-    state->draft.description = malloc(state->description.size + 1U);
+
+    state->draft.description =
+        mano_ui_text_duplicate(description, state->description.size);
 
     if (state->draft.description == NULL) {
         return false;
     }
 
-    memcpy(state->draft.description, description, state->description.size);
-    state->draft.description[state->description.size] = '\0';
     mano_item_location_destroy(&state->draft.where);
     state->draft.where = state->location_values[state->location_selected];
 

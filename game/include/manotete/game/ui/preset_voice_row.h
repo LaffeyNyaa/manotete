@@ -7,26 +7,10 @@
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/preset_voice_row_types.h"
 
 /// Width a side button adds to its measured text so preset rows match.
 #define MANO_PRESETS_SIDE_BUTTON_EXTRA 8.0F
-
-/// The four controls of the voice row plus the block height they need.
-typedef struct mano_preset_voice_boxes {
-    mano_rect_t play;
-    mano_rect_t import_box;
-    mano_rect_t remove;
-    mano_rect_t display;
-    float block_height;
-} mano_preset_voice_boxes_t;
-
-/// Callbacks the voice row issues when its buttons are pressed.
-typedef struct mano_preset_voice_actions {
-    void (*play)(void *user);
-    void (*import_voice)(void *user);
-    void (*remove_voice)(void *user);
-    void *user;
-} mano_preset_voice_actions_t;
 
 /// The share the detail rows give their label, measured from the widest of
 /// their labels so the name and voice controls line up.

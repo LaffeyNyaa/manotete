@@ -3,8 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "manotete/apps/game_wiring.h"
-#include "manotete/apps/game_wiring_internal.h"
 #include "manotete/engine/core/json.h"
 #include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
@@ -19,6 +17,9 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/script/package.h"
 #include "manotete/game/script/package_parts.h"
+
+#include "manotete/apps/game_wiring.h"
+#include "manotete/apps/game_wiring_state.h"
 
 typedef struct export_snapshot {
     bool is_map;

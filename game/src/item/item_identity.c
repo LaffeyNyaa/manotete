@@ -189,16 +189,23 @@ void mano_item_identity_destroy(mano_item_identity_t *identity) {
     free(identity);
 }
 
-static mano_item_identity_t *g_instance = NULL;
-static once_flag g_instance_once = ONCE_FLAG_INIT;
+static once_flag *instance_once(void) {
+    static once_flag once = ONCE_FLAG_INIT;
+    return &once;
+}
+
+static mano_item_identity_t **instance_slot(void) {
+    static mano_item_identity_t *identity = NULL;
+    return &identity;
+}
 
 static void init_instance(void) {
-    (void)mano_item_identity_create(&g_instance);
+    (void)mano_item_identity_create(instance_slot());
 }
 
 mano_item_identity_t *mano_item_identity_instance(void) {
-    call_once(&g_instance_once, init_instance);
-    return g_instance;
+    call_once(instance_once(), init_instance);
+    return *instance_slot();
 }
 
 const char *mano_item_identity_uuid(const mano_item_identity_t *identity) {

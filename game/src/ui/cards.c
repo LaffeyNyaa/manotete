@@ -1,6 +1,7 @@
 #include "manotete/game/ui/cards.h"
 
 #include <math.h>
+#include <string.h>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/ui/card_dialog_drawer.h"
@@ -34,8 +35,8 @@ mano_card_dialog_action_t mano_cards_draw_delete_modal(mano_frame_t *frame,
         mano_locale_tr(mano_locale_instance(), "commonDelete", 12);
 
     const mano_card_dialog_copy_t copy = {
-        title,   title != NULL ? 17 : 0,   text, text_size,
-        confirm, confirm != NULL ? 12 : 0, true,
+        title,   title != NULL ? strlen(title) : 0,     text, text_size,
+        confirm, confirm != NULL ? strlen(confirm) : 0, true,
     };
 
     return mano_card_dialog_drawer_draw_dialog(frame, opacity, interactive,
@@ -60,7 +61,8 @@ mano_card_dialog_action_t mano_cards_draw_message_modal(
     const char *confirm = mano_locale_tr(mano_locale_instance(), "commonOk", 8);
 
     const mano_card_dialog_copy_t copy = {
-        title, title_size, text, text_size, confirm, confirm != NULL ? 8 : 0,
+        title,     title_size, text,
+        text_size, confirm,    confirm != NULL ? strlen(confirm) : 0,
         false,
     };
 

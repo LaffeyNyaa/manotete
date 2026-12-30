@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/anim.h"
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/core/utf8.h"
@@ -42,18 +43,6 @@ static const float SELECTION_OVERHANG = 2.0F;
 
 // Width of the caret bar.
 static const float CARET_WIDTH = 1.0F;
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
 
 // Grows the password mask to `bytes` bullets, reusing the block the registry
 // already owns in `state`; the registry frees it with the widget state.
@@ -417,20 +406,21 @@ void mano_text_field_widget_frame(mano_text_field_widget_t *widget,
 
     const mano_corners_t radius = mano_uniform_corners(MANO_THEME_INPUT_RADIUS);
 
-    const float fade = clamp_unit(alpha);
+    const float fade = mano_scalar_clamp_unit(alpha);
 
     mano_draw_list_fill_rounded(
         draw, box,
-        mano_color_scaled_alpha(mano_color_mix(mano_theme_input,
-                                               mano_theme_input_focus,
-                                               clamp_unit(state->focus)),
-                                fade),
+        mano_color_scaled_alpha(
+            mano_color_mix(mano_theme_input, mano_theme_input_focus,
+                           mano_scalar_clamp_unit(state->focus)),
+            fade),
         radius);
 
-    const mano_color_t stroke_color = mano_color_mix(
-        mano_theme_border, mano_theme_border_focus, clamp_unit(state->focus));
+    const mano_color_t stroke_color =
+        mano_color_mix(mano_theme_border, mano_theme_border_focus,
+                       mano_scalar_clamp_unit(state->focus));
 
-    const float on = clamp_unit(state->enabled);
+    const float on = mano_scalar_clamp_unit(state->enabled);
 
     mano_draw_list_stroke(
         draw, box,
@@ -551,7 +541,7 @@ mano_text_input_result_t mano_text_field_widget_text_input(
 
     mano_text_edit_buffer_clamp_text_offsets(text->data, text->size, state);
 
-    const float alpha = clamp_unit(opacity);
+    const float alpha = mano_scalar_clamp_unit(opacity);
 
     const mano_text_style_t style =
         mano_make_text_style(MANO_THEME_BODY_SIZE, mano_theme_body_text,

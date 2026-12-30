@@ -21,8 +21,9 @@ line feed.
 Explicit config files are passed to clang-format and cmake-format.
 Prints one line per listed file, then the ``skipped`` / ``formatted`` /
 ``failed`` / ``unchanged`` / ``newline`` counters, where ``newline`` counts the
-files whose only change came from the final stage. Exits 1 when any file
-failed, otherwise 0.
+files whose only change came from the final stage, and finally runs the source
+conformance check. Exits 1 when any file failed or the check reports
+violations, otherwise 0.
 """
 
 import format.cli

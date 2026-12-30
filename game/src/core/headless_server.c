@@ -7,14 +7,13 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/core/game_state.h"
 #include "manotete/game/core/headless.h"
 #include "manotete/game/core/lobby_form.h"
 #include "manotete/game/core/settings.h"
 #include "manotete/game/data/model_common.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/net/session.h"
-
-#include "game_internal.h"
 
 struct mano_headless_server {
     mano_game_t *game;

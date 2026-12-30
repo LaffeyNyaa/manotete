@@ -2,6 +2,7 @@
 #define MANO_GAME_NET_CHARACTER_JSON_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/game/net/character_json_types.h"
 

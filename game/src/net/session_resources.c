@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -126,7 +127,8 @@ void mano_session_resources_offer_character(mano_session_t *session) {
             (void)mano_session_owned_add(
                 session, entry->hash, entry->size,
                 (uint8_t)MANO_RESOURCE_CHARACTER_JSON, owner, rel, strlen(rel),
-                entry->path, strnlen(entry->path, sizeof(entry->path)));
+                entry->path,
+                mano_text_length(entry->path, sizeof(entry->path)));
 
             (void)mano_session_resources_offer_file(
                 session, owner, rel, strlen(rel),
@@ -215,12 +217,13 @@ void mano_session_resources_offer_prepared(mano_session_t *session) {
 
         (void)mano_session_owned_add(
             session, entry->hash, entry->size, entry->kind, entry->owner,
-            entry->rel, strnlen(entry->rel, sizeof(entry->rel)), entry->path,
-            strnlen(entry->path, sizeof(entry->path)));
+            entry->rel, mano_text_length(entry->rel, sizeof(entry->rel)),
+            entry->path, mano_text_length(entry->path, sizeof(entry->path)));
 
         (void)mano_session_resources_enqueue_offer(
-            session, entry->rel, strnlen(entry->rel, sizeof(entry->rel)),
-            entry->path, strnlen(entry->path, sizeof(entry->path)), entry->kind,
+            session, entry->rel,
+            mano_text_length(entry->rel, sizeof(entry->rel)), entry->path,
+            mano_text_length(entry->path, sizeof(entry->path)), entry->kind,
             entry->owner, entry->hash, entry->size);
     }
 }

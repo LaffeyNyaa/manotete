@@ -10,6 +10,7 @@
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_PLAY_HISTORY_UTTERANCE_GAP 10.0F
 
@@ -74,15 +75,7 @@ static char *play_dup_trimmed(const char *text, size_t size) {
     size_t length = 0U;
     mano_utf8_trim_ascii(text, size, &offset, &length);
 
-    char *copy = malloc(length + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    memcpy(copy, text + offset, length);
-    copy[length] = '\0';
-    return copy;
+    return mano_ui_text_duplicate(text + offset, length);
 }
 
 static void

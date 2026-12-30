@@ -5,21 +5,8 @@
 #include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/game/ui/play_notice_stack_types.h"
 #include "manotete/game/ui/play_view_types.h"
-
-/// A notice's box, measured before any of them is placed.
-typedef struct mano_play_notice_measure {
-    float inner_width;
-    float text_height;
-    float box_width;
-    float box_height;
-} mano_play_notice_measure_t;
-
-typedef struct mano_play_notice_measure_list {
-    mano_play_notice_measure_t *items;
-    size_t count;
-    size_t capacity;
-} mano_play_notice_measure_list_t;
 
 /// Moves one notice through fade in, hold and fade out.
 void mano_play_notice_stack_advance(mano_play_ui_notice_t *notice, float dt);

@@ -21,7 +21,7 @@
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/data/naming.h"
 #include "manotete/game/data/package.h"
-#include "manotete/game/data/package_importer_internal.h"
+#include "manotete/game/data/package_import_steps.h"
 #include "manotete/game/data/package_shared.h"
 #include "manotete/game/data/package_types.h"
 #include "manotete/game/data/store.h"
@@ -30,11 +30,6 @@
 #include "locales_embedded.h"
 
 #define MANO_JSON_FIELD(key) key, sizeof(key) - 1U
-
-static const char *localized(const char *key) {
-    const mano_locale_t *locale = mano_locale_instance();
-    return locale != NULL ? mano_locale_tr(locale, key, strlen(key)) : NULL;
-}
 
 static mano_package_result_t fail(const char *key) {
     return (mano_package_result_t){false, mano_package_io_fail(key)};
@@ -412,8 +407,9 @@ mano_package_result_t mano_package_importer_import_entity(
         if (name_clash) {
             const char *key =
                 expected == MANO_PACKAGE_KIND_MAP
-                    ? localized(mano_i18n_embedded_key_errNameDuplicateMap)
-                    : localized(
+                    ? mano_locale_instance_tr(
+                          mano_i18n_embedded_key_errNameDuplicateMap)
+                    : mano_locale_instance_tr(
                           mano_i18n_embedded_key_errNameDuplicateCharacter);
 
             free(error);

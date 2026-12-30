@@ -12,24 +12,11 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/script_edit_chrome.h"
+#include "manotete/game/ui/ui_text.h"
 
 static void mano_script_add_store_text(mano_text_buffer_t *buffer,
                                        const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return;
-    }
-
-    if (text != NULL && size > 0) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    free(buffer->data);
-    buffer->data = copy;
-    buffer->size = size;
-    buffer->capacity = size + 1U;
+    (void)mano_ui_text_set(buffer, text, size);
 }
 
 static int mano_script_add_choice_index(const mano_play_view_state_t *view) {

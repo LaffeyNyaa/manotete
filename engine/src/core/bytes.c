@@ -1,5 +1,7 @@
 #include "manotete/engine/core/bytes.h"
 
+#include <stddef.h>
+
 uint16_t mano_bytes_get_u16_le(const uint8_t *in) {
     return (uint16_t)((uint16_t)in[0] | ((uint16_t)in[1] << 8U));
 }

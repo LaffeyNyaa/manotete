@@ -8,7 +8,6 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/file_io.h"
 
@@ -97,15 +96,19 @@ static bool extract_asset(const char *base, size_t base_size, const char *name,
              mano_file_io_make_dir(parent.text, strlen(parent.text)) == MANO_OK;
     }
 
-    if (ok && source.status == MANO_OK) {
-        mano_bytes_result_t data =
-            mano_file_io_read(source.text, strlen(source.text));
+    if (ok) {
+        if (source.status == MANO_OK) {
+            const mano_bytes_result_t data =
+                mano_file_io_read(source.text, strlen(source.text));
 
-        if (data.status == MANO_OK) {
-            ok = mano_file_io_write(target.text, strlen(target.text), data.data,
-                                    data.size) == MANO_OK;
+            if (data.status == MANO_OK) {
+                ok = mano_file_io_write(target.text, strlen(target.text),
+                                        data.data, data.size) == MANO_OK;
 
-            free(data.data);
+                free(data.data);
+            } else {
+                ok = false;
+            }
         } else {
             ok = false;
         }

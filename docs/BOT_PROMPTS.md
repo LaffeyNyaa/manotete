@@ -36,7 +36,7 @@ The answer is read from `choices[0].message` — `content`,
 admin window comes from the response's `usage`, never from a local count.
 Because a non-streaming provider sends nothing until the whole message is
 generated, the HTTP layer turns its low-speed watchdog off and bounds the call
-with a 10-minute total timeout (`chat_timeout_ms = 600000`) instead, and caps
+with a 10-minute total timeout (`CHAT_TIMEOUT_MS = 600000`) instead, and caps
 the response body at 8 MiB. Thinking is always requested under one fixed
 budget (`enable_thinking: true`, budget `32000`; `qwen4-max` alone rejects an
 explicit budget, so it receives only the enable flag and gets the provider
@@ -349,11 +349,11 @@ compression once the conversation passes the threshold, and the next call's bund
 stays a promptable size instead of one enormous message.
 
 The admin window reads that same retained copy: a history request carries
-`20` lines per page (`bot_history_page`), and the window stacks pages behind
+`20` lines per page (`MANO_SESSION_BOT_HISTORY_PAGE`), and the window stacks pages behind
 its `View more` control; a page that starts below the oldest retained ordinal
 comes back empty after trimming, while a fresh window still loads the newest
 retained page. The client's own live conversation log keeps at most the newest
-`2000` lines (`bot_log_limit`), dropping the oldest as new ones arrive, and
+`2000` lines (`MANO_SESSION_BOT_LOG_LIMIT`), dropping the oldest as new ones arrive, and
 removes a bot's lines when that bot is removed.
 
 ## How a reply applies
@@ -458,7 +458,7 @@ for another try.
 
 When a normal call reports a prompt occupancy over 100 000 tokens
 (`bot_context_needs_compression(usage.prompt_tokens)`), the brain starts a
-compression call at once; `bot_brain_update` also checks the last reported
+compression call at once; `mano_server_bots_update` also checks the last reported
 occupancy before it opens the next ordinary call, so an oversized prompt is
 summarized instead of being sent as a normal request, and a compression that
 failed is retried on a later heartbeat rather than replayed forever. The call

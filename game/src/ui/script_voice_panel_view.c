@@ -259,14 +259,14 @@ void mano_script_voice_panel_view_draw_online_rows(
     mano_script_voice_draw_online_row(
         frame, game, alpha, state, content, top, MANO_ONLINE_CONFIG_DIALOG_MT,
         mano_script_tr("roomOnlineMtModel"),
-        mano_widget_key("voice-online-mt", 16),
+        mano_widget_key("voice-online-mt", sizeof("voice-online-mt") - 1U),
         mano_widget_key("voice-config-online-mt", 22), config, config_label);
 
     mano_script_voice_draw_online_row(
         frame, game, alpha, state, content,
         top + MANO_SCRIPT_VOICE_ONLINE_ROW_HEIGHT,
         MANO_ONLINE_CONFIG_DIALOG_TTS, mano_script_tr("roomOnlineTtsModel"),
-        mano_widget_key("voice-online-tts", 17),
+        mano_widget_key("voice-online-tts", sizeof("voice-online-tts") - 1U),
         mano_widget_key("voice-config-online-tts", 23), config, config_label);
 }
 
@@ -398,8 +398,9 @@ void mano_script_voice_panel_view_draw_voice_buttons(
     const mano_rect_t button = {content.x, top, content.w, MANO_ROW_HEIGHT};
 
     if (mano_script_edit_chrome_button(
-            frame, mano_widget_key("voice-generate", 15), button, generate,
-            strlen(generate), alpha,
+            frame,
+            mano_widget_key("voice-generate", sizeof("voice-generate") - 1U),
+            button, generate, strlen(generate), alpha,
             (mano_script_chrome_look_t){false, false, can_generate, 0}) &&
         has_line) {
         mano_script_work_host_generate(mano_game_script_work_ui(game), target);
@@ -413,8 +414,10 @@ void mano_script_voice_panel_view_draw_voice_buttons(
         !busy && mano_script_voice_any_generatable(game);
 
     if (mano_script_edit_chrome_button(
-            frame, mano_widget_key("voice-generate-all", 19), button,
-            generate_all, strlen(generate_all), alpha,
+            frame,
+            mano_widget_key("voice-generate-all",
+                            sizeof("voice-generate-all") - 1U),
+            button, generate_all, strlen(generate_all), alpha,
             (mano_script_chrome_look_t){false, false, can_generate_all, 0})) {
         mano_script_work_host_generate_all(mano_game_script_work_ui(game));
     }
@@ -427,8 +430,8 @@ void mano_script_voice_panel_view_draw_voice_buttons(
         has_line && !busy && line->voice == NULL && !line->voice_ready;
 
     if (mano_script_edit_chrome_button(
-            frame, mano_widget_key("voice-import", 13), button, import,
-            strlen(import), alpha,
+            frame, mano_widget_key("voice-import", sizeof("voice-import") - 1U),
+            button, import, strlen(import), alpha,
             (mano_script_chrome_look_t){false, false, can_import, 0})) {
         mano_dialog_host_open_dialog(mano_game_dialogs(game),
                                      MANO_DIALOG_KIND_SCRIPT_VOICE,
@@ -443,8 +446,8 @@ void mano_script_voice_panel_view_draw_voice_buttons(
                             line->voice != NULL && line->voice[0] != '\0';
 
     if (mano_script_edit_chrome_button(
-            frame, mano_widget_key("voice-delete", 13), button, remove,
-            strlen(remove), alpha,
+            frame, mano_widget_key("voice-delete", sizeof("voice-delete") - 1U),
+            button, remove, strlen(remove), alpha,
             (mano_script_chrome_look_t){false, false, can_remove, 0})) {
         mano_script_work_host_remove(mano_game_script_work_ui(game), target);
     }

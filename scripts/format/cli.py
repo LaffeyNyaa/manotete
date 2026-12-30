@@ -2,6 +2,7 @@ import concurrent.futures
 import sys
 import time
 
+import check.cli
 import common.paths
 import common.process
 import format.commands
@@ -71,5 +72,7 @@ def main() -> int:
 
         print(f"elapsed: {common.process.format_duration(time.perf_counter() - start)}")
 
+    check_code = check.cli.check_repository(root)
+
     # Normalize the exit code to 0 (all good) or 1 (anything to report).
-    return 1 if failed else 0
+    return 1 if failed or check_code else 0

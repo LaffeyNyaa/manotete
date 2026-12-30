@@ -5,9 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "manotete/apps/command_line.h"
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/i18n/locale.h"
+
+#include "manotete/apps/command_line.h"
 
 struct mano_command_line_parser {
     mano_command_line_t parsed;

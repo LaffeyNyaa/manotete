@@ -52,7 +52,10 @@ void mano_lobby_host_draw_list_column(const mano_lobby_host_t *host,
 
     const mano_action_group_t group = mano_measure_action_group(
         frame, boxes->left_content, labels, label_count,
-        (mano_button_metrics_t){0}, MANO_RECORDING_ACTION_GAP, MANO_ROW_HEIGHT);
+        (mano_button_metrics_t){.size = MANO_THEME_BODY_SIZE,
+                                .padding = 12.0F,
+                                .height = MANO_ROW_HEIGHT},
+        MANO_RECORDING_ACTION_GAP, MANO_ROW_HEIGHT);
 
     /* The foldable group decides the list's own bottom edge, so a folded row
        pair never covers the list's last card. */

@@ -152,7 +152,7 @@ void mano_script_work_host_draw_right_column(
     };
 
     const char *title =
-        mano_locale_tr(mano_locale_instance(), "scriptVoiceTitle", 15);
+        mano_locale_tr(mano_locale_instance(), "scriptVoiceTitle", 16);
 
     mano_script_edit_chrome_section_title(frame, title_box, title,
                                           strlen(title), alpha);

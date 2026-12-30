@@ -55,9 +55,12 @@ SKIP_DIRS: set[str] = {
     # The license texts are the upstream files themselves, byte for byte, so no
     # formatter may re-indent, re-wrap or re-terminate them.
     "licenses",
+    "generated",
     "vcpkg_installed",
     "out",
     ".git",
+    ".trae",
+    ".gradle",
     ".cache",
     ".vs",
     ".idea",

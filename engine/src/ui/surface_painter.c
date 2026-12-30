@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/ui/frame_metrics.h"
 #include "manotete/engine/ui/progress_draw.h"
 #include "manotete/engine/ui/scroll_metrics.h"
@@ -16,18 +17,6 @@ struct mano_surface_painter {
     mano_text_engine_t *text;
     const mano_frame_metrics_t *metrics;
 };
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
 
 static float approach_value(float value, float target, float step) {
     if (value == target) {
@@ -125,9 +114,9 @@ void mano_surface_painter_progress_bar(mano_surface_painter_t *painter,
 
 void mano_surface_painter_modal_backdrop(mano_surface_painter_t *painter,
                                          float opacity) {
-    mano_draw_list_fill(
-        painter->draw, mano_surface_painter_viewport(painter),
-        mano_color_scaled_alpha(mano_theme_dim, clamp_unit(opacity)));
+    mano_draw_list_fill(painter->draw, mano_surface_painter_viewport(painter),
+                        mano_color_scaled_alpha(
+                            mano_theme_dim, mano_scalar_clamp_unit(opacity)));
 }
 
 void mano_surface_painter_draw_scrollbar(mano_surface_painter_t *painter,

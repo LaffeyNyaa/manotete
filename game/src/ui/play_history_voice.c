@@ -8,7 +8,7 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/ui/play_history_measure.h"
-#include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_layout_types.h"
 
 bool mano_play_history_voice_draw(mano_frame_t *frame, mano_rect_t body,
                                   mano_widget_id_t id, mano_rect_t box,

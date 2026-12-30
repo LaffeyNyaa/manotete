@@ -12,24 +12,13 @@
 #include "manotete/game/ui/online_config_window.h"
 #include "manotete/game/ui/online_modal_fade.h"
 #include "manotete/game/ui/online_voices_window.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_ONLINE_CONFIG_POPUP_HEIGHT 380.0F
 #define MANO_ONLINE_VOICES_LIST_MAX 320.0F
 
 static char *copy_text(const char *text) {
-    if (text == NULL) {
-        return NULL;
-    }
-
-    const size_t size = strlen(text);
-    char *copy = malloc(size + 1U);
-
-    if (copy != NULL) {
-        memcpy(copy, text, size);
-        copy[size] = '\0';
-    }
-
-    return copy;
+    return text == NULL ? NULL : mano_ui_text_duplicate(text, strlen(text));
 }
 
 static mano_online_config_modal_t *

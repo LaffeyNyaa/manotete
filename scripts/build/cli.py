@@ -19,7 +19,7 @@ def main() -> int:
         sys.stderr.write("       Install CMake and add it to PATH.\n")
         return 1
 
-    if options.inference and not options.android:
+    if options.inference:
         rc = build.models.ensure_models(root)
 
         if rc != 0:

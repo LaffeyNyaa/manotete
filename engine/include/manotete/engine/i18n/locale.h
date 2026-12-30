@@ -27,6 +27,11 @@ void mano_locale_destroy(mano_locale_t *locale);
 /// localizer on first use, or NULL when it cannot be created.
 mano_locale_t *mano_locale_instance(void);
 
+/// Looks up the NUL-terminated `key` in the process-wide locale.
+/// @return The borrowed localized text, or NULL when the key is unknown or the
+/// process-wide locale is unavailable.
+const char *mano_locale_instance_tr(const char *key);
+
 /// Detects the language preferred by the system.
 /// @param locale Unused, because detection reads only the embedded table; may
 /// be NULL.

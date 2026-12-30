@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -45,9 +46,9 @@ bool mano_server_catalog_add(mano_server_state_t *state,
         return false;
     }
 
-    mano_server_catalog_entry_t *entry =
-        mano_server_catalog_find(data, offer->owner, offer->rel,
-                                 strnlen(offer->rel, sizeof(offer->rel)));
+    mano_server_catalog_entry_t *entry = mano_server_catalog_find(
+        data, offer->owner, offer->rel,
+        mano_text_length(offer->rel, sizeof(offer->rel)));
 
     if (entry == NULL) {
         MANO_NET_LIST_PUSH(&data->catalog, (mano_server_catalog_entry_t){0});
@@ -59,7 +60,9 @@ bool mano_server_catalog_add(mano_server_state_t *state,
     entry->owner = offer->owner;
     entry->provider = provider;
     entry->kind = offer->kind;
-    memcpy(entry->rel, offer->rel, strnlen(offer->rel, sizeof(entry->rel)));
+
+    memcpy(entry->rel, offer->rel,
+           mano_text_length(offer->rel, sizeof(entry->rel)));
 
     if (mano_server_resource_by_hash(data, offer->hash) == NULL) {
         MANO_NET_LIST_PUSH(&data->resources, (mano_server_resource_t){0});
@@ -71,7 +74,7 @@ bool mano_server_catalog_add(mano_server_state_t *state,
         resource->size = offer->size;
 
         memcpy(resource->rel, entry->rel,
-               strnlen(entry->rel, sizeof(resource->rel)));
+               mano_text_length(entry->rel, sizeof(resource->rel)));
     }
 
     ++data->catalog_seq;

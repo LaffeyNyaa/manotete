@@ -51,9 +51,9 @@ static bool begin_startup(void) {
     if (detected.status == MANO_OK && detected.text != NULL) {
         (void)mano_locale_set_language(locale, detected.text,
                                        strlen(detected.text));
-
-        free(detected.text);
     }
+
+    free(detected.text);
 
     // The migration must finish before the first log record opens the log file
     // in `<base>/logs`: a later move of the nested `logs` folder would then

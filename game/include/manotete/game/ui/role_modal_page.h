@@ -9,40 +9,32 @@
 #include "manotete/game/core/lobby_form_types.h"
 #include "manotete/game/data/store_types.h"
 #include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/role_modal_page_types.h"
 
 #define MANO_ROLE_PANEL_WIDTH 560.0F
-#define MANO_ROLE_ADD_WIDTH 460.0F
-#define MANO_ROLE_HEADER_HEIGHT 36.0F
-#define MANO_ROLE_ROW_HEIGHT 32.0F
-#define MANO_ROLE_ROW_PITCH 40.0F
-#define MANO_ROLE_EMPTY_HEIGHT 29.0F
-#define MANO_ROLE_ACTION_WIDTH 76.0F
-#define MANO_ROLE_DROP_WIDTH 32.0F
-#define MANO_ROLE_DROP_HEIGHT 26.0F
-#define MANO_ROLE_FOOTER_GAP 16.0F
-#define MANO_ROLE_FIRST_GAP 8.0F
 
-/// The state of the role-list modal and the nested add-role dialog.
-typedef struct mano_role_modal_state {
-    bool role_list_open;
-    bool role_list_cancelled;
-    mano_fade_t role_list_modal;
-    bool role_add_open;
-    bool role_add_dropdown_open;
-    int role_add_index;
-    mano_fade_t role_add_modal;
-} mano_role_modal_state_t;
+#define MANO_ROLE_ADD_WIDTH 460.0F
+
+#define MANO_ROLE_HEADER_HEIGHT 36.0F
+
+#define MANO_ROLE_ROW_HEIGHT 32.0F
+
+#define MANO_ROLE_ROW_PITCH 40.0F
+
+#define MANO_ROLE_EMPTY_HEIGHT 29.0F
+
+#define MANO_ROLE_ACTION_WIDTH 76.0F
+
+#define MANO_ROLE_DROP_WIDTH 32.0F
+
+#define MANO_ROLE_DROP_HEIGHT 26.0F
+
+#define MANO_ROLE_FOOTER_GAP 16.0F
+
+#define MANO_ROLE_FIRST_GAP 8.0F
 
 /// Initializes a closed role modal state with the shared fade speeds.
 void mano_role_modal_state_init(mano_role_modal_state_t *state);
-
-/// Shared column metrics one role row draws against.
-typedef struct mano_role_row_layout {
-    float name_width;
-    float rows_top;
-    float width;
-    float opacity;
-} mano_role_row_layout_t;
 
 /// @return Indices of library characters not yet listed in `lobby`.
 /// @param out Caller array receiving the indices.

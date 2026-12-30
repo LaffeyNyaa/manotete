@@ -1,6 +1,7 @@
 #include "manotete/game/ui/overlay_drawer.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "manotete/engine/i18n/locale.h"

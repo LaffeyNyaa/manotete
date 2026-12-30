@@ -18,11 +18,13 @@ void mano_tests_video(void);
 void mano_tests_game_text(void);
 void mano_tests_game_about(void);
 void mano_tests_game_item(void);
+void mano_tests_bots(void);
 void mano_tests_media_image(void);
 void mano_tests_media_audio(void);
 void mano_tests_online(void);
 void mano_tests_gpu_gl(void);
 void mano_tests_inference_bridge(void);
+void mano_tests_text_layout(void);
 
 const mano_tests_case_t mano_tests_cases[] = {
     {"bytes_round_trip", mano_tests_bytes_round_trip},
@@ -41,11 +43,13 @@ const mano_tests_case_t mano_tests_cases[] = {
     {"game_text", mano_tests_game_text},
     {"game_about", mano_tests_game_about},
     {"game_item", mano_tests_game_item},
+    {"bots", mano_tests_bots},
     {"media_image", mano_tests_media_image},
     {"media_audio", mano_tests_media_audio},
     {"online", mano_tests_online},
     {"gpu_gl", mano_tests_gpu_gl},
     {"inference_bridge", mano_tests_inference_bridge},
+    {"text_layout", mano_tests_text_layout},
 };
 
 const size_t mano_tests_case_count =

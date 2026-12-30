@@ -19,6 +19,7 @@
 #include "manotete/game/play/room_driver.h"
 #include "manotete/game/ui/play_view_types.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/ui_text.h"
 
 static const char *text_or_empty(const char *text) {
     return text != NULL ? text : "";
@@ -103,20 +104,6 @@ static float appear_age(const mano_bot_window_view_t *view, uint32_t ordinal) {
     }
 
     return MANO_BOTS_CONVERSATION_APPEAR_SECONDS;
-}
-
-static char *duplicate_text(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy != NULL) {
-        if (size > 0U) {
-            memcpy(copy, text, size);
-        }
-
-        copy[size] = '\0';
-    }
-
-    return copy;
 }
 
 void mano_bots_conversation_draw_empty(mano_frame_t *frame, mano_rect_t pane,
@@ -222,7 +209,7 @@ static void layout_row(mano_frame_t *frame, const mano_bot_view_entry_t *entry,
                                                             : bot_name;
 
     if (row_left(row->kind) && name_source != NULL && name_source[0] != '\0') {
-        row->name = duplicate_text(name_source, strlen(name_source));
+        row->name = mano_ui_text_duplicate(name_source, strlen(name_source));
     }
 
     const mano_text_style_t *style = bubble_style(row, styles);

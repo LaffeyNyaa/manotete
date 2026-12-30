@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/clip.h"
@@ -20,7 +21,6 @@
 #include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/online/tokenhub_client.h"
 #include "manotete/game/assets/online_voice_reporter.h"
-#include "manotete/game/core/byte_cast.h"
 
 enum {
     MANO_ASSET_CLONE_PREFIX_LENGTH = 10,
@@ -101,24 +101,17 @@ static bool provider_equals(const char *provider, size_t provider_size,
            memcmp(provider, expected, provider_size) == 0;
 }
 
-static char *text_dup(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U && text != NULL) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
-
 static mano_text_result_t text_failure(mano_status_t status) {
     const mano_text_result_t result = {status, NULL};
     return result;
+}
+
+static char *text_dup(const char *text, size_t size) {
+    if (text == NULL || size == 0U) {
+        return NULL;
+    }
+
+    return mano_text_duplicate(text, size);
 }
 
 static void field_assign(char **slot, const char *text, size_t size) {

@@ -10,8 +10,7 @@
 #include "manotete/engine/core/term.h"
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/assets/voice.h"
-
-#include "voice_runtime_internal.h"
+#include "manotete/game/assets/voice_runtime_resources.h"
 
 enum { MANO_ASSET_VOICE_INITIAL_CAPACITY = 8U };
 

@@ -2,6 +2,7 @@
 #define MANO_GAME_UI_PLAY_HISTORY_VOICE_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/rect.h"

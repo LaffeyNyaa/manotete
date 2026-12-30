@@ -9,6 +9,7 @@
 #include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/core/status.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/platform/digest_memo_types.h"
 #include "manotete/engine/platform/file.h"
@@ -57,26 +58,12 @@ static mano_text_result_t make_text(mano_status_t status, char *text) {
 
 // @return An owned NUL-terminated copy of the first `size` bytes at `data`, or
 // NULL when allocation fails.
-static char *copy_text(const char *data, size_t size) {
-    char *text = malloc(size + 1U);
-
-    if (text == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(text, data, size);
-    }
-
-    text[size] = '\0';
-    return text;
-}
 
 static mano_status_t hash_at(const char *path, size_t path_size,
                              mano_sha256_digest_t *out) {
     // The hasher takes a NUL-terminated path, so the borrowed bytes are copied
     // once per computed digest; a memo hit never reaches this point.
-    char *text = copy_text(path, path_size);
+    char *text = mano_text_duplicate(path, path_size);
 
     if (text == NULL) {
         return MANO_ERR_ALLOC;
@@ -242,7 +229,7 @@ static void session_store(mano_digest_memo_t *memo, const char *path,
         session->capacity = capacity;
     }
 
-    char *path_copy = copy_text(path, path_size);
+    char *path_copy = mano_text_duplicate(path, path_size);
 
     if (path_copy == NULL) {
         return;
@@ -355,7 +342,7 @@ mano_status_t mano_digest_memo_create(const char *directory,
         return MANO_ERR_ALLOC;
     }
 
-    memo->directory = copy_text(directory, directory_size);
+    memo->directory = mano_text_duplicate(directory, directory_size);
 
     if (memo->directory == NULL) {
         free(memo);

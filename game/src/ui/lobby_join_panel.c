@@ -126,13 +126,15 @@ void mano_lobby_join_panel_draw_failed(mano_game_t *game,
     const mano_button_style_t style = {.alpha = opacity};
     const char *back = mano_locale_tr(mano_locale_instance(), "commonBack", 10);
 
-    if (mano_button_widget_button(mano_frame_buttons(frame),
-                                  mano_widget_key("join-failed-back", 17),
-                                  (mano_rect_t){.x = content.x,
-                                                .y = top,
-                                                .w = content.w,
-                                                .h = MANO_JOIN_BUTTON_HEIGHT},
-                                  back, strlen(back), &style)) {
+    if (mano_button_widget_button(
+            mano_frame_buttons(frame),
+            mano_widget_key("join-failed-back",
+                            sizeof("join-failed-back") - 1U),
+            (mano_rect_t){.x = content.x,
+                          .y = top,
+                          .w = content.w,
+                          .h = MANO_JOIN_BUTTON_HEIGHT},
+            back, strlen(back), &style)) {
         view->leave_pending = true;
     }
 }
@@ -153,7 +155,7 @@ static void draw_thumbnail(mano_game_t *game, const mano_session_t *current,
 
     if (context->thumbnail_path == NULL || context->thumbnail_path[0] == '\0') {
         const char *loading =
-            mano_locale_tr(mano_locale_instance(), "loadingTitle", 13);
+            mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
 
         mano_screen_label(
             frame, box, loading, strlen(loading), MANO_THEME_BODY_SIZE,

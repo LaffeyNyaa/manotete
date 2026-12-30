@@ -2,6 +2,7 @@
 #define MANO_GAME_NET_SERVER_BOTS_CONTEXT_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/game/net/server_bots.h"
 

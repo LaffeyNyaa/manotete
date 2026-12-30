@@ -47,7 +47,9 @@ void mano_lobby_host_draw_server_rows(const mano_lobby_host_t *host,
                                                : 0.0F;
 
     const float offset = mano_scroll_widget_area(
-        mano_frame_scrolling(frame), mano_widget_key("join-server-scroll", 21),
+        mano_frame_scrolling(frame),
+        mano_widget_key("join-server-scroll",
+                        sizeof("join-server-scroll") - 1U),
         list_area, list_height);
 
     const float row_width =
@@ -103,7 +105,9 @@ void mano_lobby_host_draw_server_rows(const mano_lobby_host_t *host,
     free(order);
 
     mano_scroll_widget_area_end(
-        mano_frame_scrolling(frame), mano_widget_key("join-server-scroll", 21),
+        mano_frame_scrolling(frame),
+        mano_widget_key("join-server-scroll",
+                        sizeof("join-server-scroll") - 1U),
         list_area,
         (mano_scroll_view_t){.content_height = list_height, .offset = offset},
         opacity);
@@ -118,7 +122,7 @@ void mano_lobby_host_draw_server_list(const mano_lobby_host_t *host,
     const mano_rect_t area = mano_screen_page_area(frame);
 
     const char *labels[4] = {
-        mano_locale_tr(mano_locale_instance(), "commonAdd", 8),
+        mano_locale_tr(mano_locale_instance(), "commonAdd", 9),
         mano_locale_tr(mano_locale_instance(), "commonRefresh", 13),
         mano_locale_tr(mano_locale_instance(), "commonDelete", 12),
         mano_locale_tr(mano_locale_instance(), "serverJoin", 10),
@@ -176,7 +180,7 @@ void mano_lobby_host_draw_server_list(const mano_lobby_host_t *host,
 
     if (settings == NULL || settings->lobby_servers.count == 0U) {
         const char *empty =
-            mano_locale_tr(mano_locale_instance(), "serverListEmpty", 16);
+            mano_locale_tr(mano_locale_instance(), "serverListEmpty", 15);
 
         mano_screen_label(
             frame,

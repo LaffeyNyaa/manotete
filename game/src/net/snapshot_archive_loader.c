@@ -4,12 +4,13 @@
 #include <string.h>
 
 #include "manotete/engine/core/json.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol_script_types.h"
-#include "manotete/game/net/resource_store_state.h"
+#include "manotete/game/net/resource_store_types.h"
 #include "manotete/game/net/snapshot_archive_loader_types.h"
 
 #define MANO_SNAPSHOT_MAX_ENTRIES 4096U
@@ -192,7 +193,7 @@ uint8_t mano_snapshot_extract(const mano_snapshot_archive_scan_t *scan,
             return MANO_SCRIPT_ERROR_SNAPSHOTINVALID;
         }
 
-        const size_t root_len = strnlen(root, root_size);
+        const size_t root_len = mano_text_length(root, root_size);
         const size_t path_size = root_len + 1U + rel_size + 1U;
         char *path = malloc(path_size);
 

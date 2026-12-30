@@ -10,7 +10,7 @@
 enum { MANO_SCREEN_TRANSITION_SPEED = 4 };
 
 struct mano_screen_router {
-    mano_game_hooks_t hooks;
+    const mano_game_hooks_t *hooks;
     mano_screen_t current_screen;
     mano_screen_t pending_screen;
     float transition_alpha;
@@ -33,18 +33,18 @@ static bool is_map_editor_screen(mano_screen_t target) {
 
 static void release_transition_assets(mano_screen_router_t *router,
                                       mano_screen_t from, mano_screen_t to) {
-    if (router->hooks.release_screen_assets == NULL ||
+    if (router->hooks->release_screen_assets == NULL ||
         (is_map_editor_screen(from) && is_map_editor_screen(to))) {
         return;
     }
 
-    router->hooks.release_screen_assets(router->hooks.user, from);
+    router->hooks->release_screen_assets(router->hooks->user, from);
 
     if (is_map_editor_screen(from)) {
-        router->hooks.release_screen_assets(router->hooks.user,
-                                            from == MANO_SCREEN_MAP_EDIT
-                                                ? MANO_SCREEN_SCENE_EDIT
-                                                : MANO_SCREEN_MAP_EDIT);
+        router->hooks->release_screen_assets(router->hooks->user,
+                                             from == MANO_SCREEN_MAP_EDIT
+                                                 ? MANO_SCREEN_SCENE_EDIT
+                                                 : MANO_SCREEN_MAP_EDIT);
     }
 }
 
@@ -56,21 +56,21 @@ static void commit_screen_switch(mano_screen_router_t *router) {
     router->current_screen = to;
     router->transition_pending = false;
 
-    if (router->hooks.clear_departed_dialogs != NULL) {
-        router->hooks.clear_departed_dialogs(router->hooks.user);
+    if (router->hooks->clear_departed_dialogs != NULL) {
+        router->hooks->clear_departed_dialogs(router->hooks->user);
     }
 
-    if (router->hooks.on_screen_leave != NULL) {
-        router->hooks.on_screen_leave(router->hooks.user, from, to);
+    if (router->hooks->on_screen_leave != NULL) {
+        router->hooks->on_screen_leave(router->hooks->user, from, to);
     }
 
     if (screen_has_session(from) && !screen_has_session(to) &&
-        router->hooks.on_session_leave != NULL) {
-        router->hooks.on_session_leave(router->hooks.user, from, to);
+        router->hooks->on_session_leave != NULL) {
+        router->hooks->on_session_leave(router->hooks->user, from, to);
     }
 
-    if (router->hooks.on_screen_enter != NULL) {
-        router->hooks.on_screen_enter(router->hooks.user, to, from);
+    if (router->hooks->on_screen_enter != NULL) {
+        router->hooks->on_screen_enter(router->hooks->user, to, from);
     }
 
     router->transition_library_hold = to == MANO_SCREEN_RECORDING_MANAGER;
@@ -82,9 +82,9 @@ static void fade_transition_in(mano_screen_router_t *router, float delta) {
     }
 
     if (router->transition_assets.count > 0U) {
-        if (router->hooks.screen_paths_ready == NULL ||
-            !router->hooks.screen_paths_ready(router->hooks.user,
-                                              &router->transition_assets)) {
+        if (router->hooks->screen_paths_ready == NULL ||
+            !router->hooks->screen_paths_ready(router->hooks->user,
+                                               &router->transition_assets)) {
             return;
         }
 
@@ -92,8 +92,8 @@ static void fade_transition_in(mano_screen_router_t *router, float delta) {
     }
 
     if (router->transition_library_hold) {
-        if (router->hooks.library_busy != NULL &&
-            router->hooks.library_busy(router->hooks.user)) {
+        if (router->hooks->library_busy != NULL &&
+            router->hooks->library_busy(router->hooks->user)) {
             return;
         }
 
@@ -118,7 +118,7 @@ mano_screen_router_create(const mano_game_hooks_t *hooks) {
         return NULL;
     }
 
-    router->hooks = *hooks;
+    router->hooks = hooks;
     router->current_screen = MANO_SCREEN_MENU;
     router->pending_screen = MANO_SCREEN_MENU;
     router->transition_alpha = 1.0F;
@@ -147,8 +147,8 @@ void mano_screen_router_set_screen(mano_screen_router_t *router,
 }
 
 void mano_screen_router_dispatch(mano_screen_router_t *router) {
-    if (router != NULL && router->hooks.draw_screen != NULL) {
-        router->hooks.draw_screen(router->hooks.user, router->current_screen);
+    if (router != NULL && router->hooks->draw_screen != NULL) {
+        router->hooks->draw_screen(router->hooks->user, router->current_screen);
     }
 }
 
@@ -189,8 +189,8 @@ void mano_screen_router_release_pending_assets(mano_screen_router_t *router) {
 
     router->assets_release_pending = false;
 
-    if (router->hooks.clear_assets != NULL) {
-        router->hooks.clear_assets(router->hooks.user);
+    if (router->hooks->clear_assets != NULL) {
+        router->hooks->clear_assets(router->hooks->user);
     }
 }
 

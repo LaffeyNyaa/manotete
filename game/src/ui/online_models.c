@@ -8,6 +8,7 @@
 #include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/online/tokenhub_client.h"
 #include "manotete/game/core/text_list.h"
+#include "manotete/game/ui/ui_text.h"
 
 const char *const mano_online_tts_provider_ids[MANO_ONLINE_TTS_PROVIDER_COUNT] =
     {
@@ -169,12 +170,7 @@ mano_text_result_t mano_online_model_id_at(mano_online_stage_t stage,
     mano_text_list_t models = mano_online_model_ids(stage, provider_index);
     const int index = clamp_index(model_index, models.count);
     const size_t size = strlen(models.items[index]);
-    char *copy = malloc(size + 1U);
-
-    if (copy != NULL) {
-        memcpy(copy, models.items[index], size);
-        copy[size] = '\0';
-    }
+    char *copy = mano_ui_text_duplicate(models.items[index], size);
 
     mano_text_list_destroy(&models);
 

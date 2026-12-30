@@ -36,14 +36,16 @@ mano_script_stage_target_release(mano_script_stage_draw_target_t *target) {
     target->character_id = NULL;
 }
 
-static void
+// Stores a copy of the target and takes ownership of its character_id; a
+// false result means the item was not stored and the caller still owns it.
+static bool
 mano_script_stage_targets_push(mano_script_stage_draw_target_list_t *out,
                                const mano_script_stage_draw_target_t *target) {
     for (size_t i = 0; i < out->count; ++i) {
         if (out->items[i].slot == target->slot) {
             mano_script_stage_target_release(out->items + i);
             out->items[i] = *target;
-            return;
+            return true;
         }
     }
 
@@ -54,7 +56,7 @@ mano_script_stage_targets_push(mano_script_stage_draw_target_list_t *out,
             realloc(out->items, capacity * sizeof(*items));
 
         if (items == NULL) {
-            return;
+            return false;
         }
 
         out->items = items;
@@ -62,6 +64,7 @@ mano_script_stage_targets_push(mano_script_stage_draw_target_list_t *out,
     }
 
     out->items[out->count++] = *target;
+    return true;
 }
 
 void mano_script_stage_draw_targets_destroy(
@@ -161,12 +164,8 @@ mano_script_stage_collect_targets(mano_game_t *game, mano_script_state_t *state,
             }
         }
 
-        const size_t before = out->count;
-        mano_script_stage_targets_push(out, &target);
-        const bool pushed = out->count > before;
-        mano_script_stage_target_release(&target);
-
-        if (!pushed) {
+        if (!mano_script_stage_targets_push(out, &target)) {
+            mano_script_stage_target_release(&target);
             mano_script_stage_draw_targets_destroy(out);
             return MANO_ERR_ALLOC;
         }

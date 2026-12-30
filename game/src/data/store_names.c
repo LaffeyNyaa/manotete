@@ -44,11 +44,6 @@ struct mano_store {
     mano_startup_renames_t load_renames;
 };
 
-static const char *localized(const char *key) {
-    const mano_locale_t *locale = mano_locale_instance();
-    return locale != NULL ? mano_locale_tr(locale, key, strlen(key)) : NULL;
-}
-
 static mano_text_result_t free_name(const char *const *names, size_t count,
                                     const char *base, size_t base_size) {
     const mano_text_result_t folded_base = mano_name_folded(base, base_size);
@@ -264,7 +259,8 @@ mano_status_t mano_store_character_create(mano_store_t *store, size_t *out) {
         return MANO_ERR_INVALID;
     }
 
-    const char *base = localized(mano_i18n_embedded_key_characterNew);
+    const char *base =
+        mano_locale_instance_tr(mano_i18n_embedded_key_characterNew);
 
     const char **names =
         calloc(store->characters.count != 0U ? store->characters.count : 1U,
@@ -339,7 +335,7 @@ mano_status_t mano_store_map_create(mano_store_t *store, size_t *out) {
         return MANO_ERR_INVALID;
     }
 
-    const char *base = localized(mano_i18n_embedded_key_mapNew);
+    const char *base = mano_locale_instance_tr(mano_i18n_embedded_key_mapNew);
 
     const char **names = calloc(
         store->maps.count != 0U ? store->maps.count : 1U, sizeof(char *));

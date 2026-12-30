@@ -2,6 +2,7 @@
 #define MANO_GAME_NET_SCRIPT_HOST_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "manotete/game/net/script_host_types.h"
 #include "manotete/game/net/server_state.h"

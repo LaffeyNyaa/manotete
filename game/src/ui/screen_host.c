@@ -10,8 +10,8 @@ struct mano_screen_host {
     mano_game_t *owner;
     mano_text_list_t transition_assets;
 
-    /// Last resolved absolute path; borrowed by `resolve_asset_path` until
-    /// another relative path is asked for.
+    // Last resolved absolute path; borrowed by `resolve_asset_path` until
+    // another relative path is asked for.
     char *resolved;
 
     size_t resolved_relative_size;

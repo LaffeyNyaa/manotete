@@ -218,15 +218,20 @@ void mano_character_edit_draw_labels(mano_frame_t *frame, mano_rect_t name_row,
                                      mano_rect_t color_row,
                                      mano_rect_t gender_row,
                                      mano_rect_t tts_row) {
-    const char *keys[4] = {"characterName", "characterThemeColor",
-                           "characterGender", "characterTtsLanguage"};
+    const char *labels[4] = {
+        TR("characterName"),
+        TR("characterThemeColor"),
+        TR("characterGender"),
+        TR("characterTtsLanguage"),
+    };
 
     const mano_rect_t rows[4] = {name_row, color_row, gender_row, tts_row};
 
     for (size_t index = 0U; index < 4U; ++index) {
-        const char *label = TR(keys[index]);
+        const char *label = labels[index];
 
-        mano_screen_field_label(frame, rows[index], label, strlen(label), 1.0F,
+        mano_screen_field_label(frame, rows[index], label,
+                                label != NULL ? strlen(label) : 0U, 1.0F,
                                 MANO_SCREEN_FIELD_CAPTION_SHIFT);
     }
 }
@@ -328,8 +333,9 @@ void mano_character_edit_draw_tts_and_terms(
         mano_character_t *entry;
     } ctx = {game, view, entry};
 
-    mano_form_dropdown_field(frame, mano_widget_key("dd-tts", 7), control,
-                             options, view->tts_options.count, &state,
+    mano_form_dropdown_field(frame,
+                             mano_widget_key("dd-tts", sizeof("dd-tts") - 1U),
+                             control, options, view->tts_options.count, &state,
                              on_tts_pick, &ctx, true, 1.0F);
 
     (void)covered;

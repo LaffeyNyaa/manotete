@@ -116,7 +116,8 @@ bool mano_bot_parse_character(mano_bot_character_data_t *parsed,
         expression.name = mano_net_str_dup(
             item->name, item->name != NULL ? strlen(item->name) : 0U);
 
-        expression.rel = rel;
+        expression.rel = mano_net_str_dup(
+            item->sprite, item->sprite != NULL ? strlen(item->sprite) : 0U);
 
         expression.non_humanoid =
             item->has_non_humanoid ? item->non_humanoid : legacy_non_humanoid;
@@ -146,19 +147,6 @@ bool mano_bot_parse_character(mano_bot_character_data_t *parsed,
         }
 
         MANO_NET_LIST_PUSH(&parsed->presets, preset);
-    }
-
-    // The sprite_rels list shares expression.rel pointers; keep them alive
-    // independently so freeing either list cannot leave a dangling pointer.
-    for (size_t index = 0U; index < parsed->sprite_rels.count; ++index) {
-        char *copy =
-            mano_net_str_dup(parsed->sprite_rels.items[index],
-                             parsed->sprite_rels.items[index] != NULL
-                                 ? strlen(parsed->sprite_rels.items[index])
-                                 : 0U);
-
-        free(parsed->sprite_rels.items[index]);
-        parsed->sprite_rels.items[index] = copy;
     }
 
     mano_character_json_destroy(&source);

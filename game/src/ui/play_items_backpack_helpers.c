@@ -1,6 +1,7 @@
 #include "manotete/game/ui/play_items_backpack_helpers.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "manotete/engine/gpu/renderer.h"

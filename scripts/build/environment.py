@@ -14,9 +14,9 @@ def vcpkg_toolchain_file() -> pathlib.Path:
     if not root:
         sys.stderr.write(
             "error: VCPKG_ROOT environment variable is not set or empty.\n"
+            "       Set it to your vcpkg installation directory.\n"
         )
 
-        sys.stderr.write("       Set it to your vcpkg installation directory.\n")
         sys.exit(1)
 
     return pathlib.Path(root) / "scripts" / "buildsystems" / "vcpkg.cmake"
@@ -46,10 +46,13 @@ def android_sdk_directory() -> pathlib.Path:
         if value and pathlib.Path(value).is_dir():
             return pathlib.Path(value)
 
-    fallback = pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Android" / "Sdk"
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
 
-    if fallback.is_dir():
-        return fallback
+    if local_app_data:
+        fallback = pathlib.Path(local_app_data) / "Android" / "Sdk"
+
+        if fallback.is_dir():
+            return fallback
 
     sys.stderr.write("error: Android SDK not found; set ANDROID_HOME.\n")
     sys.exit(1)
@@ -73,9 +76,6 @@ def android_ndk_directory(sdk: pathlib.Path) -> pathlib.Path:
     if not ndk_root.is_dir():
         sys.stderr.write(
             f"error: no NDK directory found under the Android SDK at {ndk_root}.\n"
-        )
-
-        sys.stderr.write(
             "       Install one with sdkmanager (e.g. 'ndk;27.3.13750724').\n"
         )
 

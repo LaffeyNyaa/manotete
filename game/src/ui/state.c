@@ -7,18 +7,7 @@
 #include "manotete/game/ui/online_api_dialog.h"
 #include "manotete/game/ui/state_join.h"
 #include "manotete/game/ui/state_script.h"
-
-static char *copy_text(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    memcpy(copy, text, size);
-    copy[size] = '\0';
-    return copy;
-}
+#include "manotete/game/ui/ui_text.h"
 
 void mano_overlay_state_init(mano_overlay_state_t *state) {
     memset(state, 0, sizeof(*state));
@@ -67,13 +56,13 @@ bool mano_overlay_state_push_error(mano_overlay_state_t *state,
         state->error_queue_capacity = capacity;
     }
 
-    char *title_copy = copy_text(title, title_size);
+    char *title_copy = mano_ui_text_duplicate(title, title_size);
 
     if (title_copy == NULL) {
         return false;
     }
 
-    char *message_copy = copy_text(message, message_size);
+    char *message_copy = mano_ui_text_duplicate(message, message_size);
 
     if (message_copy == NULL) {
         free(title_copy);

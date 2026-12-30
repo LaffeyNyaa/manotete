@@ -6,27 +6,13 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/room_count.h"
-
-static char *duplicate_text(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
+#include "manotete/game/ui/ui_text.h"
 
 static char *unknown_value(void) {
     const char *text =
-        mano_locale_tr(mano_locale_instance(), "serverValueUnknown", 19);
+        mano_locale_tr(mano_locale_instance(), "serverValueUnknown", 18);
 
-    return duplicate_text(text, strlen(text));
+    return mano_ui_text_duplicate(text, strlen(text));
 }
 
 static char *players_text(const mano_server_probe_status_t *status) {
@@ -55,7 +41,7 @@ static char *latency_text(const mano_server_probe_status_t *status) {
         const char *text =
             mano_locale_tr(mano_locale_instance(), key, strlen(key));
 
-        return duplicate_text(text, strlen(text));
+        return mano_ui_text_duplicate(text, strlen(text));
     }
 
     default:
@@ -80,7 +66,7 @@ mano_server_rows_entry_label(const mano_game_t *game, size_t index,
                              const mano_server_probe_status_t *status) {
     if (status != NULL && status->name != NULL && status->name[0] != '\0') {
         const size_t size = strlen(status->name);
-        char *copy = duplicate_text(status->name, size);
+        char *copy = mano_ui_text_duplicate(status->name, size);
 
         return (mano_text_result_t){
             .status = copy != NULL ? MANO_OK : MANO_ERR_ALLOC,
@@ -88,9 +74,11 @@ mano_server_rows_entry_label(const mano_game_t *game, size_t index,
         };
     }
 
-    const char *fallback = mano_server_default_name(game, index);
+    const char *fallback =
+        mano_server_default_name(mano_game_settings_const(game), index);
+
     const size_t size = fallback != NULL ? strlen(fallback) : 0U;
-    char *copy = duplicate_text(fallback != NULL ? fallback : "", size);
+    char *copy = mano_ui_text_duplicate(fallback != NULL ? fallback : "", size);
     free((void *)fallback);
 
     return (mano_text_result_t){
@@ -124,7 +112,7 @@ mano_server_rows_labels(mano_game_t *game, size_t index,
 
     return (mano_server_row_labels_t){
         .name = name.text,
-        .address = duplicate_text(address, strlen(address)),
+        .address = mano_ui_text_duplicate(address, strlen(address)),
         .players = players_text(status),
         .latency = latency_text(status),
     };

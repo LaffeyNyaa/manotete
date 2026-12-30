@@ -1,6 +1,7 @@
 #ifndef MANO_GAME_NET_BOT_BRAIN_TYPES_H
 #define MANO_GAME_NET_BOT_BRAIN_TYPES_H
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -13,11 +14,34 @@
 /// How many bytes of UTF-8 one bot memo may hold.
 #define MANO_BOT_MEMO_BYTES 4000U
 
+/// Role of one owned message in a bot's provider transcript.
+typedef enum mano_bot_role {
+    MANO_BOT_ROLE_SYSTEM = 0,
+    MANO_BOT_ROLE_USER,
+    MANO_BOT_ROLE_ASSISTANT,
+    MANO_BOT_ROLE_TOOL,
+} mano_bot_role_t;
+
+/// One owned message of a bot's provider transcript.
+typedef struct mano_bot_message {
+    uint8_t role;
+    char *content;
+    char *tool_call_id;
+    mano_chat_tool_call_list_t tool_calls;
+} mano_bot_message_t;
+
+typedef struct mano_bot_message_list {
+    mano_bot_message_t *items;
+    size_t count;
+    size_t capacity;
+} mano_bot_message_list_t;
+
 /// The completion slot one bot model call writes from a worker thread. The
 /// worker fills every field before marking `done`, and no other field is read
 /// until `done` is true.
 typedef struct mano_bot_call_result {
-    bool done;
+    atomic_int refs;
+    atomic_bool done;
     bool compression;
     bool failed;
     char *error;
@@ -153,5 +177,22 @@ void mano_bot_situation_destroy(mano_bot_situation_t *situation);
 
 /// Releases a content cleaning result.
 void mano_bot_content_cleaning_destroy(mano_bot_content_cleaning_t *cleaning);
+
+/// Releases every message and the item array of `list`.
+void mano_bot_message_list_destroy(mano_bot_message_list_t *list);
+
+/// Appends a copy of one message; `tool_call_id` may be NULL.
+/// @return Whether the message was appended.
+bool mano_bot_message_list_push(mano_bot_message_list_t *list,
+                                mano_bot_role_t role, const char *content,
+                                size_t content_size, const char *tool_call_id,
+                                size_t tool_call_id_size);
+
+/// Appends a copy of one assistant message carrying `calls`.
+/// @return Whether the message was appended.
+bool mano_bot_message_list_push_calls(mano_bot_message_list_t *list,
+                                      const char *content, size_t content_size,
+                                      const mano_chat_tool_call_t *calls,
+                                      size_t call_count);
 
 #endif // MANO_GAME_NET_BOT_BRAIN_TYPES_H

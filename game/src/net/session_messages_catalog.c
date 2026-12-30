@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -69,7 +70,7 @@ mano_session_messages_resolve_entry(mano_session_t *session,
     }
 
     mano_resource_store_t *store = (mano_resource_store_t *)ctx->resources;
-    const size_t rel_size = strnlen(entry->rel, sizeof(entry->rel));
+    const size_t rel_size = mano_text_length(entry->rel, sizeof(entry->rel));
 
     int index =
         mano_resource_store_find(store, entry->owner, entry->rel, rel_size);

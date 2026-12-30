@@ -13,9 +13,15 @@
 typedef struct mano_asset_cache mano_asset_cache_t;
 
 /// Creates a cache uploading through `gpu`, which must outlive the cache.
+/// Relative paths are resolved against `root_dir`; absolute paths load as-is.
 /// @param gpu Renderer used for texture uploads; must not be NULL.
+/// @param root_dir Borrowed user data directory; NULL or empty leaves relative
+/// paths unchanged.
+/// @param root_dir_size Byte count of `root_dir`.
 /// @return The new handle, or NULL when the worker pool or lock cannot start.
-mano_asset_cache_t *mano_asset_cache_create(mano_renderer_t *gpu);
+mano_asset_cache_t *mano_asset_cache_create(mano_renderer_t *gpu,
+                                            const char *root_dir,
+                                            size_t root_dir_size);
 
 /// Drops every texture and job, joins the workers and releases the handle.
 /// NULL is a no-op.

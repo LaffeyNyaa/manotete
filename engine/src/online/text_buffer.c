@@ -11,25 +11,6 @@
 // not reallocate on every append.
 static const size_t INITIAL_CAPACITY = 32U;
 
-char *mano_text_duplicate(const char *text, size_t size) {
-    if ((text == NULL && size != 0U) || size == SIZE_MAX) {
-        return NULL;
-    }
-
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    if (size != 0U) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
-}
-
 mano_status_t mano_online_text_buffer_reserve(mano_online_text_buffer_t *buffer,
                                               size_t extra) {
     if (buffer == NULL) {

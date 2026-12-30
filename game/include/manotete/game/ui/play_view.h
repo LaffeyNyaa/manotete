@@ -10,7 +10,7 @@
 #include "manotete/game/core/text_list_types.h"
 #include "manotete/game/net/roles_types.h"
 #include "manotete/game/play/room_types.h"
-#include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_layout_types.h"
 #include "manotete/game/ui/play_view_types.h"
 
 typedef struct mano_game mano_game_t;

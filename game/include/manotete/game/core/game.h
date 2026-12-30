@@ -86,7 +86,13 @@ void mano_game_release_pending_assets(mano_game_t *game);
 
 void mano_game_stop_music(mano_game_t *game);
 void mano_game_save_settings(mano_game_t *game);
+
+/// Loads the saved settings and user data, then applies any stored lobby
+/// character renames to the settings.
+/// @return True when at least one stored rename changed the settings, so the
+/// caller knows to save them back.
 bool mano_game_load_settings_and_store(mano_game_t *game);
+
 void mano_game_load_user_data(mano_game_t *game);
 
 bool mano_game_remap_lobby_character(mano_game_t *game, const char *old_id,

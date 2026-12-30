@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -293,7 +294,7 @@ void mano_server_handle_resource_need(mano_server_state_t *state,
     memcpy(transfer->hash, hash, MANO_HASH_SIZE);
 
     memcpy(transfer->path, resource->path,
-           strnlen(resource->path, sizeof(transfer->path)));
+           mano_text_length(resource->path, sizeof(transfer->path)));
 
     transfer->size = resource->size;
     transfer->chunk_count = mano_chunk_count_of(resource->size);

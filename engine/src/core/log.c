@@ -1,7 +1,6 @@
 #include "manotete/engine/core/log.h"
 
 #include <stdarg.h>
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +9,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/calendar.h"
 #include "manotete/engine/core/format.h"
 #include "manotete/engine/core/log_state.h"
 
@@ -29,29 +29,17 @@ const char *mano_log_level_name(mano_log_level_t level) {
 mano_log_calendar_t mano_log_now_calendar(void) {
     const Uint64 ticks = SDL_GetTicks();
     const time_t seconds = time(NULL);
-    struct tm broken;
 
-#if defined(_WIN32)
-    const bool local = localtime_s(&broken, &seconds) == 0;
-
-    if (!local) {
-        (void)gmtime_s(&broken, &seconds);
-    }
-#else
-    const bool local = localtime_r(&seconds, &broken) != NULL;
-
-    if (!local) {
-        (void)gmtime_r(&seconds, &broken);
-    }
-#endif
+    const mano_calendar_t calendar =
+        mano_calendar_from_epoch_local((int64_t)seconds);
 
     mano_log_calendar_t result;
-    result.year = broken.tm_year + 1900;
-    result.month = broken.tm_mon + 1;
-    result.day = broken.tm_mday;
-    result.hour = broken.tm_hour;
-    result.minute = broken.tm_min;
-    result.second = broken.tm_sec;
+    result.year = calendar.year;
+    result.month = calendar.month;
+    result.day = calendar.day;
+    result.hour = calendar.hour;
+    result.minute = calendar.minute;
+    result.second = calendar.second;
     result.millisecond = (int)(ticks % 1000U);
     return result;
 }

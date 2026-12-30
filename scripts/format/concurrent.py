@@ -298,7 +298,7 @@ def _run_stages_parallel(
         plans.append(
             _plan_formatter(
                 format.constants.BLACK,
-                functools.partial(format.commands.python_command, root),
+                format.commands.python_command,
                 targets.python,
                 root,
                 3,

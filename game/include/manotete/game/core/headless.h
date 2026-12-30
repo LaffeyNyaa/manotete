@@ -6,11 +6,6 @@
 
 #include "manotete/game/core/game.h"
 
-/// Creates the bare game a headless run owns: nothing but the user data, the
-/// saved options and the language, with no window, renderer, interface, audio
-/// device or inference module. The caller releases it with `mano_game_destroy`.
-mano_game_t *mano_headless_state_create(void);
-
 /// A room served from the saved new-game options without a local client, so
 /// this machine only hosts and never plays: no window, renderer, interface or
 /// audio device is created.

@@ -15,7 +15,7 @@
 #include "manotete/game/play/driver.h"
 #include "manotete/game/ui/dialogue.h"
 #include "manotete/game/ui/fade.h"
-#include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_layout_types.h"
 #include "manotete/game/ui/play_timeline_caption.h"
 
 /// One texture the play stage draws and the size it decoded to.
@@ -286,9 +286,6 @@ typedef struct mano_play_history_layout_view {
     mano_play_history_layout_entry_list_t entries;
 } mano_play_history_layout_view_t;
 
-/// Typewriter progress of one dialogue line.
-typedef mano_typewriter_t mano_play_typewriter_t;
-
 /// The item management window, its editor and its delete confirmation.
 typedef struct mano_items_admin_state {
     mano_fade_t items;
@@ -480,7 +477,7 @@ typedef struct mano_play_view_state {
     mano_play_menus_state_t menus;
     mano_items_admin_state_t items_admin;
     mano_play_items_backpack_state_t backpack;
-    mano_play_typewriter_t dialog_typer;
+    mano_typewriter_t dialog_typer;
     mano_play_timeline_caption_t timeline_caption;
     mano_text_buffer_t chat;
     mano_text_buffer_t admin_password;

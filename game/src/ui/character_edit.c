@@ -307,7 +307,8 @@ void mano_character_edit_host_draw(mano_game_t *game) {
         if (filename.status == MANO_OK && filename.text != NULL) {
             mano_dialog_host_open_save_dialog(
                 mano_game_dialogs(game), MANO_DIALOG_KIND_CHARACTER_EXPORT,
-                "packageFilterCharacter", 21U, "manotetecharacter", 17U,
+                "packageFilterCharacter", sizeof("packageFilterCharacter") - 1U,
+                "manotetecharacter", sizeof("manotetecharacter") - 1U,
                 filename.text, strlen(filename.text));
         }
 

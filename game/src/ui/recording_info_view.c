@@ -1,6 +1,7 @@
 #include "manotete/game/ui/recording_info_view.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "manotete/engine/gpu/renderer.h"

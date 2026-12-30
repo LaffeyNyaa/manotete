@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -86,14 +87,15 @@ void mano_session_apply_welcome(mano_session_t *session, const void *data,
 
     (void)mano_net_str_set(
         &ctx->room->room_name, welcome->room_name,
-        strnlen(welcome->room_name, sizeof(welcome->room_name)));
+        mano_text_length(welcome->room_name, sizeof(welcome->room_name)));
 
-    (void)mano_net_str_set(&ctx->room->map_id, welcome->map_id,
-                           strnlen(welcome->map_id, sizeof(welcome->map_id)));
+    (void)mano_net_str_set(
+        &ctx->room->map_id, welcome->map_id,
+        mano_text_length(welcome->map_id, sizeof(welcome->map_id)));
 
     (void)mano_net_str_set(
         &ctx->room->map_name, welcome->map_name,
-        strnlen(welcome->map_name, sizeof(welcome->map_name)));
+        mano_text_length(welcome->map_name, sizeof(welcome->map_name)));
 }
 
 void mano_session_apply_reject(mano_session_t *session, const void *data,
@@ -105,7 +107,10 @@ void mano_session_apply_reject(mano_session_t *session, const void *data,
     }
 
     const mano_message_reject_t *reject = (const mano_message_reject_t *)data;
-    const size_t reason_size = strnlen(reject->reason, sizeof(reject->reason));
+
+    const size_t reason_size =
+        mano_text_length(reject->reason, sizeof(reject->reason));
+
     mano_session_room_set_error(session, reject->reason, reason_size);
 }
 
@@ -207,15 +212,16 @@ void mano_session_apply_chat(mano_session_t *session, uint32_t type,
                                             sizeof(text));
 
         (void)mano_play_room_handle_chat(
-            ctx->room, chat->speaker, text, strnlen(text, sizeof(text) - 1U),
-            chat->utterance, chat->preset_voiced != 0U);
+            ctx->room, chat->speaker, text,
+            mano_text_length(text, sizeof(text) - 1U), chat->utterance,
+            chat->preset_voiced != 0U);
     } else if (type == MANO_MSG_BROADCAST) {
         const mano_message_broadcast_t *broadcast =
             (const mano_message_broadcast_t *)data;
 
         (void)mano_play_room_handle_broadcast(
             ctx->room, broadcast->text,
-            strnlen(broadcast->text, sizeof(broadcast->text)));
+            mano_text_length(broadcast->text, sizeof(broadcast->text)));
     }
 }
 
@@ -293,13 +299,13 @@ void mano_session_apply_script_state(mano_session_t *session, const void *data,
     }
 
     (void)mano_net_str_set(&ctx->script_playing_name, state->name,
-                           strnlen(state->name, sizeof(state->name)));
+                           mano_text_length(state->name, sizeof(state->name)));
 
     ctx->script_playing = state->active != 0U;
 
     (void)mano_play_room_apply_script_state(
         ctx->room, state->active != 0U, state->name,
-        strnlen(state->name, sizeof(state->name)), state->total_lines);
+        mano_text_length(state->name, sizeof(state->name)), state->total_lines);
 }
 
 void mano_session_apply_script_line(mano_session_t *session, const void *data,
@@ -329,13 +335,14 @@ void mano_session_apply_script_line(mano_session_t *session, const void *data,
     staged.echo = line->echo != 0U;
 
     staged.background = mano_net_str_dup(
-        line->background, strnlen(line->background, sizeof(line->background)));
+        line->background,
+        mano_text_length(line->background, sizeof(line->background)));
 
-    staged.name =
-        mano_net_str_dup(line->name, strnlen(line->name, sizeof(line->name)));
+    staged.name = mano_net_str_dup(
+        line->name, mano_text_length(line->name, sizeof(line->name)));
 
-    staged.text =
-        mano_net_str_dup(line->text, strnlen(line->text, sizeof(line->text)));
+    staged.text = mano_net_str_dup(
+        line->text, mano_text_length(line->text, sizeof(line->text)));
 
     memcpy(staged.color, line->color, sizeof(staged.color));
 

@@ -29,4 +29,19 @@ void mano_bot_refresh_identity(mano_server_bot_t *bot);
 void mano_bot_log_call_failure(const mano_server_bot_t *bot, const char *error,
                                size_t error_size);
 
+/// @return Owned list of scenes adjacent to `bot`'s current scene.
+mano_string_list_t mano_bot_adjacent_scene_names(mano_server_bots_t *controller,
+                                                 const mano_server_bot_t *bot);
+
+/// Builds the tools available to `bot` for one round.
+/// @return Owned array of `*out_count` descriptors.
+mano_chat_tool_t *mano_bot_round_tools(mano_server_bots_t *controller,
+                                       const mano_server_bot_t *bot,
+                                       size_t *out_count);
+
+/// Appends one situational prompt entry describing the room to `bot`.
+/// @return True when the situation entry was appended.
+bool mano_bot_note_situation(mano_server_bots_t *controller,
+                             mano_server_bot_t *bot);
+
 #endif // MANO_GAME_NET_SERVER_BOT_OPS_H

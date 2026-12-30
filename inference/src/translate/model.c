@@ -435,14 +435,18 @@ run_generation(mano_translator_t *translator, mano_text_tokenizer_t *tok,
             break;
         }
 
-        if (mano_sampler_apply(
-                chain, mano_model_state_logits(translator->model)) != MANO_OK) {
+        status = mano_sampler_apply(chain,
+                                    mano_model_state_logits(translator->model));
+
+        if (status != MANO_OK) {
             break;
         }
 
         int32_t token = 0;
 
-        if (mano_sampler_token(chain, &token) != MANO_OK) {
+        status = mano_sampler_token(chain, &token);
+
+        if (status != MANO_OK) {
             break;
         }
 

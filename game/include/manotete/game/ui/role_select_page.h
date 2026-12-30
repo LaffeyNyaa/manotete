@@ -8,33 +8,31 @@
 #include "manotete/engine/ui/rect.h"
 #include "manotete/game/net/roles_types.h"
 #include "manotete/game/ui/role_grid_cache.h"
+#include "manotete/game/ui/role_select_page_types.h"
 
 #define MANO_ROLE_SUMMARY_GAP 14.0F
+
 #define MANO_ROLE_SUMMARY_LINE 26.0F
+
 #define MANO_ROLE_SUMMARY_SPACING 24.0F
+
 #define MANO_ROLE_SCROLL_GAP 16.0F
+
 #define MANO_ROLE_SCROLL_PADDING 16.0F
+
 #define MANO_ROLE_SCROLL_RADIUS 12.0F
+
 #define MANO_ROLE_CARD_WIDTH 160.0F
+
 #define MANO_ROLE_CARD_HEIGHT 240.0F
+
 #define MANO_ROLE_CARD_MARGIN 12.0F
+
 #define MANO_ROLE_EMPTY_GAP 24.0F
+
 #define MANO_ROLE_OBSERVER_BUTTON_HEIGHT 46.0F
+
 #define MANO_ROLE_OBSERVER_BUTTON_GAP 12.0F
-
-/// The outer page box and the inner scroll viewport of the role picker.
-typedef struct mano_role_select_boxes {
-    mano_rect_t scroll;
-    mano_rect_t body;
-} mano_role_select_boxes_t;
-
-/// Actions the screen host wires to the live session when a role is claimed or
-/// the observer button is pressed.
-typedef struct mano_role_select_actions {
-    void (*claim)(void *user, const mano_playable_role_t *role);
-    bool (*observe)(void *user);
-    void *user;
-} mano_role_select_actions_t;
 
 /// Draws the room name, map name and player count line above the grid.
 void mano_role_select_page_draw_summary(mano_frame_t *frame,

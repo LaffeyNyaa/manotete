@@ -1,5 +1,6 @@
 #include "manotete/game/ui/play_script_panel.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "manotete/engine/i18n/locale.h"

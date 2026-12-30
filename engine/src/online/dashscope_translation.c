@@ -53,16 +53,16 @@ static mano_status_t build_term_list(const mano_glossary_term_t *terms,
             return MANO_ERR_ALLOC;
         }
 
-        mano_status_t status = mano_json_set_string(
+        mano_status_t status = mano_json_writer_set_string(
             item, "source", terms[index].source, terms[index].source_size);
 
         if (status == MANO_OK) {
-            status = mano_json_set_string(item, "target", terms[index].target,
-                                          terms[index].target_size);
+            status = mano_json_writer_set_string(
+                item, "target", terms[index].target, terms[index].target_size);
         }
 
         if (status == MANO_OK) {
-            status = mano_json_push_child(list, item);
+            status = mano_json_writer_push_child(list, item);
             item = NULL;
         }
 
@@ -122,34 +122,35 @@ static mano_status_t build_translation_body(const mano_translation_call_t *call,
             : MANO_OK;
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(parts.message, "role", "user", 4U);
+        status = mano_json_writer_set_string(parts.message, "role", "user", 4U);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(parts.message, "content", call->text,
-                                      call->text_size);
+        status = mano_json_writer_set_string(parts.message, "content",
+                                             call->text, call->text_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_push_child(parts.message_list, parts.message);
+        status = mano_json_writer_push_child(parts.message_list, parts.message);
         parts.message = NULL;
     }
 
     if (status == MANO_OK) {
-        status =
-            mano_json_set_child(parts.input, "messages", parts.message_list);
+        status = mano_json_writer_set_child(parts.input, "messages",
+                                            parts.message_list);
 
         parts.message_list = NULL;
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(parts.options, "source_lang", "auto", 4U);
+        status = mano_json_writer_set_string(parts.options, "source_lang",
+                                             "auto", 4U);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(parts.options, "target_lang",
-                                      call->target_language,
-                                      call->target_language_size);
+        status = mano_json_writer_set_string(parts.options, "target_lang",
+                                             call->target_language,
+                                             call->target_language_size);
     }
 
     if (status == MANO_OK && terms != NULL && term_count > 0U) {
@@ -157,35 +158,37 @@ static mano_status_t build_translation_body(const mano_translation_call_t *call,
     }
 
     if (status == MANO_OK && parts.terms != NULL) {
-        status = mano_json_set_child(parts.options, "terms", parts.terms);
+        status =
+            mano_json_writer_set_child(parts.options, "terms", parts.terms);
+
         parts.terms = NULL;
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_child(parts.parameters, "translation_options",
-                                     parts.options);
+        status = mano_json_writer_set_child(
+            parts.parameters, "translation_options", parts.options);
 
         parts.options = NULL;
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(parts.parameters, "result_format",
-                                      "message", 7U);
+        status = mano_json_writer_set_string(parts.parameters, "result_format",
+                                             "message", 7U);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(parts.body, "model", call->model,
-                                      call->model_size);
+        status = mano_json_writer_set_string(parts.body, "model", call->model,
+                                             call->model_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_child(parts.body, "input", parts.input);
+        status = mano_json_writer_set_child(parts.body, "input", parts.input);
         parts.input = NULL;
     }
 
     if (status == MANO_OK) {
-        status =
-            mano_json_set_child(parts.body, "parameters", parts.parameters);
+        status = mano_json_writer_set_child(parts.body, "parameters",
+                                            parts.parameters);
 
         parts.parameters = NULL;
     }

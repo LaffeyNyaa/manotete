@@ -4,16 +4,75 @@
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/bot_context_trim.h"
 #include "manotete/game/net/bot_reply_transcript.h"
+#include "manotete/game/net/net_collections.h"
+#include "manotete/game/net/net_util.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/server_bots_context.h"
 
-static void mano_bot_flush_lines(mano_server_bot_t *bot, char **lines) {
-    if (*lines == NULL || (*lines)[0] == '\0') {
+void mano_bot_context_push(mano_server_bot_t *bot, uint8_t kind,
+                           const char *speaker, size_t speaker_size,
+                           const char *text, size_t text_size) {
+    if (bot == NULL) {
         return;
     }
 
-    MANO_NET_LIST_PUSH(&bot->messages, *lines);
+    mano_bot_context_entry_t entry;
+    memset(&entry, 0, sizeof(entry));
+    entry.kind = kind;
+    entry.ordinal = ++bot->next_ordinal;
+
+    entry.speaker =
+        speaker != NULL ? mano_net_str_dup(speaker, speaker_size) : NULL;
+
+    entry.text = text != NULL ? mano_net_str_dup(text, text_size) : NULL;
+
+    if ((speaker != NULL && entry.speaker == NULL) ||
+        (text != NULL && entry.text == NULL)) {
+        free(entry.speaker);
+        free(entry.text);
+        return;
+    }
+
+    MANO_NET_LIST_PUSH(&bot->context, entry);
+}
+
+static void flush_lines(mano_server_bot_t *bot, char **lines) {
+    if (*lines == NULL || (*lines)[0] == '\0') {
+        free(*lines);
+        *lines = NULL;
+        return;
+    }
+
+    const size_t size = strlen(*lines);
+
+    (void)mano_bot_message_list_push(&bot->messages, MANO_BOT_ROLE_USER, *lines,
+                                     size, NULL, 0U);
+
+    free(*lines);
     *lines = NULL;
+}
+
+static bool append_line(char **lines, const char *line) {
+    const size_t line_size = strlen(line);
+    const size_t old_size = *lines != NULL ? strlen(*lines) : 0U;
+
+    char *joined =
+        realloc(*lines, old_size + (old_size != 0U ? 1U : 0U) + line_size + 1U);
+
+    if (joined == NULL) {
+        return false;
+    }
+
+    if (old_size != 0U) {
+        joined[old_size] = '\n';
+    }
+
+    memcpy(joined + old_size + (old_size != 0U ? 1U : 0U), line,
+           line_size + 1U);
+
+    *lines = joined;
+    return true;
 }
 
 void mano_bot_fold_entries(mano_server_bot_t *bot) {
@@ -50,27 +109,30 @@ void mano_bot_fold_entries(mano_server_bot_t *bot) {
 
         case MANO_BOT_ENTRY_KIND_NOTICE:
             if (entry->text != NULL &&
-                (strcmp(entry->text, "botsNoticeNobody") == 0)) {
+                strcmp(entry->text, "botsNoticeNobody") == 0) {
                 line = mano_net_str_dup(
-                    "Your utterance was not spoken: nobody can hear it.", 53U);
+                    "Your utterance was not spoken: nobody can hear it.",
+                    strlen(
+                        "Your utterance was not spoken: nobody can hear it."));
             } else if (entry->text != NULL &&
                        strcmp(entry->text, "botsNoticeRefused") == 0) {
                 line = mano_net_str_dup(
                     "Your utterance was refused by the room's moderation and "
                     "was not spoken.",
-                    75U);
+                    strlen(
+                        "Your utterance was refused by the room's moderation "
+                        "and was not spoken."));
             }
 
             break;
 
         case MANO_BOT_ENTRY_KIND_REPLY:
-            mano_bot_flush_lines(bot, &lines);
+            flush_lines(bot, &lines);
 
-            MANO_NET_LIST_PUSH(
-                &bot->messages,
-                mano_net_str_dup(entry->text, entry->text != NULL
-                                                  ? strlen(entry->text)
-                                                  : 0U));
+            (void)mano_bot_message_list_push(
+                &bot->messages, MANO_BOT_ROLE_ASSISTANT,
+                entry->text != NULL ? entry->text : "",
+                entry->text != NULL ? strlen(entry->text) : 0U, NULL, 0U);
 
             continue;
 
@@ -83,26 +145,11 @@ void mano_bot_fold_entries(mano_server_bot_t *bot) {
             continue;
         }
 
-        if (lines != NULL) {
-            const size_t old_size = strlen(lines);
-            const size_t line_size = strlen(line);
-            char *joined = malloc(old_size + 1U + line_size + 1U);
-
-            if (joined != NULL) {
-                memcpy(joined, lines, old_size);
-                joined[old_size] = '\n';
-                memcpy(joined + old_size + 1U, line, line_size + 1U);
-                free(lines);
-                lines = joined;
-            }
-
-            free(line);
-        } else {
-            lines = line;
-        }
+        (void)append_line(&lines, line);
+        free(line);
     }
 
-    mano_bot_flush_lines(bot, &lines);
+    flush_lines(bot, &lines);
     bot->folded_ordinal = bot->next_ordinal > 0U ? bot->next_ordinal - 1U : 0U;
     mano_bot_context_trim(bot);
 }

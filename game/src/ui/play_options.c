@@ -25,6 +25,7 @@
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_PLAY_OPTION_HEIGHT 48.0F
 #define MANO_PLAY_OPTION_PITCH 56.0F
@@ -138,14 +139,11 @@ static bool play_menu_rows_append(mano_play_menu_option_list_t *rows,
         rows->capacity = next;
     }
 
-    char *copy = malloc(size + 1U);
+    char *copy = mano_ui_text_duplicate(label, size);
 
     if (copy == NULL) {
         return false;
     }
-
-    memcpy(copy, label, size);
-    copy[size] = '\0';
 
     rows->items[rows->count++] = (mano_play_menu_option_row_t){
         .label = copy,

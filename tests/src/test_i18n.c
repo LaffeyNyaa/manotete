@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <SDL3/SDL.h>
+
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/tests/test_harness.h"
 
@@ -120,8 +122,30 @@ static void check_codepoints_and_format(void) {
     mano_locale_destroy(locale);
 }
 
+static void check_detection(void) {
+    SDL_SetHint(SDL_HINT_PREFERRED_LOCALES, "zh_CN,en_GB");
+
+    mano_locale_t *locale = mano_locale_create();
+
+    const mano_text_result_t detected =
+        locale != NULL ? mano_locale_detect(locale)
+                       : (mano_text_result_t){MANO_ERR_ALLOC, NULL};
+
+    MANO_CHECK(locale != NULL);
+    MANO_CHECK_EQ_INT(MANO_OK, detected.status);
+
+    if (detected.status == MANO_OK) {
+        MANO_CHECK_EQ_STR("zh", detected.text);
+    }
+
+    free(detected.text);
+    mano_locale_destroy(locale);
+    SDL_ResetHint(SDL_HINT_PREFERRED_LOCALES);
+}
+
 void mano_tests_i18n(void) {
     check_languages();
     check_selection_and_lookup();
     check_codepoints_and_format();
+    check_detection();
 }

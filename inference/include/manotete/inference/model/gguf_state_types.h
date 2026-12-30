@@ -1,5 +1,5 @@
-#ifndef MANO_INFERENCE_GGUF_STATE_TYPES_H
-#define MANO_INFERENCE_GGUF_STATE_TYPES_H
+#ifndef MANO_INFERENCE_MODEL_GGUF_STATE_TYPES_H
+#define MANO_INFERENCE_MODEL_GGUF_STATE_TYPES_H
 
 #include <stddef.h>
 
@@ -14,4 +14,4 @@ typedef struct mano_gguf_kv_entry {
     mano_gguf_value_t value;
 } mano_gguf_kv_entry_t;
 
-#endif // MANO_INFERENCE_GGUF_STATE_TYPES_H
+#endif // MANO_INFERENCE_MODEL_GGUF_STATE_TYPES_H

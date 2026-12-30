@@ -9,6 +9,7 @@
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/recording_manager_shared.h"
+#include "manotete/game/ui/ui_text.h"
 
 static bool mano_recording_set_owned(char **slot, const char *value,
                                      size_t size) {
@@ -16,20 +17,7 @@ static bool mano_recording_set_owned(char **slot, const char *value,
         return true;
     }
 
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return false;
-    }
-
-    if (size != 0U) {
-        memcpy(copy, value, size);
-    }
-
-    copy[size] = '\0';
-    free(*slot);
-    *slot = copy;
-    return true;
+    return mano_ui_text_replace(slot, value, size);
 }
 
 static const char *
@@ -177,8 +165,6 @@ void mano_recording_manager_sync_details_thumbnail(
         }
     }
 
-    free(wanted.text);
-
     mano_asset_cache_t *assets = mano_game_assets(game);
 
     if (wanted_text[0] == '\0' ||
@@ -186,4 +172,6 @@ void mano_recording_manager_sync_details_thumbnail(
          mano_asset_cache_settled(assets, wanted_text, strlen(wanted_text)))) {
         mano_fade_sync(&state->thumbnail_fade, true);
     }
+
+    free(wanted.text);
 }

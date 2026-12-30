@@ -278,9 +278,11 @@ void mano_map_edit_draw_context_menu(mano_game_t *game, mano_frame_t *frame,
     if (has_delete) {
         const char *del = TR("mapDeleteScene");
 
-        if (mano_map_scene_menu_item(frame,
-                                     mano_widget_key("menu-delete-scene", 16),
-                                     delete_item, del, strlen(del), opacity)) {
+        if (mano_map_scene_menu_item(
+                frame,
+                mano_widget_key("menu-delete-scene",
+                                sizeof("menu-delete-scene") - 1U),
+                delete_item, del, strlen(del), opacity)) {
             mano_map_scene_menu_open_delete(game, editor);
         }
     }

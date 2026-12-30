@@ -22,7 +22,7 @@ mano_rect_t mano_preset_name_list_draw_buttons(
     const char *add_label =
         mano_locale_tr(mano_locale_instance(), "presetsAdd", 10);
 
-    const size_t add_size = add_label != NULL ? 10 : 0;
+    const size_t add_size = add_label != NULL ? strlen(add_label) : 0;
 
     const mano_button_metrics_t metrics = {MANO_THEME_BODY_SIZE, 14.0F,
                                            MANO_ROW_HEIGHT};
@@ -49,7 +49,7 @@ mano_rect_t mano_preset_name_list_draw_buttons(
     const char *delete_label =
         mano_locale_tr(mano_locale_instance(), "commonDelete", 12);
 
-    const size_t delete_size = delete_label != NULL ? 12 : 0;
+    const size_t delete_size = delete_label != NULL ? strlen(delete_label) : 0;
 
     const float delete_width =
         mano_screen_button_width(frame, delete_label, delete_size, metrics) +

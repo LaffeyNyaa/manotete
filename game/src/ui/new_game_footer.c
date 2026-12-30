@@ -88,6 +88,7 @@ void mano_new_game_footer_draw(mano_frame_t *frame, mano_game_t *game,
         .primary = true,
         .disabled = !ready,
         .font_size = MANO_THEME_BODY_SIZE,
+        .alpha = 1.0F,
     };
 
     const mano_rect_t start = {

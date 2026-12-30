@@ -13,6 +13,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/image.h"
+#include "manotete/engine/platform/file.h"
 
 enum {
     MANO_ASSET_CACHE_WORKER_COUNT = 3,
@@ -35,6 +36,7 @@ typedef struct asset_entry {
 typedef struct asset_job {
     struct mano_asset_cache *cache;
     char *path;
+    char *load_path;
     uint32_t serial;
     mano_image_t *image;
     bool ok;
@@ -43,6 +45,8 @@ typedef struct asset_job {
 struct mano_asset_cache {
     mano_renderer_t *gpu;
     mano_task_pool_t *tasks;
+    char *root_dir;
+    size_t root_dir_size;
     asset_entry_t *entries;
     size_t entry_count;
     size_t entry_capacity;
@@ -92,8 +96,46 @@ static void job_destroy(asset_job_t *job) {
     }
 
     free(job->path);
+    free(job->load_path);
     mano_image_destroy(job->image);
     free(job);
+}
+
+static bool path_is_absolute(const char *path, size_t size) {
+    if (path == NULL || size == 0U) {
+        return false;
+    }
+
+    if (path[0] == '/' || path[0] == '\\') {
+        return true;
+    }
+
+    return size >= 3U && path[1] == ':' && (path[2] == '/' || path[2] == '\\');
+}
+
+static char *resolve_load_path(const mano_asset_cache_t *cache,
+                               const char *path, size_t path_size) {
+    if (cache->root_dir == NULL || cache->root_dir_size == 0U ||
+        path_is_absolute(path, path_size)) {
+        char *copy = malloc(path_size + 1U);
+
+        if (copy != NULL) {
+            memcpy(copy, path, path_size);
+            copy[path_size] = '\0';
+        }
+
+        return copy;
+    }
+
+    const mano_text_result_t joined =
+        mano_file_join(cache->root_dir, cache->root_dir_size, path, path_size);
+
+    if (joined.status != MANO_OK) {
+        free(joined.text);
+        return NULL;
+    }
+
+    return joined.text;
 }
 
 static asset_entry_t *cache_find(mano_asset_cache_t *cache, const char *path,
@@ -171,7 +213,7 @@ static void mark_failed(asset_entry_t *entry) {
 
     if (entry->attempts >= MANO_ASSET_CACHE_MAX_ATTEMPTS) {
         mano_log_message_args(MANO_LOG_LEVEL_WARNING, "logImageLoadFailed",
-                              entry->path, SDL_GetError());
+                              entry->path);
     }
 }
 
@@ -219,8 +261,9 @@ static void job_discard(void *context) {
 static void job_work(void *context) {
     asset_job_t *job = context;
     mano_image_t *image = NULL;
+    const char *load_path = job->load_path != NULL ? job->load_path : job->path;
 
-    if (mano_image_load(job->path, strlen(job->path), &image) == MANO_OK) {
+    if (mano_image_load(load_path, strlen(load_path), &image) == MANO_OK) {
         mano_image_premultiply_alpha(image);
         job->image = image;
         job->ok = true;
@@ -250,6 +293,13 @@ static bool enqueue(mano_asset_cache_t *cache, const char *path,
 
     memcpy(job->path, path, path_size);
     job->path[path_size] = '\0';
+    job->load_path = resolve_load_path(cache, job->path, path_size);
+
+    if (job->load_path == NULL) {
+        job_destroy(job);
+        return false;
+    }
+
     job->serial = entry->serial;
     entry->queued = true;
     cache->waiting[cache->waiting_count++] = job;
@@ -292,7 +342,9 @@ static void finish(mano_asset_cache_t *cache, asset_job_t *job) {
     entry->attempts = MANO_ASSET_CACHE_MAX_ATTEMPTS;
 }
 
-mano_asset_cache_t *mano_asset_cache_create(mano_renderer_t *gpu) {
+mano_asset_cache_t *mano_asset_cache_create(mano_renderer_t *gpu,
+                                            const char *root_dir,
+                                            size_t root_dir_size) {
     if (gpu == NULL) {
         return NULL;
     }
@@ -305,8 +357,22 @@ mano_asset_cache_t *mano_asset_cache_create(mano_renderer_t *gpu) {
 
     cache->gpu = gpu;
 
+    if (root_dir != NULL && root_dir_size > 0U) {
+        cache->root_dir = malloc(root_dir_size + 1U);
+
+        if (cache->root_dir == NULL) {
+            free(cache);
+            return NULL;
+        }
+
+        memcpy(cache->root_dir, root_dir, root_dir_size);
+        cache->root_dir[root_dir_size] = '\0';
+        cache->root_dir_size = root_dir_size;
+    }
+
     if (mano_task_pool_create(MANO_ASSET_CACHE_WORKER_COUNT, &cache->tasks) !=
         MANO_OK) {
+        free(cache->root_dir);
         free(cache);
         return NULL;
     }
@@ -336,6 +402,7 @@ void mano_asset_cache_destroy(mano_asset_cache_t *cache) {
     free(cache->waiting);
     free(cache->done);
     free(cache->retry_paths);
+    free(cache->root_dir);
     free(cache);
 }
 

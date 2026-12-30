@@ -40,18 +40,10 @@ void mano_tests_reset_failures(void);
 #define MANO_CHECK_EQ_STR(expected, actual)                                    \
     MANO_CHECK(mano_tests_string_equal((expected), (actual)))
 
-#define MANO_CHECK_TIMED(limit_ms, ...)                                        \
-    do {                                                                       \
-        const unsigned long long start = mano_tests_now_ms();                  \
-        __VA_ARGS__;                                                           \
-        MANO_CHECK(mano_tests_now_ms() - start <                               \
-                   (unsigned long long)(limit_ms));                            \
-    } while (0)
-
 /// @return True when both NUL-terminated strings hold the same bytes.
 int mano_tests_string_equal(const char *expected, const char *actual);
 
-/// @return Monotonic milliseconds since process start.
+/// @return Current wall-clock milliseconds, for deadline comparisons.
 unsigned long long mano_tests_now_ms(void);
 
 /// @return A per-case temporary directory path, created on first call; the

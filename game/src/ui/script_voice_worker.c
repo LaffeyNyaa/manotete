@@ -11,6 +11,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/assets/online_voice.h"
+#include "manotete/game/ui/ui_text.h"
 
 const char *mano_script_voice_phase_key(mano_script_voice_phase_t value) {
     switch (value) {
@@ -341,8 +342,8 @@ void mano_script_voice_run_job(mano_script_voice_job_manager_t *manager,
     }
 
     if (speech == NULL) {
-        const size_t size = job->text != NULL ? strlen(job->text) : 0;
-        speech = malloc(size + 1U);
+        const size_t size = job->text != NULL ? strlen(job->text) : 0U;
+        speech = mano_ui_text_duplicate(job->text, size);
 
         if (speech == NULL) {
             (void)mano_script_voice_worker_fail(
@@ -351,12 +352,6 @@ void mano_script_voice_run_job(mano_script_voice_job_manager_t *manager,
             job->done = true;
             return;
         }
-
-        if (size > 0) {
-            memcpy(speech, job->text, size);
-        }
-
-        speech[size] = '\0';
     }
 
     mano_script_voice_set_phase(manager, MANO_SCRIPT_VOICE_PHASE_PREPARE);

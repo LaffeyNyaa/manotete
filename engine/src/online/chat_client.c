@@ -54,9 +54,8 @@ static const char *chat_endpoint(const char *provider, size_t provider_size) {
     return NULL;
 }
 
-static mano_chat_complete_result_t fail_with(mano_status_t status,
-                                             char *error) {
-    mano_chat_complete_result_t result = {0};
+static mano_chat_parse_result_t fail_with(mano_status_t status, char *error) {
+    mano_chat_parse_result_t result = {0};
 
     if (error == NULL) {
         result.status = MANO_ERR_ALLOC;
@@ -185,12 +184,12 @@ void mano_chat_client_destroy(mano_chat_client_t *client) {
     free(client);
 }
 
-mano_chat_complete_result_t mano_chat_client_complete(
+mano_chat_parse_result_t mano_chat_client_complete(
     const mano_chat_client_t *client, const mano_chat_options_t *options,
     const mano_chat_message_t *messages, size_t message_count,
     const mano_chat_tool_t *tools, size_t tool_count,
     mano_cancelled_fn_t cancelled, void *user) {
-    mano_chat_complete_result_t result = {0};
+    mano_chat_parse_result_t result = {0};
 
     if (client == NULL || options == NULL ||
         (options->provider == NULL && options->provider_size != 0U) ||

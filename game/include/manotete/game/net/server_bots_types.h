@@ -98,6 +98,8 @@ typedef struct mano_bot_character_data {
 typedef enum mano_bot_speak_outcome {
     MANO_BOT_SPEAK_DELIVERED = 0,
     MANO_BOT_SPEAK_NOT_PERCEIVED,
+    MANO_BOT_SPEAK_COOLDOWN,
+    MANO_BOT_SPEAK_BLOCKED,
 } mano_bot_speak_outcome_t;
 
 /// One computer player the room hosts.
@@ -115,7 +117,7 @@ typedef struct mano_server_bot {
     char **expressions;
     size_t expressions_count;
     mano_bot_context_list_t context;
-    mano_string_list_t messages;
+    mano_bot_message_list_t messages;
     char *character_id;
     char *character_name;
     char *persona;
@@ -140,6 +142,7 @@ typedef struct mano_server_bot {
     mano_message_player_t info;
     bool parsed_valid;
     bool call_running;
+    bool compress_next;
     uint8_t color[3];
     uint8_t parsed_hash[MANO_HASH_SIZE];
 } mano_server_bot_t;
@@ -154,6 +157,8 @@ typedef struct mano_server_bot_list {
 typedef struct mano_bot_presence {
     uint32_t id;
     char *name;
+    uint8_t gender;
+    bool perceives;
     bool has_scene;
     int32_t scene;
 } mano_bot_presence_t;
@@ -171,6 +176,8 @@ typedef struct mano_bot_reply_speech {
     int32_t scene;
     uint8_t tone;
     bool voiced;
+    bool has_preset;
+    size_t preset_index;
 } mano_bot_reply_speech_t;
 
 /// Releases every owned text and list in `bot`.

@@ -21,7 +21,7 @@
 // codec API. The platform is reached through one function table selected at
 // build time, which replaces the C++ virtual dispatch.
 struct mano_encoder {
-    const mano_t *ops;
+    const mano_platform_encoder_ops_t *ops;
     void *platform;
     mano_encoder_failure_t failure;
     bool open;
@@ -32,7 +32,7 @@ struct mano_encoder {
     int64_t audio_frames;
 };
 
-static const mano_t *select_platform_ops(void) {
+static const mano_platform_encoder_ops_t *select_platform_ops(void) {
 #if defined(_WIN32)
     return &mano_windows_ops;
 #elif defined(__ANDROID__)

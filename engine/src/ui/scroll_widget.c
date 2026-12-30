@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "manotete/engine/core/anim.h"
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame.h"
@@ -22,34 +23,6 @@ struct mano_scroll_widget {
     mano_frame_t *frame;
     mano_surface_painter_t *painter;
 };
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
-
-static float clamp_between(float value, float minimum, float maximum) {
-    if (value < minimum) {
-        return minimum;
-    }
-
-    if (value > maximum) {
-        return maximum;
-    }
-
-    return value;
-}
-
-static float maximum_of(float value, float floor_value) {
-    return value > floor_value ? value : floor_value;
-}
 
 static bool owns_scroll_input(mano_frame_t *frame, mano_rect_t area,
                               mano_scroll_scope_t scope) {
@@ -177,8 +150,10 @@ static bool scroll_by_bar(mano_frame_t *frame, mano_widget_id_t id,
 
 static float settle_scroll(mano_frame_t *frame, mano_widget_state_t *state,
                            float maximum, bool follow_pointer) {
-    state->scroll = clamp_between(state->scroll, 0.0F, maximum);
-    state->scroll_shown = clamp_between(state->scroll_shown, 0.0F, maximum);
+    state->scroll = mano_scalar_clamp_float(state->scroll, 0.0F, maximum);
+
+    state->scroll_shown =
+        mano_scalar_clamp_float(state->scroll_shown, 0.0F, maximum);
 
     if (follow_pointer ||
         fabsf(state->scroll_shown - state->scroll) < MANO_SCROLL_SNAP) {
@@ -263,7 +238,7 @@ void mano_scroll_widget_area_end(mano_scroll_widget_t *widget,
     mano_layout_engine_end_scroll(mano_frame_layout(widget->frame),
                                   mano_surface_painter_draw(widget->painter));
 
-    const float alpha = clamp_unit(opacity);
+    const float alpha = mano_scalar_clamp_unit(opacity);
 
     const mano_scroll_metrics_t metrics =
         mano_scroll_metrics_for(box, view.content_height);
@@ -314,7 +289,7 @@ void mano_scroll_widget_reveal(mano_scroll_widget_t *widget,
                                float content_height, mano_rect_t item) {
     mano_widget_state_t *state = mano_frame_state(widget->frame, id);
 
-    const float maximum = maximum_of(content_height - view.h, 0.0F);
+    const float maximum = mano_scalar_max_float(content_height - view.h, 0.0F);
 
     if (maximum <= 0.0F) {
         state->scroll = 0.0F;
@@ -326,7 +301,7 @@ void mano_scroll_widget_reveal(mano_scroll_widget_t *widget,
     // is short of the top when its top sits above the view and short of the
     // bottom when its bottom runs past it. Each case moves by exactly the
     // overlap; nothing eases, so the reveal lands in one frame.
-    float offset = clamp_between(state->scroll_shown, 0.0F, maximum);
+    float offset = mano_scalar_clamp_float(state->scroll_shown, 0.0F, maximum);
 
     if (item.y < view.y) {
         offset -= view.y - item.y;
@@ -334,7 +309,7 @@ void mano_scroll_widget_reveal(mano_scroll_widget_t *widget,
         offset += mano_rect_bottom(item) - mano_rect_bottom(view);
     }
 
-    offset = clamp_between(offset, 0.0F, maximum);
+    offset = mano_scalar_clamp_float(offset, 0.0F, maximum);
 
     state->scroll = offset;
     state->scroll_shown = offset;

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/background_task_set.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/ui/font_bake_store.h"
 #include "manotete/engine/ui/text_rasterizer.h"
 
@@ -30,14 +31,7 @@ static char *copy_text(const char *text) {
         return NULL;
     }
 
-    const size_t size = strlen(text);
-    char *copy = (char *)malloc(size + 1U);
-
-    if (copy != NULL) {
-        memcpy(copy, text, size + 1U);
-    }
-
-    return copy;
+    return mano_text_duplicate(text, strlen(text));
 }
 
 static size_t wanted_lower_bound(const mano_font_bake_cache_t *cache,

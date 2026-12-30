@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/voice_reverb.h"
 #include "manotete/game/play/room_runtime.h"
@@ -27,22 +28,11 @@ struct mano_video_soundtrack_renderer {
     _Atomic float *progress;
 };
 
-static float clamp_float(float value, float low, float high) {
-    if (value < low) {
-        return low;
-    }
-
-    if (value > high) {
-        return high;
-    }
-
-    return value;
-}
-
 static void quantize_block(const float *mix, int16_t *pcm,
                            size_t block_samples) {
     for (size_t i = 0; i < block_samples; ++i) {
-        pcm[i] = (int16_t)lroundf(clamp_float(mix[i], -1.0F, 1.0F) * PCM_SCALE);
+        pcm[i] = (int16_t)lroundf(mano_scalar_clamp_float(mix[i], -1.0F, 1.0F) *
+                                  PCM_SCALE);
     }
 }
 

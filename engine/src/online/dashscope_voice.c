@@ -110,11 +110,11 @@ static mano_status_t post_customization(const mano_dashscope_client_t *client,
         return MANO_ERR_ALLOC;
     }
 
-    mano_status_t status = mano_json_set_string(body, "model", ENROLLMENT_MODEL,
-                                                sizeof(ENROLLMENT_MODEL) - 1U);
+    mano_status_t status = mano_json_writer_set_string(
+        body, "model", ENROLLMENT_MODEL, sizeof(ENROLLMENT_MODEL) - 1U);
 
     if (status == MANO_OK) {
-        status = mano_json_set_child(body, "input", input);
+        status = mano_json_writer_set_child(body, "input", input);
         input = NULL;
     }
 
@@ -253,21 +253,23 @@ mano_dashscope_client_voice_create(const mano_dashscope_client_t *client,
         return result;
     }
 
-    status = mano_json_set_string(input, "action", "create_voice", 13U);
+    status = mano_json_writer_set_string(input, "action", "create_voice",
+                                         sizeof("create_voice") - 1U);
 
     if (status == MANO_OK) {
-        status =
-            mano_json_set_string(input, "target_model", enrollment.target_model,
-                                 enrollment.target_model_size);
+        status = mano_json_writer_set_string(input, "target_model",
+                                             enrollment.target_model,
+                                             enrollment.target_model_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(input, "prefix", enrollment.prefix,
-                                      enrollment.prefix_size);
+        status = mano_json_writer_set_string(input, "prefix", enrollment.prefix,
+                                             enrollment.prefix_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(input, "audio", audio.data, audio.count);
+        status = mano_json_writer_set_string(input, "audio", audio.data,
+                                             audio.count);
     }
 
     mano_online_text_buffer_destroy(&audio);
@@ -315,20 +317,22 @@ static mano_status_t build_list_input(const char *prefix, size_t prefix_size,
         return MANO_ERR_ALLOC;
     }
 
-    mano_status_t status =
-        mano_json_set_string(input, "action", "list_voice", 11U);
+    mano_status_t status = mano_json_writer_set_string(
+        input, "action", "list_voice", sizeof("list_voice") - 1U);
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(input, "prefix", prefix, prefix_size);
+        status =
+            mano_json_writer_set_string(input, "prefix", prefix, prefix_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_number(input, "page_size",
-                                      (double)VOICE_LIST_PAGE_SIZE);
+        status = mano_json_writer_set_number(input, "page_size",
+                                             (double)VOICE_LIST_PAGE_SIZE);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_number(input, "page_index", (double)page_index);
+        status = mano_json_writer_set_number(input, "page_index",
+                                             (double)page_index);
     }
 
     if (status != MANO_OK) {
@@ -455,7 +459,8 @@ mano_dashscope_client_voice_list(const mano_dashscope_client_t *client,
             break;
         }
 
-        const mano_json_t *list = mano_json_get(output, "voice_list", 11U);
+        const mano_json_t *list =
+            mano_json_get(output, "voice_list", sizeof("voice_list") - 1U);
 
         if (list != NULL && list->kind == MANO_JSON_ARRAY) {
             status = append_voice_entries(list, &entries);
@@ -497,12 +502,12 @@ mano_dashscope_client_voice_delete(const mano_dashscope_client_t *client,
         return MANO_ERR_ALLOC;
     }
 
-    mano_status_t status =
-        mano_json_set_string(input, "action", "delete_voice", 13U);
+    mano_status_t status = mano_json_writer_set_string(
+        input, "action", "delete_voice", sizeof("delete_voice") - 1U);
 
     if (status == MANO_OK) {
-        status =
-            mano_json_set_string(input, "voice_id", voice_id, voice_id_size);
+        status = mano_json_writer_set_string(input, "voice_id", voice_id,
+                                             voice_id_size);
     }
 
     if (status != MANO_OK) {

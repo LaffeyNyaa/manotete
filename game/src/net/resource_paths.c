@@ -2,7 +2,7 @@
 #include <string.h>
 
 #include "manotete/game/net/net_util.h"
-#include "manotete/game/net/resource_store_state.h"
+#include "manotete/game/net/resource_store_types.h"
 
 static bool is_extension_char(char ch) {
     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||

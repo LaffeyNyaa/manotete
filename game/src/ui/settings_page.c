@@ -26,6 +26,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/settings.h"
 #include "manotete/game/ui/state_join.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_SETTINGS_TAB_COUNT 3U
 #define MANO_SETTINGS_DISPLAY_MODES 2U
@@ -71,14 +72,12 @@ static bool mano_settings_text_list_push(mano_text_list_t *list,
         list->capacity = next;
     }
 
-    char *copy = malloc(size + 1U);
+    char *copy = mano_ui_text_duplicate(text, size);
 
     if (copy == NULL) {
         return false;
     }
 
-    memcpy(copy, text, size);
-    copy[size] = '\0';
     list->items[list->count++] = copy;
     return true;
 }

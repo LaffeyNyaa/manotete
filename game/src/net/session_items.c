@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -39,12 +40,12 @@ static void mano_session_item_definition_from_record(
     memset(out, 0, sizeof(*out));
     out->id = record->id;
 
-    out->name = mano_net_str_dup(record->name,
-                                 strnlen(record->name, sizeof(record->name)));
+    out->name = mano_net_str_dup(
+        record->name, mano_text_length(record->name, sizeof(record->name)));
 
     out->description = mano_net_str_dup(
         record->description,
-        strnlen(record->description, sizeof(record->description)));
+        mano_text_length(record->description, sizeof(record->description)));
 
     out->has_image = record->has_image != 0U;
 
@@ -57,18 +58,20 @@ static void mano_session_item_definition_from_record(
 
     out->where.character_id = mano_net_str_dup(
         record->character_id,
-        strnlen(record->character_id, sizeof(record->character_id)));
+        mano_text_length(record->character_id, sizeof(record->character_id)));
 
     out->where.player_uuid = mano_net_str_dup(
         record->player_uuid,
-        strnlen(record->player_uuid, sizeof(record->player_uuid)));
+        mano_text_length(record->player_uuid, sizeof(record->player_uuid)));
 
     out->where.nickname = mano_net_str_dup(
-        record->nickname, strnlen(record->nickname, sizeof(record->nickname)));
+        record->nickname,
+        mano_text_length(record->nickname, sizeof(record->nickname)));
 
-    out->where.character_name = mano_net_str_dup(
-        record->character_name,
-        strnlen(record->character_name, sizeof(record->character_name)));
+    out->where.character_name =
+        mano_net_str_dup(record->character_name,
+                         mano_text_length(record->character_name,
+                                          sizeof(record->character_name)));
 }
 
 static void
@@ -90,21 +93,24 @@ mano_session_item_event_from_wire(const mano_message_item_event_t *src,
     out->image_size = src->image_size;
 
     out->item_name = mano_net_str_dup(
-        src->item_name, strnlen(src->item_name, sizeof(src->item_name)));
+        src->item_name,
+        mano_text_length(src->item_name, sizeof(src->item_name)));
 
     out->item_description = mano_net_str_dup(
         src->item_description,
-        strnlen(src->item_description, sizeof(src->item_description)));
+        mano_text_length(src->item_description, sizeof(src->item_description)));
 
     out->actor_name = mano_net_str_dup(
-        src->actor_name, strnlen(src->actor_name, sizeof(src->actor_name)));
+        src->actor_name,
+        mano_text_length(src->actor_name, sizeof(src->actor_name)));
 
     out->target_name = mano_net_str_dup(
-        src->target_name, strnlen(src->target_name, sizeof(src->target_name)));
+        src->target_name,
+        mano_text_length(src->target_name, sizeof(src->target_name)));
 
     out->actor_nickname = mano_net_str_dup(
         src->actor_nickname,
-        strnlen(src->actor_nickname, sizeof(src->actor_nickname)));
+        mano_text_length(src->actor_nickname, sizeof(src->actor_nickname)));
 }
 
 void mano_session_items_apply_list(mano_session_t *session, const void *data,

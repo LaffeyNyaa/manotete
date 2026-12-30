@@ -106,7 +106,8 @@ void mano_online_voices_window_draw_popup(
 
     if (mano_button_widget_button(
             mano_frame_buttons(frame),
-            mano_widget_key("online-voices-delete-all", 25),
+            mano_widget_key("online-voices-delete-all",
+                            sizeof("online-voices-delete-all") - 1U),
             (mano_rect_t){.x = footer.x,
                           .y = footer.y,
                           .w = footer.w - cancel_width - 8.0F,
@@ -142,7 +143,7 @@ void mano_online_voices_window_draw_popup(
                                                "roomClonedVoiceDeleteAll", 24);
 
         const char *body = mano_locale_tr(
-            mano_locale_instance(), "roomClonedVoiceDeleteAllConfirm", 30);
+            mano_locale_instance(), "roomClonedVoiceDeleteAllConfirm", 31);
 
         const bool confirm = mano_form_dialog_confirmed(frame, false);
         const bool reject = mano_form_dialog_cancelled(frame, false);

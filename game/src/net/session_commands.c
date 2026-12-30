@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -193,12 +194,13 @@ void mano_session_commands_submit_item_create(
 
     if (entry->name != NULL) {
         memcpy(record.name, entry->name,
-               strnlen(entry->name, sizeof(record.name) - 1U));
+               mano_text_length(entry->name, sizeof(record.name) - 1U));
     }
 
     if (entry->description != NULL) {
         memcpy(record.description, entry->description,
-               strnlen(entry->description, sizeof(record.description) - 1U));
+               mano_text_length(entry->description,
+                                sizeof(record.description) - 1U));
     }
 
     (void)mano_session_client_send(session, MANO_MSG_ITEM_CREATE, &record,
@@ -219,7 +221,7 @@ void mano_session_commands_submit_item_update(
 
     if (entry->name != NULL) {
         memcpy(record.name, entry->name,
-               strnlen(entry->name, sizeof(record.name) - 1U));
+               mano_text_length(entry->name, sizeof(record.name) - 1U));
     }
 
     (void)mano_session_client_send(session, MANO_MSG_ITEM_UPDATE, &record,

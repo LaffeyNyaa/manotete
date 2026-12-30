@@ -45,7 +45,9 @@ static void mano_script_list_draw_rows(mano_game_t *game, mano_frame_t *frame,
         ((float)scripts->count * step) - MANO_SCRIPT_LIST_ROW_GAP;
 
     const float rows_width = mano_scroll_content_width(content, content_height);
-    const mano_widget_id_t rows_id = mano_widget_key("script-rows", 12);
+
+    const mano_widget_id_t rows_id =
+        mano_widget_key("script-rows", sizeof("script-rows") - 1U);
 
     const float offset = mano_scroll_widget_area(
         mano_frame_scrolling(frame), rows_id, content, content_height);

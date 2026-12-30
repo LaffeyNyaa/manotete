@@ -1,23 +1,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/assets/voice_runtime.h"
-
-#include "voice_runtime_internal.h"
+#include "manotete/game/assets/voice_runtime_resources.h"
 
 char *mano_asset_voice_copy_text(const char *text, size_t size) {
-    char *copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
+    if (text == NULL) {
+        size = 0U;
     }
 
-    if (size > 0U && text != NULL) {
-        memcpy(copy, text, size);
-    }
-
-    copy[size] = '\0';
-    return copy;
+    return mano_text_duplicate(text, size);
 }
 
 void mano_asset_voice_online_config_destroy(

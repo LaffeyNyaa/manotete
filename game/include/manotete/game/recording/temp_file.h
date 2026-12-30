@@ -1,6 +1,8 @@
 #ifndef MANO_GAME_RECORDING_TEMP_FILE_H
 #define MANO_GAME_RECORDING_TEMP_FILE_H
 
+#include <stddef.h>
+
 #include "manotete/engine/core/status.h"
 
 /// One staged file a scope owns: the path it still holds is its deletion claim,

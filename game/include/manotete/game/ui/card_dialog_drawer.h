@@ -6,25 +6,8 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/card_dialog_drawer_types.h"
 #include "manotete/game/ui/cards.h"
-
-/// The separate text and control fades of a card dialog's body.
-typedef struct mano_card_dialog_body_fade {
-    float text_alpha;
-    float control_opacity;
-} mano_card_dialog_body_fade_t;
-
-/// The three texts a card dialog shows; bundled so two adjacent strings cannot
-/// trade places at a call site.
-typedef struct mano_card_dialog_copy {
-    const char *title;
-    size_t title_size;
-    const char *text;
-    size_t text_size;
-    const char *confirm;
-    size_t confirm_size;
-    bool danger;
-} mano_card_dialog_copy_t;
 
 /// Height needed for a centered card dialog whose body holds `text`.
 float mano_card_dialog_drawer_panel_height(mano_frame_t *frame,

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
@@ -11,6 +12,7 @@
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
+#include "manotete/game/ui/ui_text.h"
 
 static bool play_rows_append(mano_play_menu_option_list_t *rows,
                              const char *label, size_t size,
@@ -35,14 +37,11 @@ static bool play_rows_append(mano_play_menu_option_list_t *rows,
         rows->capacity = next;
     }
 
-    char *copy = malloc(size + 1U);
+    char *copy = mano_ui_text_duplicate(label, size);
 
     if (copy == NULL) {
         return false;
     }
-
-    memcpy(copy, label, size);
-    copy[size] = '\0';
 
     rows->items[rows->count++] = (mano_play_menu_option_row_t){
         .label = copy,
@@ -73,8 +72,8 @@ static const char *play_character_label(const mano_play_player_t *player,
         return player->character.name;
     }
 
-    *size = strnlen(player->info.character_name,
-                    sizeof(player->info.character_name));
+    *size = mano_text_length(player->info.character_name,
+                             sizeof(player->info.character_name));
 
     return player->info.character_name;
 }

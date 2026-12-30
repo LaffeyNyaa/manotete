@@ -147,36 +147,38 @@ mano_dashscope_tts_request(const mano_dashscope_speech_t *speech) {
         body == NULL || input == NULL ? MANO_ERR_ALLOC : MANO_OK;
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(body, "model", speech->model,
-                                      speech->model_size);
+        status = mano_json_writer_set_string(body, "model", speech->model,
+                                             speech->model_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(input, "text", speech->text,
-                                      speech->text_size);
+        status = mano_json_writer_set_string(input, "text", speech->text,
+                                             speech->text_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(input, "voice", speech->voice,
-                                      speech->voice_size);
+        status = mano_json_writer_set_string(input, "voice", speech->voice,
+                                             speech->voice_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(input, "format", "pcm", 3U);
+        status = mano_json_writer_set_string(input, "format", "pcm", 3U);
+    }
+
+    if (status == MANO_OK) {
+        status = mano_json_writer_set_number(input, "sample_rate",
+                                             (double)TTS_SAMPLE_RATE);
     }
 
     if (status == MANO_OK) {
         status =
-            mano_json_set_number(input, "sample_rate", (double)TTS_SAMPLE_RATE);
-    }
-
-    if (status == MANO_OK) {
-        status = mano_json_set_number(input, "volume", (double)TTS_VOLUME);
+            mano_json_writer_set_number(input, "volume", (double)TTS_VOLUME);
     }
 
     if (status == MANO_OK && speech->instruction_size > 0U) {
-        status = mano_json_set_string(input, "instruction", speech->instruction,
-                                      speech->instruction_size);
+        status = mano_json_writer_set_string(input, "instruction",
+                                             speech->instruction,
+                                             speech->instruction_size);
     }
 
     if (status == MANO_OK &&
@@ -187,11 +189,13 @@ mano_dashscope_tts_request(const mano_dashscope_speech_t *speech) {
         if (hints == NULL) {
             status = MANO_ERR_ALLOC;
         } else {
-            status = mano_json_push_string(hints, speech->language_hint,
-                                           speech->language_hint_size);
+            status = mano_json_writer_push_string(hints, speech->language_hint,
+                                                  speech->language_hint_size);
 
             if (status == MANO_OK) {
-                status = mano_json_set_child(input, "language_hints", hints);
+                status =
+                    mano_json_writer_set_child(input, "language_hints", hints);
+
                 hints = NULL;
             }
 
@@ -200,7 +204,7 @@ mano_dashscope_tts_request(const mano_dashscope_speech_t *speech) {
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_child(body, "input", input);
+        status = mano_json_writer_set_child(body, "input", input);
         input = NULL;
     }
 

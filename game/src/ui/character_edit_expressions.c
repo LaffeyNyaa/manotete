@@ -39,7 +39,7 @@ void mano_character_edit_draw_expression_modal(mano_game_t *game,
     const float alpha = mano_modal_alpha(opacity);
 
     const char *title =
-        TR(editor->expression_is_new ? "expressionNew" : "expressionEdit");
+        editor->expression_is_new ? TR("expressionNew") : TR("expressionEdit");
 
     mano_dialog_window_t *shell = mano_dialog_window_create(
         frame,
@@ -59,7 +59,8 @@ void mano_character_edit_draw_expression_modal(mano_game_t *game,
                               footer_top > content.y ? footer_top - content.y
                                                      : 0.0F};
 
-    const mano_widget_id_t scroll_id = mano_widget_key("expression-scroll", 18);
+    const mano_widget_id_t scroll_id =
+        mano_widget_key("expression-scroll", sizeof("expression-scroll") - 1U);
 
     const float offset = mano_scroll_widget_area(
         mano_frame_scrolling(frame), scroll_id, view, metrics.list.list_height);

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/keyboard.h"
 #include "manotete/engine/ui/context_state.h"
@@ -34,30 +35,6 @@ static float clamp_delta(float delta_time) {
     }
 
     return fminf(delta_time, MAXIMUM_FRAME_TIME);
-}
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
-
-static int clamp_int(int value, int low, int high) {
-    if (value < low) {
-        return low;
-    }
-
-    if (value > high) {
-        return high;
-    }
-
-    return value;
 }
 
 static mano_point_t touch_in_dp(const mano_context_state_t *state,
@@ -471,14 +448,14 @@ static void sync_text_input(mano_context_state_t *state) {
     // still animating in, so keep the rectangle the input method gets inside
     // the window.
     const SDL_Rect area = {
-        .x = clamp_int(area_left, 0,
-                       state->pixel_width - box_width > 0
-                           ? state->pixel_width - box_width
-                           : 0),
-        .y = clamp_int(area_top, 0,
-                       state->pixel_height - box_height > 0
-                           ? state->pixel_height - box_height
-                           : 0),
+        .x = mano_scalar_clamp_int(area_left, 0,
+                                   state->pixel_width - box_width > 0
+                                       ? state->pixel_width - box_width
+                                       : 0),
+        .y = mano_scalar_clamp_int(area_top, 0,
+                                   state->pixel_height - box_height > 0
+                                       ? state->pixel_height - box_height
+                                       : 0),
         .w = box_width,
         .h = box_height,
     };
@@ -674,7 +651,7 @@ void mano_context_end_frame(mano_context_t *context) {
             mano_frame_metrics_viewport(mano_frame_metrics_of(frame)),
             mano_color_with_alpha(
                 mano_theme_backdrop,
-                (uint8_t)(clamp_unit(state->cover) * 255.0F)));
+                (uint8_t)(mano_scalar_clamp_unit(state->cover) * 255.0F)));
     }
 
     // A readout only reports; taking pointer input here would let the frame

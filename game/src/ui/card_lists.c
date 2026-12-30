@@ -9,16 +9,16 @@ const mano_card_list_spec_t *mano_card_lists_character_spec(void) {
     static const mano_card_list_spec_t spec = {
         MANO_SCREEN_CHARACTER_LIST,
         "menuCharacterEditor",
-        19,
+        sizeof("menuCharacterEditor") - 1U,
         "characterNew",
-        13,
+        sizeof("characterNew") - 1U,
         MANO_DIALOG_KIND_CHARACTER_IMPORT,
         "packageFilterCharacter",
-        22,
+        sizeof("packageFilterCharacter") - 1U,
         "manotetecharacter",
         0,
         "char-card",
-        9,
+        sizeof("char-card") - 1U,
         0,
         {162.0F, 242.0F, 12.0F},
         MANO_DELETE_KIND_CHARACTER,
@@ -34,16 +34,16 @@ const mano_card_list_spec_t *mano_card_lists_map_spec(void) {
     static const mano_card_list_spec_t spec = {
         MANO_SCREEN_MAP_LIST,
         "menuMapEditor",
-        13,
+        sizeof("menuMapEditor") - 1U,
         "mapNew",
-        6,
+        sizeof("mapNew") - 1U,
         MANO_DIALOG_KIND_MAP_IMPORT,
         "packageFilterMap",
-        16,
+        sizeof("packageFilterMap") - 1U,
         "manotetemap",
         0,
         "map-card",
-        8,
+        sizeof("map-card") - 1U,
         0,
         {162.0F, 162.0F, 12.0F},
         MANO_DELETE_KIND_MAP,
@@ -58,7 +58,7 @@ const mano_card_list_spec_t *mano_card_lists_map_spec(void) {
 void mano_card_lists_draw_character_list(mano_game_t *game,
                                          mano_card_list_page_t *view) {
     mano_card_list_spec_t spec = *mano_card_lists_character_spec();
-    spec.import_id = mano_widget_key("char-import", 12);
+    spec.import_id = mano_widget_key("char-import", sizeof("char-import") - 1U);
     spec.scroll_id = mano_widget_key("char-list-scroll", 16);
     mano_card_list_page_draw(game, view, &spec);
 }
@@ -66,7 +66,7 @@ void mano_card_lists_draw_character_list(mano_game_t *game,
 void mano_card_lists_draw_map_list(mano_game_t *game,
                                    mano_card_list_page_t *view) {
     mano_card_list_spec_t spec = *mano_card_lists_map_spec();
-    spec.import_id = mano_widget_key("map-import", 11);
+    spec.import_id = mano_widget_key("map-import", sizeof("map-import") - 1U);
     spec.scroll_id = mano_widget_key("map-list-scroll", 15);
     mano_card_list_page_draw(game, view, &spec);
 }

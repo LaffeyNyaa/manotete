@@ -13,6 +13,7 @@
 #include "manotete/game/text/language.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_voice.h"
+#include "manotete/game/ui/ui_text.h"
 
 static bool mano_script_voice_blank(char value) {
     return value == ' ' || value == '\t' || value == '\n' || value == '\r' ||
@@ -183,14 +184,7 @@ static char *mano_script_voice_copy_text(const char *text) {
         return NULL;
     }
 
-    const size_t size = strlen(text);
-    char *copy = malloc(size + 1U);
-
-    if (copy != NULL) {
-        memcpy(copy, text, size + 1U);
-    }
-
-    return copy;
+    return mano_ui_text_duplicate(text, strlen(text));
 }
 
 mano_status_t

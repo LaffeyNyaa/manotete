@@ -12,10 +12,6 @@
 #include "manotete/engine/online/json_writer.h"
 #include "manotete/engine/online/text_buffer.h"
 
-static char *copy_text(const char *text, size_t size) {
-    return mano_text_duplicate(text, size);
-}
-
 mano_chat_options_t mano_chat_options_default(void) {
     mano_chat_options_t options = {0};
     options.thinking = true;
@@ -35,9 +31,9 @@ mano_status_t mano_chat_tool_call_init(mano_chat_tool_call_t *call,
 
     mano_chat_tool_call_t built = {NULL, NULL, NULL};
 
-    built.id = copy_text(id, id_size);
-    built.name = copy_text(name, name_size);
-    built.arguments = copy_text(arguments, arguments_size);
+    built.id = mano_text_duplicate(id, id_size);
+    built.name = mano_text_duplicate(name, name_size);
+    built.arguments = mano_text_duplicate(arguments, arguments_size);
 
     if (built.id == NULL || built.name == NULL || built.arguments == NULL) {
         mano_chat_tool_call_destroy(&built);
@@ -127,24 +123,24 @@ static mano_status_t append_tool_call_json(mano_json_t *list,
     const char *arguments = call->arguments == NULL ? "" : call->arguments;
 
     mano_status_t status =
-        mano_json_set_string(function, "name", name, strlen(name));
+        mano_json_writer_set_string(function, "name", name, strlen(name));
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(function, "arguments", arguments,
-                                      strlen(arguments));
+        status = mano_json_writer_set_string(function, "arguments", arguments,
+                                             strlen(arguments));
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_child(item, "function", function);
+        status = mano_json_writer_set_child(item, "function", function);
         function = NULL;
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(item, "id", id, strlen(id));
+        status = mano_json_writer_set_string(item, "id", id, strlen(id));
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(item, "type", "function", 8U);
+        status = mano_json_writer_set_string(item, "type", "function", 8U);
     }
 
     mano_json_destroy(function);
@@ -155,7 +151,7 @@ static mano_status_t append_tool_call_json(mano_json_t *list,
     }
 
     // push_child takes ownership of `item` in every outcome.
-    return mano_json_push_child(list, item);
+    return mano_json_writer_push_child(list, item);
 }
 
 static mano_status_t append_message_json(mano_json_t *list,
@@ -173,12 +169,12 @@ static mano_status_t append_message_json(mano_json_t *list,
         return MANO_ERR_ALLOC;
     }
 
-    mano_status_t status =
-        mano_json_set_string(item, "role", message->role, message->role_size);
+    mano_status_t status = mano_json_writer_set_string(
+        item, "role", message->role, message->role_size);
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(item, "content", message->content,
-                                      message->content_size);
+        status = mano_json_writer_set_string(item, "content", message->content,
+                                             message->content_size);
     }
 
     if (status == MANO_OK &&
@@ -196,7 +192,7 @@ static mano_status_t append_message_json(mano_json_t *list,
         }
 
         if (status == MANO_OK) {
-            status = mano_json_set_child(item, "tool_calls", calls);
+            status = mano_json_writer_set_child(item, "tool_calls", calls);
             calls = NULL;
         }
 
@@ -205,9 +201,9 @@ static mano_status_t append_message_json(mano_json_t *list,
 
     if (status == MANO_OK &&
         is_role(message->role, message->role_size, "tool")) {
-        status =
-            mano_json_set_string(item, "tool_call_id", message->tool_call_id,
-                                 message->tool_call_id_size);
+        status = mano_json_writer_set_string(item, "tool_call_id",
+                                             message->tool_call_id,
+                                             message->tool_call_id_size);
     }
 
     if (status != MANO_OK) {
@@ -216,7 +212,7 @@ static mano_status_t append_message_json(mano_json_t *list,
     }
 
     // push_child takes ownership of `item` in every outcome.
-    return mano_json_push_child(list, item);
+    return mano_json_writer_push_child(list, item);
 }
 
 static mano_status_t parse_parameters(const mano_chat_tool_t *tool,
@@ -274,26 +270,26 @@ static mano_status_t append_tool_json(mano_json_t *list,
         return MANO_ERR_ALLOC;
     }
 
-    status =
-        mano_json_set_string(function, "name", tool->name, tool->name_size);
+    status = mano_json_writer_set_string(function, "name", tool->name,
+                                         tool->name_size);
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(
+        status = mano_json_writer_set_string(
             function, "description", tool->description, tool->description_size);
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_child(function, "parameters", parameters);
+        status = mano_json_writer_set_child(function, "parameters", parameters);
         parameters = NULL;
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_child(item, "function", function);
+        status = mano_json_writer_set_child(item, "function", function);
         function = NULL;
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_string(item, "type", "function", 8U);
+        status = mano_json_writer_set_string(item, "type", "function", 8U);
     }
 
     mano_json_destroy(parameters);
@@ -305,7 +301,7 @@ static mano_status_t append_tool_json(mano_json_t *list,
     }
 
     // push_child takes ownership of `item` in every outcome.
-    return mano_json_push_child(list, item);
+    return mano_json_writer_push_child(list, item);
 }
 
 mano_text_result_t mano_chat_request_body(const mano_chat_options_t *options,
@@ -333,8 +329,8 @@ mano_text_result_t mano_chat_request_body(const mano_chat_options_t *options,
         return result;
     }
 
-    mano_status_t status = mano_json_set_string(body, "model", options->model,
-                                                options->model_size);
+    mano_status_t status = mano_json_writer_set_string(
+        body, "model", options->model, options->model_size);
 
     for (size_t index = 0U; index < message_count && status == MANO_OK;
          ++index) {
@@ -342,19 +338,20 @@ mano_text_result_t mano_chat_request_body(const mano_chat_options_t *options,
     }
 
     if (status == MANO_OK) {
-        status = mano_json_set_child(body, "messages", message_list);
+        status = mano_json_writer_set_child(body, "messages", message_list);
         message_list = NULL;
     }
 
     mano_json_destroy(message_list);
 
     if (status == MANO_OK) {
-        status = mano_json_set_bool(body, "enable_thinking", options->thinking);
+        status = mano_json_writer_set_bool(body, "enable_thinking",
+                                           options->thinking);
     }
 
     if (status == MANO_OK && options->thinking_budget > 0U) {
-        status = mano_json_set_number(body, "thinking_budget",
-                                      (double)options->thinking_budget);
+        status = mano_json_writer_set_number(body, "thinking_budget",
+                                             (double)options->thinking_budget);
     }
 
     if (status == MANO_OK && tool_count > 0U) {
@@ -370,7 +367,7 @@ mano_text_result_t mano_chat_request_body(const mano_chat_options_t *options,
         }
 
         if (status == MANO_OK) {
-            status = mano_json_set_child(body, "tools", tool_list);
+            status = mano_json_writer_set_child(body, "tools", tool_list);
             tool_list = NULL;
         }
 

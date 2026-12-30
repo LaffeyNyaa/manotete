@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/game/core/text_list.h"
 
 #define MANO_MENU_COVER_SPEED 4.0F
@@ -43,22 +44,13 @@ typedef struct {
     bool another;
 } backdrop_collect_t;
 
+// An empty directory or name is stored as no text at all.
 static char *copy_text(const char *text, size_t size) {
-    char *copy;
-
     if (text == NULL || size == 0U) {
         return NULL;
     }
 
-    copy = malloc(size + 1U);
-
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    memcpy(copy, text, size);
-    copy[size] = '\0';
-    return copy;
+    return mano_text_duplicate(text, size);
 }
 
 static void set_directory(char **slot, const char *text, size_t size) {

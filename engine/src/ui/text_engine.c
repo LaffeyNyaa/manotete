@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/core/utf8.h"
@@ -24,20 +25,6 @@ static const float LINE_BAND_SLACK = 2.0F;
 struct mano_text_engine {
     mano_text_engine_state_t state;
 };
-
-static float max_float(float a, float b) { return a > b ? a : b; }
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
 
 static void paint_line(mano_draw_list_t *out, mano_text_engine_state_t *state,
                        mano_font_face_t face, float size, mano_rect_t box,
@@ -62,7 +49,8 @@ static void paint_line(mano_draw_list_t *out, mano_text_engine_state_t *state,
             mano_text_engine_state_bake_glyph(state, face, decoded.code);
 
         const float reveal_alpha =
-            revealing ? clamp_unit(style->reveal - (float)*revealed) : 1.0F;
+            revealing ? mano_scalar_clamp_unit(style->reveal - (float)*revealed)
+                      : 1.0F;
 
         if (glyph != NULL && decoded.code != 0x20U && reveal_alpha > 0.0F &&
             glyph->visible) {
@@ -223,9 +211,11 @@ float mano_text_engine_draw(mano_text_engine_t *engine, mano_draw_list_t *out,
                                   : mano_text_engine_state_natural_line_height(
                                         state, face, font_size);
 
-    float pen_y = box.y + (style->center_vertical
-                               ? max_float(0.0F, (box.h - block_height) * 0.5F)
-                               : 0.0F);
+    float pen_y =
+        box.y +
+        (style->center_vertical
+             ? mano_scalar_max_float(0.0F, (box.h - block_height) * 0.5F)
+             : 0.0F);
 
     const float ascent =
         mano_text_rasterizer_ascent_em(state->rasterizer, face) * font_size;
@@ -234,9 +224,12 @@ float mano_text_engine_draw(mano_text_engine_t *engine, mano_draw_list_t *out,
         mano_text_rasterizer_descent_em(state->rasterizer, face) * font_size;
 
     const float line_ascent =
-        max_float(0.0F, (line_height - ascent - descent) * 0.5F) + ascent;
+        mano_scalar_max_float(0.0F, (line_height - ascent - descent) * 0.5F) +
+        ascent;
 
-    const float line_span = max_float(line_height, ascent + descent);
+    const float line_span =
+        mano_scalar_max_float(line_height, ascent + descent);
+
     const float line_step = line_height + style->line_gap;
     const float band_slack = font_size * LINE_BAND_SLACK;
     const mano_rect_t clip_area = mano_draw_list_clip(out);

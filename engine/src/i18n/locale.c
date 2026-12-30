@@ -413,6 +413,16 @@ mano_locale_t *mano_locale_instance(void) {
     return instance;
 }
 
+const char *mano_locale_instance_tr(const char *key) {
+    if (key == NULL) {
+        return NULL;
+    }
+
+    const mano_locale_t *locale = mano_locale_instance();
+
+    return locale != NULL ? mano_locale_tr(locale, key, strlen(key)) : NULL;
+}
+
 // Resolves one preferred locale to an embedded language index; `language_total`
 // means no embedded language matches. The region-qualified code is tried first
 // so `zh_TW` can pick a regional entry before the plain `zh` fallback.
@@ -428,7 +438,7 @@ static size_t locate_preferred(const SDL_Locale *entry) {
     if (entry->country != NULL) {
         const size_t country_size = strlen(entry->country);
         const size_t combined_size = language_size + 1U + country_size;
-        char *combined = malloc(combined_size);
+        char *combined = malloc(combined_size + 1U);
 
         if (combined != NULL) {
             memcpy(combined, entry->language, language_size);

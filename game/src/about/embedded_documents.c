@@ -78,16 +78,23 @@ void mano_about_embedded_documents_destroy(
     free(documents);
 }
 
-static mano_about_embedded_documents_t *g_instance = NULL;
-static once_flag g_instance_once = ONCE_FLAG_INIT;
+static once_flag *instance_once(void) {
+    static once_flag once = ONCE_FLAG_INIT;
+    return &once;
+}
+
+static mano_about_embedded_documents_t **instance_slot(void) {
+    static mano_about_embedded_documents_t *documents = NULL;
+    return &documents;
+}
 
 static void init_instance(void) {
-    g_instance = mano_about_embedded_documents_create();
+    *instance_slot() = mano_about_embedded_documents_create();
 }
 
 mano_about_embedded_documents_t *mano_about_embedded_documents_instance(void) {
-    call_once(&g_instance_once, init_instance);
-    return g_instance;
+    call_once(instance_once(), init_instance);
+    return *instance_slot();
 }
 
 bool mano_about_embedded_documents_contains(const char *file,

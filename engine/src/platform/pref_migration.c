@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/engine/platform/file_io_types.h"
@@ -60,24 +61,6 @@ struct mano_pref_migration {
 
 // @return An owned NUL-terminated copy of the first `size` bytes at `data`, or
 // NULL when allocation fails.
-static char *copy_text(const char *data, size_t size) {
-    if (data == NULL && size != 0U) {
-        return NULL;
-    }
-
-    char *text = malloc(size + 1U);
-
-    if (text == NULL) {
-        return NULL;
-    }
-
-    if (size > 0U) {
-        memcpy(text, data, size);
-    }
-
-    text[size] = '\0';
-    return text;
-}
 
 static bool name_list_push(name_list *list, const char *text, size_t size) {
     if (list->count == list->capacity) {
@@ -98,7 +81,7 @@ static bool name_list_push(name_list *list, const char *text, size_t size) {
         list->capacity = capacity;
     }
 
-    char *copy = copy_text(text, size);
+    char *copy = mano_text_duplicate(text, size);
 
     if (copy == NULL) {
         return false;
@@ -245,7 +228,7 @@ static char *final_segment(const char *path, size_t path_size) {
         }
     }
 
-    return copy_text(path + start, path_size - start);
+    return mano_text_duplicate(path + start, path_size - start);
 }
 
 static void record_failure(mano_pref_migration_t *migration, const char *name,
@@ -336,7 +319,7 @@ mano_status_t mano_pref_migration_create(const char *base, size_t base_size,
         return MANO_ERR_ALLOC;
     }
 
-    migration->base = copy_text(base == NULL ? "" : base, base_size);
+    migration->base = mano_text_duplicate(base == NULL ? "" : base, base_size);
     migration->base_size = base_size;
 
     const mano_text_result_t nested =
@@ -373,7 +356,7 @@ mano_status_t mano_pref_migration_create(const char *base, size_t base_size,
         const size_t name_size = strlen(name);
 
         mano_migration_entry_t move = {NULL, NULL, NULL};
-        move.name = copy_text(name, name_size);
+        move.name = mano_text_duplicate(name, name_size);
 
         const mano_text_result_t source = mano_file_join(
             migration->nested, migration->nested_size, name, name_size);
@@ -483,7 +466,7 @@ mano_status_t mano_pref_migration_advance(mano_pref_migration_t *migration) {
         }
 
         moved_aside aside = {NULL, NULL};
-        aside.name = copy_text(entry->name, strlen(entry->name));
+        aside.name = mano_text_duplicate(entry->name, strlen(entry->name));
         aside.backup = final_segment(backup.text, strlen(backup.text));
 
         if (aside.name == NULL || aside.backup == NULL ||

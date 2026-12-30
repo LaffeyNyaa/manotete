@@ -1,5 +1,6 @@
 #include "manotete/game/ui/error_report.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -96,8 +97,10 @@ void mano_error_report_pump_file_failures(mano_game_t *game) {
     const mano_locale_t *locale = mano_locale_instance();
     mano_file_failure_queue_t *queue = mano_file_failure_queue_instance();
     mano_file_failure_record_t record = {0};
+    bool taken = false;
 
-    while (mano_file_failure_queue_take(queue, &record, NULL) == MANO_OK) {
+    while (mano_file_failure_queue_take(queue, &record, &taken) == MANO_OK &&
+           taken) {
         size_t key_size = 0U;
         const char *key = failure_message_key(record.operation, &key_size);
         const char *template_text = mano_locale_tr(locale, key, key_size);

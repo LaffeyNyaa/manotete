@@ -438,7 +438,7 @@ static void windows_do_cancel(mano_encoder_t *encoder, void *platform) {
     remove_output(state);
 }
 
-const mano_t mano_windows_ops = {
+const mano_platform_encoder_ops_t mano_windows_ops = {
     windows_create,    windows_destroy,        windows_time_base,
     windows_do_open,   windows_do_write_video, windows_do_write_audio,
     windows_do_finish, windows_do_cancel,

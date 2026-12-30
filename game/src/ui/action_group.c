@@ -20,7 +20,8 @@ mano_action_group_t mano_measure_action_group(
     float measured = 0.0F;
 
     for (size_t i = 0; i < count; ++i) {
-        const char *label = labels != NULL ? labels[i] : "";
+        const char *label =
+            labels != NULL && labels[i] != NULL ? labels[i] : "";
 
         const float width =
             mano_screen_button_width(frame, label, strlen(label), metrics);

@@ -27,11 +27,6 @@
 
 #define MANO_JSON_FIELD(key) key, sizeof(key) - 1U
 
-static const char *localized(const char *key) {
-    const mano_locale_t *locale = mano_locale_instance();
-    return locale != NULL ? mano_locale_tr(locale, key, strlen(key)) : NULL;
-}
-
 static const mano_map_t *find_echo_map(const mano_script_document_t *script,
                                        const mano_store_t *data) {
     if (script->snapshot.has_bound_map) {
@@ -106,7 +101,9 @@ static void parse_script_scene(const mano_json_t *scene_item,
         return;
     }
 
-    const char *fallback = localized(mano_i18n_embedded_key_labelScene);
+    const char *fallback =
+        mano_locale_instance_tr(mano_i18n_embedded_key_labelScene);
+
     char *scene_name = NULL;
 
     if (mano_json_fields_read_string(scene_item, MANO_JSON_FIELD("name"),
@@ -179,7 +176,9 @@ bool mano_script_parser_parse_script(mano_store_t *data, const char *directory,
         return false;
     }
 
-    const char *fallback = localized(mano_i18n_embedded_key_scriptNew);
+    const char *fallback =
+        mano_locale_instance_tr(mano_i18n_embedded_key_scriptNew);
+
     char *stored_id = NULL;
     char *stored_name = NULL;
     char *map_id = NULL;

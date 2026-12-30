@@ -18,7 +18,7 @@ typedef struct prune_job {
 } prune_job_t;
 
 struct mano_recording_flow {
-    mano_game_hooks_t hooks;
+    const mano_game_hooks_t *hooks;
     mano_task_pool_t *tasks;
     void *library;
     void *recorder;
@@ -47,8 +47,8 @@ static void prune_work(void *context) {
 }
 
 static void clear_playback(mano_recording_flow_t *flow) {
-    if (flow->playback != NULL && flow->hooks.playback_destroy != NULL) {
-        flow->hooks.playback_destroy(flow->hooks.user, flow->playback);
+    if (flow->playback != NULL && flow->hooks->playback_destroy != NULL) {
+        flow->hooks->playback_destroy(flow->hooks->user, flow->playback);
     }
 
     flow->playback = NULL;
@@ -67,7 +67,7 @@ mano_recording_flow_create(const mano_game_hooks_t *hooks,
         return NULL;
     }
 
-    flow->hooks = *hooks;
+    flow->hooks = hooks;
     flow->tasks = tasks;
     return flow;
 }
@@ -91,9 +91,9 @@ void mano_recording_flow_start_playback(mano_recording_flow_t *flow,
 
     mano_recording_flow_stop_playback(flow);
 
-    if (flow->hooks.playback_create != NULL) {
-        flow->playback = flow->hooks.playback_create(flow->hooks.user,
-                                                     directory, directory_size);
+    if (flow->hooks->playback_create != NULL) {
+        flow->playback = flow->hooks->playback_create(
+            flow->hooks->user, directory, directory_size);
     }
 
     flow->play_loading = true;
@@ -101,8 +101,8 @@ void mano_recording_flow_start_playback(mano_recording_flow_t *flow,
     flow->play_position = 0.0;
     flow->play_duration = 0.0;
 
-    if (flow->hooks.reset_play != NULL) {
-        flow->hooks.reset_play(flow->hooks.user);
+    if (flow->hooks->reset_play != NULL) {
+        flow->hooks->reset_play(flow->hooks->user);
     }
 }
 
@@ -119,37 +119,37 @@ void mano_recording_flow_stop_playback(mano_recording_flow_t *flow) {
     flow->play_position = 0.0;
     flow->play_duration = 0.0;
 
-    if (flow->hooks.set_active_play != NULL) {
-        flow->hooks.set_active_play(flow->hooks.user, NULL, NULL);
+    if (flow->hooks->set_active_play != NULL) {
+        flow->hooks->set_active_play(flow->hooks->user, NULL, NULL);
     }
 }
 
 void mano_recording_flow_request_seek(mano_recording_flow_t *flow,
                                       double seconds) {
     if (flow != NULL && flow->playback != NULL &&
-        flow->hooks.playback_seek != NULL) {
-        flow->hooks.playback_seek(flow->hooks.user, flow->playback, seconds);
+        flow->hooks->playback_seek != NULL) {
+        flow->hooks->playback_seek(flow->hooks->user, flow->playback, seconds);
     }
 }
 
 void mano_recording_flow_toggle_pause(mano_recording_flow_t *flow) {
     if (flow != NULL && flow->playback != NULL &&
-        flow->hooks.playback_toggle_pause != NULL) {
-        flow->hooks.playback_toggle_pause(flow->hooks.user, flow->playback);
+        flow->hooks->playback_toggle_pause != NULL) {
+        flow->hooks->playback_toggle_pause(flow->hooks->user, flow->playback);
     }
 }
 
 void mano_recording_flow_begin_session_recording(mano_recording_flow_t *flow) {
     if (flow != NULL && flow->recorder == NULL &&
-        flow->hooks.begin_session_recording != NULL) {
-        flow->hooks.begin_session_recording(flow->hooks.user);
+        flow->hooks->begin_session_recording != NULL) {
+        flow->hooks->begin_session_recording(flow->hooks->user);
     }
 }
 
 void mano_recording_flow_end_session_recording(mano_recording_flow_t *flow) {
     if (flow != NULL && flow->recorder != NULL &&
-        flow->hooks.end_session_recording != NULL) {
-        flow->hooks.end_session_recording(flow->hooks.user);
+        flow->hooks->end_session_recording != NULL) {
+        flow->hooks->end_session_recording(flow->hooks->user);
     }
 }
 
@@ -158,22 +158,22 @@ void mano_recording_flow_update(mano_recording_flow_t *flow) {
         return;
     }
 
-    if (flow->recorder != NULL && flow->hooks.recorder_update != NULL) {
+    if (flow->recorder != NULL && flow->hooks->recorder_update != NULL) {
         bool finished = false;
         char *directory = NULL;
 
-        flow->hooks.recorder_update(flow->hooks.user, flow->recorder, &finished,
-                                    &directory);
+        flow->hooks->recorder_update(flow->hooks->user, flow->recorder,
+                                     &finished, &directory);
 
         if (finished) {
             flow->recorder = NULL;
 
             if (flow->tasks != NULL && directory != NULL &&
-                flow->hooks.prune_recordings != NULL) {
+                flow->hooks->prune_recordings != NULL) {
                 prune_job_t *job = calloc(1U, sizeof(*job));
 
                 if (job != NULL) {
-                    job->hooks = &flow->hooks;
+                    job->hooks = flow->hooks;
 
                     (void)mano_settings_set_text(
                         &job->root, flow->root,
@@ -198,11 +198,11 @@ void mano_recording_flow_update(mano_recording_flow_t *flow) {
         }
     }
 
-    if (flow->playback != NULL && flow->hooks.playback_update != NULL) {
+    if (flow->playback != NULL && flow->hooks->playback_update != NULL) {
         char *error = NULL;
 
-        flow->hooks.playback_update(
-            flow->hooks.user, flow->playback, &flow->play_position,
+        flow->hooks->playback_update(
+            flow->hooks->user, flow->playback, &flow->play_position,
             &flow->play_duration, &flow->play_loading, &flow->play_failed,
             &flow->play_paused, &flow->play_seeking, &error);
 
@@ -213,9 +213,9 @@ void mano_recording_flow_update(mano_recording_flow_t *flow) {
 
             const char *body = error;
 
-            if (flow->hooks.on_error != NULL) {
-                flow->hooks.on_error(
-                    flow->hooks.user, title != NULL ? title : "",
+            if (flow->hooks->on_error != NULL) {
+                flow->hooks->on_error(
+                    flow->hooks->user, title != NULL ? title : "",
                     title != NULL ? strlen(title) : 0U, body, strlen(body));
             }
         }
@@ -229,8 +229,8 @@ void mano_recording_flow_shutdown(mano_recording_flow_t *flow) {
         return;
     }
 
-    if (flow->recorder != NULL && flow->hooks.end_session_recording != NULL) {
-        flow->hooks.end_session_recording(flow->hooks.user);
+    if (flow->recorder != NULL && flow->hooks->end_session_recording != NULL) {
+        flow->hooks->end_session_recording(flow->hooks->user);
     }
 
     flow->recorder = NULL;

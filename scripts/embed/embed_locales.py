@@ -2,15 +2,10 @@ import json
 import pathlib
 import re
 import sys
-import zlib
 
-LINE_BYTES = 16
+from embed_common import EmbedError, byte_array, c_string, compress, write_if_changed
 
 CAMEL_KEY = re.compile(r"^[a-z][A-Za-z0-9]*$")
-
-
-class EmbedError(Exception):
-    pass
 
 
 def fail(message: str) -> None:
@@ -37,22 +32,6 @@ def selector_label_key(code: str) -> str:
     camel = camel_case(code)
 
     return "language" + camel[:1].upper() + camel[1:]
-
-
-def c_string(value: str) -> str:
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def byte_array(value: bytes) -> str:
-    rows = []
-
-    for start in range(0, len(value), LINE_BYTES):
-        row = value[start : start + LINE_BYTES]
-        joined = ", ".join(f"0x{byte:02x}" for byte in row)
-
-        rows.append(f"    {joined},")
-
-    return "\n".join(rows)
 
 
 def load_language(path: pathlib.Path) -> dict:
@@ -99,17 +78,6 @@ def build_blob(languages, keys):
             cursor += len(payload) + 1
 
     return b"".join(parts), offsets
-
-
-def compress(raw: bytes) -> bytes:
-    compressor = zlib.compressobj(9, zlib.DEFLATED, -15)
-    blob = compressor.compress(raw) + compressor.flush()
-    restored = zlib.decompressobj(-15).decompress(blob)
-
-    if restored != raw:
-        fail("deflate round-trip check failed")
-
-    return blob
 
 
 def key_symbol(prefix: str, key: str) -> str:
@@ -201,14 +169,6 @@ def build_source(prefix: str, keys, entries, default_language, blob, raw_size):
         f"const size_t {prefix}_language_count =\n"
         f"    sizeof({prefix}_languages) / sizeof({prefix}_languages[0]);\n"
     )
-
-
-def write_if_changed(path: pathlib.Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = content.encode("utf-8")
-
-    if not path.is_file() or path.read_bytes() != payload:
-        path.write_bytes(payload)
 
 
 def main(argv: list[str]) -> int:

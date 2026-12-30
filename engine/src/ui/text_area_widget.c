@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/text_area_editor.h"
@@ -19,18 +20,6 @@ struct mano_text_area_widget {
     mano_text_area_editor_t *editor;
     mano_text_area_session_t configured;
 };
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
 
 mano_text_area_widget_t *
 mano_text_area_widget_create(mano_frame_t *frame,
@@ -97,7 +86,7 @@ mano_text_input_result_t mano_text_area_widget_text_area(
                              MANO_TEXT_ALIGN_LEFT, 0.0F, MANO_FONT_FACE_BODY);
 
     session->style.wrap = true;
-    session->alpha = clamp_unit(opacity);
+    session->alpha = mano_scalar_clamp_unit(opacity);
     session->clicked = false;
     session->moved = false;
     session->typed = false;

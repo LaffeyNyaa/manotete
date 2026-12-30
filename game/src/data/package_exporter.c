@@ -56,17 +56,6 @@ static mano_package_result_t fail(const char *key) {
     return (mano_package_result_t){false, mano_package_io_fail(key)};
 }
 
-static bool set_json_field(mano_json_t *object, const char *key,
-                           mano_json_t *child) {
-    if (child == NULL ||
-        mano_json_set(object, key, strlen(key), child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
 static mano_package_result_t
 write_package(const mano_store_t *data, const char *output_path,
               size_t output_path_size, const mano_package_info_t *info,
@@ -141,23 +130,23 @@ write_package(const mano_store_t *data, const char *output_path,
 
         mano_json_t *manifest = mano_json_create_object();
 
-        ok =
-            manifest != NULL &&
-            set_json_field(
-                manifest, "version",
-                mano_json_create_number((double)MANO_PACKAGE_VERSION)) &&
-            set_json_field(
-                manifest, "kind",
-                mano_json_create_string(kind_text, strlen(kind_text))) &&
-            set_json_field(
-                manifest, "id",
-                mano_json_create_string(
-                    info->id, info->id != NULL ? strlen(info->id) : 0U)) &&
-            set_json_field(manifest, "name",
-                           mano_json_create_string(
-                               info->name,
-                               info->name != NULL ? strlen(info->name) : 0U)) &&
-            set_json_field(manifest, "assets", listed);
+        ok = manifest != NULL &&
+             mano_json_set_owned(
+                 manifest, "version",
+                 mano_json_create_number((double)MANO_PACKAGE_VERSION)) &&
+             mano_json_set_owned(
+                 manifest, "kind",
+                 mano_json_create_string(kind_text, strlen(kind_text))) &&
+             mano_json_set_owned(
+                 manifest, "id",
+                 mano_json_create_string(
+                     info->id, info->id != NULL ? strlen(info->id) : 0U)) &&
+             mano_json_set_owned(
+                 manifest, "name",
+                 mano_json_create_string(info->name, info->name != NULL
+                                                         ? strlen(info->name)
+                                                         : 0U)) &&
+             mano_json_set_owned(manifest, "assets", listed);
 
         if (ok) {
             listed = NULL;

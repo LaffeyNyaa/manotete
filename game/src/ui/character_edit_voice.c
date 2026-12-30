@@ -1,5 +1,6 @@
 #include "manotete/game/ui/character_edit_voice.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -227,7 +228,9 @@ void mano_character_edit_draw_tone_modal(mano_game_t *game, mano_frame_t *frame,
     const mano_button_style_t import_style = {.alpha = alpha};
 
     if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("char-tone-import", 17),
+            mano_frame_buttons(frame),
+            mano_widget_key("char-tone-import",
+                            sizeof("char-tone-import") - 1U),
             import_box, import, strlen(import), &import_style)) {
         mano_game_start_import(game, MANO_DIALOG_KIND_CHARACTER_VOICE, NULL,
                                0U);

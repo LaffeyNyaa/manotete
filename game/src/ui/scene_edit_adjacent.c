@@ -200,8 +200,10 @@ void mano_scene_edit_draw_adjacent_modal(mano_game_t *game, mano_frame_t *frame,
         (mano_dialog_look_t){.confirm_primary = true,
                              .confirm_enabled = editor->adjacent_add_index > 0U,
                              .opacity = opacity},
-        mano_widget_key("adjacent-dialog-confirm", 22),
-        mano_widget_key("adjacent-dialog-cancel", 21));
+        mano_widget_key("adjacent-dialog-confirm",
+                        sizeof("adjacent-dialog-confirm") - 1U),
+        mano_widget_key("adjacent-dialog-cancel",
+                        sizeof("adjacent-dialog-cancel") - 1U));
 
     if (mano_dialog_window_ready(shell)) {
         if (action == MANO_DIALOG_ACTION_CONFIRM ||

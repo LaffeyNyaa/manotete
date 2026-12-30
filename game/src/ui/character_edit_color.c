@@ -46,7 +46,7 @@ void mano_character_edit_draw_color_channels(mano_game_t *game,
                                              mano_character_state_t *view,
                                              mano_character_t *entry,
                                              mano_rect_t control, float top) {
-    const char *keys[3] = {"colorRed", "colorGreen", "colorBlue"};
+    const char *labels[3] = {TR("colorRed"), TR("colorGreen"), TR("colorBlue")};
     mano_text_buffer_t *buffers[3] = {&view->red, &view->green, &view->blue};
     bool changed = false;
     float x = control.x + CHANNEL_LABEL_WIDTH;
@@ -96,7 +96,8 @@ void mano_character_edit_draw_color_channels(mano_game_t *game,
     x = control.x;
 
     for (size_t index = 0U; index < 3U; ++index) {
-        const char *label = TR(keys[index]);
+        const char *label = labels[index];
+        const size_t label_size = label != NULL ? strlen(label) : 0U;
         const float center_x = x + (CHANNEL_LABEL_WIDTH * 0.5F);
 
         const mano_text_style_t style = mano_make_text_style(
@@ -106,7 +107,7 @@ void mano_character_edit_draw_color_channels(mano_game_t *game,
         const float width =
             mano_text_engine_measure(
                 mano_surface_painter_text(mano_frame_surfaces(frame)), label,
-                strlen(label), &style) +
+                label_size, &style) +
             4.0F;
 
         mano_screen_label(frame,
@@ -114,7 +115,7 @@ void mano_character_edit_draw_color_channels(mano_game_t *game,
                                         .y = top,
                                         .w = width,
                                         .h = MANO_ROW_HEIGHT},
-                          label, strlen(label), MANO_THEME_SMALL_SIZE,
+                          label, label_size, MANO_THEME_SMALL_SIZE,
                           mano_theme_secondary, MANO_TEXT_ALIGN_CENTER);
 
         x += CHANNEL_LABEL_WIDTH + CHANNEL_INPUT_WIDTH + CHANNEL_GAP;

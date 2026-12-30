@@ -11,6 +11,9 @@
 /// Builds the roles payload from `state`'s role table.
 mano_message_roles_t mano_server_roles_payload(const mano_server_data_t *data);
 
+/// Sends the current role table to every entered, logged-in peer.
+void mano_server_roles_broadcast(mano_server_state_t *state);
+
 /// Sends a role's retained history to `peer_id` in chunks.
 void mano_server_history_send(mano_server_state_t *state, uint32_t peer_id,
                               const char *character_id,

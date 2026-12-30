@@ -6,6 +6,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/ui_text.h"
 
 void mano_play_notices_view_refresh(mano_play_notices_view_state_t *view,
                                     mano_game_t *game) {
@@ -51,11 +52,6 @@ void mano_play_notices_view_refresh(mano_play_notices_view_state_t *view,
 
         const char *text = event->text != NULL ? event->text : "";
         const size_t size = strlen(text);
-        char *copy = malloc(size + 1U);
-
-        if (copy != NULL) {
-            memcpy(copy, text, size + 1U);
-            notice->text = copy;
-        }
+        notice->text = mano_ui_text_duplicate(text, size);
     }
 }

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/core/status.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/i18n/locale_types.h"
@@ -32,18 +33,6 @@ static const float FADE_OUT_SPEED = 4.0F;
 
 // The atlas is primed with every character the percentage label can print.
 static const char PERCENT_ALPHABET[] = "0123456789%";
-
-static float clamp_unit(float value) {
-    if (value < 0.0F) {
-        return 0.0F;
-    }
-
-    if (value > 1.0F) {
-        return 1.0F;
-    }
-
-    return value;
-}
 
 // The localized title of a startup stage, borrowed from the active locale; a
 // missing entry degrades to an empty run rather than a NULL text.
@@ -88,8 +77,8 @@ void mano_splash_draw(mano_draw_list_t *draw, mano_text_engine_t *text,
         return;
     }
 
-    const float fraction = clamp_unit(progress);
-    const float fade = clamp_unit(alpha);
+    const float fraction = mano_scalar_clamp_unit(progress);
+    const float fade = mano_scalar_clamp_unit(alpha);
 
     mano_draw_list_fill(draw, viewport, mano_theme_backdrop);
 

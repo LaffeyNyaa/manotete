@@ -1,8 +1,9 @@
 #ifndef MANO_APPS_COMMAND_LINE_PARSER_H
 #define MANO_APPS_COMMAND_LINE_PARSER_H
 
-#include "manotete/apps/command_line.h"
 #include "manotete/engine/core/status.h"
+
+#include "manotete/apps/command_line.h"
 
 /// Interprets the launch arguments, logging each refusal before returning an
 /// error so a mistyped launch exits instead of opening a window.

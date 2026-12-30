@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/play/voice_rules_types.h"
@@ -11,18 +12,6 @@
 // -1 is the wire contract value for "no scene".
 #define SCENE_SHIFT 32U
 #define INDOOR_ECHO_BIT (1ULL << SCENE_SHIFT)
-
-static float clamp_float(float value, float low, float high) {
-    if (value < low) {
-        return low;
-    }
-
-    if (value > high) {
-        return high;
-    }
-
-    return value;
-}
 
 uint64_t mano_play_pack_voice_context(const mano_play_voice_context_t *source) {
     if (source == NULL) {
@@ -81,10 +70,11 @@ mano_play_compute_voice_gains(const float source_position[3],
 
     const float distance = sqrtf((dx * dx) + (dy * dy) + (dz * dz));
 
-    const float attenuation = clamp_float(
+    const float attenuation = mano_scalar_clamp_float(
         1.0F - (distance / MANO_PLAY_VOICE_MAX_DISTANCE), 0.0F, 1.0F);
 
-    const float pan = clamp_float(right / (fabsf(right) + 1.5F), -1.0F, 1.0F);
+    const float pan =
+        mano_scalar_clamp_float(right / (fabsf(right) + 1.5F), -1.0F, 1.0F);
 
     return (mano_voice_gains_t){
         .left = sqrtf((1.0F - pan) * 0.5F) * attenuation * volume,

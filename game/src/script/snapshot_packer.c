@@ -103,16 +103,17 @@ static void mano_snapshot_plan_file(mano_room_snapshot_file_list_t *files,
         }
     }
 
+    char *owned = NULL;
+
+    if (mano_text_copy(rel, rel_size, &owned) != MANO_OK) {
+        return;
+    }
+
     if (mano_list_reserve((void **)&files->items, &files->capacity,
                           files->count + 1U,
                           sizeof(mano_room_snapshot_file_t)) != MANO_OK ||
         !mano_snapshot_index_push(index, rel, rel_size)) {
-        return;
-    }
-
-    char *owned = NULL;
-
-    if (mano_text_copy(rel, rel_size, &owned) != MANO_OK) {
+        free(owned);
         return;
     }
 
@@ -542,6 +543,8 @@ bool mano_snapshot_packer_add_snapshot_documents(
         } else {
             ok = false;
         }
+    } else {
+        ok = false;
     }
 
     free(script_rel);

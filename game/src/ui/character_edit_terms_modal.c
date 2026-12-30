@@ -204,7 +204,7 @@ void mano_character_edit_terms_modal_draw_notice(
         return;
     }
 
-    const char *notice = TR(metrics->empty ? "termsEmpty" : "termsLimit");
+    const char *notice = metrics->empty ? TR("termsEmpty") : TR("termsLimit");
 
     mano_screen_label(
         frame,
@@ -235,8 +235,11 @@ void mano_character_edit_terms_modal_draw_footer(
         frame,
         (mano_rect_t){content.x, footer_top, content.w,
                       MANO_THEME_MODAL_FOOTER_HEIGHT},
-        labels, look, mano_widget_key("character-dialog-confirm", 26U),
-        mano_widget_key("character-dialog-cancel", 24U));
+        labels, look,
+        mano_widget_key("character-dialog-confirm",
+                        sizeof("character-dialog-confirm") - 1U),
+        mano_widget_key("character-dialog-cancel",
+                        sizeof("character-dialog-cancel") - 1U));
 
     if (!ready) {
         return;

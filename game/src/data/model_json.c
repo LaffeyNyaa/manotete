@@ -16,40 +16,6 @@
 #include "manotete/game/data/scene.h"
 #include "manotete/game/data/text.h"
 
-static bool set_child(mano_json_t *object, const char *key,
-                      mano_json_t *child) {
-    if (child == NULL ||
-        mano_json_set(object, key, strlen(key), child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
-static bool set_string(mano_json_t *object, const char *key, const char *text) {
-    return set_child(object, key,
-                     mano_json_create_string(text != NULL ? text : "",
-                                             text != NULL ? strlen(text) : 0U));
-}
-
-static bool set_bool(mano_json_t *object, const char *key, bool value) {
-    return set_child(object, key, mano_json_create_bool(value));
-}
-
-static bool set_number(mano_json_t *object, const char *key, double value) {
-    return set_child(object, key, mano_json_create_number(value));
-}
-
-static bool push_child(mano_json_t *array, mano_json_t *child) {
-    if (child == NULL || mano_json_array_push(array, child) != MANO_OK) {
-        mano_json_destroy(child);
-        return false;
-    }
-
-    return true;
-}
-
 mano_json_t *mano_model_json_color_to_json(const uint8_t color[3]) {
     if (color == NULL) {
         return NULL;
@@ -62,8 +28,8 @@ mano_json_t *mano_model_json_color_to_json(const uint8_t color[3]) {
     }
 
     for (size_t channel = 0U; channel < 3U; ++channel) {
-        if (!push_child(array,
-                        mano_json_create_number((double)color[channel]))) {
+        if (!mano_json_array_push_owned(
+                array, mano_json_create_number((double)color[channel]))) {
             mano_json_destroy(array);
             return NULL;
         }
@@ -87,19 +53,20 @@ mano_json_t *mano_model_json_scene_to_json(const mano_scene_t *value) {
     }
 
     for (size_t axis = 0U; axis < 3U; ++axis) {
-        if (!push_child(position, mano_json_create_number(
-                                      (double)value->position[axis]))) {
+        if (!mano_json_array_push_owned(
+                position,
+                mano_json_create_number((double)value->position[axis]))) {
             mano_json_destroy(position);
             mano_json_destroy(object);
             return NULL;
         }
     }
 
-    bool ok = set_string(object, "name", value->name) &&
-              set_string(object, "image", value->image) &&
-              set_child(object, "position", position) &&
-              set_number(object, "yaw", (double)value->yaw) &&
-              set_bool(object, "indoor_echo", value->indoor_echo);
+    bool ok = mano_json_set_string(object, "name", value->name) &&
+              mano_json_set_string(object, "image", value->image) &&
+              mano_json_set_owned(object, "position", position) &&
+              mano_json_set_number(object, "yaw", (double)value->yaw) &&
+              mano_json_set_bool(object, "indoor_echo", value->indoor_echo);
 
     if (ok) {
         position = NULL;
@@ -113,9 +80,9 @@ mano_json_t *mano_model_json_scene_to_json(const mano_scene_t *value) {
 
     if (ok) {
         for (size_t index = 0U; index < value->adjacent.count; ++index) {
-            if (!push_child(adjacent,
-                            mano_json_create_number(
-                                (double)value->adjacent.items[index]))) {
+            if (!mano_json_array_push_owned(
+                    adjacent, mano_json_create_number(
+                                  (double)value->adjacent.items[index]))) {
                 ok = false;
                 break;
             }
@@ -123,7 +90,7 @@ mano_json_t *mano_model_json_scene_to_json(const mano_scene_t *value) {
     }
 
     if (ok) {
-        ok = set_child(object, "adjacent", adjacent);
+        ok = mano_json_set_owned(object, "adjacent", adjacent);
 
         if (ok) {
             adjacent = NULL;
@@ -131,7 +98,7 @@ mano_json_t *mano_model_json_scene_to_json(const mano_scene_t *value) {
     }
 
     mano_json_destroy(adjacent);
-    ok = ok && set_string(object, "music_id", value->music_id);
+    ok = ok && mano_json_set_string(object, "music_id", value->music_id);
 
     if (!ok) {
         mano_json_destroy(object);
@@ -184,11 +151,11 @@ mano_json_t *mano_model_json_music_to_json(const mano_music_track_t *value) {
         return NULL;
     }
 
-    const bool ok = set_string(object, "id", value->id) &&
-                    set_string(object, "name", value->name) &&
-                    set_string(object, "rel", value->rel) &&
-                    set_number(object, "gain", (double)value->gain) &&
-                    set_bool(object, "global", value->global);
+    const bool ok = mano_json_set_string(object, "id", value->id) &&
+                    mano_json_set_string(object, "name", value->name) &&
+                    mano_json_set_string(object, "rel", value->rel) &&
+                    mano_json_set_number(object, "gain", (double)value->gain) &&
+                    mano_json_set_bool(object, "global", value->global);
 
     if (!ok) {
         mano_json_destroy(object);
@@ -237,13 +204,14 @@ mano_json_t *mano_model_json_expression_to_json(const char *name,
         return NULL;
     }
 
-    const bool ok = set_child(object, "name",
-                              mano_json_create_string(name != NULL ? name : "",
-                                                      name_size)) &&
-                    set_child(object, "sprite",
-                              mano_json_create_string(
-                                  sprite != NULL ? sprite : "", sprite_size)) &&
-                    set_bool(object, "non_humanoid", non_humanoid);
+    const bool ok =
+        mano_json_set_owned(
+            object, "name",
+            mano_json_create_string(name != NULL ? name : "", name_size)) &&
+        mano_json_set_owned(object, "sprite",
+                            mano_json_create_string(
+                                sprite != NULL ? sprite : "", sprite_size)) &&
+        mano_json_set_bool(object, "non_humanoid", non_humanoid);
 
     if (!ok) {
         mano_json_destroy(object);
@@ -308,15 +276,16 @@ mano_json_t *mano_model_json_character_to_json(const mano_character_t *value) {
         return NULL;
     }
 
-    bool ok =
-        set_string(object, "id", value->id) &&
-        set_string(object, "name", value->name) &&
-        set_child(object, "color", color) &&
-        set_number(object, "gender", (double)value->gender) &&
-        set_number(object, "tts_language", (double)value->speech_language) &&
-        set_string(object, "voice", value->voice) &&
-        set_string(object, "fish_audio_voice", value->fish_audio_voice) &&
-        set_string(object, "persona", value->persona);
+    bool ok = mano_json_set_string(object, "id", value->id) &&
+              mano_json_set_string(object, "name", value->name) &&
+              mano_json_set_owned(object, "color", color) &&
+              mano_json_set_number(object, "gender", (double)value->gender) &&
+              mano_json_set_number(object, "tts_language",
+                                   (double)value->speech_language) &&
+              mano_json_set_string(object, "voice", value->voice) &&
+              mano_json_set_string(object, "fish_audio_voice",
+                                   value->fish_audio_voice) &&
+              mano_json_set_string(object, "persona", value->persona);
 
     if (ok) {
         color = NULL;
@@ -325,7 +294,7 @@ mano_json_t *mano_model_json_character_to_json(const mano_character_t *value) {
     for (size_t index = 0U; ok && index < value->expressions.count; ++index) {
         const mano_expression_t *item = &value->expressions.items[index];
 
-        ok = push_child(
+        ok = mano_json_array_push_owned(
             expressions,
             mano_model_json_expression_to_json(
                 item->name, item->name != NULL ? strlen(item->name) : 0U,
@@ -337,9 +306,10 @@ mano_json_t *mano_model_json_character_to_json(const mano_character_t *value) {
         const mano_story_term_t *item = &value->terms.items[index];
         mano_json_t *term = mano_json_create_object();
 
-        if (term != NULL && (set_string(term, "source", item->source) &&
-                             set_string(term, "target", item->target))) {
-            ok = push_child(terms, term);
+        if (term != NULL &&
+            (mano_json_set_string(term, "source", item->source) &&
+             mano_json_set_string(term, "target", item->target))) {
+            ok = mano_json_array_push_owned(terms, term);
 
             if (ok) {
                 term = NULL;
@@ -357,10 +327,11 @@ mano_json_t *mano_model_json_character_to_json(const mano_character_t *value) {
         const mano_preset_t *item = &value->presets.items[index];
         mano_json_t *preset = mano_json_create_object();
 
-        if (preset != NULL && (set_string(preset, "name", item->name) &&
-                               set_string(preset, "text", item->text) &&
-                               set_string(preset, "voice", item->voice))) {
-            ok = push_child(presets, preset);
+        if (preset != NULL &&
+            (mano_json_set_string(preset, "name", item->name) &&
+             mano_json_set_string(preset, "text", item->text) &&
+             mano_json_set_string(preset, "voice", item->voice))) {
+            ok = mano_json_array_push_owned(presets, preset);
 
             if (ok) {
                 preset = NULL;
@@ -373,9 +344,9 @@ mano_json_t *mano_model_json_character_to_json(const mano_character_t *value) {
     }
 
     if (ok) {
-        ok = set_child(object, "expressions", expressions) &&
-             set_child(object, "terms", terms) &&
-             set_child(object, "presets", presets);
+        ok = mano_json_set_owned(object, "expressions", expressions) &&
+             mano_json_set_owned(object, "terms", terms) &&
+             mano_json_set_owned(object, "presets", presets);
 
         if (ok) {
             expressions = NULL;

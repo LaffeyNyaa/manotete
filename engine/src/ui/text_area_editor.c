@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/anim.h"
+#include "manotete/engine/core/scalar.h"
 #include "manotete/engine/core/status.h"
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/deferred_layers.h"
@@ -50,8 +51,6 @@ struct mano_text_area_editor {
     size_t claim_count;
     size_t claim_capacity;
 };
-
-static float max_float(float a, float b) { return a > b ? a : b; }
 
 static void refresh_layout(mano_text_area_editor_t *editor) {
     const mano_text_area_session_t *session = editor->session;
@@ -231,8 +230,8 @@ static void handle_bar(mano_text_area_editor_t *editor) {
     const mano_point_t mouse =
         mano_pointer_input_mouse(mano_frame_pointer(frame));
 
-    const float maximum =
-        max_float(0.0F, editor->layout->height - session->content.h);
+    const float maximum = mano_scalar_max_float(0.0F, editor->layout->height -
+                                                          session->content.h);
 
     if (maximum <= 0.0F) {
         bar->dragging = false;
@@ -292,8 +291,8 @@ static void handle_scroll(mano_text_area_editor_t *editor) {
     mano_frame_t *frame = editor->frame;
     mano_pointer_input_t *pointer = mano_frame_pointer(frame);
 
-    const float maximum =
-        max_float(0.0F, editor->layout->height - session->content.h);
+    const float maximum = mano_scalar_max_float(0.0F, editor->layout->height -
+                                                          session->content.h);
 
     const mano_wheel_state_t wheel = mano_pointer_input_wheel(pointer);
     const mano_touch_gesture_t touch = mano_pointer_input_touch(pointer);
@@ -645,7 +644,7 @@ mano_text_area_editor_run(mano_text_area_editor_t *editor) {
     const float dt =
         mano_frame_metrics_dt(mano_frame_metrics_of(editor->frame));
 
-    state->click_timer = max_float(0.0F, state->click_timer - dt);
+    state->click_timer = mano_scalar_max_float(0.0F, state->click_timer - dt);
 
     mano_text_edit_buffer_clamp_text_offsets(session->text->data,
                                              session->text->size, state);

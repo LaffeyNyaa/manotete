@@ -136,6 +136,12 @@ void mano_kv_cache_set_n_kv(mano_kv_cache_t *cache, int n_kv) {
         return;
     }
 
+    if (n_kv < 0) {
+        n_kv = 0;
+    } else if (n_kv > cache->max_seq) {
+        n_kv = cache->max_seq;
+    }
+
     cache->n_kv = n_kv;
 }
 

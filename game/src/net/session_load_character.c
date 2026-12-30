@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/text.h"
 #include "manotete/game/net/character_json.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -21,17 +22,17 @@ void mano_session_apply_character_json(mano_play_player_t *player,
     mano_play_character_t *character = &player->character;
 
     if (character->id == NULL) {
-        character->id =
-            mano_net_str_dup(player->info.character_id,
-                             strnlen(player->info.character_id,
-                                     sizeof(player->info.character_id)));
+        character->id = mano_net_str_dup(
+            player->info.character_id,
+            mano_text_length(player->info.character_id,
+                             sizeof(player->info.character_id)));
     }
 
     if (character->name == NULL) {
-        character->name =
-            mano_net_str_dup(player->info.character_name,
-                             strnlen(player->info.character_name,
-                                     sizeof(player->info.character_name)));
+        character->name = mano_net_str_dup(
+            player->info.character_name,
+            mano_text_length(player->info.character_name,
+                             sizeof(player->info.character_name)));
     }
 
     memcpy(character->color, player->info.color, sizeof(character->color));
@@ -171,8 +172,8 @@ bool mano_session_character_load(mano_session_t *session,
         return false;
     }
 
-    const size_t id_size =
-        strnlen(player->info.character_id, sizeof(player->info.character_id));
+    const size_t id_size = mano_text_length(player->info.character_id,
+                                            sizeof(player->info.character_id));
 
     if (id_size == 0U) {
         return false;

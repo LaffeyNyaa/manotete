@@ -252,10 +252,15 @@ mano_gpu_layer_executor_output_stage(mano_gpu_layer_executor_t *executor,
     const mano_matmul_shape_t projection_shape = {1U, n_embd,
                                                   executor->model->vocab_size};
 
+    const mano_packed_weight_t *projection =
+        executor->model->output != NULL &&
+                mano_packed_weight_data(executor->model->output) != NULL
+            ? executor->model->output
+            : executor->model->token_embd;
+
     status = mano_gpu_kernel_matmul(
         executor->device, normed, buffers->projection,
-        mano_packed_weight_type(executor->model->token_embd), &projection_shape,
-        logits);
+        mano_packed_weight_type(projection), &projection_shape, logits);
 
     if (status != MANO_OK) {
         return status;

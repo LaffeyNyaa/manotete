@@ -6,6 +6,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/core/game_state.h"
 #include "manotete/game/core/lobby_form.h"
 #include "manotete/game/core/settings.h"
 #include "manotete/game/data/store.h"
@@ -13,8 +14,6 @@
 #include "manotete/game/net/server_address.h"
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/net/session.h"
-
-#include "game_internal.h"
 
 static void set_lobby_message(mano_lobby_state_t *form, const char *key) {
     const char *text = mano_locale_tr(mano_locale_instance(), key, strlen(key));

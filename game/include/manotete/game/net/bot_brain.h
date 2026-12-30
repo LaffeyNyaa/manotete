@@ -35,12 +35,15 @@ char *mano_bot_situational_prompt(const mano_bot_situation_t *situation);
 char *mano_bot_heard_text(const char *speaker, size_t speaker_size,
                           const char *text, size_t text_size);
 
-/// @return A malloc'ed array of tool descriptors; caller frees each borrowed
-/// text pointer and the array. `out_count` receives the descriptor count.
+/// @return A malloc'ed array of tool descriptors owning all of their texts;
+/// release it with `mano_bot_tools_destroy`. `out_count` receives the count.
 mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
                                  size_t expression_count, bool tone_available,
                                  const char *const *presets,
                                  size_t preset_count, size_t *out_count);
+
+/// Releases the tool descriptors returned by `mano_bot_tools`.
+void mano_bot_tools_destroy(mano_chat_tool_t *tools, size_t count);
 
 /// @return malloc'ed string argument of `name` inside JSON `arguments`, or
 /// NULL.
@@ -88,8 +91,13 @@ bool mano_bot_context_needs_compression(uint32_t prompt_tokens);
 char *mano_bot_transcript_text(const mano_chat_message_t *messages,
                                size_t count);
 
-/// @return Two messages of the summarization call (system + transcript).
+/// Builds two messages of the summarization call (system + transcript) into
+/// `out`; `out[1].content` is malloc'ed and freed by the caller.
+/// @return The number of messages written.
 size_t mano_bot_compression_messages(const mano_chat_message_t *transcript,
                                      size_t count, mano_chat_message_t *out);
+
+/// @return The wire role name of an owned transcript message role.
+const char *mano_bot_role_text(uint8_t role);
 
 #endif // MANO_GAME_NET_BOT_BRAIN_H

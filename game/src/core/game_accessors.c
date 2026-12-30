@@ -2,9 +2,9 @@
 #include <string.h>
 
 #include "manotete/game/core/game.h"
+#include "manotete/game/core/game_state.h"
+#include "manotete/game/data/map.h"
 #include "manotete/game/ui/play_view.h"
-
-#include "game_internal.h"
 
 // Core subcomponents, borrowed from `game`.
 mano_screen_router_t *mano_game_screens(mano_game_t *game) {
@@ -362,15 +362,35 @@ mano_about_state_t *mano_game_about(mano_game_t *game) {
 }
 
 mano_character_t *mano_game_current_character(mano_game_t *game) {
-    return game == NULL ? NULL : game->current_character;
+    if (game == NULL || game->data == NULL) {
+        return NULL;
+    }
+
+    const size_t index = game->character_editor.character_index;
+    const mano_character_list_t *characters = mano_store_characters(game->data);
+
+    return index < characters->count ? &characters->items[index] : NULL;
 }
 
 mano_map_t *mano_game_current_map(mano_game_t *game) {
-    return game == NULL ? NULL : game->current_map;
+    if (game == NULL || game->data == NULL) {
+        return NULL;
+    }
+
+    const size_t index = game->map_editor.map_index;
+    const mano_map_list_t *maps = mano_store_maps(game->data);
+
+    return index < maps->count ? &maps->items[index] : NULL;
 }
 
 mano_scene_t *mano_game_current_scene(mano_game_t *game) {
-    return game == NULL ? NULL : game->current_scene;
+    mano_map_t *map_data = mano_game_current_map(game);
+
+    if (map_data == NULL) {
+        return NULL;
+    }
+
+    return mano_map_scene_at(map_data, game->map_editor.scene_index);
 }
 
 char *mano_game_nickname_buffer(mano_game_t *game) {

@@ -5,6 +5,8 @@ if(CMAKE_ARGC LESS 6)
     )
 endif()
 
+include("${CMAKE_CURRENT_LIST_DIR}/EmbedCommon.cmake")
+
 set(output_header "${CMAKE_ARGV3}")
 set(embed_mode "${CMAKE_ARGV4}")
 
@@ -14,24 +16,7 @@ if(NOT embed_mode STREQUAL "binary" AND NOT embed_mode STREQUAL "text")
             "unknown embed mode '${embed_mode}'; expected 'binary' or 'text'")
 endif()
 
-# The guard macro follows the EmbedBinary rule: derive it from the header's path
-# under the generated root. The engine embeds its own
-# generated/shaders_embedded.h under the same bare name, so the old fixed guard
-# let whichever header was included first silence the other.
-string(REPLACE "\\" "/" guard_header_path "${output_header}")
-
-if(guard_header_path MATCHES ".*/generated/(.*)$")
-    set(guard_include_path "${CMAKE_MATCH_1}")
-else()
-    get_filename_component(guard_include_path "${guard_header_path}" NAME)
-endif()
-
-string(TOUPPER "${guard_include_path}" guard_macro)
-string(REGEX REPLACE "[^A-Z0-9]" "_" guard_macro "${guard_macro}")
-
-if(NOT guard_macro MATCHES "^MANO_")
-    set(guard_macro "MANO_${guard_macro}")
-endif()
+mano_embed_guard("${output_header}" guard_macro)
 
 math(EXPR last_argument_index "${CMAKE_ARGC} - 1")
 
@@ -52,28 +37,9 @@ foreach(argument_index RANGE 5 ${last_argument_index})
 
     if(embed_mode STREQUAL "binary")
         set(symbol_name "inference_shader_blob_${symbol_stem}")
-        file(READ "${source_file}" source_hex HEX)
-        string(LENGTH "${source_hex}" hex_length)
-        math(EXPR byte_count "${hex_length} / 2")
 
-        set(bytes "    ")
-        math(EXPR last_byte_index "${byte_count} - 1")
+        mano_embed_hex_bytes("${source_file}" bytes)
 
-        foreach(byte_index RANGE 0 ${last_byte_index})
-            math(EXPR char_index "${byte_index} * 2")
-            string(SUBSTRING "${source_hex}" "${char_index}" 2 byte)
-            string(APPEND bytes "0x${byte}")
-
-            if(byte_index LESS last_byte_index)
-                math(EXPR column "${byte_index} % 16")
-
-                if(column EQUAL 15)
-                    string(APPEND bytes ",\n    ")
-                else()
-                    string(APPEND bytes ", ")
-                endif()
-            endif()
-        endforeach()
         string(
             APPEND
             content
@@ -81,16 +47,13 @@ foreach(argument_index RANGE 5 ${last_argument_index})
         )
     else()
         set(symbol_name "inference_shader_text_${symbol_stem}")
-        file(READ "${source_file}" source_text)
-        string(REPLACE "\r\n" "\n" source_text "${source_text}")
-        string(REPLACE "\\" "\\\\" source_text "${source_text}")
-        string(REPLACE "\"" "\\\"" source_text "${source_text}")
-        string(REPLACE "\n" "\\n\"\n    \"" source_text "${source_text}")
+
+        mano_embed_text_bytes("${source_file}" source_bytes)
 
         string(
             APPEND
             content
-            "${block_separator}static const char ${symbol_name}[] =\n    \"${source_text}\";\nstatic const uint32_t ${symbol_name}_size = (uint32_t)(sizeof(${symbol_name}) - 1U);"
+            "${block_separator}static const char ${symbol_name}[] = {\n${source_bytes}};\nstatic const uint32_t ${symbol_name}_size = (uint32_t)(sizeof(${symbol_name}) - 1U);"
         )
     endif()
     string(
@@ -109,19 +72,4 @@ string(
     "\n\nstatic const mano_gpu_shader_t shader_list[] = {\n${entries}\n};\n\n#endif // ${guard_macro}\n"
 )
 
-get_filename_component(output_directory "${output_header}" DIRECTORY)
-
-if(output_directory)
-    file(MAKE_DIRECTORY "${output_directory}")
-endif()
-
-# CONFIGURE, not WRITE: file(WRITE) emits CRLF on Windows, and CONFIGURE skips
-# rewriting when the content is unchanged.
-file(
-    CONFIGURE
-    OUTPUT
-    "${output_header}"
-    CONTENT
-    "${content}"
-    NEWLINE_STYLE
-    UNIX)
+mano_embed_write("${output_header}" "${content}")

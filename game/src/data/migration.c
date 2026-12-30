@@ -37,11 +37,6 @@ typedef struct planning_context {
     size_t fallback_size;
 } planning_context_t;
 
-static const char *localized(const char *key) {
-    const mano_locale_t *locale = mano_locale_instance();
-    return locale != NULL ? mano_locale_tr(locale, key, strlen(key)) : NULL;
-}
-
 static void plan_destroy(name_plan_t *plan) {
     for (size_t index = 0U; index < plan->count; ++index) {
         free(plan->desired[index]);
@@ -326,10 +321,13 @@ mano_startup_renames_t mano_migration_migrate_store(mano_store_t *data) {
     }
 
     const char *character_fallback =
-        localized(mano_i18n_embedded_key_characterNew);
+        mano_locale_instance_tr(mano_i18n_embedded_key_characterNew);
 
-    const char *map_fallback = localized(mano_i18n_embedded_key_mapNew);
-    const char *script_fallback = localized(mano_i18n_embedded_key_scriptNew);
+    const char *map_fallback =
+        mano_locale_instance_tr(mano_i18n_embedded_key_mapNew);
+
+    const char *script_fallback =
+        mano_locale_instance_tr(mano_i18n_embedded_key_scriptNew);
 
     name_plan_t character_plan = {NULL, 0U, 0U, {NULL, 0U, 0U}};
     name_plan_t map_plan = {NULL, 0U, 0U, {NULL, 0U, 0U}};

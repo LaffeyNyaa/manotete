@@ -19,6 +19,7 @@
 #include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/ui_text.h"
 
 // A deferred popup owns a copy of its option strings so a caller-built list
 // may go out of scope before end_frame draws the panel.
@@ -90,14 +91,13 @@ bool mano_form_queue_option_popup(mano_frame_t *frame, mano_widget_id_t id,
     for (size_t i = 0; i < count; ++i) {
         const char *text = options[i] != NULL ? options[i] : "";
         const size_t size = strlen(text);
-        popup->texts[i] = malloc(size + 1U);
+        popup->texts[i] = mano_ui_text_duplicate(text, size);
 
         if (popup->texts[i] == NULL) {
             mano_option_popup_release(popup);
             return false;
         }
 
-        memcpy(popup->texts[i], text, size + 1U);
         popup->entries[i].text = popup->texts[i];
         popup->entries[i].size = size;
     }

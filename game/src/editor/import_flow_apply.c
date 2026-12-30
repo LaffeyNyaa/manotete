@@ -17,7 +17,7 @@
 #include "manotete/game/data/text.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/editor/import_flow.h"
-#include "manotete/game/editor/import_flow_internal.h"
+#include "manotete/game/editor/import_flow_state.h"
 
 #include "locales_embedded.h"
 
