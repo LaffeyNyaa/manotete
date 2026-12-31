@@ -220,11 +220,16 @@ void mano_online_config_window_draw_popup(
 
     const mano_rect_t footer = mano_dialog_window_footer_box(shell);
 
+    const char *confirm_label =
+        mano_locale_tr(mano_locale_instance(), "commonOk", 8);
+    const char *cancel_label =
+        mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
+
     const mano_dialog_labels_t labels = {
-        .confirm = mano_locale_tr(mano_locale_instance(), "commonOk", 8),
-        .confirm_size = 8U,
-        .cancel = mano_locale_tr(mano_locale_instance(), "commonCancel", 12),
-        .cancel_size = 12U,
+        .confirm = confirm_label,
+        .confirm_size = strlen(confirm_label),
+        .cancel = cancel_label,
+        .cancel_size = strlen(cancel_label),
     };
 
     const mano_dialog_look_t look = {

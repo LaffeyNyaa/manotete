@@ -101,6 +101,7 @@ static void prepare_character_edit(mano_game_t *game, mano_frame_t *frame,
         view->synced_id == NULL || entry->id == NULL ||
         strcmp(view->synced_id, entry->id) != 0) {
         mano_character_edit_sync_character(view, entry);
+        view->synced_character = editor->character_index;
 
         mano_scroll_widget_text_reset(mano_frame_scrolling(frame),
                                       mano_widget_key("char-persona", 12U));

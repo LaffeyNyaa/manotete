@@ -6,6 +6,9 @@
 #include "manotete/engine/core/status.h"
 #include "manotete/game/core/settings_types.h"
 
+/// Admin password a fresh or empty lobby setting starts with.
+#define MANO_DEFAULT_ADMIN_PASSWORD "233"
+
 /// Initializes `out` to the empty state.
 void mano_settings_init(mano_settings_t *out);
 

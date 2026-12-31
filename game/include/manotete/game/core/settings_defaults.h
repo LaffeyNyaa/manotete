@@ -28,6 +28,11 @@ void mano_settings_reset_unknown_provider(char *provider, size_t capacity,
 /// left empty, so a first launch and a partially written file agree.
 void mano_settings_fill_online_defaults(mano_settings_t *target);
 
+/// Fills an empty saved room name with the localized default room name and an
+/// empty saved admin password with `MANO_DEFAULT_ADMIN_PASSWORD`; non-empty
+/// saved values are kept.
+void mano_settings_fill_lobby_defaults(mano_settings_t *target);
+
 /// Reads one optional integer, keeping the current value when the key is
 /// missing or its stored type moved.
 void mano_settings_load_int(const mano_json_t *root, const char *key,

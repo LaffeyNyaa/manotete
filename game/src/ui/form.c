@@ -315,7 +315,7 @@ bool mano_form_toggle_row(mano_frame_t *frame, mano_row_boxes_t row,
     };
 
     mano_button_widget_checkbox(mano_frame_buttons(frame), look.box_id, box,
-                                shown, true, look.opacity);
+                                shown, look.enabled, look.opacity);
 
     return toggled;
 }

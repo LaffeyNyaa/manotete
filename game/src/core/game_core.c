@@ -201,6 +201,16 @@ bool mano_game_core_setup_saved_state(mano_game_t *game) {
     }
 
     mano_game_apply_title(game);
+
+    const char *default_room_name =
+        mano_locale_tr(mano_locale_instance(), "defaultRoomName",
+                       sizeof("defaultRoomName") - 1U);
+
+    mano_lobby_form_fill_from_settings(
+        mano_game_lobby(game), mano_game_settings_const(game),
+        default_room_name,
+        default_room_name == NULL ? 0U : strlen(default_room_name));
+
     characters = mano_store_characters(mano_game_data(game));
 
     if (characters != NULL) {

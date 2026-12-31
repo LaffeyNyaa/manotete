@@ -242,6 +242,7 @@ mano_play_items_row_action_t mano_play_items_admin_draw_items_row(
         .image = mano_play_items_admin_item_texture(game, driver, entry),
         .image_aspect = 0.0F,
         .fit = MANO_CARD_FIT_CONTAIN,
+        .image_dim = 1.0F,
         .opacity = paint.opacity,
     };
 

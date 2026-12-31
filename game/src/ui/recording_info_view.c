@@ -53,6 +53,7 @@ void mano_recording_info_view_draw_thumbnail(mano_game_t *game,
         .image = texture,
         .image_aspect = aspect,
         .fit = MANO_CARD_FIT_COVER,
+        .image_dim = 1.0F,
         .opacity = alpha,
     };
 

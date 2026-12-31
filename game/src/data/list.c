@@ -37,11 +37,16 @@ mano_status_t mano_list_reserve(void **items, size_t *capacity, size_t needed,
 
 void mano_list_remove_at(void *items, size_t *count, size_t index,
                          size_t element_size) {
+    if (items == NULL || count == NULL || element_size == 0U ||
+        index >= *count) {
+        return;
+    }
+
     const size_t tail = *count - index - 1U;
 
     if (tail != 0U) {
-        memmove((char *)items + (index + 1U) * element_size,
-                (char *)items + (index + 2U) * element_size,
+        memmove((char *)items + index * element_size,
+                (char *)items + (index + 1U) * element_size,
                 tail * element_size);
     }
 

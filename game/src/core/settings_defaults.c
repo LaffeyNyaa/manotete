@@ -117,6 +117,30 @@ void mano_settings_fill_online_defaults(mano_settings_t *target) {
     }
 }
 
+void mano_settings_fill_lobby_defaults(mano_settings_t *target) {
+    if (target == NULL) {
+        return;
+    }
+
+    if (target->lobby_room_name == NULL || target->lobby_room_name[0] == '\0') {
+        const char *room_name =
+            mano_locale_tr(mano_locale_instance(), "defaultRoomName",
+                           sizeof("defaultRoomName") - 1U);
+
+        if (room_name != NULL) {
+            (void)mano_settings_set_text(&target->lobby_room_name, room_name,
+                                         strlen(room_name));
+        }
+    }
+
+    if (target->lobby_admin_password == NULL ||
+        target->lobby_admin_password[0] == '\0') {
+        (void)mano_settings_set_text(&target->lobby_admin_password,
+                                     MANO_DEFAULT_ADMIN_PASSWORD,
+                                     sizeof(MANO_DEFAULT_ADMIN_PASSWORD) - 1U);
+    }
+}
+
 static bool has_key(const mano_json_t *root, const char *key) {
     return root != NULL && key != NULL && mano_json_has(root, key, strlen(key));
 }

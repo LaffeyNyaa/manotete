@@ -37,6 +37,10 @@ void mano_script_asset_paths_append_sprites(
         for (size_t actor = 0; actor < current->actors.count; ++actor) {
             const mano_script_actor_t *entry = &current->actors.items[actor];
 
+            if (entry->character_id == NULL) {
+                continue;
+            }
+
             const mano_character_t *character =
                 mano_script_editor_host_character_by_id(
                     mano_game_script_ui(game), entry->character_id,
@@ -49,7 +53,9 @@ void mano_script_asset_paths_append_sprites(
             const char *sprite = character->expressions.items[0].sprite;
 
             for (size_t expr = 0; expr < character->expressions.count; ++expr) {
-                if (strcmp(character->expressions.items[expr].name,
+                if (entry->expression != NULL &&
+                    character->expressions.items[expr].name != NULL &&
+                    strcmp(character->expressions.items[expr].name,
                            entry->expression) == 0) {
                     sprite = character->expressions.items[expr].sprite;
                     break;
@@ -81,31 +87,38 @@ void mano_script_asset_paths_append_scene(mano_game_t *game,
 }
 
 void mano_script_asset_paths_dedupe(mano_text_list_t *paths) {
-    if (paths->count < 2) {
+    if (paths == NULL || paths->count < 2) {
         return;
     }
 
     for (size_t i = 1; i < paths->count; ++i) {
+        char *key = paths->items[i];
         size_t j = i;
 
-        while (j > 0 && strcmp(paths->items[j - 1], paths->items[i]) > 0) {
-            char *swap = paths->items[j - 1];
-            paths->items[j - 1] = paths->items[j];
-            paths->items[j] = swap;
+        while (j > 0 && strcmp(paths->items[j - 1], key) > 0) {
+            paths->items[j] = paths->items[j - 1];
             --j;
         }
+
+        paths->items[j] = key;
     }
 
-    size_t unique = 1;
+    size_t unique = 0;
 
-    for (size_t i = 1; i < paths->count; ++i) {
-        if (strcmp(paths->items[i], paths->items[unique - 1]) != 0) {
-            paths->items[unique++] = paths->items[i];
+    for (size_t i = 0; i < paths->count; ++i) {
+        if (unique > 0 &&
+            strcmp(paths->items[i], paths->items[unique - 1]) == 0) {
+            free(paths->items[i]);
+            continue;
         }
+
+        paths->items[unique++] = paths->items[i];
     }
 
+    // The slots past `unique` still alias kept or freed entries; zero them so
+    // a later release never frees a path twice.
     for (size_t i = unique; i < paths->count; ++i) {
-        free(paths->items[i]);
+        paths->items[i] = NULL;
     }
 
     paths->count = unique;

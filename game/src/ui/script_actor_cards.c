@@ -238,7 +238,8 @@ mano_script_actor_field_selected(mano_game_t *game,
         int selected = 0;
 
         for (size_t i = 0; i < choices.count; ++i) {
-            if (strcmp(choices.items[i].id, actor->character_id) == 0) {
+            if (actor->character_id != NULL &&
+                strcmp(choices.items[i].id, actor->character_id) == 0) {
                 selected = (int)i + 1;
                 break;
             }
@@ -255,7 +256,8 @@ mano_script_actor_field_selected(mano_game_t *game,
         int selected = 0;
 
         for (size_t i = 0; i < (*expressions)->count; ++i) {
-            if (strcmp((*expressions)->items[i], actor->expression) == 0) {
+            if (actor->expression != NULL &&
+                strcmp((*expressions)->items[i], actor->expression) == 0) {
                 selected = (int)i;
             }
         }
@@ -427,11 +429,16 @@ static bool mano_script_actor_draw_card(
             mano_script_editor_host_selected_line(mano_game_script_ui(game));
 
         if (line != NULL && row < line->actors.count) {
+            free(line->actors.items[row].character_id);
+            free(line->actors.items[row].expression);
+
             for (size_t i = row; i + 1U < line->actors.count; ++i) {
                 line->actors.items[i] = line->actors.items[i + 1U];
             }
 
             --line->actors.count;
+            memset(&line->actors.items[line->actors.count], 0,
+                   sizeof(line->actors.items[line->actors.count]));
 
             if (line->actors.count == 1) {
                 line->actors.items[0].position =

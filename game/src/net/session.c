@@ -71,6 +71,7 @@ mano_session_t *mano_session_create(const mano_session_config_t *config) {
         return NULL;
     }
 
+    mano_play_room_init(&session->room);
     mano_session_context_init(&session->context);
     session->stage = (uint8_t)MANO_SESSION_STAGE_IDLE;
     session->context.host = config->host;
@@ -79,6 +80,7 @@ mano_session_t *mano_session_create(const mano_session_config_t *config) {
     session->context.bots_allowed = config->bots;
     session->context.listen_port = config->port;
     session->context.join_port = config->join_port;
+    session->context.voice_backend = config->voice_backend;
     session->context.room = &session->room;
     session->context.delta_time = 0.0F;
     session->context.progress_target = 1.0F;
@@ -86,15 +88,30 @@ mano_session_t *mano_session_create(const mano_session_config_t *config) {
     session->context.voice_play_started = 0ULL;
     session->context.voice_playing_utterance = 0U;
 
-    memcpy(session->room.room_name, config->room_name,
-           mano_text_length(config->room_name,
-                            sizeof(session->room.room_name) - 1U));
+    session->room.room_name = mano_net_str_dup(
+        config->room_name,
+        mano_text_length(config->room_name, sizeof(config->room_name)));
+
+    session->room.map_id = mano_net_str_dup(
+        config->map_id,
+        mano_text_length(config->map_id, sizeof(config->map_id)));
+
+    session->room.map_name = mano_net_str_dup(
+        config->map_name,
+        mano_text_length(config->map_name, sizeof(config->map_name)));
+
+    if (session->room.room_name == NULL || session->room.map_id == NULL ||
+        session->room.map_name == NULL) {
+        mano_session_destroy(session);
+        return NULL;
+    }
 
     session->room.capacity =
         (uint32_t)(config->capacity > 0 ? config->capacity : MANO_MAX_PLAYERS);
 
     session->room.voice_synthesis = config->voice_synthesis;
-    session->room.voice_translation = config->voice_translation;
+    session->room.voice_translation =
+        config->voice_synthesis && config->voice_translation;
     session->room.global_music_index = MANO_NO_MUSIC_INDEX;
 
     session->context.join_host = mano_net_str_dup(
@@ -132,12 +149,7 @@ void mano_session_destroy(mano_session_t *session) {
     }
 
     mano_session_context_destroy(&session->context);
-    free(session->room.room_name);
-    free(session->room.map_id);
-    free(session->room.map_name);
-    MANO_NET_LIST_DESTROY(&session->room.players);
-    MANO_NET_LIST_DESTROY(&session->room.history);
-    MANO_NET_LIST_DESTROY(&session->room.items);
+    mano_play_room_destroy(&session->room);
     free(session);
 }
 

@@ -154,9 +154,25 @@ void mano_new_game_view_draw_page(mano_frame_t *frame, mano_game_t *game,
                                        right_look, 1.0F);
 
     mano_new_game_host_form_draw(frame, game, state, left_panel, rows);
+    mano_new_game_host_form_store_form(game, state);
 
     mano_new_game_map_panel_draw(frame, game, right_panel, flags.assets_ready,
                                  flags.reveal);
+
+    const mano_lobby_state_t *lobby =
+        mano_lobby_form_state_const(mano_game_lobby(game));
+    const mano_map_list_t *maps = mano_store_maps(mano_game_data(game));
+    const bool map_selected = lobby != NULL && lobby->map_selected &&
+                              maps != NULL && lobby->map_index < maps->count;
+    const bool map_has_scenes =
+        map_selected && maps->items[lobby->map_index].scenes.count > 0U;
+    const bool fields_filled = lobby != NULL && lobby->room_name[0] != '\0' &&
+                               lobby->admin_password[0] != '\0';
+
+    flags.map_selected = map_selected;
+    flags.map_has_scenes = map_has_scenes;
+    flags.ready =
+        flags.assets_ready && map_selected && map_has_scenes && fields_filled;
 
     mano_new_game_footer_draw(
         frame, game,
@@ -236,7 +252,8 @@ void mano_new_game_view_draw(mano_game_t *game) {
         map_selected && maps->items[lobby->map_index].scenes.count > 0U;
 
     const bool ready = assets_ready && map_selected && map_has_scenes &&
-                       lobby->room_name[0] != '\0';
+                       lobby->room_name[0] != '\0' &&
+                       lobby->admin_password[0] != '\0';
 
     const mano_new_game_page_flags_t flags = {
         .modal_open =

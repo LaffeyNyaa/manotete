@@ -387,6 +387,7 @@ void mano_game_start_recording_playback(mano_game_t *game,
     if (game != NULL && directory != NULL) {
         mano_recording_flow_start_playback(game->recordings, directory,
                                            strlen(directory));
+        mano_game_set_screen(game, MANO_SCREEN_REPLAY);
     }
 }
 
@@ -414,6 +415,16 @@ void mano_game_update_recording_flow(mano_game_t *game) {
     }
 
     mano_recording_flow_update(game->recordings);
+
+    // A playback that failed has already reported its error; leave the replay
+    // screen so the manager can show the list again instead of a blank play
+    // view.
+    if (mano_game_current_screen(game) == MANO_SCREEN_REPLAY &&
+        mano_recording_flow_play_failed(game->recordings)) {
+        mano_game_stop_recording_playback(game);
+        mano_game_set_screen(game, MANO_SCREEN_RECORDING_MANAGER);
+    }
+
     mano_menu_backdrop_update_cleanup(game->backdrop);
 
     mano_menu_backdrop_update(

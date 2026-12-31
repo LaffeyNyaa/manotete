@@ -136,7 +136,7 @@ bool mano_game_start_host(mano_game_t *game) {
     mano_lobby_state_t *form = mano_lobby_form_state(mano_game_lobby(game));
     const mano_map_list_t *maps = mano_store_maps(mano_game_data(game));
 
-    if (form == NULL) {
+    if (form == NULL || maps == NULL) {
         return false;
     }
 
@@ -147,6 +147,11 @@ bool mano_game_start_host(mano_game_t *game) {
 
     if (form->room_name[0] == '\0') {
         set_lobby_message(form, "errRoomNameEmpty");
+        return false;
+    }
+
+    if (form->admin_password[0] == '\0') {
+        set_lobby_message(form, "errAdminPasswordEmpty");
         return false;
     }
 
@@ -169,6 +174,14 @@ bool mano_game_start_host(mano_game_t *game) {
 
     config.port = (uint16_t)form->port;
     config.map_index = form->map_index;
+
+    const mano_map_t *map_data = &maps->items[form->map_index];
+
+    copy_setting(config.map_id, sizeof(config.map_id),
+                 map_data->id != NULL ? map_data->id : "");
+    copy_setting(config.map_name, sizeof(config.map_name),
+                 map_data->name != NULL ? map_data->name : "");
+
     config.host_roles = form->host_roles;
     config.bots = form->bots;
     copy_setting(config.room_name, sizeof(config.room_name), form->room_name);

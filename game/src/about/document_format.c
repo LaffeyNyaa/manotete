@@ -73,7 +73,14 @@ static mano_status_t append_folded(mano_text_builder_t *out, const char *text,
 
         mano_status_t status = MANO_OK;
 
-        if (decoded.code < 0x80U) {
+        if (decoded.code == '\n') {
+            status = mano_text_builder_push(out, '\n');
+        } else if (decoded.code < 0x20U || decoded.code == 0x7FU ||
+                   (decoded.code >= 0x80U && decoded.code <= 0x9FU)) {
+            // Tabs and other control codes have no glyph in the interface
+            // font, so they become spaces instead of drawing placeholders.
+            status = mano_text_builder_push(out, ' ');
+        } else if (decoded.code < 0x80U) {
             status = mano_text_builder_push(out, (char)decoded.code);
         } else {
             const glyph_fold *found = find_fold(decoded.code);

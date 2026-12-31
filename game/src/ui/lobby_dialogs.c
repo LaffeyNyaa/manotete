@@ -98,11 +98,16 @@ void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
 
     const mano_rect_t footer = mano_dialog_window_footer_box(shell);
 
+    const char *confirm_label =
+        mano_locale_tr(mano_locale_instance(), "commonAdd", 9);
+    const char *cancel_label =
+        mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
+
     const mano_dialog_labels_t dialog_labels = {
-        .confirm = mano_locale_tr(mano_locale_instance(), "commonAdd", 9),
-        .confirm_size = 9U,
-        .cancel = mano_locale_tr(mano_locale_instance(), "commonCancel", 12),
-        .cancel_size = 12U,
+        .confirm = confirm_label,
+        .confirm_size = strlen(confirm_label),
+        .cancel = cancel_label,
+        .cancel_size = strlen(cancel_label),
     };
 
     const mano_dialog_look_t look = {

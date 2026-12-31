@@ -15,8 +15,17 @@ static void check_license_format(void) {
         mano_about_format_license(input, strlen(input));
 
     MANO_REQUIRE(formatted.status == MANO_OK);
-    MANO_CHECK_EQ_STR("line one line two\n\nnext\tline", formatted.text);
+    MANO_CHECK_EQ_STR("line one line two\n\nnext line", formatted.text);
     free(formatted.text);
+
+    const char *controls = "\talpha\tbeta\x0C\r\n\t\tgamma\n";
+
+    const mano_text_result_t normalized =
+        mano_about_format_license(controls, strlen(controls));
+
+    MANO_REQUIRE(normalized.status == MANO_OK);
+    MANO_CHECK_EQ_STR("alpha beta gamma", normalized.text);
+    free(normalized.text);
 
     const char *symbols = "\xC2\xA9 2024 \xE2\x80\x94 A\nB";
 

@@ -428,7 +428,7 @@ static void mano_settings_draw_game(mano_game_t *game,
     mano_frame_t *frame = mano_settings_frame(game);
     const mano_locale_t *locale = mano_locale_instance();
     const struct mano_settings_labels *cache = mano_settings_labels_refresh();
-    const mano_settings_t *settings = mano_game_settings_const(game);
+    mano_settings_t *settings = mano_game_settings(game);
 
     const mano_row_boxes_t nickname =
         mano_form_split_row(content, content.y + MANO_FORM_ROW_GAP,
@@ -483,9 +483,10 @@ static void mano_settings_draw_game(mano_game_t *game,
                 .label = fps_label,
                 .label_size = fps_label == NULL ? 0U : strlen(fps_label),
                 .value = settings->show_fps,
+                .enabled = true,
                 .opacity = 1.0F,
                 .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT})) {
-        mano_game_settings(game)->show_fps = !settings->show_fps;
+        settings->show_fps = !settings->show_fps;
         mano_game_save_settings(game);
     }
 

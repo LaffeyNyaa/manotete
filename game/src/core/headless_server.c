@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/text.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/game_state.h"
@@ -198,6 +199,15 @@ bool mano_headless_server_open(mano_headless_server_t *server,
     config.admin_password[0] = '\0';
     config.port = (uint16_t)lobby->port;
     config.map_index = lobby->map_index;
+
+    const char *map_id_text = map_data->id != NULL ? map_data->id : "";
+    const char *map_name_text = map_data->name != NULL ? map_data->name : "";
+
+    memcpy(config.map_id, map_id_text,
+           mano_text_length(map_id_text, sizeof(config.map_id) - 1U));
+    memcpy(config.map_name, map_name_text,
+           mano_text_length(map_name_text, sizeof(config.map_name) - 1U));
+
     config.host_roles = lobby->host_roles;
     config.bots = lobby->bots;
 

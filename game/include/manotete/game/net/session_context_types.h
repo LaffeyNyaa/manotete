@@ -61,6 +61,8 @@ typedef struct mano_session_config {
     char bots_model[128];
     char bots_key[256];
     size_t map_index;
+    char map_id[MANO_NET_ID_CAPACITY];
+    char map_name[MANO_NET_NAME_CAPACITY];
     char join_host[MANO_NET_NAME_CAPACITY];
     uint16_t join_port;
 } mano_session_config_t;

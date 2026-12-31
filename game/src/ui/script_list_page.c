@@ -82,17 +82,26 @@ void mano_script_list_page_duplicate_script(mano_game_t *game) {
         return;
     }
 
-    const char *base =
-        trimmed.text[0] != '\0'
-            ? trimmed.text
-            : mano_locale_tr(mano_locale_instance(), "scriptNew", 9);
+    const char *label = mano_locale_tr(mano_locale_instance(), "scriptNew", 9);
+
+    const char *trimmed_text =
+        trimmed.text != NULL && trimmed.text[0] != '\0' ? trimmed.text : label;
+
+    char *base = mano_script_strdup(
+        trimmed_text, trimmed_text != NULL ? strlen(trimmed_text) : 0);
+
+    free(trimmed.text);
+
+    if (base == NULL) {
+        return;
+    }
 
     const size_t base_size = strlen(base);
-    free(trimmed.text);
 
     mano_text_result_t name = mano_name_fit(base, base_size, 0);
 
     if (name.status != MANO_OK) {
+        free(base);
         return;
     }
 
@@ -108,6 +117,7 @@ void mano_script_list_page_duplicate_script(mano_game_t *game) {
 
         if (fitted.status != MANO_OK) {
             free(name.text);
+            free(base);
             return;
         }
 
@@ -117,6 +127,7 @@ void mano_script_list_page_duplicate_script(mano_game_t *game) {
         if (combined == NULL) {
             free(fitted.text);
             free(name.text);
+            free(base);
             return;
         }
 
@@ -128,6 +139,17 @@ void mano_script_list_page_duplicate_script(mano_game_t *game) {
         name.text = combined;
     }
 
+    free(base);
+
+    // Clone before creating: appending the new script may reallocate the
+    // store's script list and invalidate every pointer into it.
+    mano_script_document_t cloned = {0};
+
+    if (mano_script_document_clone(source, &cloned) != MANO_OK) {
+        free(name.text);
+        return;
+    }
+
     size_t created = 0;
 
     const mano_status_t status =
@@ -136,14 +158,13 @@ void mano_script_list_page_duplicate_script(mano_game_t *game) {
     free(name.text);
 
     if (status != MANO_OK) {
+        mano_script_document_destroy(&cloned);
         return;
     }
 
     mano_script_document_t *copy = mano_store_script_at(data, created);
-    mano_script_document_t cloned = {0};
 
-    if (copy != NULL &&
-        mano_script_document_clone(source, &cloned) == MANO_OK) {
+    if (copy != NULL) {
         mano_script_document_t old_scenes = {0};
         old_scenes.scenes = copy->scenes;
         mano_script_document_destroy(&old_scenes);

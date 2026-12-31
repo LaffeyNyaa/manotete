@@ -2,6 +2,11 @@
 
 - The lobby is everything between the main menu and the play screen: starting a room, browsing a room before joining it, and character selection where a player becomes a member. Admission, joining, membership, identity, admin and global-music rules live here; the screens showing them are described in [SCREENS.md](SCREENS.md).
 
+## Host settings
+
+- The new-game screen fills the room name from `lobby_room_name` and the admin password from `lobby_admin_password` in `settings.json`; a fresh install or an empty saved field uses the localized default room name (`defaultRoomName`: `我的房间` / `My Room`) and the fixed default admin password `233`. The defaults never replace a non-empty saved value, and the fields stay editable and save like the other host parameters when `Start` is pressed or on exit.
+- A room cannot start while either the room name or the admin password is empty: the `Start` button stays disabled as soon as the edited field is cleared, and the logical start path rejects the same empty fields with the same localized reason.
+
 ## Room lifecycle
 
 - Creating a new game starts a server on the host's machine and joins it over local loopback, so the host is also a client. From the moment the server listens until the host's client reaches character selection, the server accepts only the host's local connection and refuses remote players with `The host has not entered the room yet`; the join screen shows that reason instead of a connection failure, and the player may try again later.

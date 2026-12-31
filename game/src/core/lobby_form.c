@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/protocol_core.h"
 
 struct mano_lobby_form {
@@ -289,10 +290,19 @@ void mano_lobby_form_fill_from_settings(mano_lobby_form_t *form,
         return;
     }
 
+    const char *password = mano_settings_text(saved->lobby_admin_password);
+
     if (mano_settings_text(saved->lobby_room_name)[0] != '\0') {
         copy_bounded(form->lobby.room_name, sizeof(form->lobby.room_name),
                      saved->lobby_room_name, 0U);
     } else {
+        if (default_room_name == NULL) {
+            default_room_name =
+                mano_locale_tr(mano_locale_instance(), "defaultRoomName",
+                               sizeof("defaultRoomName") - 1U);
+            default_room_name_size = 0U;
+        }
+
         copy_bounded(form->lobby.room_name, sizeof(form->lobby.room_name),
                      default_room_name, default_room_name_size);
     }
@@ -300,7 +310,8 @@ void mano_lobby_form_fill_from_settings(mano_lobby_form_t *form,
     form->lobby.capacity = clamp_capacity(saved->lobby_capacity);
 
     copy_bounded(form->lobby.admin_password, sizeof(form->lobby.admin_password),
-                 mano_settings_text(saved->lobby_admin_password), 0U);
+                 password[0] != '\0' ? password : MANO_DEFAULT_ADMIN_PASSWORD,
+                 0U);
 
     form->lobby.port = saved->lobby_port >= 1 && saved->lobby_port <= 65535
                            ? saved->lobby_port
@@ -360,9 +371,11 @@ void mano_lobby_form_store_to_settings(const mano_lobby_form_t *form,
 
     saved->lobby_capacity = form->lobby.capacity;
 
-    mano_settings_set_text(&saved->lobby_admin_password,
-                           form->lobby.admin_password,
-                           strlen(form->lobby.admin_password));
+    if (form->lobby.admin_password[0] != '\0') {
+        mano_settings_set_text(&saved->lobby_admin_password,
+                               form->lobby.admin_password,
+                               strlen(form->lobby.admin_password));
+    }
 
     saved->lobby_port = form->lobby.port;
 
@@ -392,15 +405,25 @@ void mano_lobby_form_fill_room(mano_lobby_form_t *form,
         return;
     }
 
+    const char *default_room_name =
+        mano_locale_tr(mano_locale_instance(), "defaultRoomName",
+                       sizeof("defaultRoomName") - 1U);
+    const char *saved_password =
+        mano_settings_text(saved->lobby_admin_password);
+
     room_name = mano_settings_text(saved->lobby_room_name)[0] != '\0'
                     ? saved->lobby_room_name
-                    : map_data->name;
+                    : (default_room_name != NULL && default_room_name[0] != '\0'
+                           ? default_room_name
+                           : map_data->name);
 
     copy_bounded(form->lobby.room_name, sizeof(form->lobby.room_name),
                  room_name, 0U);
 
     copy_bounded(form->lobby.admin_password, sizeof(form->lobby.admin_password),
-                 mano_settings_text(saved->lobby_admin_password), 0U);
+                 saved_password[0] != '\0' ? saved_password
+                                           : MANO_DEFAULT_ADMIN_PASSWORD,
+                 0U);
 
     form->lobby.capacity = clamp_capacity(saved->lobby_capacity);
     form->lobby.port = saved->lobby_port;

@@ -138,6 +138,10 @@ mano_script_editor_host_selected_line(const mano_script_editor_host_t *host) {
 const mano_character_t *
 mano_script_editor_host_character_by_id(const mano_script_editor_host_t *host,
                                         const char *id, size_t id_size) {
+    if (host == NULL || id == NULL) {
+        return NULL;
+    }
+
     mano_game_t *game = mano_script_editor_host_owner(host);
 
     // The snapshot entry wins: a device without the character still speaks
@@ -150,7 +154,8 @@ mano_script_editor_host_character_by_id(const mano_script_editor_host_t *host,
         const mano_character_list_t *captured = &script->snapshot.characters;
 
         for (size_t i = 0; i < captured->count; ++i) {
-            if (strlen(captured->items[i].id) == id_size &&
+            if (captured->items[i].id != NULL &&
+                strlen(captured->items[i].id) == id_size &&
                 memcmp(captured->items[i].id, id, id_size) == 0) {
                 return &captured->items[i];
             }
@@ -161,7 +166,8 @@ mano_script_editor_host_character_by_id(const mano_script_editor_host_t *host,
         mano_store_characters(mano_game_data(game));
 
     for (size_t i = 0; i < characters->count; ++i) {
-        if (strlen(characters->items[i].id) == id_size &&
+        if (characters->items[i].id != NULL &&
+            strlen(characters->items[i].id) == id_size &&
             memcmp(characters->items[i].id, id, id_size) == 0) {
             return &characters->items[i];
         }
@@ -237,11 +243,15 @@ void mano_script_editor_host_apply_actor_change(
             free(actor->character_id);
 
             actor->character_id =
-                mano_script_strdup(choice->id, strlen(choice->id));
+                choice->id != NULL
+                    ? mano_script_strdup(choice->id, strlen(choice->id))
+                    : NULL;
 
             mano_text_list_t expressions =
-                mano_script_editor_host_expression_choices(host, choice->id,
-                                                           strlen(choice->id));
+                mano_script_editor_host_expression_choices(
+                    host, actor->character_id,
+                    actor->character_id != NULL ? strlen(actor->character_id)
+                                                : 0);
 
             free(actor->expression);
 
@@ -258,7 +268,8 @@ void mano_script_editor_host_apply_actor_change(
     } else if (target.field == 1) {
         mano_text_list_t expressions =
             mano_script_editor_host_expression_choices(
-                host, actor->character_id, strlen(actor->character_id));
+                host, actor->character_id,
+                actor->character_id != NULL ? strlen(actor->character_id) : 0);
 
         if (index >= 0 && (size_t)index < expressions.count) {
             free(actor->expression);
@@ -516,7 +527,7 @@ void mano_script_edit_panel_sync_line_text(mano_script_state_t *state,
                                           mano_script_state_line_index(state));
 
     mano_text_buffer_t *buffer = mano_script_state_line_text(state);
-    const char *text = line != NULL ? line->text : "";
+    const char *text = line != NULL && line->text != NULL ? line->text : "";
     const size_t size = strlen(text);
     const size_t capacity = size + 1U;
 

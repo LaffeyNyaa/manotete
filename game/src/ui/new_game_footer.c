@@ -103,7 +103,8 @@ void mano_new_game_footer_draw(mano_frame_t *frame, mano_game_t *game,
 
     if (mano_button_widget_button(mano_frame_buttons(frame),
                                   mano_widget_key("new-start", 9), start, label,
-                                  strlen(label), &style)) {
+                                  strlen(label), &style) &&
+        ready) {
         mano_new_game_state_t *state = mano_game_new_view(game);
 
         if (state != NULL) {

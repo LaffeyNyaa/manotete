@@ -73,6 +73,7 @@ mano_status_t mano_settings_defaults(mano_settings_t *out) {
     }
 
     mano_settings_fill_online_defaults(out);
+    mano_settings_fill_lobby_defaults(out);
     return MANO_OK;
 }
 
@@ -351,6 +352,7 @@ bool mano_settings_load(mano_settings_t *target, const char *path) {
     }
 
     mano_settings_fill_online_defaults(target);
+    mano_settings_fill_lobby_defaults(target);
     mano_json_destroy(root);
     return true;
 }
