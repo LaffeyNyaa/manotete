@@ -120,7 +120,7 @@ void mano_script_editor_host_draw_script_list(
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
 
     if (mano_game_script_view(game) == NULL) {
-        mano_script_state_t *state = malloc(sizeof(*state));
+        mano_script_state_t *state = calloc(1U, sizeof(*state));
 
         if (state == NULL) {
             return;

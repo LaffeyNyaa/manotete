@@ -168,8 +168,9 @@ mano_script_voice_job_t *mano_script_voice_batch_make_job(
     mano_script_voice_job_t *job = calloc(1U, sizeof(*job));
 
     if (job == NULL || voice_name.status != MANO_OK ||
-        script_dir.status != MANO_OK || scripts_dir.status != MANO_OK ||
-        script_rel_dir.status != MANO_OK || voices_abs.status != MANO_OK) {
+        script_dir.status != MANO_OK || script_dir.text == NULL ||
+        scripts_dir.status != MANO_OK || script_rel_dir.status != MANO_OK ||
+        voices_abs.status != MANO_OK || voices_abs.text == NULL) {
         free(voice_name.text);
         free(script_dir.text);
         free(scripts_dir.text);
@@ -601,7 +602,7 @@ void mano_script_voice_batch_remove(mano_game_t *game,
         const mano_text_result_t path =
             mano_store_path(mano_game_data(game), voice, strlen(voice));
 
-        if (path.status == MANO_OK) {
+        if (path.status == MANO_OK && path.text != NULL) {
             (void)mano_file_io_remove_quiet(path.text, strlen(path.text));
         }
 

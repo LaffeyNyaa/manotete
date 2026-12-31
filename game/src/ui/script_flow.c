@@ -12,7 +12,7 @@
 
 void mano_script_enter_list(mano_game_t *game) {
     if (mano_game_script_view(game) == NULL) {
-        mano_script_state_t *view = malloc(sizeof(*view));
+        mano_script_state_t *view = calloc(1U, sizeof(*view));
 
         if (view == NULL) {
             return;
@@ -31,7 +31,7 @@ void mano_script_enter_edit(mano_game_t *game, size_t index) {
     mano_script_state_t *view = mano_game_script_view(game);
 
     if (view == NULL) {
-        view = malloc(sizeof(*view));
+        view = calloc(1U, sizeof(*view));
 
         if (view == NULL) {
             return;

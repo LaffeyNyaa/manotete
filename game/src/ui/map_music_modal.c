@@ -244,7 +244,8 @@ mano_map_music_row_boxes_t mano_map_music_measure_row_boxes(mano_rect_t row) {
 
 mano_map_music_modal_layout_t mano_map_music_measure_modal(size_t count) {
     const float rows_height = MANO_MAP_MUSIC_ROW_PITCH * (float)count;
-    const float extra =
+
+    const float extra =
         count == 0U ? MANO_MAP_MUSIC_EMPTY_TOP + MANO_MAP_MUSIC_EMPTY_HEIGHT
                     : 0.0F;
 

@@ -68,7 +68,7 @@ bool mano_store_character_save(const mano_store_t *store,
     const mano_json_t *root = mano_model_json_character_to_json(character);
     const mano_text_result_t dir = mano_store_character_dir(store, character);
 
-    if (root == NULL || dir.status != MANO_OK) {
+    if (root == NULL || dir.status != MANO_OK || dir.text == NULL) {
         mano_json_destroy((mano_json_t *)root);
         free(dir.text);
         return false;
@@ -100,7 +100,7 @@ bool mano_store_map_save(const mano_store_t *store,
     const mano_json_t *root = mano_storage_json_map_document_to_json(map_data);
     const mano_text_result_t dir = mano_store_map_dir(store, map_data);
 
-    if (root == NULL || dir.status != MANO_OK) {
+    if (root == NULL || dir.status != MANO_OK || dir.text == NULL) {
         mano_json_destroy((mano_json_t *)root);
         free(dir.text);
         return false;
@@ -531,7 +531,7 @@ bool mano_store_script_save_document(const mano_store_t *store,
 
     const mano_text_result_t dir = mano_store_script_dir(store, script);
 
-    if (dir.status != MANO_OK) {
+    if (dir.status != MANO_OK || dir.text == NULL) {
         mano_json_destroy(root);
         return false;
     }

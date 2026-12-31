@@ -178,7 +178,8 @@ bool mano_script_snapshot_rename_character_folder(
     free(from_rel);
     free(to_rel);
 
-    if (from.status != MANO_OK || to.status != MANO_OK) {
+    if (from.status != MANO_OK || from.text == NULL || to.status != MANO_OK ||
+        to.text == NULL) {
         free(from.text);
         free(to.text);
         return false;
@@ -448,7 +449,7 @@ bool mano_script_snapshot_write(const mano_store_t *data,
             const mano_text_result_t full =
                 mano_store_path(data, path, strlen(path));
 
-            if (full.status != MANO_OK ||
+            if (full.status != MANO_OK || full.text == NULL ||
                 !mano_snapshot_files_write_document_file(
                     full.text, strlen(full.text), text.text,
                     text.text != NULL ? strlen(text.text) : 0U)) {
@@ -476,7 +477,7 @@ bool mano_script_snapshot_write(const mano_store_t *data,
             const mano_text_result_t full =
                 mano_store_path(data, rel, strlen(rel));
 
-            if (full.status == MANO_OK) {
+            if (full.status == MANO_OK && full.text != NULL) {
                 (void)mano_file_io_remove(full.text, strlen(full.text));
             }
 
@@ -504,7 +505,7 @@ bool mano_script_snapshot_write(const mano_store_t *data,
             const mano_text_result_t full =
                 mano_store_path(data, rel, strlen(rel));
 
-            if (full.status != MANO_OK ||
+            if (full.status != MANO_OK || full.text == NULL ||
                 !mano_snapshot_files_write_document_file(
                     full.text, strlen(full.text), text.text,
                     text.text != NULL ? strlen(text.text) : 0U)) {

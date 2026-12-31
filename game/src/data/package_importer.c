@@ -62,7 +62,7 @@ static bool entity_present(const mano_store_t *data, mano_package_kind_t kind,
 
     free(relative);
 
-    if (full.status == MANO_OK) {
+    if (full.status == MANO_OK && full.text != NULL) {
         bool is_directory = false;
         bool exists = false;
 

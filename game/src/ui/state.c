@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/background_task_set.h"
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/ui/online_api_dialog.h"
 #include "manotete/game/ui/state_join.h"
@@ -119,6 +120,7 @@ bool mano_preview_black_blocking(const mano_preview_black_t *black) {
 }
 
 void mano_script_state_destroy(mano_script_state_t *state) {
+    mano_background_task_set_destroy(state->voice_decoders);
     free(state->stage_fade.background);
     free(state->line_text.data);
     free(state->video_export.path);

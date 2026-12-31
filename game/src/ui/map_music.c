@@ -80,7 +80,9 @@ void mano_map_music_draw_modal(mano_game_t *game, mano_frame_t *frame,
             mano_frame_buttons(frame),
             mano_widget_key("music-add", sizeof("music-add") - 1U),
             layout.add_box, add, strlen(add), &add_style)) {
-        mano_game_start_import(game, MANO_DIALOG_KIND_MAP_MUSIC, NULL, 0U);
+        mano_dialog_host_open_dialog(mano_game_dialogs(game),
+                                     MANO_DIALOG_KIND_MAP_MUSIC, "filterAudio",
+                                     11U, "mp3;ogg", 7U);
     }
 
     mano_map_music_draw_header_and_rows(frame, game, map_data, content, &layout,

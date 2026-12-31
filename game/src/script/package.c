@@ -100,7 +100,7 @@ mano_script_package_export(const mano_store_t *data,
 
     free(script_rel);
 
-    if (script_root.status != MANO_OK) {
+    if (script_root.status != MANO_OK || script_root.text == NULL) {
         return mano_script_package_fail(
             mano_i18n_embedded_key_scriptErrorAsset);
     }

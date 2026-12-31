@@ -186,7 +186,7 @@ bool mano_package_import_io_commit_import(
         const mano_text_result_t final_path =
             mano_store_path(data, relative, strlen(relative));
 
-        if (final_path.status != MANO_OK) {
+        if (final_path.status != MANO_OK || final_path.text == NULL) {
             committed = false;
             break;
         }

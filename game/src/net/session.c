@@ -48,6 +48,28 @@ struct mano_session {
     bool hello_sent;
 };
 
+// ENet's initialize/deinitialize pair is process-wide; sessions may be
+// created and destroyed repeatedly, so the library is kept alive while at
+// least one session exists.
+static uint32_t session_enet_users;
+
+static bool session_enet_acquire(void) {
+    if (session_enet_users == 0U && enet_initialize() != 0) {
+        return false;
+    }
+
+    ++session_enet_users;
+    return true;
+}
+
+static void session_enet_release(void) {
+    --session_enet_users;
+
+    if (session_enet_users == 0U) {
+        enet_deinitialize();
+    }
+}
+
 static void session_copy_field(char *out, size_t capacity, const char *text) {
     if (out == NULL || capacity == 0U) {
         return;
@@ -206,9 +228,14 @@ mano_session_t *mano_session_create(const mano_session_config_t *config) {
         return NULL;
     }
 
+    if (!session_enet_acquire()) {
+        return NULL;
+    }
+
     mano_session_t *session = calloc(1U, sizeof(*session));
 
     if (session == NULL) {
+        session_enet_release();
         return NULL;
     }
 
@@ -399,6 +426,8 @@ void mano_session_destroy(mano_session_t *session) {
     mano_session_context_destroy(&session->context);
     mano_play_room_destroy(&session->room);
     free(session);
+
+    session_enet_release();
 }
 
 mano_session_context_t *mano_session_context(mano_session_t *session) {

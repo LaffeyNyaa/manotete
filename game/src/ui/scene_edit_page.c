@@ -577,7 +577,9 @@ void mano_scene_edit_page_draw_image_section(
     if (mano_button_widget_button(
             mano_frame_buttons(frame), mano_widget_key("scene-import", 12),
             import_box, import_label, strlen(import_label), NULL)) {
-        mano_game_start_import(game, MANO_DIALOG_KIND_SCENE_IMAGE, NULL, 0U);
+        mano_dialog_host_open_dialog(
+            mano_game_dialogs(game), MANO_DIALOG_KIND_SCENE_IMAGE,
+            "filterImages", 12U, "jpg;jpeg;png;webp", 17U);
     }
 }
 

@@ -130,7 +130,7 @@ bool mano_store_discard_folder(const mano_store_t *store, const char *relative,
 
     bool is_directory = false;
 
-    if (directory.status != MANO_OK ||
+    if (directory.status != MANO_OK || directory.text == NULL ||
         mano_file_io_is_directory(directory.text, strlen(directory.text),
                                   &is_directory) != MANO_OK) {
         free(directory.text);

@@ -217,7 +217,8 @@ bool mano_migration_renamer_stage_folder_moves(
 
         bool staged = false;
 
-        if (from.status == MANO_OK && to.status == MANO_OK) {
+        if (from.status == MANO_OK && from.text != NULL &&
+            to.status == MANO_OK && to.text != NULL) {
             staged = mano_migration_transaction_stage_folder(
                 journal, from.text, strlen(from.text), to.text,
                 strlen(to.text));

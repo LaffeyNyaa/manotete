@@ -643,7 +643,8 @@ mano_bot_speak_outcome_t mano_bot_speak(mano_server_bots_t *controller,
         if (preset != NULL && preset->voice != NULL &&
             preset->voice[0] != '\0') {
             utterance = mano_server_next_preset_utterance(state);
-            mano_server_start_preset_voice(
+
+            mano_server_start_preset_voice(
                 state, bot->player_id, bot->info.scene >= 0, bot->info.scene,
                 utterance, preset->voice);
         } else if (data->voice_synthesis) {

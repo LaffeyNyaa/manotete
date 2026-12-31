@@ -248,7 +248,8 @@ static bool script_flatten_lines(const mano_script_document_t *script,
 
     for (size_t index = 0U; index < script->scenes.count; ++index) {
         const mano_script_scene_entry_t *scene = &script->scenes.items[index];
-        const bool same_map =
+
+        const bool same_map =
             map != NULL && script->map_id != NULL && map->id != NULL &&
             mano_net_text_equal(map->id, strlen(map->id), script->map_id,
                                 strlen(script->map_id));
@@ -267,7 +268,8 @@ static bool script_flatten_lines(const mano_script_document_t *script,
             staged.echo = scene->indoor_echo;
             staged.music = script_music_slot(map, same_map, line->music_id);
             staged.tone = (uint8_t)line->tone;
-            staged.has_speaker =
+
+            staged.has_speaker =
                 line->speaker != NULL && line->speaker[0] != '\0';
 
             if (staged.has_speaker && cast->count != 0U) {
@@ -283,11 +285,13 @@ static bool script_flatten_lines(const mano_script_document_t *script,
             staged.text = line->text != NULL
                               ? mano_net_str_dup(line->text, strlen(line->text))
                               : NULL;
-            staged.speech = line->spoken_text != NULL
+
+            staged.speech = line->spoken_text != NULL
                                 ? mano_net_str_dup(line->spoken_text,
                                                    strlen(line->spoken_text))
                                 : NULL;
-            staged.voice = line->voice != NULL
+
+            staged.voice = line->voice != NULL
                                ? script_dup_rel(rel_prefix, line->voice)
                                : NULL;
 
@@ -390,7 +394,8 @@ void mano_server_script_play(mano_server_state_t *state, uint32_t peer_id,
 
     if (document == NULL) {
         mano_script_host_stop(state);
-        mano_server_script_result(state, peer_id, MANO_SCRIPT_ACTION_PLAY,
+
+        mano_server_script_result(state, peer_id, MANO_SCRIPT_ACTION_PLAY,
                                   MANO_SCRIPT_ERROR_NOTREADY, name, name_size);
 
         return;
@@ -407,7 +412,8 @@ void mano_server_script_play(mano_server_state_t *state, uint32_t peer_id,
 
     if (!flattened) {
         mano_script_host_stop(state);
-        mano_server_script_result(state, peer_id, MANO_SCRIPT_ACTION_PLAY,
+
+        mano_server_script_result(state, peer_id, MANO_SCRIPT_ACTION_PLAY,
                                   MANO_SCRIPT_ERROR_NOTREADY, name, name_size);
 
         return;
@@ -645,7 +651,8 @@ void mano_server_script_playback_update(mano_server_state_t *state) {
             data->playback.utterance =
                 MANO_SCRIPT_UTTERANCE_BASE +
                 (uint32_t)(data->playback.line & 0x3FFFFFFFU);
-            message.utterance = data->playback.utterance;
+
+            message.utterance = data->playback.utterance;
             message.voiced = 1U;
             message.preset_voiced = 1U;
 
@@ -668,7 +675,8 @@ void mano_server_script_playback_update(mano_server_state_t *state) {
                     state, data->playback.voice_speaker, true,
                     (int32_t)data->playback.voice_scene,
                     data->playback.utterance, path.text);
-                free(path.text);
+
+                free(path.text);
             }
         } else if (data->voice_synthesis) {
             const char *speech = line->speech != NULL && line->speech[0] != '\0'
@@ -696,7 +704,8 @@ void mano_server_script_playback_update(mano_server_state_t *state) {
 
         const char *name =
             mano_wire_text(message.name, sizeof(message.name), NULL);
-        const char *text =
+
+        const char *text =
             mano_wire_text(message.text, sizeof(message.text), NULL);
 
         mano_bot_hear_script_line(state, name, strlen(name), text,

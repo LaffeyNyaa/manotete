@@ -127,7 +127,7 @@ static void mano_editor_delete_scene(mano_game_t *owner) {
         const mano_text_result_t path =
             mano_store_path(store, image, strlen(image));
 
-        if (path.status == MANO_OK) {
+        if (path.status == MANO_OK && path.text != NULL) {
             (void)mano_file_io_remove(path.text, strlen(path.text));
             free(path.text);
         }

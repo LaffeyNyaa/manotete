@@ -79,7 +79,7 @@ write_package(const mano_store_t *data, const char *output_path,
             mano_store_path(data, relative, relative_size);
 
         const mano_bytes_result_t bytes =
-            full.status == MANO_OK
+            full.status == MANO_OK && full.text != NULL
                 ? mano_file_io_read(full.text, strlen(full.text))
                 : (mano_bytes_result_t){MANO_ERR_IO, NULL, 0U};
 

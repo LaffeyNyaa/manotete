@@ -249,7 +249,9 @@ void mano_map_edit_meta_draw_thumb(mano_game_t *game, mano_frame_t *frame,
                           .w = upload_width,
                           .h = MANO_ROW_HEIGHT},
             upload, strlen(upload), NULL)) {
-        mano_game_start_import(game, MANO_DIALOG_KIND_MAP_THUMBNAIL, NULL, 0U);
+        mano_dialog_host_open_dialog(
+            mano_game_dialogs(game), MANO_DIALOG_KIND_MAP_THUMBNAIL,
+            "filterImages", 12U, "jpg;jpeg;png;webp", 17U);
     }
 
     const mano_rect_t thumb = {

@@ -32,7 +32,7 @@ bool mano_store_expression_delete(mano_store_t *store, mano_character_t *target,
             const mano_text_result_t path =
                 mano_store_path(store, sprite, strlen(sprite));
 
-            if (path.status == MANO_OK) {
+            if (path.status == MANO_OK && path.text != NULL) {
                 (void)mano_file_io_remove(path.text, strlen(path.text));
                 free(path.text);
             }

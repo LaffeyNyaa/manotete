@@ -319,7 +319,7 @@ mano_status_t mano_store_character_create(mano_store_t *store, size_t *out) {
 
     const mano_text_result_t dir = mano_store_character_dir(store, created);
 
-    if (dir.status == MANO_OK) {
+    if (dir.status == MANO_OK && dir.text != NULL) {
         (void)mano_file_io_make_dir(dir.text, strlen(dir.text));
         free(dir.text);
     }
@@ -384,7 +384,7 @@ mano_status_t mano_store_map_create(mano_store_t *store, size_t *out) {
 
     const mano_text_result_t dir = mano_store_map_dir(store, created);
 
-    if (dir.status == MANO_OK) {
+    if (dir.status == MANO_OK && dir.text != NULL) {
         (void)mano_file_io_make_dir(dir.text, strlen(dir.text));
         free(dir.text);
     }
@@ -417,7 +417,7 @@ mano_status_t mano_store_character_reload(mano_store_t *store, const char *id,
 
     free(relative);
 
-    if (directory.status != MANO_OK) {
+    if (directory.status != MANO_OK || directory.text == NULL) {
         return directory.status;
     }
 
@@ -484,7 +484,7 @@ mano_status_t mano_store_map_reload(mano_store_t *store, const char *id,
 
     free(relative);
 
-    if (directory.status != MANO_OK) {
+    if (directory.status != MANO_OK || directory.text == NULL) {
         return directory.status;
     }
 

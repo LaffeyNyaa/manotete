@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/game/assets/voice.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/session.h"
@@ -19,6 +20,11 @@ void mano_session_context_destroy(mano_session_context_t *context) {
     if (context == NULL) {
         return;
     }
+
+    // The voice runtime owns worker threads that block on its condition, so it
+    // must be joined and released before the context fields it borrows go away.
+    mano_asset_voice_destroy((mano_asset_voice_t *)context->voice);
+    context->voice = NULL;
 
     mano_net_str_list_destroy(context->script_library,
                               context->script_library_count);

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/script_assets.h"
@@ -93,6 +94,7 @@ char *mano_script_strdup(const char *text, size_t size) {
 }
 
 void mano_script_state_reset(mano_script_state_t *state) {
+    mano_background_task_set_destroy(state->voice_decoders);
     memset(state, 0, sizeof(*state));
     state->chrome.current = 1.0F;
     state->chrome.target = 1.0F;

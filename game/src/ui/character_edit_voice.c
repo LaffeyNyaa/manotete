@@ -251,8 +251,9 @@ void mano_character_edit_draw_tone_modal(mano_game_t *game, mano_frame_t *frame,
             mano_widget_key("char-tone-import",
                             sizeof("char-tone-import") - 1U),
             import_box, import, strlen(import), &import_style)) {
-        mano_game_start_import(game, MANO_DIALOG_KIND_CHARACTER_VOICE, NULL,
-                               0U);
+        mano_dialog_host_open_dialog(mano_game_dialogs(game),
+                                     MANO_DIALOG_KIND_CHARACTER_VOICE,
+                                     "filterAudio", 11U, "wav;mp3;ogg", 11U);
     }
 
     const float fish_top = sample_top + MANO_ROW_HEIGHT + MANO_FORM_ROW_GAP;

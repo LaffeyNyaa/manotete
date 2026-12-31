@@ -132,7 +132,7 @@ static bool mano_import_target_sprite(mano_import_flow_t *flow,
     const mano_text_result_t dir =
         mano_store_character_dir(mano_game_data(owner), character);
 
-    if (dir.status != MANO_OK) {
+    if (dir.status != MANO_OK || dir.text == NULL) {
         return false;
     }
 
@@ -189,7 +189,7 @@ static bool mano_import_target_voice(mano_import_flow_t *flow,
     const mano_text_result_t dir =
         mano_store_character_dir(mano_game_data(owner), character);
 
-    if (dir.status != MANO_OK) {
+    if (dir.status != MANO_OK || dir.text == NULL) {
         return false;
     }
 
@@ -254,7 +254,8 @@ static bool mano_import_target_preset_voice(mano_import_flow_t *flow,
         mano_store_character_dir(mano_game_data(owner), character);
 
     const mano_text_result_t joined =
-        character_dir.status == MANO_OK && dir.status == MANO_OK
+        character_dir.status == MANO_OK && character_dir.text != NULL &&
+                dir.status == MANO_OK
             ? mano_file_join(character_dir.text, strlen(character_dir.text),
                              "presets", strlen("presets"))
             : (mano_text_result_t){MANO_ERR_ALLOC, NULL};
@@ -340,7 +341,7 @@ static bool mano_import_target_script_voice(mano_import_flow_t *flow,
     const mano_text_result_t script_dir =
         mano_store_script_dir(mano_game_data(owner), script);
 
-    if (script_dir.status != MANO_OK) {
+    if (script_dir.status != MANO_OK || script_dir.text == NULL) {
         return false;
     }
 
@@ -349,7 +350,7 @@ static bool mano_import_target_script_voice(mano_import_flow_t *flow,
 
     free(script_dir.text);
 
-    if (dir.status != MANO_OK) {
+    if (dir.status != MANO_OK || dir.text == NULL) {
         return false;
     }
 
@@ -407,7 +408,7 @@ static bool mano_import_target_thumbnail(mano_import_flow_t *flow,
     const mano_text_result_t dir =
         mano_store_map_dir(mano_game_data(owner), map_data);
 
-    if (dir.status != MANO_OK) {
+    if (dir.status != MANO_OK || dir.text == NULL) {
         return false;
     }
 
@@ -465,7 +466,7 @@ static bool mano_import_target_scene_image(mano_import_flow_t *flow,
     const mano_text_result_t dir =
         mano_store_map_dir(mano_game_data(owner), map_data);
 
-    if (dir.status != MANO_OK) {
+    if (dir.status != MANO_OK || dir.text == NULL) {
         return false;
     }
 
@@ -521,14 +522,14 @@ static bool mano_import_target_music(mano_import_flow_t *flow,
         mano_store_map_dir(mano_game_data(owner), map_data);
 
     const mano_text_result_t dir =
-        map_dir.status == MANO_OK
+        map_dir.status == MANO_OK && map_dir.text != NULL
             ? mano_file_join(map_dir.text, strlen(map_dir.text), "music",
                              strlen("music"))
             : (mano_text_result_t){MANO_ERR_ALLOC, NULL};
 
     free(map_dir.text);
 
-    if (dir.status != MANO_OK) {
+    if (dir.status != MANO_OK || dir.text == NULL) {
         return false;
     }
 

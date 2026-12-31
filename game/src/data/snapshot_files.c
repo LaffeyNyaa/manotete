@@ -319,7 +319,8 @@ static void copy_snapshot_file(const mano_store_t *data, const char *from_rel,
 
     const mano_text_result_t to = mano_store_path(data, to_rel, to_rel_size);
 
-    if (from.status != MANO_OK || to.status != MANO_OK) {
+    if (from.status != MANO_OK || from.text == NULL || to.status != MANO_OK ||
+        to.text == NULL) {
         free(from.text);
         free(to.text);
         return;
