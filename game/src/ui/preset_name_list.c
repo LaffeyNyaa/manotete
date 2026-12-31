@@ -85,14 +85,12 @@ bool mano_preset_name_list_draw_row(mano_frame_t *frame, mano_rect_t row,
         mano_widget_key_index("preset-row", 10, index);
 
     mano_widget_state_t *state = mano_frame_state(frame, row_id);
-    const bool hot = ready && mano_frame_hot(frame, row);
+
+    const bool pressed =
+        mano_widget_pressable(frame, row_id, row, state, ready);
 
     const float select = mano_widget_approach_select(
         frame, state, selected && ready, MANO_HOVER_SPEED);
-
-    mano_frame_approach(
-        frame, &state->hover,
-        (mano_anim_glide_t){hot ? 1.0F : 0.0F, MANO_HOVER_SPEED});
 
     if (select > 0.0F) {
         mano_draw_list_fill(
@@ -105,21 +103,6 @@ bool mano_preset_name_list_draw_row(mano_frame_t *frame, mano_rect_t row,
             mano_surface_painter_draw(mano_frame_surfaces(frame)), row,
             mano_color_scaled_alpha(mano_theme_control_hover,
                                     alpha * state->hover));
-    }
-
-    const mano_mouse_flags_t buttons =
-        mano_pointer_input_buttons(mano_frame_pointer(frame));
-
-    mano_focus_state_t *focus = mano_frame_focus(frame);
-    bool pressed = false;
-
-    if (hot && buttons.pressed && mano_focus_state_pressed_id(focus) == 0) {
-        mano_focus_state_set_pressed_id(focus, row_id);
-    }
-
-    if (buttons.released && mano_focus_state_pressed_id(focus) == row_id) {
-        mano_focus_state_set_pressed_id(focus, 0);
-        pressed = hot;
     }
 
     mano_draw_list_t *draw =

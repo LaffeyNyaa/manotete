@@ -13,10 +13,23 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/ui/card_surface.h"
 
-/// One card shown in a wrapped card grid.
+/// Zeroed card view with the common defaults; producers must still set
+/// `name_tint` (for example `mano_theme_body_text`), because a zero alpha
+/// name bar paints the name invisible. `mano_card_view_defaults()` fills it
+/// in at run time.
+#define MANO_CARD_VIEW_INIT                                                    \
+    {.image = MANO_TEXTURE_NONE, .fit = MANO_CARD_FIT_COVER}
+
+/// One card shown in a wrapped card grid. `name_tint` carries the name's
+/// idle color and must be opaque, usually `mano_theme_body_text`; selected
+/// cards ease it to the hover color in the drawer. `key` is an optional
+/// stable identity borrowed for the frame, which a list that animates card
+/// positions tracks the card by; NULL falls back to `name`.
 typedef struct mano_card_view {
     const char *name;
     size_t name_size;
+    const char *key;
+    size_t key_size;
     mano_texture_id_t image;
     float image_aspect;
     mano_card_fit_t fit;
@@ -53,6 +66,12 @@ typedef struct mano_card_grid_layout {
     size_t rows;
     float height;
 } mano_card_grid_layout_t;
+
+/// The width and wrapped layout a card grid takes inside a scrolling region.
+typedef struct mano_card_grid_fit {
+    float width;
+    mano_card_grid_layout_t layout;
+} mano_card_grid_fit_t;
 
 /// Which button completed a card dialog's footer.
 typedef enum mano_card_dialog_action {

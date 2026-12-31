@@ -46,8 +46,7 @@ static void draw_start_hint(mano_frame_t *frame,
 void mano_new_game_footer_drop_role_modals(mano_game_t *game,
                                            mano_new_game_state_t *state) {
     state->role_add_open = false;
-    state->role_add_index = 0;
-    state->role_add_dropdown_open = false;
+    state->role_add_choice = (mano_dropdown_state_t){0};
     state->role_list_cancelled = false;
     mano_lobby_state_t *lobby = mano_lobby_form_state(mano_game_lobby(game));
 

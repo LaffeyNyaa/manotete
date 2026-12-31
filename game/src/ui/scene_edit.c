@@ -47,7 +47,7 @@ void mano_scene_edit_navigation(mano_game_t *game, mano_frame_t *frame,
 
     if (mano_screen_page_header(frame, title, strlen(title), true, 1.0F)) {
         memset(&view->adjacent, 0, sizeof(view->adjacent));
-        view->music_open = false;
+        view->music_dropdown.open = false;
         editor->adjacent_add_open = false;
         editor->adjacent_add_index = 0;
         mano_game_set_screen(game, MANO_SCREEN_MAP_EDIT);

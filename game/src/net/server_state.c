@@ -1,10 +1,12 @@
 #include "manotete/game/net/server_state.h"
 
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include <enet/enet.h>
 
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -12,6 +14,7 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots_private.h"
 #include "manotete/game/net/server_catalog.h"
+#include "manotete/game/net/server_limits.h"
 #include "manotete/game/net/server_packet_io.h"
 #include "manotete/game/net/server_peers.h"
 #include "manotete/game/net/server_private.h"
@@ -25,6 +28,8 @@ struct mano_server_state {
     mano_byte_list_t room_buffer;
     mano_byte_list_t catalog_buffer;
     mano_byte_list_t download_buffer;
+    /// One worker answering global-music length probes off the update thread.
+    mano_task_pool_t *probe_pool;
     uint64_t ping_ticks;
     uint64_t accept_log_ticks;
 };
@@ -56,6 +61,17 @@ mano_server_state_t *mano_server_state_create(mano_server_data_t *data) {
                                               state);
     }
 
+    // A failed pool leaves the probe API inert; the playlist then falls back
+    // to its retry cadence instead of refusing to run.
+    (void)mano_task_pool_create(1, &state->probe_pool);
+    atomic_store(&data->music_probe_result, MANO_MUSIC_PROBE_OPEN);
+    atomic_store(&data->preset_decoded_samples,
+                 (uintptr_t)MANO_PRESET_DECODE_OPEN);
+    atomic_store(&data->preset_decoded_rate, 0U);
+    atomic_store(&data->preset_decoded_count, 0U);
+    atomic_store(&data->preset_decode_token, 0U);
+    data->preset_utterance = MANO_PRESET_UTTERANCE_BASE;
+
     return state;
 }
 
@@ -63,6 +79,11 @@ void mano_server_state_destroy(mano_server_state_t *state) {
     if (state == NULL) {
         return;
     }
+
+    // Joining the worker first keeps a probe from touching `data` after the
+    // server has stopped owning it.
+    mano_task_pool_destroy(state->probe_pool);
+    state->probe_pool = NULL;
 
     if (state->host != NULL) {
         enet_host_destroy(state->host);
@@ -72,6 +93,20 @@ void mano_server_state_destroy(mano_server_state_t *state) {
     if (state->data != NULL && state->data->bots != NULL) {
         mano_server_bots_destroy((mano_server_bots_t *)state->data->bots);
         state->data->bots = NULL;
+    }
+
+    // Preset samples are plain malloc blocks owned by the data; drop them
+    // before the data itself goes away with the state.
+    if (state->data != NULL) {
+        for (size_t index = 0U; index < state->data->preset_voices.count;
+             ++index) {
+            free(state->data->preset_voices.items[index].samples);
+        }
+
+        free(state->data->preset_voices.items);
+        state->data->preset_voices.items = NULL;
+        state->data->preset_voices.count = 0U;
+        state->data->preset_voices.capacity = 0U;
     }
 
     mano_byte_list_destroy(&state->room_buffer);
@@ -86,6 +121,10 @@ mano_server_data_t *mano_server_state_data(mano_server_state_t *state) {
 
 void *mano_server_state_host(mano_server_state_t *state) {
     return state != NULL ? (void *)state->host : NULL;
+}
+
+void *mano_server_state_probe_pool(mano_server_state_t *state) {
+    return state != NULL ? (void *)state->probe_pool : NULL;
 }
 
 mano_status_t mano_server_state_bind(mano_server_state_t *state,
@@ -104,7 +143,13 @@ mano_status_t mano_server_state_bind(mano_server_state_t *state,
     address.host = ENET_HOST_ANY;
     address.port = port;
 
-    state->host = enet_host_create(&address, MANO_MAX_PLAYERS + 1U, 2U, 0U, 0U);
+    // The capacity applies to players who entered the room, so the connections
+    // of everyone still on the join screen are kept on top of it.
+    const size_t max_clients =
+        (size_t)(state->data->capacity > 0 ? state->data->capacity : 1) +
+        MANO_LOBBY_VIEWER_SLOTS;
+
+    state->host = enet_host_create(&address, max_clients, 2U, 0U, 0U);
 
     if (state->host == NULL) {
         return MANO_ERR_IO;
@@ -364,9 +409,38 @@ void mano_server_state_close_room(mano_server_state_t *state,
         return;
     }
 
+    if (!state->data->room_open) {
+        return;
+    }
+
     state->data->room_open = false;
-    (void)reason;
-    (void)reason_size;
+
+    // The key travels rather than the host's text, so every client shows the
+    // reason in its own language.
+    mano_message_room_closed_t closed;
+    memset(&closed, 0, sizeof(closed));
+    mano_net_field_copy(closed.reason, sizeof(closed.reason),
+                        reason != NULL ? reason : "netRoomClosed",
+                        reason != NULL ? reason_size
+                                       : sizeof("netRoomClosed") - 1U);
+
+    mano_server_state_send(state, 0U, MANO_MSG_ROOM_CLOSED, &closed,
+                           sizeof(closed), true);
+
+    if (state->host != NULL) {
+        enet_host_flush(state->host);
+
+        for (size_t index = 0U; index < state->data->peers.count; ++index) {
+            ENetPeer *peer =
+                (ENetPeer *)state->data->peers.items[index].enet_peer;
+
+            if (peer != NULL && peer->state == ENET_PEER_STATE_CONNECTED) {
+                enet_peer_disconnect(peer, 0U);
+            }
+        }
+
+        enet_host_flush(state->host);
+    }
 }
 
 void mano_server_state_client_connected(mano_server_state_t *state,
@@ -404,6 +478,29 @@ void mano_server_state_update(mano_server_state_t *state) {
 
             if (peer != NULL) {
                 peer->connected_ticks = now;
+            }
+
+            // Only the host's own loopback client is admitted while the room
+            // is still being prepared; everyone else is told why and dropped.
+            const uint32_t address =
+                ENET_NET_TO_HOST_32(event.peer->address.host);
+            const bool local = (address >> 24U) == 127U;
+
+            if (local) {
+                state->data->local_peer = id;
+            } else if (!state->data->room_open) {
+                mano_message_reject_t reject;
+                memset(&reject, 0, sizeof(reject));
+                mano_net_field_copy(reject.reason, sizeof(reject.reason),
+                                    "netHostPreparing",
+                                    sizeof("netHostPreparing") - 1U);
+
+                mano_server_state_send(state, id, MANO_MSG_REJECT, &reject,
+                                       sizeof(reject), true);
+
+                if (peer != NULL) {
+                    peer->disconnect_at = now + MANO_SERVER_KICK_DELAY_MS;
+                }
             }
 
             break;
@@ -463,5 +560,6 @@ void mano_server_state_update(mano_server_state_t *state) {
     mano_server_log_memory(state);
     mano_server_script_update(state);
     mano_server_script_playback_update(state);
+    mano_server_update_preset_voices(state);
     mano_server_music_update(state);
 }

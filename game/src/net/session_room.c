@@ -12,6 +12,7 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
 #include "manotete/game/net/session_load_owned.h"
+#include "manotete/game/net/session_private.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
 
@@ -88,9 +89,7 @@ void mano_session_room_set_error(mano_session_t *session, const char *key,
     mano_session_context_t *ctx = mano_session_context(session);
 
     if (ctx != NULL) {
-        (void)mano_net_str_set(&ctx->error, key, key_size);
-        ctx->claim_requested = false;
-        ctx->stage = (uint8_t)MANO_SESSION_STAGE_CLOSED;
+        mano_session_private_fail(session, key, key_size);
     }
 }
 
@@ -145,7 +144,14 @@ void mano_session_room_serve(mano_session_t *session) {
     }
 
     mano_server_state_t *server = (mano_server_state_t *)ctx->server;
-    mano_server_state_open_room(server);
+
+    // The room opens only once the host has arrived on character selection
+    // (or immediately for a headless room); until then remote peers are
+    // refused with `netHostPreparing`.
+    if (ctx->stage == (uint8_t)MANO_SESSION_STAGE_PREVIEW ||
+        ctx->stage == (uint8_t)MANO_SESSION_STAGE_SERVING) {
+        mano_server_state_open_room(server);
+    }
 
     mano_server_data_t *data = mano_server_state_data(server);
 

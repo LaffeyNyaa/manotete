@@ -629,12 +629,30 @@ mano_bot_speak_outcome_t mano_bot_speak(mano_server_bots_t *controller,
     message.tone = bot->tone;
     message.preset = has_preset ? (uint8_t)(preset_index + 1U) : 0U;
 
+    // A preset carrying a resolved recording plays its file from the reserved
+    // utterance range; other speech synthesizes when the room allows it.
+    uint32_t utterance = 0U;
+
     if (state != NULL) {
-        message.utterance =
-            data->voice_synthesis
-                ? mano_server_synthesize(state, bot->player_id, bot->info.scene,
-                                         spoken, spoken_size, bot->tone)
-                : 0U;
+        const mano_preset_t *preset = NULL;
+
+        if (has_preset && preset_index < bot->character.presets.count) {
+            preset = &bot->character.presets.items[preset_index];
+        }
+
+        if (preset != NULL && preset->voice != NULL &&
+            preset->voice[0] != '\0') {
+            utterance = mano_server_next_preset_utterance(state);
+            mano_server_start_preset_voice(
+                state, bot->player_id, bot->info.scene >= 0, bot->info.scene,
+                utterance, preset->voice);
+        } else if (data->voice_synthesis) {
+            utterance =
+                mano_server_synthesize(state, bot->player_id, bot->info.scene,
+                                       spoken, spoken_size, bot->tone);
+        }
+
+        message.utterance = utterance;
     }
 
     memcpy(message.text, spoken,

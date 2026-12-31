@@ -20,6 +20,7 @@
 #include "manotete/game/play/room_types.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/lobby_dialogs.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/lobby_panel.h"
@@ -105,10 +106,24 @@ void mano_lobby_join_panel_draw_failed(mano_game_t *game,
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
     const mano_session_context_t *context = mano_session_context(current);
 
-    const char *text =
-        context->error != NULL && context->error[0] != '\0'
-            ? context->error
-            : mano_locale_tr(mano_locale_instance(), "netConnectionFailed", 19);
+    const char *fallback =
+        mano_locale_tr(mano_locale_instance(), "netConnectionFailed",
+                       sizeof("netConnectionFailed") - 1U);
+
+    const char *text = fallback;
+
+    if (context->error != NULL && context->error[0] != '\0') {
+        const char *translated = mano_locale_tr(
+            mano_locale_instance(), context->error, strlen(context->error));
+
+        if (translated != NULL) {
+            text = translated;
+        }
+    }
+
+    if (text == NULL) {
+        text = "";
+    }
 
     mano_screen_label_elided(
         frame,
@@ -233,16 +248,22 @@ static void draw_preview(mano_game_t *game, mano_join_state_t *view,
             info.y + MANO_JOIN_TOP_GAP +
             ((float)index * (MANO_JOIN_TOP_GAP + MANO_ROW_HEIGHT));
 
-        const mano_row_boxes_t row =
-            mano_form_split_row(info, top, (mano_row_share_t){.value = 0.32F});
-
         const char *key = keys[index];
 
         const char *label =
             mano_locale_tr(mano_locale_instance(), key, strlen(key));
 
-        mano_screen_field_label(frame, row.label, label, strlen(label), opacity,
-                                MANO_SCREEN_FIELD_CAPTION_SHIFT);
+        const mano_form_field_row_t field = {
+            .area = info,
+            .top = top,
+            .share = {.value = 0.32F},
+            .label = label,
+            .label_size = strlen(label),
+            .opacity = opacity,
+            .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+        };
+
+        const mano_row_boxes_t row = mano_form_field_row_begin(frame, &field);
 
         mano_screen_label_elided(
             frame, row.control, values[index], strlen(values[index]),
@@ -292,6 +313,9 @@ void mano_lobby_join_panel_advance_view(mano_game_t *game,
     mano_fade_advance(&view->fade, delta);
 
     if (view->leave_pending && !mano_fade_visible(&view->fade)) {
+        // The preview or failed connection is being dismissed: release the
+        // session so the next attempt starts from a clean form.
+        mano_game_lobby_leave(game);
         view->leave_pending = false;
         view->variant = MANO_LOBBY_JOIN_VARIANT_FORM;
         mano_fade_reset(&view->fade);

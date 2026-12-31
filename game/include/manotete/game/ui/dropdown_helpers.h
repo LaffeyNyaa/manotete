@@ -15,6 +15,17 @@ typedef struct mano_panel_block mano_panel_block_t;
 /// first option when it does not fit.
 void mano_dropdown_clamp_selected(mano_dropdown_state_t *state, size_t count);
 
+/// Writes an explicit open flag and selection into `state`, clamping the
+/// selection into `count` options: a negative index or an out-of-range one
+/// selects the first option, and an empty list clears both the selection and
+/// the open flag. A screen keeps one `mano_dropdown_state_t` and syncs it
+/// against its own fields instead of mirroring open and selected separately.
+void mano_dropdown_state_sync(mano_dropdown_state_t *state, bool open,
+                              int selected, size_t count);
+
+/// @return The selected option index, or -1 when nothing is selected.
+int mano_dropdown_state_index(const mano_dropdown_state_t *state);
+
 /// Draws the value button of a dropdown field.
 void mano_dropdown_field_value(mano_frame_t *frame, mano_widget_id_t id,
                                mano_rect_t value_box, const char *shown,
@@ -32,9 +43,17 @@ int mano_dropdown_animate(mano_frame_t *frame, mano_widget_id_t id,
                           mano_dropdown_before_panel_fn before_panel,
                           void *user, float opacity);
 
+/// Draws one whole dropdown field: the value button, the optional input cover
+/// while the panel overlaps the pointer, the deferred option panel with its
+/// outside-click close that consumes the press, the open animation and the
+/// pick callback. Every dropdown entry point funnels into this one.
+void mano_dropdown_field_draw(mano_frame_t *frame,
+                              const mano_dropdown_field_spec_t *spec);
+
 /// Draws the whole dropdown field: the value button, the input cover and the
 /// queued option panel. `options` may be NULL when `look.shown` supplies the
 /// button label and the panel options are built on visible frames.
+/// Compatibility wrapper over `mano_dropdown_field_draw`.
 void mano_dropdown_field(mano_frame_t *frame, mano_widget_id_t id,
                          mano_rect_t value_box, const char *const *options,
                          size_t count, mano_dropdown_state_t *state,

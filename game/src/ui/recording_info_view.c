@@ -17,6 +17,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/recording_wall_clock.h"
 #include "manotete/game/ui/screen.h"
@@ -158,17 +159,21 @@ void mano_recording_info_view_draw_details(mano_frame_t *frame,
         const mano_rect_t band = {
             .x = area.x, .y = top, .w = width, .h = MANO_ROW_HEIGHT};
 
-        const mano_row_boxes_t row =
-            mano_form_split_row(band, top, (mano_row_share_t){.value = 0.0F});
-
         const char *key = mano_recording_info_label(i);
 
         const char *label =
             mano_locale_tr(mano_locale_instance(), key, strlen(key));
 
-        mano_screen_field_label(frame, row.label, label,
-                                label == NULL ? 0U : strlen(label), alpha,
-                                MANO_SCREEN_FIELD_CAPTION_SHIFT);
+        const mano_row_boxes_t row = mano_form_field_row_begin(
+            frame, &(mano_form_field_row_t){
+                       .area = band,
+                       .top = top,
+                       .share = {.value = 0.0F},
+                       .label = label,
+                       .label_size = label == NULL ? 0U : strlen(label),
+                       .opacity = alpha,
+                       .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+                   });
 
         char *owned = NULL;
         const char *text = mano_recording_info_value(i, entry, &owned);

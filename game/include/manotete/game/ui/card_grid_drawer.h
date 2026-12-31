@@ -49,6 +49,42 @@ void mano_reorder_list_animate(mano_reorder_list_view_t *view, float delta,
 /// @return True and the clicked index when a click completed, false otherwise.
 bool mano_reorder_list_end(mano_reorder_list_view_t *view, size_t *clicked);
 
+/// Releases the motion entries of `list` and zeroes it, marking the next sync
+/// as the list's first so its cards start settled instead of fading in.
+void mano_card_motion_list_reset(mano_card_motion_list_t *list);
+
+/// Rebuilds `list` for the frame's `cards` followed, when `plus_label` is
+/// non-empty, by the add card. `family` names the widget keys, so a card's
+/// hover and press state stays keyed by its entry instead of its slot. A card
+/// present last sync keeps its entry, box and timers, a card whose slot moved
+/// glides from where it was drawn, and a card seen for the first time fades in
+/// unless the list was just reset. `area` is the grid laid out at the origin
+/// and `columns` its column count. On allocation failure the list is emptied
+/// and the caller falls back to plain slots.
+void mano_card_motion_list_sync(mano_card_motion_list_t *list,
+                                const mano_card_view_t *cards, size_t count,
+                                const char *plus_label, size_t plus_size,
+                                const char *family, size_t family_size,
+                                mano_rect_t area, size_t columns,
+                                const mano_card_grid_style_t *style);
+
+/// Advances every glide and fade timer of `list` by `delta` seconds and moves
+/// each card's box to where its eased timers put it.
+void mano_card_motion_list_advance(mano_card_motion_list_t *list, float delta);
+
+/// @return The entry for grid slot `index`, or NULL when `list` has none.
+const mano_card_motion_t *
+mano_card_motion_list_at(const mano_card_motion_list_t *list, size_t index);
+
+/// @return The fade share of `item`: 0 when it just appeared, 1 once settled.
+float mano_card_motion_alpha(const mano_card_motion_t *item);
+
+/// @return True once `item` stopped gliding and fading, so it may take input.
+bool mano_card_motion_settled(const mano_card_motion_t *item);
+
+/// @return The slight scale of `item` while it fades in, easing up to 1.
+float mano_card_motion_scale(const mano_card_motion_t *item);
+
 /// Keys one card widget by family and index without building a name string.
 mano_widget_id_t mano_card_grid_drawer_widget_key(const char *family,
                                                   size_t family_size,
@@ -90,6 +126,15 @@ void mano_card_grid_drawer_draw_grid_card(
     mano_reorder_list_view_t *reorder, bool dragging, bool *touch_started,
     mano_card_grid_result_t *result, float opacity);
 
+/// Draws a card at `box` under explicit widget ids, so an animated list keys
+/// a card's hover and press state by its entry instead of its grid position.
+/// `input_allowed` false paints it inert while it moves or fades; a completed
+/// press or delete cross reports `index`.
+void mano_card_grid_drawer_draw_keyed_card(
+    mano_frame_t *frame, const mano_card_view_t *card, mano_rect_t box,
+    mano_widget_id_t body_id, mano_widget_id_t delete_id, bool input_allowed,
+    size_t index, mano_card_grid_result_t *result, float opacity);
+
 /// Draws the add card, which always sits after the last card.
 void mano_card_grid_drawer_draw_plus_card(
     mano_frame_t *frame, const char *family, size_t family_size,
@@ -97,6 +142,21 @@ void mano_card_grid_drawer_draw_plus_card(
     const mano_card_grid_style_t *style, const char *plus_label,
     size_t plus_label_size, bool dragging, mano_card_grid_result_t *result,
     float opacity);
+
+/// Draws the add card at an explicit `box`, so an animated grid can glide it
+/// between slots; `input_allowed` false keeps it inert while it moves.
+void mano_card_grid_drawer_draw_plus_card_in(
+    mano_frame_t *frame, const char *family, size_t family_size,
+    mano_rect_t box, const char *plus_label, size_t plus_label_size,
+    bool dragging, bool input_allowed, mano_card_grid_result_t *result,
+    float opacity);
+
+/// Paints a card whose deletion was confirmed and that is fading out: face and
+/// name bar only, with no widget state, delete cross or input. `card` is
+/// borrowed and must still name a live texture.
+void mano_card_grid_drawer_draw_ghost_card(mano_frame_t *frame,
+                                           const mano_card_view_t *card,
+                                           mano_rect_t box, float opacity);
 
 /// Draws the held card last, above the remaining rows, at the pointer.
 void mano_card_grid_drawer_draw_dragged_card(

@@ -69,6 +69,25 @@ typedef struct mano_dropdown_look {
     float opacity;
 } mano_dropdown_look_t;
 
+/// One whole dropdown field to draw: its options and state, the pick
+/// callback, the panel's input cover, its presentation and, optionally, the
+/// panel area reported back for callers that size a surrounding layout.
+typedef struct mano_dropdown_field_spec {
+    mano_widget_id_t id;
+    mano_rect_t value_box;
+    const char *const *options;
+    size_t count;
+    mano_dropdown_state_t *state;
+    mano_dropdown_pick_fn on_pick;
+    void *pick_user;
+    mano_panel_block_t *covered;
+    mano_dropdown_look_t look;
+
+    /// Receives the option panel box while the panel is open or fading out;
+    /// optional and left untouched when the panel is closed.
+    mano_rect_t *panel_area;
+} mano_dropdown_field_spec_t;
+
 /// Which button of a dialog footer completed a press.
 typedef enum mano_dialog_action {
     MANO_DIALOG_ACTION_NONE = 0,

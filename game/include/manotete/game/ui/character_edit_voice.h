@@ -21,8 +21,7 @@ void mano_character_edit_close_tone_modal(mano_game_t *game);
 
 /// Draws the tone button row on the character edit page.
 void mano_character_edit_draw_tone_field(mano_game_t *game, mano_frame_t *frame,
-                                         mano_rect_t label_row,
-                                         mano_rect_t control_row, float top);
+                                         mano_rect_t content, float top);
 
 /// Draws the voice configuration modal.
 void mano_character_edit_draw_tone_modal(mano_game_t *game, mano_frame_t *frame,

@@ -2,6 +2,15 @@
 #
 # Usage: cmake -P scripts/Format.cmake
 
+# Script-mode arguments arrive starting at CMAKE_ARGV3; this entry point takes
+# none, including a bare "--" separator.
+if(CMAKE_ARGC GREATER 3)
+    message(
+        FATAL_ERROR
+            "error: unrecognized argument: ${CMAKE_ARGV3}\nUsage: cmake -P scripts/Format.cmake"
+    )
+endif()
+
 set(MANO_BUILD_DIR "${CMAKE_CURRENT_LIST_DIR}/../build/tools")
 set(MANO_TOOLS_DIR "${CMAKE_CURRENT_LIST_DIR}/../tools")
 

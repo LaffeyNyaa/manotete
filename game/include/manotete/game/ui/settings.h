@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 
+#include "manotete/game/ui/form_types.h"
 #include "manotete/game/ui/screen_host.h"
 
 /// Per-screen state that lives only while the settings screen is shown.
@@ -11,8 +12,8 @@ struct mano_settings_state {
     bool has_pending_tab;
     int pending_tab;
     float tab_fade;
-    bool language_open;
-    bool display_open;
+    mano_dropdown_state_t language_dropdown;
+    mano_dropdown_state_t display_dropdown;
 };
 
 typedef struct mano_settings_state mano_settings_state_t;

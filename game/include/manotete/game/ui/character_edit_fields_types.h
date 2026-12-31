@@ -21,6 +21,7 @@ typedef struct mano_character_edit_metrics {
     float gender_top;
     float tts_top;
     float tone_top;
+    float terms_top;
     float presets_top;
     float persona_top;
     float section_top;

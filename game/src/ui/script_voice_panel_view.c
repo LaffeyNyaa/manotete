@@ -149,9 +149,18 @@ static void mano_script_voice_draw_online_row(
     const bool checked = mano_online_api_online_checked(game, dialog);
     const bool enabled = mano_online_api_online_switch_enabled(game, dialog);
 
-    if (mano_button_widget_checkbox(mano_frame_buttons(frame), check_id,
-                                    check_box, checked, enabled,
-                                    alpha) != checked) {
+    // The caption and label share the checkbox's row band, so the whole line
+    // toggles it like a shared check row while the square keeps its size.
+    const mano_rect_t row_box = {
+        content.x,
+        top,
+        content.w,
+        MANO_SCRIPT_VOICE_ONLINE_CHECK_SIZE,
+    };
+
+    if (mano_button_widget_checkbox_in(mano_frame_buttons(frame), check_id,
+                                       check_box, row_box, checked, enabled,
+                                       alpha) != checked) {
         mano_lobby_host_toggle_online(mano_game_lobby_ui(game), dialog);
     }
 

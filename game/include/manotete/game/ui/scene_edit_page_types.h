@@ -10,6 +10,7 @@
 #include "manotete/engine/ui/text_buffer_types.h"
 #include "manotete/game/ui/card_grid_drawer.h"
 #include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/form_types.h"
 #include "manotete/game/ui/scene_edit_layout.h"
 
 typedef struct mano_game mano_game_t;
@@ -37,8 +38,8 @@ struct mano_scene_state {
     mano_fade_t preview_fade;
     mano_fade_t adjacent_modal;
     mano_reorder_list_view_t adjacent;
-    bool adjacent_open;
-    bool music_open;
+    mano_dropdown_state_t adjacent_dropdown;
+    mano_dropdown_state_t music_dropdown;
     bool adjacent_dialog_open;
 
     /// Heap-owned edit buffers; the text field widget reallocs them in place.

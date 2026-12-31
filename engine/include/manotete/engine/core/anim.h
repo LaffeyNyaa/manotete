@@ -16,4 +16,8 @@ float mano_anim_ease(float current, mano_anim_ease_motion_t motion);
 float mano_anim_spring_step(float value, float *velocity, float target,
                             mano_anim_spring_timing_t timing);
 
+/// Smooth ease-in-out over `[0, 1]`, clamping input outside the range, so an
+/// animation driven by a timer eases in and settles gently at both ends.
+float mano_anim_smoothstep(float progress);
+
 #endif // MANO_ENGINE_CORE_ANIM_H

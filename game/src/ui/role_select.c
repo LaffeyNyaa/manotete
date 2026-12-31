@@ -10,6 +10,7 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
 #include "manotete/game/net/session_net.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/role_grid_cache.h"
 #include "manotete/game/ui/role_select_page.h"
@@ -62,9 +63,8 @@ void mano_role_select_draw(mano_game_t *game,
         mano_frame_metrics_viewport(mano_frame_metrics_of(frame)),
         mano_theme_backdrop);
 
-    if (info->leaving) {
-        mano_focus_state_set_interactive(mano_frame_focus(frame), false);
-    }
+    mano_input_block_t *guard =
+        mano_input_block_create_interactive(frame, !info->leaving);
 
     const mano_role_select_boxes_t boxes =
         mano_role_select_measure_boxes(frame);
@@ -90,6 +90,8 @@ void mano_role_select_draw(mano_game_t *game,
         mano_role_select_page_draw_cards(game, frame, cache, roles, &boxes,
                                          actions, info->leaving);
     }
+
+    mano_input_block_destroy(guard);
 }
 
 void mano_role_select_state_destroy(mano_role_select_state_t *state) {

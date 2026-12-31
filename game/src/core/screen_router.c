@@ -69,6 +69,29 @@ static void commit_screen_switch(mano_screen_router_t *router) {
         router->hooks->on_session_leave(router->hooks->user, from, to);
     }
 
+    // The menu backdrop keeps its textures in the shared cache while it runs;
+    // the loading, play, replay and script screens own the stage instead.
+    if ((to == MANO_SCREEN_LOADING || to == MANO_SCREEN_PLAY_STATE ||
+         to == MANO_SCREEN_REPLAY || to == MANO_SCREEN_SCRIPT_EDIT) &&
+        router->hooks->stop_menu_background != NULL) {
+        router->hooks->stop_menu_background(router->hooks->user);
+    }
+
+    if (to == MANO_SCREEN_PLAY_STATE) {
+        if (router->hooks->begin_session_recording != NULL) {
+            router->hooks->begin_session_recording(router->hooks->user);
+        }
+    } else if (from == MANO_SCREEN_PLAY_STATE) {
+        if (router->hooks->end_session_recording != NULL) {
+            router->hooks->end_session_recording(router->hooks->user);
+        }
+    }
+
+    if (to == MANO_SCREEN_MENU &&
+        router->hooks->refresh_menu_background != NULL) {
+        router->hooks->refresh_menu_background(router->hooks->user);
+    }
+
     if (router->hooks->on_screen_enter != NULL) {
         router->hooks->on_screen_enter(router->hooks->user, to, from);
     }

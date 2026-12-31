@@ -9,6 +9,7 @@
 #include "manotete/game/core/lobby_form_types.h"
 #include "manotete/game/data/store_types.h"
 #include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/form_types.h"
 
 /// The state of the role-list modal and the nested add-role dialog.
 typedef struct mano_role_modal_state {
@@ -16,8 +17,7 @@ typedef struct mano_role_modal_state {
     bool role_list_cancelled;
     mano_fade_t role_list_modal;
     bool role_add_open;
-    bool role_add_dropdown_open;
-    int role_add_index;
+    mano_dropdown_state_t role_add_choice;
     mano_fade_t role_add_modal;
 } mano_role_modal_state_t;
 

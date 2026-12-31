@@ -151,6 +151,21 @@ void mano_game_set_active_play(mano_game_t *game, const mano_play_room_t *room,
 /// open.
 bool mano_game_close_play_layers(mano_game_t *game);
 
+/// Closes the room, releases the active session and clears its play state.
+void mano_game_lobby_leave(mano_game_t *game);
+
+/// Stops session music and runs `mano_game_lobby_leave`; used when a screen
+/// switch leaves the session screens.
+void mano_game_leave_session_screen(mano_game_t *game);
+
+/// Reports an unexpected session closure on a session screen: returns to the
+/// main menu and shows the localized reason once.
+void mano_game_report_session_closed(mano_game_t *game);
+
+/// Menu entry points that first release any leftover session.
+void mano_game_lobby_enter_new(mano_game_t *game);
+void mano_game_lobby_enter_join(mano_game_t *game);
+
 bool mano_game_start_host(mano_game_t *game);
 bool mano_game_start_join(mano_game_t *game);
 

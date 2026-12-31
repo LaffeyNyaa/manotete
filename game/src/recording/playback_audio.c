@@ -142,6 +142,25 @@ void mano_playback_audio_update(mano_playback_audio_t *audio,
     mano_playback_history_advance(audio->history, (uint64_t)SDL_GetTicks());
 }
 
+void mano_playback_audio_prepare(mano_playback_audio_t *audio,
+                                 const mano_play_room_t *room,
+                                 uint64_t time_ms) {
+    if (audio == NULL || audio->source == NULL) {
+        return;
+    }
+
+    // Preload only queues and submits decodes; nothing is in the due list, so
+    // collecting here stores every finished clip in the timeline's ready map
+    // instead of starting it.
+    mano_playback_timeline_prepare(audio->timeline, room, time_ms);
+    playback_audio_collect(audio, room, time_ms, false);
+}
+
+bool mano_playback_audio_preparing(const mano_playback_audio_t *audio) {
+    return audio != NULL && audio->source != NULL &&
+           mano_playback_timeline_preparing(audio->timeline);
+}
+
 void mano_playback_audio_resume(mano_playback_audio_t *audio,
                                 const mano_play_room_t *room, uint64_t time_ms,
                                 const size_t *voices, size_t voice_count) {

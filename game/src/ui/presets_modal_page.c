@@ -2,13 +2,14 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <string.h>
 
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/engine/ui/button_widget.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
+#include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 
 #define DIALOG_CONTENT_TOP 52.0F
@@ -146,43 +147,35 @@ mano_presets_modal_page_draw_footer(mano_frame_t *frame, const char *message,
     const char *cancel_label =
         mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
 
-    const float gap = 12.0F;
-    const float width = (content.w - gap) * 0.5F;
-
-    const mano_rect_t confirm_box = {content.x, place->top, width,
-                                     MANO_THEME_MODAL_FOOTER_HEIGHT};
-
-    const mano_rect_t cancel_box = {content.x + width + gap, place->top, width,
-                                    MANO_THEME_MODAL_FOOTER_HEIGHT};
-
-    const mano_button_style_t confirm_style = {
-        true, false, false, 0, MANO_TEXT_ALIGN_CENTER, alpha, 1.0F,
+    const mano_dialog_labels_t labels = {
+        confirm_label,
+        confirm_label != NULL ? strlen(confirm_label) : 0U,
+        cancel_label,
+        cancel_label != NULL ? strlen(cancel_label) : 0U,
     };
 
-    const mano_button_style_t cancel_style = {
-        false, false, false, 0, MANO_TEXT_ALIGN_CENTER, alpha, 1.0F,
+    const mano_dialog_look_t look = {
+        .confirm_primary = true,
+        .confirm_enabled = true,
+        .opacity = alpha,
     };
 
-    mano_button_widget_t *buttons = mano_frame_buttons(frame);
+    const mano_dialog_action_t action = mano_form_dialog_footer(
+        frame,
+        (mano_rect_t){content.x, place->top, content.w,
+                      MANO_THEME_MODAL_FOOTER_HEIGHT},
+        labels, look, mano_widget_key("presets-dialog-confirm", 22),
+        mano_widget_key("presets-dialog-cancel", 21));
 
-    const bool confirmed =
-        ready &&
-        mano_button_widget_button(
-            buttons, mano_widget_key("presets-dialog-confirm", 22), confirm_box,
-            confirm_label, confirm_label != NULL ? strlen(confirm_label) : 0,
-            &confirm_style);
+    if (!ready) {
+        return MANO_PRESETS_MODAL_ACTION_NONE;
+    }
 
-    const bool canceled =
-        ready &&
-        mano_button_widget_button(
-            buttons, mano_widget_key("presets-dialog-cancel", 21), cancel_box,
-            cancel_label, cancel_label != NULL ? strlen(cancel_label) : 0,
-            &cancel_style);
-
-    if (confirmed) {
+    if (action == MANO_DIALOG_ACTION_CONFIRM) {
         return MANO_PRESETS_MODAL_ACTION_CONFIRM;
     }
 
-    return canceled ? MANO_PRESETS_MODAL_ACTION_CANCEL
-                    : MANO_PRESETS_MODAL_ACTION_NONE;
+    return action == MANO_DIALOG_ACTION_CANCEL
+               ? MANO_PRESETS_MODAL_ACTION_CANCEL
+               : MANO_PRESETS_MODAL_ACTION_NONE;
 }

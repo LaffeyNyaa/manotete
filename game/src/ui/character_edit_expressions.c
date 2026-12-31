@@ -153,18 +153,20 @@ void mano_character_edit_draw_expressions(
 
                 : mano_renderer_texture_size(mano_game_gpu(game), texture);
 
-        cards[index].name =
-            item != NULL && item->name != NULL ? item->name : "";
+        mano_card_view_t card = mano_card_view_defaults();
 
-        cards[index].name_size = strlen(cards[index].name);
-        cards[index].image = texture;
+        card.name = item != NULL && item->name != NULL ? item->name : "";
+        card.name_size = strlen(card.name);
+        card.image = texture;
 
-        cards[index].image_aspect = size.width > 0 && size.height > 0
-                                        ? (float)size.width / (float)size.height
-                                        : 1.0F;
+        card.image_aspect = size.width > 0 && size.height > 0
+                                ? (float)size.width / (float)size.height
+                                : 1.0F;
 
-        cards[index].fit = MANO_CARD_FIT_CONTAIN;
-        cards[index].deletable = true;
+        card.fit = MANO_CARD_FIT_CONTAIN;
+        card.deletable = true;
+
+        cards[index] = card;
     }
 
     const char *plus = TR("expressionNew");

@@ -352,9 +352,17 @@ bool mano_button_widget_button(mano_button_widget_t *widget,
 bool mano_button_widget_checkbox(mano_button_widget_t *widget,
                                  mano_widget_id_t id, mano_rect_t box,
                                  bool checked, bool enabled, float opacity) {
+    return mano_button_widget_checkbox_in(widget, id, box, box, checked,
+                                          enabled, opacity);
+}
+
+bool mano_button_widget_checkbox_in(mano_button_widget_t *widget,
+                                    mano_widget_id_t id, mano_rect_t box,
+                                    mano_rect_t hit_box, bool checked,
+                                    bool enabled, float opacity) {
     mano_widget_state_t *state = mano_frame_state(widget->frame, id);
 
-    if (mano_widget_pressable(widget->frame, id, box, state, enabled)) {
+    if (mano_widget_pressable(widget->frame, id, hit_box, state, enabled)) {
         checked = !checked;
     }
 

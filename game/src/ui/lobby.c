@@ -73,7 +73,7 @@ void mano_lobby_host_draw_join(const mano_lobby_host_t *host) {
     }
 
     mano_input_block_t *header_guard =
-        dialog_open ? mano_input_block_create(frame) : NULL;
+        mano_input_block_create_interactive(frame, !dialog_open);
 
     const bool back = mano_screen_page_header(frame, title, strlen(title),
                                               !view->leave_pending, 1.0F);
@@ -86,7 +86,9 @@ void mano_lobby_host_draw_join(const mano_lobby_host_t *host) {
 
     const int wanted = desired_variant(game);
 
-    mano_lobby_join_panel_advance_view(game, view, wanted, 0.016F);
+    const float delta = mano_frame_metrics_dt(mano_frame_metrics_of(frame));
+
+    mano_lobby_join_panel_advance_view(game, view, wanted, delta);
 
     const float opacity = mano_fade_alpha(&view->fade);
 
@@ -98,7 +100,8 @@ void mano_lobby_host_draw_join(const mano_lobby_host_t *host) {
         mano_server_list_page_refresh(game);
     }
 
-    mano_input_block_t *guard = !ready ? mano_input_block_create(frame) : NULL;
+    mano_input_block_t *guard =
+        mano_input_block_create_interactive(frame, ready);
 
     if (view->variant == MANO_LOBBY_JOIN_VARIANT_FORM) {
         mano_lobby_host_draw_server_list(host, opacity, ready);

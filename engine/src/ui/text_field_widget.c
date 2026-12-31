@@ -435,7 +435,7 @@ static void draw_field(mano_text_field_widget_t *widget, mano_widget_id_t id,
                        size_t shown_size, const mano_text_style_t *style,
                        bool password, const char *text, size_t text_size,
                        float caret_x, bool selecting, float blink, bool focused,
-                       float alpha) {
+                       float alpha, mano_color_t tint) {
     mano_draw_list_t *draw = mano_surface_painter_draw(widget->painter);
 
     mano_text_engine_t *engine = mano_surface_painter_text(widget->painter);
@@ -450,7 +450,7 @@ static void draw_field(mano_text_field_widget_t *widget, mano_widget_id_t id,
     }
 
     mano_text_style_t visible = *style;
-    visible.tint = mano_color_scaled_alpha(mano_theme_body_text, alpha);
+    visible.tint = mano_color_scaled_alpha(tint, alpha);
 
     mano_text_engine_draw(engine, draw, shown, shown_size,
                           (mano_rect_t){
@@ -522,6 +522,15 @@ mano_text_input_result_t mano_text_field_widget_text_input(
     mano_text_field_widget_t *widget, mano_widget_id_t id, mano_rect_t box,
     mano_text_buffer_t *text, size_t max_length, bool password, float opacity,
     mano_text_charset_t charset) {
+    return mano_text_field_widget_text_input_tinted(
+        widget, id, box, text, max_length, password, opacity, charset,
+        mano_theme_body_text);
+}
+
+mano_text_input_result_t mano_text_field_widget_text_input_tinted(
+    mano_text_field_widget_t *widget, mano_widget_id_t id, mano_rect_t box,
+    mano_text_buffer_t *text, size_t max_length, bool password, float opacity,
+    mano_text_charset_t charset, mano_color_t tint) {
     mano_text_input_result_t result = {false, false, false};
 
     if (widget == NULL || text == NULL) {
@@ -607,7 +616,7 @@ mano_text_input_result_t mano_text_field_widget_text_input(
 
     draw_field(widget, id, box, state, content, shown, shown_size, &style,
                password, text->data, text->size, caret_x - state->scroll,
-               paint.selecting, paint.blink, focused, alpha);
+               paint.selecting, paint.blink, focused, alpha, tint);
 
     return result;
 }

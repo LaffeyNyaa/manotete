@@ -20,7 +20,9 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/map.h"
 #include "manotete/game/data/store.h"
+#include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
@@ -401,13 +403,18 @@ void mano_scene_edit_page_draw_music_row(mano_game_t *game, mano_frame_t *frame,
                                          mano_scene_t *item, mano_rect_t area,
                                          float top,
                                          mano_panel_block_t *covered) {
-    const mano_row_boxes_t row =
-        mano_form_split_row(area, top, (mano_row_share_t){.value = 0.35F});
-
     const char *label = TR("sceneMusic");
 
-    mano_screen_field_label(frame, row.label, label, strlen(label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t row = mano_form_field_row_begin(
+        frame, &(mano_form_field_row_t){
+                   .area = area,
+                   .top = top,
+                   .share = {.value = 0.35F},
+                   .label = label,
+                   .label_size = strlen(label),
+                   .opacity = 1.0F,
+                   .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+               });
 
     const mano_label_list_t *labels =
         mano_scene_edit_page_cached_music_labels(view, map_data);
@@ -428,8 +435,8 @@ void mano_scene_edit_page_draw_music_row(mano_game_t *game, mano_frame_t *frame,
 
     const size_t selected = music_selected(map_data, item);
 
-    mano_dropdown_state_t state = {
-        .open = view->music_open, .has_selected = true, .selected = selected};
+    mano_dropdown_state_sync(&view->music_dropdown, view->music_dropdown.open,
+                             (int)selected, labels->count);
 
     struct {
         mano_game_t *game;
@@ -437,18 +444,22 @@ void mano_scene_edit_page_draw_music_row(mano_game_t *game, mano_frame_t *frame,
         mano_scene_t *item;
     } ctx = {game, map_data, item};
 
-    const mano_dropdown_look_t look = {
-        .shown = on_music_shown,
-        .shown_user = &ctx,
-        .enabled = true,
-        .opacity = 1.0F,
+    const mano_dropdown_field_spec_t spec = {
+        .id = mano_widget_key("dd-music", 8),
+        .value_box = row.control,
+        .options = options,
+        .count = labels->count,
+        .state = &view->music_dropdown,
+        .on_pick = on_music_pick,
+        .pick_user = &ctx,
+        .covered = covered,
+        .look = {.shown = on_music_shown,
+                 .shown_user = &ctx,
+                 .enabled = true,
+                 .opacity = 1.0F},
     };
 
-    mano_form_dropdown_field_covered(
-        frame, mano_widget_key("dd-music", 8), row.control, options,
-        labels->count, &state, on_music_pick, &ctx, covered, look);
-
-    view->music_open = state.open;
+    mano_dropdown_field_draw(frame, &spec);
     free(options);
 }
 
@@ -458,10 +469,11 @@ void mano_scene_edit_page_draw_echo_row(mano_game_t *game, mano_frame_t *frame,
                                         float top) {
     const char *label = TR("sceneIndoorEcho");
 
-    const mano_toggle_row_look_t look = {
-        .row_id = mano_widget_key("scene-indoor-echo-row",
-                                  sizeof("scene-indoor-echo-row") - 1U),
-        .box_id = mano_widget_key("scene-indoor-echo", 17),
+    const mano_form_check_row_t row = {
+        .area = area,
+        .top = top,
+        .share = {.value = 0.35F},
+        .id = mano_widget_key("scene-indoor-echo", 17),
         .label = label,
         .label_size = strlen(label),
         .value = item->indoor_echo,
@@ -470,10 +482,7 @@ void mano_scene_edit_page_draw_echo_row(mano_game_t *game, mano_frame_t *frame,
         .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
     };
 
-    if (!mano_form_toggle_row(
-            frame,
-            mano_form_split_row(area, top, (mano_row_share_t){.value = 0.35F}),
-            look)) {
+    if (!mano_form_check_row(frame, &row)) {
         return;
     }
 
@@ -494,13 +503,18 @@ void mano_scene_edit_page_draw_name_row(mano_game_t *game, mano_frame_t *frame,
                                         mano_scene_t *item,
                                         mano_map_t *map_data, mano_rect_t area,
                                         float top) {
-    const mano_row_boxes_t row =
-        mano_form_split_row(area, top, (mano_row_share_t){.value = 0.35F});
-
     const char *label = TR("sceneName");
 
-    mano_screen_field_label(frame, row.label, label, strlen(label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t row = mano_form_field_row_begin(
+        frame, &(mano_form_field_row_t){
+                   .area = area,
+                   .top = top,
+                   .share = {.value = 0.35F},
+                   .label = label,
+                   .label_size = strlen(label),
+                   .opacity = 1.0F,
+                   .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+               });
 
     const mano_text_input_result_t result = mano_screen_text_field(
         frame, mano_widget_key("scene-name", 10), row.control, &view->name,
@@ -611,12 +625,16 @@ void mano_scene_edit_page_draw_position_rows(
                            origin + rows->z};
 
     for (size_t axis = 0U; axis < 3U; ++axis) {
-        const mano_row_boxes_t row = mano_form_split_row(
-            area, tops[axis], (mano_row_share_t){.value = 0.35F});
-
-        mano_screen_field_label(frame, row.label, labels[axis],
-                                strlen(labels[axis]), 1.0F,
-                                MANO_SCREEN_FIELD_CAPTION_SHIFT);
+        const mano_row_boxes_t row = mano_form_field_row_begin(
+            frame, &(mano_form_field_row_t){
+                       .area = area,
+                       .top = tops[axis],
+                       .share = {.value = 0.35F},
+                       .label = labels[axis],
+                       .label_size = strlen(labels[axis]),
+                       .opacity = 1.0F,
+                       .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+                   });
 
         const mano_text_input_result_t result = mano_screen_text_field(
             frame, mano_widget_key(ids[axis], strlen(ids[axis])), row.control,
@@ -629,13 +647,18 @@ void mano_scene_edit_page_draw_position_rows(
         }
     }
 
-    const mano_row_boxes_t yaw_row = mano_form_split_row(
-        area, origin + rows->yaw, (mano_row_share_t){.value = 0.35F});
-
     const char *facing = TR("sceneFacing");
 
-    mano_screen_field_label(frame, yaw_row.label, facing, strlen(facing), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t yaw_row = mano_form_field_row_begin(
+        frame, &(mano_form_field_row_t){
+                   .area = area,
+                   .top = origin + rows->yaw,
+                   .share = {.value = 0.35F},
+                   .label = facing,
+                   .label_size = strlen(facing),
+                   .opacity = 1.0F,
+                   .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+               });
 
     if (mano_screen_text_field(frame, mano_widget_key("scene-yaw", 9),
                                yaw_row.control, &view->yaw, 31U, 1.0F,
@@ -660,7 +683,7 @@ void mano_scene_edit_page_sync_scene_switch(
         view->preview_fade.current = 0.0F;
         view->preview_fade.target = 0.0F;
         memset(&view->adjacent, 0, sizeof(view->adjacent));
-        view->adjacent_open = false;
+        view->adjacent_dropdown.open = false;
         mano_scene_edit_page_sync_fields(view, item);
     }
 
@@ -685,7 +708,7 @@ void mano_scene_edit_page_handle_scene_escape(mano_game_t *game,
         if (editor->adjacent_add_open && view->adjacent_modal.current >= 1.0F) {
             editor->adjacent_add_open = false;
             editor->adjacent_add_index = 0;
-            view->adjacent_open = false;
+            view->adjacent_dropdown.open = false;
             memset(&view->adjacent, 0, sizeof(view->adjacent));
         }
 
@@ -697,9 +720,9 @@ void mano_scene_edit_page_handle_scene_escape(mano_game_t *game,
         return;
     }
 
-    if (view->music_open || view->adjacent_open) {
-        view->music_open = false;
-        view->adjacent_open = false;
+    if (view->music_dropdown.open || view->adjacent_dropdown.open) {
+        view->music_dropdown.open = false;
+        view->adjacent_dropdown.open = false;
         return;
     }
 

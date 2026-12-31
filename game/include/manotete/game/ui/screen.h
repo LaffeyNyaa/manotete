@@ -78,6 +78,9 @@ bool mano_screen_enter_pressed(const mano_frame_t *frame);
 /// Consumes Escape or Android Back for the topmost layer handling it.
 bool mano_screen_consume_escape(mano_frame_t *frame);
 
+/// Consumes Return or Keypad Enter for the topmost layer handling it.
+bool mano_screen_consume_enter(mano_frame_t *frame);
+
 /// Advances `value` by one frame's delta time when it has not settled.
 void mano_screen_advance_fade(mano_frame_t *frame, mano_fade_t *value);
 
@@ -105,7 +108,8 @@ float mano_screen_label_elided(mano_frame_t *frame, mano_rect_t box,
                                const char *text, size_t text_size, int size,
                                mano_color_t tint, mano_text_align_t align);
 
-/// Draws a small secondary caption, shifted by `shift` dp.
+/// Draws a small secondary caption, shifted by `shift` dp, shortened with a
+/// trailing ellipsis when it overflows `box`.
 void mano_screen_field_label(mano_frame_t *frame, mano_rect_t box,
                              const char *text, size_t text_size, float alpha,
                              float shift);
@@ -122,5 +126,14 @@ mano_screen_text_field(mano_frame_t *frame, mano_widget_id_t id,
                        mano_rect_t box, mano_text_buffer_t *text,
                        size_t max_length, float opacity,
                        mano_text_charset_t charset);
+
+/// Draws a single-line text field whose text and input composition paint in
+/// `tint`, such as a character's theme color; focus, caret, selection and
+/// scrolling match `mano_screen_text_field`.
+mano_text_input_result_t
+mano_screen_text_field_tinted(mano_frame_t *frame, mano_widget_id_t id,
+                              mano_rect_t box, mano_text_buffer_t *text,
+                              size_t max_length, float opacity,
+                              mano_text_charset_t charset, mano_color_t tint);
 
 #endif // MANO_GAME_UI_SCREEN_H

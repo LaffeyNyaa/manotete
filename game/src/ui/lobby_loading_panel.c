@@ -130,10 +130,20 @@ void mano_lobby_loading_panel_draw_progress(mano_frame_t *frame,
 
 void mano_lobby_loading_panel_draw_closed(mano_frame_t *frame,
                                           mano_session_t *current) {
-    const char *text = text_or_empty(mano_session_context(current)->error);
+    const char *key = mano_session_context(current)->error;
+    const char *text = NULL;
+
+    if (key != NULL && key[0] != '\0') {
+        text = mano_locale_tr(mano_locale_instance(), key, strlen(key));
+    }
 
     if (text == NULL || text[0] == '\0') {
-        text = mano_locale_tr(mano_locale_instance(), "netDisconnected", 15);
+        text = mano_locale_tr(mano_locale_instance(), "netDisconnected",
+                              sizeof("netDisconnected") - 1U);
+    }
+
+    if (text == NULL) {
+        text = "";
     }
 
     const mano_rect_t center = mano_lobby_center_area(frame);

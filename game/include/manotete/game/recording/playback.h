@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "manotete/game/core/game.h"
+#include "manotete/game/play/driver.h"
 #include "manotete/game/play/room_types.h"
 
 typedef enum mano_playback_status {
@@ -29,6 +30,20 @@ void mano_playback_destroy(mano_playback_t *playback);
 
 /// Collects worker results, advances the playhead and syncs music and voices.
 void mano_playback_update(mano_playback_t *playback);
+
+/// Gates `MANO_PLAYBACK_READY` behind every texture the replay draws, the
+/// music track that starts first and the voices of the first preload window,
+/// then fades the picture in from black and starts the clock and the audio
+/// once the fade ends. Off by default; the menu backdrop keeps it off.
+void mano_playback_set_reveal(mano_playback_t *playback, bool enabled);
+
+/// @return The black reveal cover, 1 down to 0 over the fade; 0 when the
+/// playback does not use the reveal gate or has already started.
+float mano_playback_reveal(const mano_playback_t *playback);
+
+/// @return The observer driver backed by this playback, borrowed for its
+/// lifetime; NULL when `playback` is NULL.
+mano_play_driver_t *mano_playback_driver(mano_playback_t *playback);
 
 mano_playback_status_t mano_playback_state(const mano_playback_t *playback);
 

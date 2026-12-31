@@ -6,6 +6,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/screen_router.h"
 #include "manotete/game/core/screen_router_types.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_actions.h"
 #include "manotete/game/ui/script_edit_document.h"
@@ -66,17 +67,13 @@ void mano_script_editor_host_draw_script_edit(
         }
     }
 
-    const bool interactive =
-        mano_focus_state_interactive(mano_frame_focus(frame));
-
-    if (modal_open || masked) {
-        mano_focus_state_set_interactive(mano_frame_focus(frame), false);
-    }
+    mano_input_block_t *gate =
+        modal_open || masked ? mano_input_block_create(frame) : NULL;
 
     mano_script_editor_host_draw_script_edit_stage(host);
     mano_script_edit_actions_handle_stage_click(game, frame);
     mano_script_editor_host_draw_script_edit_panels(host);
-    mano_focus_state_set_interactive(mano_frame_focus(frame), interactive);
+    mano_input_block_destroy(gate);
 
     mano_script_editor_host_draw_script_delete(
         host, frame, mano_script_state_delete_modal(state)->target > 0.0F);

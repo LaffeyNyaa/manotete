@@ -20,7 +20,9 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/text_list_types.h"
 #include "manotete/game/data/model_types.h"
+#include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
@@ -204,8 +206,8 @@ static void mano_settings_draw_tabs(mano_game_t *game,
 
     state->has_pending_tab = true;
     state->pending_tab = picked;
-    state->display_open = false;
-    state->language_open = false;
+    state->display_dropdown.open = false;
+    state->language_dropdown.open = false;
 
     mano_scroll_widget_reset(
         mano_frame_scrolling(frame),
@@ -248,45 +250,46 @@ static void mano_settings_draw_video(mano_game_t *game,
                                      mano_panel_block_t *panels) {
     mano_frame_t *frame = mano_settings_frame(game);
 
-    const mano_row_boxes_t row =
-        mano_form_split_row(content, content.y + MANO_FORM_ROW_GAP,
-                            (mano_row_share_t){.value = 0.0F});
-
     const struct mano_settings_labels *cache = mano_settings_labels_refresh();
 
     const int display = mano_game_settings_const(game)->display_mode;
+    const size_t count = cache == NULL ? 0U : cache->display_modes.count;
 
-    mano_dropdown_state_t view = {
-        .open = state->display_open,
-        .has_selected = true,
-        .selected = display < 0 ? 0U : (size_t)display,
-    };
-
-    if (view.selected >= MANO_SETTINGS_DISPLAY_MODES) {
-        view.selected = MANO_SETTINGS_DISPLAY_MODES - 1U;
-    }
-
-    mano_panel_block_cover(panels, view.open, row.control,
-                           cache == NULL ? 0U : cache->display_modes.count);
+    mano_dropdown_state_sync(&state->display_dropdown,
+                             state->display_dropdown.open, display, count);
 
     const char *label =
         mano_locale_tr(mano_locale_instance(), "settingsDisplayMode",
                        sizeof("settingsDisplayMode") - 1U);
 
-    mano_screen_field_label(frame, row.label, label,
-                            label == NULL ? 0U : strlen(label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t field = {
+        .area = content,
+        .top = content.y + MANO_FORM_ROW_GAP,
+        .share = {.value = 0.0F},
+        .label = label,
+        .label_size = label == NULL ? 0U : strlen(label),
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
 
-    mano_form_dropdown_field(
-        frame,
-        mano_widget_key("settings-display-mode",
-                        sizeof("settings-display-mode") - 1U),
-        row.control,
-        cache == NULL ? NULL : mano_settings_list_items(&cache->display_modes),
-        cache == NULL ? 0U : cache->display_modes.count, &view,
-        mano_settings_display_pick, game, true, 1.0F);
+    const mano_row_boxes_t row = mano_form_field_row_begin(frame, &field);
 
-    state->display_open = view.open;
+    const mano_dropdown_field_spec_t spec = {
+        .id = mano_widget_key("settings-display-mode",
+                              sizeof("settings-display-mode") - 1U),
+        .value_box = row.control,
+        .options = cache == NULL
+                       ? NULL
+                       : mano_settings_list_items(&cache->display_modes),
+        .count = count,
+        .state = &state->display_dropdown,
+        .on_pick = mano_settings_display_pick,
+        .pick_user = game,
+        .covered = panels,
+        .look = {.enabled = true, .opacity = 1.0F},
+    };
+
+    mano_dropdown_field_draw(frame, &spec);
 }
 
 static mano_text_result_t mano_settings_volume_label(const char *key,
@@ -304,18 +307,23 @@ static void mano_settings_draw_audio(mano_game_t *game, mano_rect_t content) {
     mano_frame_t *frame = mano_settings_frame(game);
     mano_settings_t *settings = mano_game_settings(game);
 
-    mano_row_boxes_t row =
-        mano_form_split_row(content, content.y + MANO_FORM_ROW_GAP,
-                            (mano_row_share_t){.value = 0.0F});
-
     const mano_text_result_t music = mano_settings_volume_label(
         "settingsMusicVolume", settings->music_volume);
 
-    if (music.status == MANO_OK) {
-        mano_screen_field_label(frame, row.label, music.text,
-                                strlen(music.text), 1.0F,
-                                MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t music_field = {
+        .area = content,
+        .top = content.y + MANO_FORM_ROW_GAP,
+        .share = {.value = 0.0F},
+        .label = music.status == MANO_OK ? music.text : NULL,
+        .label_size = music.status == MANO_OK ? strlen(music.text) : 0U,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
 
+    const mano_row_boxes_t music_row =
+        mano_form_field_row_begin(frame, &music_field);
+
+    if (music.status == MANO_OK) {
         free(music.text);
     }
 
@@ -323,7 +331,7 @@ static void mano_settings_draw_audio(mano_game_t *game, mano_rect_t content) {
             mano_frame_buttons(frame),
             mano_widget_key("settings-music-volume",
                             sizeof("settings-music-volume") - 1U),
-            row.control, &settings->music_volume,
+            music_row.control, &settings->music_volume,
             (mano_slider_range_t){.minimum = 0.0F, .maximum = 1.0F})) {
         mano_audio_set_music_volume(mano_game_audio(game),
                                     settings->music_volume);
@@ -331,18 +339,23 @@ static void mano_settings_draw_audio(mano_game_t *game, mano_rect_t content) {
         mano_game_save_settings(game);
     }
 
-    row = mano_form_split_row(content,
-                              mano_rect_bottom(row.control) + MANO_FORM_ROW_GAP,
-                              (mano_row_share_t){.value = 0.0F});
-
     const mano_text_result_t voice = mano_settings_volume_label(
         "settingsVoiceVolume", settings->voice_volume);
 
-    if (voice.status == MANO_OK) {
-        mano_screen_field_label(frame, row.label, voice.text,
-                                strlen(voice.text), 1.0F,
-                                MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t voice_field = {
+        .area = content,
+        .top = mano_rect_bottom(music_row.control) + MANO_FORM_ROW_GAP,
+        .share = {.value = 0.0F},
+        .label = voice.status == MANO_OK ? voice.text : NULL,
+        .label_size = voice.status == MANO_OK ? strlen(voice.text) : 0U,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
 
+    const mano_row_boxes_t voice_row =
+        mano_form_field_row_begin(frame, &voice_field);
+
+    if (voice.status == MANO_OK) {
         free(voice.text);
     }
 
@@ -350,7 +363,7 @@ static void mano_settings_draw_audio(mano_game_t *game, mano_rect_t content) {
             mano_frame_buttons(frame),
             mano_widget_key("settings-voice-volume",
                             sizeof("settings-voice-volume") - 1U),
-            row.control, &settings->voice_volume,
+            voice_row.control, &settings->voice_volume,
             (mano_slider_range_t){.minimum = 0.0F, .maximum = 1.0F})) {
         mano_audio_set_voice_volume(mano_game_audio(game),
                                     settings->voice_volume);
@@ -430,24 +443,21 @@ static void mano_settings_draw_game(mano_game_t *game,
     const struct mano_settings_labels *cache = mano_settings_labels_refresh();
     mano_settings_t *settings = mano_game_settings(game);
 
-    const mano_row_boxes_t nickname =
-        mano_form_split_row(content, content.y + MANO_FORM_ROW_GAP,
-                            (mano_row_share_t){.value = 0.0F});
-
-    const mano_row_boxes_t fps = mano_form_split_row(
-        content, mano_rect_bottom(nickname.control) + MANO_FORM_ROW_GAP,
-        (mano_row_share_t){.value = 0.0F});
-
-    const mano_row_boxes_t language = mano_form_split_row(
-        content, mano_rect_bottom(fps.control) + MANO_FORM_ROW_GAP,
-        (mano_row_share_t){.value = 0.0F});
-
     const char *name_label = mano_locale_tr(locale, "settingsPlayerName",
                                             sizeof("settingsPlayerName") - 1U);
 
-    mano_screen_field_label(frame, nickname.label, name_label,
-                            name_label == NULL ? 0U : strlen(name_label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t nickname_field = {
+        .area = content,
+        .top = content.y + MANO_FORM_ROW_GAP,
+        .share = {.value = 0.0F},
+        .label = name_label,
+        .label_size = name_label == NULL ? 0U : strlen(name_label),
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t nickname =
+        mano_form_field_row_begin(frame, &nickname_field);
 
     mano_text_buffer_t *nickname_text = mano_settings_nickname_text(game);
 
@@ -470,25 +480,31 @@ static void mano_settings_draw_game(mano_game_t *game,
         }
     }
 
+    const float fps_top =
+        mano_rect_bottom(nickname.control) + MANO_FORM_ROW_GAP;
+
     const char *fps_label = mano_locale_tr(locale, "settingsShowFps",
                                            sizeof("settingsShowFps") - 1U);
 
-    if (mano_form_toggle_row(
-            frame, fps,
-            (mano_toggle_row_look_t){
-                .row_id = mano_widget_key("settings-fps-row",
-                                          sizeof("settings-fps-row") - 1U),
-                .box_id = mano_widget_key("settings-fps",
-                                          sizeof("settings-fps") - 1U),
-                .label = fps_label,
-                .label_size = fps_label == NULL ? 0U : strlen(fps_label),
-                .value = settings->show_fps,
-                .enabled = true,
-                .opacity = 1.0F,
-                .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT})) {
+    const mano_form_check_row_t fps = {
+        .area = content,
+        .top = fps_top,
+        .share = {.value = 0.0F},
+        .id = mano_widget_key("settings-fps", sizeof("settings-fps") - 1U),
+        .label = fps_label,
+        .label_size = fps_label == NULL ? 0U : strlen(fps_label),
+        .value = settings->show_fps,
+        .enabled = true,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    if (mano_form_check_row(frame, &fps)) {
         settings->show_fps = !settings->show_fps;
         mano_game_save_settings(game);
     }
+
+    const float language_top = fps_top + MANO_ROW_HEIGHT + MANO_FORM_ROW_GAP;
 
     const size_t language_count = mano_locale_language_count(locale);
     size_t selected = 0U;
@@ -505,33 +521,45 @@ static void mano_settings_draw_game(mano_game_t *game,
         }
     }
 
-    mano_dropdown_state_t view = {
-        .open = state->language_open,
-        .has_selected = true,
-        .selected = selected,
-    };
+    const size_t language_options = cache == NULL ? 0U : cache->languages.count;
 
-    mano_panel_block_cover(panels, view.open, language.control,
-                           cache == NULL ? 0U : cache->languages.count);
+    mano_dropdown_state_sync(&state->language_dropdown,
+                             state->language_dropdown.open, (int)selected,
+                             language_options);
 
     const char *lang_label = mano_locale_tr(locale, "settingsLanguage",
                                             sizeof("settingsLanguage") - 1U);
 
-    mano_screen_field_label(frame, language.label, lang_label,
-                            lang_label == NULL ? 0U : strlen(lang_label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t language_field = {
+        .area = content,
+        .top = language_top,
+        .share = {.value = 0.0F},
+        .label = lang_label,
+        .label_size = lang_label == NULL ? 0U : strlen(lang_label),
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t language =
+        mano_form_field_row_begin(frame, &language_field);
 
     mano_settings_language_pick_t pick = {.game = game};
 
-    mano_form_dropdown_field(
-        frame,
-        mano_widget_key("settings-language", sizeof("settings-language") - 1U),
-        language.control,
-        cache == NULL ? NULL : mano_settings_list_items(&cache->languages),
-        cache == NULL ? 0U : cache->languages.count, &view,
-        mano_settings_language_chosen, &pick, true, 1.0F);
+    const mano_dropdown_field_spec_t language_spec = {
+        .id = mano_widget_key("settings-language",
+                              sizeof("settings-language") - 1U),
+        .value_box = language.control,
+        .options =
+            cache == NULL ? NULL : mano_settings_list_items(&cache->languages),
+        .count = language_options,
+        .state = &state->language_dropdown,
+        .on_pick = mano_settings_language_chosen,
+        .pick_user = &pick,
+        .covered = panels,
+        .look = {.enabled = true, .opacity = 1.0F},
+    };
 
-    state->language_open = view.open;
+    mano_dropdown_field_draw(frame, &language_spec);
 }
 
 void mano_settings_page_draw(mano_game_t *game, mano_settings_state_t *state,

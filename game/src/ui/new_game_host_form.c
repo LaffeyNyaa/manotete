@@ -13,14 +13,14 @@
 #include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/text_field_widget.h"
 #include "manotete/engine/ui/theme.h"
-#include "manotete/engine/ui/widget_base.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/lobby_form.h"
 #include "manotete/game/core/settings.h"
 #include "manotete/game/core/text_list.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/screen.h"
@@ -127,34 +127,24 @@ static void draw_text_row(mano_frame_t *frame, mano_rect_t area, float top,
                           mano_widget_id_t id, mano_text_buffer_t *value,
                           size_t max_length, bool masked,
                           mano_text_charset_t charset) {
-    const float label_width = area.w * MANO_NEW_GAME_WIDE_LABEL_SHARE;
-
-    const mano_rect_t label_box = {
-        .x = area.x, .y = top, .w = label_width, .h = MANO_ROW_HEIGHT};
-
-    const mano_rect_t control = {
-        .x = area.x + label_width,
-        .y = top,
-        .w = area.w - label_width,
-        .h = MANO_ROW_HEIGHT,
+    const mano_form_field_row_t field = {
+        .area = area,
+        .top = top,
+        .share = {.value = MANO_NEW_GAME_WIDE_LABEL_SHARE},
+        .label = label_text,
+        .label_size = label_size,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
     };
 
-    mano_screen_field_label(frame, label_box, label_text, label_size, 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t row = mano_form_field_row_begin(frame, &field);
 
     if (masked) {
-        // The shared text field paints bullets through `password`; when a
-        // caller needs a masked field with the same caret behaviour, the
-        // widget's own text input is used with the mask flag.
-        mano_text_input_result_t result = mano_text_field_widget_text_input(
-            mano_frame_text_fields(frame), id, control, value, max_length, true,
-            1.0F, charset);
-
-        (void)result;
+        (void)mano_form_password_field(frame, id, row.control, value,
+                                       max_length, 1.0F);
     } else {
-        (void)mano_text_field_widget_text_input(mano_frame_text_fields(frame),
-                                                id, control, value, max_length,
-                                                false, 1.0F, charset);
+        (void)mano_screen_text_field(frame, id, row.control, value, max_length,
+                                     1.0F, charset);
     }
 }
 
@@ -165,7 +155,23 @@ static void draw_voice_row(mano_frame_t *frame, const mano_lobby_host_t *host,
                            const mano_voice_row_texts_t *texts,
                            const mano_voice_row_widgets_t *widgets,
                            mano_rect_t area, float top) {
-    const float label_width = area.w * MANO_NEW_GAME_WIDE_LABEL_SHARE;
+    // The voice row carries two checkboxes, so it keeps its own geometry:
+    // the feature box follows the voice label inside the label column, while
+    // the online box sits at the start of the control column so every
+    // online box lines up.
+    const mano_form_field_row_t field = {
+        .area = area,
+        .top = top,
+        .share = {.value = MANO_NEW_GAME_WIDE_LABEL_SHARE},
+        .label = texts->label,
+        .label_size = texts->label_size,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t row = mano_form_field_row_begin(frame, &field);
+    const float label_width = row.label.w;
+    const float control_x = row.control.x;
 
     const mano_rect_t main_box = {
         .x = area.x + main_x,
@@ -173,12 +179,6 @@ static void draw_voice_row(mano_frame_t *frame, const mano_lobby_host_t *host,
         .w = MANO_NEW_GAME_CHECKBOX_SIZE,
         .h = MANO_NEW_GAME_CHECKBOX_SIZE,
     };
-
-    mano_screen_field_label(
-        frame,
-        (mano_rect_t){
-            .x = area.x, .y = top, .w = label_width, .h = MANO_ROW_HEIGHT},
-        texts->label, texts->label_size, 1.0F, MANO_SCREEN_FIELD_CAPTION_SHIFT);
 
     const bool main_checked = mano_button_widget_checkbox(
         mano_frame_buttons(frame), widgets->main_id, main_box, flags->checked,
@@ -210,7 +210,7 @@ static void draw_voice_row(mano_frame_t *frame, const mano_lobby_host_t *host,
     }
 
     const mano_rect_t online_box = {
-        .x = area.x + label_width,
+        .x = control_x,
         .y = top + MANO_FORM_CHECKBOX_INSET,
         .w = MANO_NEW_GAME_CHECKBOX_SIZE,
         .h = MANO_NEW_GAME_CHECKBOX_SIZE,
@@ -224,8 +224,8 @@ static void draw_voice_row(mano_frame_t *frame, const mano_lobby_host_t *host,
         mano_lobby_host_toggle_voice_online(host, dialog);
     }
 
-    const float config_x = area.x + label_width + MANO_NEW_GAME_CHECKBOX_SIZE +
-                           MANO_FORM_CONTROL_GAP;
+    const float config_x =
+        control_x + MANO_NEW_GAME_CHECKBOX_SIZE + MANO_FORM_CONTROL_GAP;
 
     const float config_available =
         fmaxf(0.0F, mano_rect_right(area) - config_x);
@@ -382,7 +382,7 @@ static void draw_host_voice_rows(mano_frame_t *frame,
 static void draw_host_roles_row(mano_frame_t *frame,
                                 const mano_lobby_host_t *host,
                                 mano_new_game_state_t *state, mano_rect_t inner,
-                                float top, float label_width) {
+                                float top) {
     const char *list_label =
         mano_locale_tr(mano_locale_instance(), "roomRoleList", 12);
 
@@ -404,24 +404,24 @@ static void draw_host_roles_row(mano_frame_t *frame,
     mano_lobby_state_t *lobby =
         mano_lobby_form_state(mano_game_lobby(mano_lobby_host_owner(host)));
 
-    mano_screen_field_label(
-        frame,
-        (mano_rect_t){
-            .x = inner.x, .y = top, .w = label_width, .h = MANO_ROW_HEIGHT},
-        roles_label, strlen(roles_label), 1.0F,
-        MANO_SCREEN_FIELD_CAPTION_SHIFT);
-
-    const mano_rect_t roles_box = {
-        .x = inner.x + label_width,
-        .y = top + MANO_FORM_CHECKBOX_INSET,
-        .w = MANO_NEW_GAME_CHECKBOX_SIZE,
-        .h = MANO_NEW_GAME_CHECKBOX_SIZE,
+    // Keeps the label column width the shared row splits on so the roles
+    // button lines up right after the checkbox in the control column.
+    const mano_form_check_row_t check = {
+        .area = inner,
+        .top = top,
+        .share = {.value = MANO_NEW_GAME_WIDE_LABEL_SHARE},
+        .id = mano_widget_key("new-host-roles", sizeof("new-host-roles") - 1U),
+        .label = roles_label,
+        .label_size = strlen(roles_label),
+        .value = lobby->host_roles,
+        .enabled = true,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
     };
 
-    lobby->host_roles = mano_button_widget_checkbox(
-        mano_frame_buttons(frame),
-        mano_widget_key("new-host-roles", sizeof("new-host-roles") - 1U),
-        roles_box, lobby->host_roles, true, 1.0F);
+    if (mano_form_check_row(frame, &check)) {
+        lobby->host_roles = !lobby->host_roles;
+    }
 
     const mano_button_style_t list_style = {
         .disabled = !lobby->host_roles,
@@ -429,14 +429,13 @@ static void draw_host_roles_row(mano_frame_t *frame,
         .alpha = 1.0F,
     };
 
+    const float roles_x = inner.x + (inner.w * MANO_NEW_GAME_WIDE_LABEL_SHARE) +
+                          MANO_NEW_GAME_CHECKBOX_SIZE + MANO_FORM_CONTROL_GAP;
+
     if (mano_button_widget_button(
             mano_frame_buttons(frame), mano_widget_key("new-role-list", 13),
-            (mano_rect_t){.x = inner.x + label_width +
-                               MANO_NEW_GAME_CHECKBOX_SIZE +
-                               MANO_FORM_CONTROL_GAP,
-                          .y = top,
-                          .w = list_width,
-                          .h = MANO_ROW_HEIGHT},
+            (mano_rect_t){
+                .x = roles_x, .y = top, .w = list_width, .h = MANO_ROW_HEIGHT},
             list_label, list_label_size, &list_style)) {
         mano_lobby_host_open_role_modal(host, state);
     }
@@ -567,8 +566,7 @@ void mano_new_game_host_form_draw(mano_frame_t *frame, mano_game_t *game,
 
     draw_host_roles_row(
         frame, mano_game_lobby_ui(game), state, inner,
-        top + (3.0F * (MANO_ROW_HEIGHT + MANO_NEW_GAME_FORM_ROW_GAP)),
-        inner.w * MANO_NEW_GAME_WIDE_LABEL_SHARE);
+        top + (3.0F * (MANO_ROW_HEIGHT + MANO_NEW_GAME_FORM_ROW_GAP)));
 
     const mano_scroll_view_t view = {.content_height = scroll_height,
                                      .offset = offset};

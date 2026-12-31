@@ -13,6 +13,7 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_name_dialog.h"
@@ -208,14 +209,21 @@ void mano_script_editor_host_draw_rename(const mano_script_editor_host_t *host,
     const mano_rect_t content = mano_dialog_window_content(shell);
     const mano_row_share_t share = {0.0F};
 
-    const mano_row_boxes_t name_row =
-        mano_form_split_row(content, content.y + MANO_FORM_ROW_GAP, share);
-
     const char *label =
         mano_locale_tr(mano_locale_instance(), "scriptNameLabel", 15);
 
-    mano_screen_field_label(frame, name_row.label, label, strlen(label), alpha,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t name_spec = {
+        .area = content,
+        .top = content.y + MANO_FORM_ROW_GAP,
+        .share = share,
+        .label = label,
+        .label_size = strlen(label),
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t name_row =
+        mano_form_field_row_begin(frame, &name_spec);
 
     const mano_widget_id_t name_id = mano_widget_key(
         "script-rename-input", sizeof("script-rename-input") - 1U);

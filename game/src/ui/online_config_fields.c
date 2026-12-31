@@ -9,11 +9,12 @@
 #include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/surface_painter.h"
-#include "manotete/engine/ui/text_field_widget.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/text_list.h"
+#include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/ui_text.h"
 
@@ -24,6 +25,8 @@ void mano_online_config_form_init(mano_online_config_form_t *form,
                                   const char *key, size_t key_size) {
     form->provider_index = provider_index;
     form->model_index = model_index;
+    form->provider_state = NULL;
+    form->model_state = NULL;
     memset(&form->key, 0, sizeof(form->key));
 
     if (key == NULL) {
@@ -45,6 +48,8 @@ void mano_online_config_form_destroy(mano_online_config_form_t *form) {
     memset(&form->key, 0, sizeof(form->key));
     form->provider_index = 0;
     form->model_index = 0;
+    form->provider_state = NULL;
+    form->model_state = NULL;
 }
 
 static void replace_labels(mano_text_list_t *labels, const char *const *ids,
@@ -108,6 +113,12 @@ static void on_provider_pick(int index, void *user) {
     mano_online_config_form_t *form = user;
     form->provider_index = index;
     form->model_index = 0;
+
+    if (form->model_state != NULL) {
+        form->model_state->open = false;
+        form->model_state->has_selected = true;
+        form->model_state->selected = 0U;
+    }
 }
 
 static void on_model_pick(int index, void *user) {
@@ -130,15 +141,17 @@ static const char *widget_prefix_of(mano_online_stage_t stage,
     }
 }
 
-void mano_online_config_fields_draw_form(mano_frame_t *frame,
-                                         const mano_online_api_state_t *state,
-                                         mano_rect_t content, float top,
-                                         mano_online_stage_t stage,
-                                         mano_online_config_form_t *form,
-                                         float opacity, bool focus_request,
-                                         float model_trailing) {
+void mano_online_config_fields_draw_form(
+    mano_frame_t *frame, const mano_online_api_state_t *state,
+    mano_rect_t content, float top, mano_online_stage_t stage,
+    mano_online_config_form_t *form, float opacity, bool focus_request,
+    float model_trailing, mano_dropdown_state_t *provider_state,
+    mano_dropdown_state_t *model_state, mano_panel_block_t *covered) {
     const char *key_name = "";
     const char *prefix = widget_prefix_of(stage, &key_name);
+
+    form->provider_state = provider_state;
+    form->model_state = model_state;
 
     const mano_text_list_t *labels =
         mano_online_config_fields_provider_labels(state, stage);
@@ -153,49 +166,69 @@ void mano_online_config_fields_draw_form(mano_frame_t *frame,
         provider_options[index] = labels->items[index];
     }
 
+    // The dropdown state lives in the modal, so the panel stays open across
+    // frames while this form is rebuilt each frame.
+    mano_dropdown_state_sync(provider_state, provider_state->open,
+                             form->provider_index, provider_count);
+    form->provider_index = mano_dropdown_state_index(provider_state);
+
+    if (form->provider_index < 0) {
+        form->provider_index = 0;
+    }
+
     const char *provider_label =
         mano_locale_tr(mano_locale_instance(), "labelProvider", 13);
 
-    const mano_row_boxes_t provider_row =
-        mano_form_split_row(content, top, (mano_row_share_t){.value = 0.32F});
-
-    const mano_widget_id_t provider_id = mano_widget_key_index(prefix, 10, 0U);
-
-    mano_dropdown_state_t provider_state = {
-        .open = false,
-        .has_selected = true,
-        .selected =
-            (size_t)(form->provider_index > 0 ? form->provider_index : 0),
+    const mano_form_field_row_t provider_field = {
+        .area = content,
+        .top = top,
+        .share = {.value = 0.32F},
+        .label = provider_label,
+        .label_size = strlen(provider_label),
+        .opacity = opacity,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
     };
+
+    const mano_row_boxes_t provider_row =
+        mano_form_field_row_begin(frame, &provider_field);
 
     // The provider name does not change between frames, so two adjacent
     // dropdown ids are derived from one prefix and a numeric suffix.
     char id_buffer[64];
     snprintf(id_buffer, sizeof(id_buffer), "%s-provider", prefix);
 
-    const mano_widget_id_t dropdown_provider_id =
-        mano_widget_key(id_buffer, strlen(id_buffer));
+    const mano_dropdown_field_spec_t provider_spec = {
+        .id = mano_widget_key(id_buffer, strlen(id_buffer)),
+        .value_box = provider_row.control,
+        .options = provider_options,
+        .count = provider_count,
+        .state = provider_state,
+        .on_pick = on_provider_pick,
+        .pick_user = form,
+        .covered = covered,
+        .look = {.enabled = true, .opacity = opacity},
+    };
 
-    snprintf(id_buffer, sizeof(id_buffer), "%s-model", prefix);
-
-    const mano_widget_id_t dropdown_model_id =
-        mano_widget_key(id_buffer, strlen(id_buffer));
-
-    mano_screen_field_label(frame, provider_row.label, provider_label,
-                            strlen(provider_label), opacity,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
-
-    (void)provider_id;
-
-    mano_form_dropdown_field(frame, dropdown_provider_id, provider_row.control,
-                             provider_options, provider_count, &provider_state,
-                             on_provider_pick, form, true, opacity);
+    mano_dropdown_field_draw(frame, &provider_spec);
 
     const float model_top =
         top + MANO_ROW_HEIGHT + MANO_ONLINE_CONFIG_FORM_ROW_GAP;
 
-    const mano_row_boxes_t model_row = mano_form_split_row(
-        content, model_top, (mano_row_share_t){.value = 0.32F});
+    const char *model_label =
+        mano_locale_tr(mano_locale_instance(), "labelModel", 10);
+
+    const mano_form_field_row_t model_field = {
+        .area = content,
+        .top = model_top,
+        .share = {.value = 0.32F},
+        .label = model_label,
+        .label_size = strlen(model_label),
+        .opacity = opacity,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t model_row =
+        mano_form_field_row_begin(frame, &model_field);
 
     mano_text_list_t models =
         mano_online_model_ids(stage, form->provider_index);
@@ -210,14 +243,13 @@ void mano_online_config_fields_draw_form(mano_frame_t *frame,
         model_options[index] = models.items[index];
     }
 
-    const char *model_label =
-        mano_locale_tr(mano_locale_instance(), "labelModel", 10);
+    mano_dropdown_state_sync(model_state, model_state->open, form->model_index,
+                             model_count);
+    form->model_index = mano_dropdown_state_index(model_state);
 
-    mano_dropdown_state_t model_state = {
-        .open = false,
-        .has_selected = true,
-        .selected = (size_t)(form->model_index > 0 ? form->model_index : 0),
-    };
+    if (form->model_index < 0) {
+        form->model_index = 0;
+    }
 
     const mano_rect_t model_control = {
         .x = model_row.control.x,
@@ -228,33 +260,48 @@ void mano_online_config_fields_draw_form(mano_frame_t *frame,
         .h = model_row.control.h,
     };
 
-    mano_screen_field_label(frame, model_row.label, model_label,
-                            strlen(model_label), opacity,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    snprintf(id_buffer, sizeof(id_buffer), "%s-model", prefix);
 
-    mano_form_dropdown_field(frame, dropdown_model_id, model_control,
-                             model_options, model_count, &model_state,
-                             on_model_pick, form, true, opacity);
+    const mano_dropdown_field_spec_t model_spec = {
+        .id = mano_widget_key(id_buffer, strlen(id_buffer)),
+        .value_box = model_control,
+        .options = model_options,
+        .count = model_count,
+        .state = model_state,
+        .on_pick = on_model_pick,
+        .pick_user = form,
+        .covered = covered,
+        .look = {.enabled = true, .opacity = opacity},
+    };
+
+    mano_dropdown_field_draw(frame, &model_spec);
 
     mano_text_list_destroy(&models);
 
     const float key_top =
         model_top + MANO_ROW_HEIGHT + MANO_ONLINE_CONFIG_FORM_ROW_GAP;
 
-    const mano_row_boxes_t key_row = mano_form_split_row(
-        content, key_top, (mano_row_share_t){.value = 0.32F});
-
     const char *key_label =
         mano_locale_tr(mano_locale_instance(), "labelApiKey", 11);
+
+    const mano_form_field_row_t key_field = {
+        .area = content,
+        .top = key_top,
+        .share = {.value = 0.32F},
+        .label = key_label,
+        .label_size = strlen(key_label),
+        .opacity = opacity,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t key_row =
+        mano_form_field_row_begin(frame, &key_field);
 
     const mano_widget_id_t key_id = mano_widget_key(key_name, strlen(key_name));
 
     if (focus_request) {
         mano_focus_state_set_focus_id(mano_frame_focus(frame), key_id);
     }
-
-    mano_screen_field_label(frame, key_row.label, key_label, strlen(key_label),
-                            opacity, MANO_SCREEN_FIELD_CAPTION_SHIFT);
 
     if (form->key.data == NULL) {
         form->key.data = mano_ui_text_duplicate("", 0U);
@@ -267,8 +314,6 @@ void mano_online_config_fields_draw_form(mano_frame_t *frame,
 
         (void)typed;
     }
-
-    (void)state->tts.open;
 }
 
 size_t mano_online_config_fields_draw_voice_list(mano_frame_t *frame,

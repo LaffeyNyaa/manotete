@@ -12,7 +12,9 @@
 #include "manotete/game/data/scene.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/drag_list.h"
+#include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/scene_adjacency.h"
 #include "manotete/game/ui/scene_adjacent_panel.h"
@@ -42,7 +44,7 @@ void mano_scene_edit_close_adjacent_dialog(mano_game_t *game,
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
     editor->adjacent_add_open = false;
     editor->adjacent_add_index = 0;
-    view->adjacent_open = false;
+    view->adjacent_dropdown.open = false;
     view->adjacent_dialog_open = false;
     memset(&view->adjacent, 0, sizeof(view->adjacent));
 }
@@ -123,14 +125,19 @@ void mano_scene_edit_draw_adjacent_modal(mano_game_t *game, mano_frame_t *frame,
     const mano_rect_t content = mano_dialog_window_content(shell);
     const float row_top = content.y + MANO_SCENE_ADJACENT_DIALOG_ROW_GAP;
 
-    const mano_row_boxes_t row = mano_form_split_row(
-        content, row_top, (mano_row_share_t){.value = 0.35F});
-
     const char *label = TR("labelScene");
     const char *pick = TR("pickScene");
 
-    mano_screen_field_label(frame, row.label, label, strlen(label), opacity,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t row = mano_form_field_row_begin(
+        frame, &(mano_form_field_row_t){
+                   .area = content,
+                   .top = row_top,
+                   .share = {.value = 0.35F},
+                   .label = label,
+                   .label_size = strlen(label),
+                   .opacity = opacity,
+                   .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+               });
 
     mano_scene_candidates_t candidates = {0};
 
@@ -163,22 +170,25 @@ void mano_scene_edit_draw_adjacent_modal(mano_game_t *game, mano_frame_t *frame,
                                 ? editor->adjacent_add_index
                                 : option_count - 1U;
 
-    mano_dropdown_state_t state = {.open = view->adjacent_open,
-                                   .has_selected = true,
-                                   .selected = selected};
+    mano_dropdown_state_sync(&view->adjacent_dropdown,
+                             view->adjacent_dropdown.open, (int)selected,
+                             option_count);
 
     mano_panel_block_t *covered = mano_panel_block_create(frame);
 
-    if (covered != NULL) {
-        mano_panel_block_cover(covered, state.open, row.control, option_count);
-    }
+    const mano_dropdown_field_spec_t spec = {
+        .id = mano_widget_key("dd-adjacent", 11),
+        .value_box = row.control,
+        .options = (const char *const *)options,
+        .count = option_count,
+        .state = &view->adjacent_dropdown,
+        .on_pick = on_adjacent_pick,
+        .pick_user = editor,
+        .covered = covered,
+        .look = {.enabled = true, .opacity = opacity},
+    };
 
-    mano_form_dropdown_field(frame, mano_widget_key("dd-adjacent", 11),
-                             row.control, (const char *const *)options,
-                             option_count, &state, on_adjacent_pick, editor,
-                             true, opacity);
-
-    view->adjacent_open = state.open;
+    mano_dropdown_field_draw(frame, &spec);
     mano_panel_block_destroy(covered);
 
     const float footer_top =
@@ -208,7 +218,7 @@ void mano_scene_edit_draw_adjacent_modal(mano_game_t *game, mano_frame_t *frame,
     if (mano_dialog_window_ready(shell)) {
         if (action == MANO_DIALOG_ACTION_CONFIRM ||
             (editor->adjacent_add_index > 0U &&
-             mano_screen_enter_pressed(frame))) {
+             mano_screen_consume_enter(frame))) {
             mano_scene_adjacent_confirm_dialog(game, view);
         } else if (action == MANO_DIALOG_ACTION_CANCEL) {
             mano_scene_edit_close_adjacent_dialog(game, view);

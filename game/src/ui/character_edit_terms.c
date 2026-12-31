@@ -4,17 +4,94 @@
 #include <string.h>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/button_widget.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/data/character.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/character_edit_terms_modal.h"
 #include "manotete/game/ui/dialog_window.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/scene_edit_page.h"
 #include "manotete/game/ui/screen.h"
 
 #define TERMS_PANEL_WIDTH 640.0F
+#define TERMS_SIDE_BUTTON_EXTRA 8.0F
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
+
+void mano_character_edit_draw_terms_field(
+    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
+    mano_rect_t content, const mano_character_edit_metrics_t *metrics) {
+    mano_character_t *entry = mano_game_current_character(game);
+
+    if (entry == NULL) {
+        return;
+    }
+
+    const char *label = TR("terms");
+
+    if (label == NULL) {
+        label = "";
+    }
+
+    const size_t label_size = strlen(label);
+
+    const mano_form_field_row_t row = {
+        .area = content,
+        .top = metrics->terms_top,
+        .share = {0.0F},
+        .label = label,
+        .label_size = label_size,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t boxes = mano_form_field_row_begin(frame, &row);
+
+    const float width =
+        mano_screen_button_width(
+            frame, label, label_size,
+            (mano_button_metrics_t){.size = MANO_THEME_BODY_SIZE,
+                                    .padding = 12.0F,
+                                    .height = MANO_ROW_HEIGHT}) +
+        TERMS_SIDE_BUTTON_EXTRA;
+
+    if (!mano_button_widget_button(mano_frame_buttons(frame),
+                                   mano_widget_key("char-terms", 10U),
+                                   (mano_rect_t){.x = boxes.control.x,
+                                                 .y = metrics->terms_top,
+                                                 .w = width,
+                                                 .h = MANO_ROW_HEIGHT},
+                                   label, label_size, NULL)) {
+        return;
+    }
+
+    mano_character_editor_state_t *editor = mano_game_character_editor(game);
+
+    (void)mano_text_list_clear(&editor->terms_snapshot);
+
+    for (size_t index = 0U; index < entry->terms.count; ++index) {
+        const mano_story_term_t *term = &entry->terms.items[index];
+
+        const char *source = term->source != NULL ? term->source : "";
+        const char *target = term->target != NULL ? term->target : "";
+
+        (void)mano_text_list_push(&editor->terms_snapshot, source,
+                                  strlen(source));
+
+        (void)mano_text_list_push(&editor->terms_snapshot, target,
+                                  strlen(target));
+    }
+
+    editor->terms_modal_open = true;
+
+    if (view != NULL) {
+        view->gender_open = false;
+        view->tts_open = false;
+    }
+}
 
 void mano_character_edit_draw_terms_modal(mano_game_t *game,
                                           mano_frame_t *frame, float opacity,

@@ -50,6 +50,17 @@ mano_text_input_result_t mano_text_field_widget_text_input(
     mano_text_buffer_t *text, size_t max_length, bool password, float opacity,
     mano_text_charset_t charset);
 
+/// Same as `mano_text_field_widget_text_input`, painting the text and its
+/// input composition in `tint` instead of the theme body color, so a field
+/// shows the chosen theme color directly instead of overpainting it. Focus,
+/// scrolling, selection and the caret stay identical; the caret, selection
+/// highlight and border keep their theme colors.
+/// @param tint Text color before `opacity` scales it.
+mano_text_input_result_t mano_text_field_widget_text_input_tinted(
+    mano_text_field_widget_t *widget, mano_widget_id_t id, mano_rect_t box,
+    mano_text_buffer_t *text, size_t max_length, bool password, float opacity,
+    mano_text_charset_t charset, mano_color_t tint);
+
 /// Paints a text field's frame: the focus animation, the filled box and the
 /// stroke; `enabled` selects the disabled border and `alpha` fades the field
 /// with the panel around it.

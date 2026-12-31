@@ -12,6 +12,7 @@
 #include "manotete/game/core/text_list_types.h"
 #include "manotete/game/ui/dialogue.h"
 #include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/form_types.h"
 #include "manotete/game/ui/online_api_dialog_types.h"
 
 #define MANO_SCRIPT_STATE_TEXT_CAPACITY 64U
@@ -107,8 +108,8 @@ typedef struct mano_script_actor_options {
 /// Offscreen video export settings and running progress.
 typedef struct mano_video_export_session {
     bool settings_open;
-    bool resolution_open;
-    bool frame_rate_open;
+    mano_dropdown_state_t resolution_dropdown;
+    mano_dropdown_state_t frame_rate_dropdown;
     int resolution;
     int frame_rate;
     char *path;

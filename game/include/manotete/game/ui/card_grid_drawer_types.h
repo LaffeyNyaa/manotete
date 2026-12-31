@@ -34,4 +34,29 @@ typedef struct mano_reorder_list_view {
     size_t slot_count;
 } mano_reorder_list_view_t;
 
+/// One card's animated placement in a grid that fades cards in and out and
+/// glides them between slots. It owns `key`, the stable identity of its entry,
+/// and the widget ids keyed by that identity so hover and press state follows
+/// the card rather than its grid position.
+typedef struct mano_card_motion {
+    char *key;
+    size_t key_size;
+    mano_widget_id_t body_id;
+    mano_widget_id_t delete_id;
+    mano_rect_t box;
+    mano_rect_t from;
+    mano_rect_t target;
+    float glide;
+    float appear;
+} mano_card_motion_t;
+
+/// The per-card motion of an animated card grid: one entry per card in grid
+/// order, followed by the add card when present. `fresh` marks a list that was
+/// just reset, whose first cards appear settled instead of fading in.
+typedef struct mano_card_motion_list {
+    mano_card_motion_t *items;
+    size_t count;
+    bool fresh;
+} mano_card_motion_list_t;
+
 #endif // MANO_GAME_UI_CARD_GRID_DRAWER_TYPES_H

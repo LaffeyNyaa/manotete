@@ -14,6 +14,7 @@
 - Follow functional programming: free functions are pure computations only. They take no pointer to a mutable object, keep no mutable global state and perform no I/O. Changing an object happens through that object's own functions.
 - Extract shared logic instead of duplicating it; keep every source file under roughly 800 lines and split oversized files by responsibility.
 - Prefer composition over inheritance; model each stateful responsibility as a value with its own type.
+- Build the UI in immediate mode only: every frame a screen recomputes its layout, draws its widgets and consumes its input; no retained widget trees or scene graphs. Shared widgets and row/popup abstractions live in `engine/ui` and `game/ui`; never copy-paste widget code between screens. See `docs/UI_TOOLKIT.md`.
 - Keep `AGENTS.md` and related docs concise: key information only, no technical details.
 
 # C language rules

@@ -2,7 +2,6 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/draw_list.h"
-#include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/theme.h"
@@ -10,6 +9,7 @@
 #include "manotete/game/core/screen_router.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/lobby_loading_panel.h"
 #include "manotete/game/ui/screen.h"
@@ -43,9 +43,8 @@ void mano_lobby_host_draw_loading(const mano_lobby_host_t *host) {
         leaving = true;
     }
 
-    if (leaving) {
-        mano_focus_state_set_interactive(mano_frame_focus(frame), false);
-    }
+    mano_input_block_t *guard =
+        mano_input_block_create_interactive(frame, !leaving);
 
     const char *title =
         mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
@@ -61,8 +60,10 @@ void mano_lobby_host_draw_loading(const mano_lobby_host_t *host) {
 
     if (mano_session_stage(current) == MANO_SESSION_STAGE_CLOSED) {
         mano_lobby_loading_panel_draw_closed(frame, current);
+        mano_input_block_destroy(guard);
         return;
     }
 
     mano_lobby_loading_panel_draw_progress(frame, current);
+    mano_input_block_destroy(guard);
 }

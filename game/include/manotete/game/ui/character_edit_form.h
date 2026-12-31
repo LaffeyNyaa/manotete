@@ -10,7 +10,7 @@ typedef struct mano_character mano_character_t;
 typedef struct mano_panel_block mano_panel_block_t;
 
 /// Draws the four bound fields of the character form: name, theme color,
-/// gender dropdown and speech language dropdown with its terms button.
+/// gender dropdown and speech language dropdown.
 void mano_character_edit_draw_fields(
     mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
     mano_character_t *entry, mano_rect_t content,

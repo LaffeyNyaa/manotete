@@ -5,35 +5,26 @@
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/ui/fade.h"
 
-static void approach(float *value, float target, float delta) {
-    const float step = MANO_ONLINE_MODAL_FADE_SPEED * delta;
-
-    if (*value < target) {
-        *value = *value + step < target ? *value + step : target;
-    } else if (*value > target) {
-        *value = *value - step > target ? *value - step : target;
-    }
-}
-
 void mano_online_modal_fade_advance_config(mano_online_config_modal_t *modal,
                                            float delta) {
-    const float target = modal->closing || !modal->open ? 0.0F : 1.0F;
-    approach(&modal->fade, target, delta);
+    mano_fade_sync(&modal->fade, modal->open && !modal->closing);
+    mano_fade_advance(&modal->fade, delta);
 }
 
 void mano_online_modal_fade_advance_voices(mano_online_voices_modal_t *modal,
                                            float delta) {
-    const float target = modal->closing || !modal->open ? 0.0F : 1.0F;
-    approach(&modal->fade, target, delta);
-    approach(&modal->confirm_fade, modal->confirm_open ? 1.0F : 0.0F, delta);
+    mano_fade_sync(&modal->fade, modal->open && !modal->closing);
+    mano_fade_advance(&modal->fade, delta);
+    mano_fade_sync(&modal->confirm_fade, modal->confirm_open);
+    mano_fade_advance(&modal->confirm_fade, delta);
 }
 
 void mano_online_modal_fade_release_config(mano_online_config_modal_t *modal) {
     modal->open = false;
     modal->closing = false;
-    modal->fade = 0.0F;
-    modal->provider_open = false;
-    modal->model_open = false;
+    mano_fade_reset(&modal->fade);
+    modal->provider = (mano_dropdown_state_t){0};
+    modal->model = (mano_dropdown_state_t){0};
     modal->focus_request = false;
 }
 
@@ -48,9 +39,9 @@ void mano_online_modal_fade_release_voices(mano_online_voices_modal_t *modal) {
 
     modal->open = false;
     modal->closing = false;
-    modal->fade = 0.0F;
+    mano_fade_reset(&modal->fade);
     modal->confirm_open = false;
-    modal->confirm_fade = 0.0F;
+    mano_fade_reset(&modal->confirm_fade);
     free(modal->api_key);
     modal->api_key = NULL;
     mano_text_list_destroy(&modal->ids);

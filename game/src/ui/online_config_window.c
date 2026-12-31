@@ -13,10 +13,13 @@
 #include "manotete/game/core/settings_types.h"
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/ui/dialog_window.h"
+#include "manotete/game/ui/dropdown_helpers.h"
+#include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/online_api_dialog.h"
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_models.h"
+#include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/ui_text.h"
 
@@ -126,9 +129,9 @@ static void open_voices(mano_online_api_state_t *state,
     state->voices.session++;
     state->voices.open = true;
     state->voices.closing = false;
-    state->voices.fade = 0.0F;
+    mano_fade_reset(&state->voices.fade);
     state->voices.confirm_open = false;
-    state->voices.confirm_fade = 0.0F;
+    mano_fade_reset(&state->voices.confirm_fade);
     mano_text_list_destroy(&state->voices.ids);
     mano_text_list_init(&state->voices.ids);
 }
@@ -143,8 +146,8 @@ void mano_online_config_window_draw_popup(
 
     mano_online_config_modal_t *modal = modal_of(state, dialog);
     const char *title = title_of(dialog);
-    const float opacity = modal->fade;
-    const bool ready = modal->fade >= 1.0F && !modal->closing;
+    const float opacity = mano_fade_alpha(&modal->fade);
+    const bool ready = mano_fade_revealed(&modal->fade) && !modal->closing;
 
     const mano_dialog_shape_t shape = {
         .width = MANO_ONLINE_CONFIG_PANEL_WIDTH,
@@ -177,8 +180,9 @@ void mano_online_config_window_draw_popup(
 
     mano_online_config_form_t form;
 
-    mano_online_config_form_init(&form, modal->provider_index,
-                                 modal->model_index, key, key_size);
+    mano_online_config_form_init(
+        &form, mano_dropdown_state_index(&modal->provider),
+        mano_dropdown_state_index(&modal->model), key, key_size);
 
     free(form.key.data);
     form.key.data = key_buffer;
@@ -188,10 +192,13 @@ void mano_online_config_window_draw_popup(
     const float voices_width = MANO_SCREEN_HEADER_ACTION_MARGIN +
                                MANO_ONLINE_CONFIG_VOICES_BUTTON_PADDING;
 
+    mano_panel_block_t *panels = mano_panel_block_create(frame);
+
     mano_online_config_fields_draw_form(
         frame, state, content, top, stage_of(dialog), &form, alpha,
         modal->focus_request,
-        voices_width + MANO_ONLINE_CONFIG_VOICES_BUTTON_GAP);
+        voices_width + MANO_ONLINE_CONFIG_VOICES_BUTTON_GAP, &modal->provider,
+        &modal->model, panels);
 
     modal->focus_request = false;
 
@@ -217,6 +224,8 @@ void mano_online_config_window_draw_popup(
             voices_box, voices_label, strlen(voices_label), &button_style)) {
         open_voices(state, &form);
     }
+
+    mano_panel_block_destroy(panels);
 
     const mano_rect_t footer = mano_dialog_window_footer_box(shell);
 
@@ -254,8 +263,8 @@ void mano_online_config_window_draw_popup(
 
     mano_dialog_window_destroy(shell);
 
-    modal->provider_index = form.provider_index;
-    modal->model_index = form.model_index;
+    const int provider_index = form.provider_index;
+    const int model_index = form.model_index;
 
     char *updated = mano_ui_text_duplicate(
         form.key.data != NULL ? form.key.data : "", form.key.size);
@@ -266,23 +275,23 @@ void mano_online_config_window_draw_popup(
 
     if (cancel) {
         modal->closing = true;
-        modal->provider_open = false;
-        modal->model_open = false;
+        modal->provider.open = false;
+        modal->model.open = false;
         return;
     }
 
     if (confirm) {
         store_settings(game, dialog,
                        &(mano_online_config_form_t){
-                           .provider_index = modal->provider_index,
-                           .model_index = modal->model_index,
+                           .provider_index = provider_index,
+                           .model_index = model_index,
                            .key = {.data = modal->key,
                                    .size = strlen(modal->key),
                                    .capacity = 0U},
                        });
 
         modal->closing = true;
-        modal->provider_open = false;
-        modal->model_open = false;
+        modal->provider.open = false;
+        modal->model.open = false;
     }
 }

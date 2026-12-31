@@ -47,8 +47,8 @@ bool mano_new_game_view_handle_escape(mano_frame_t *frame, mano_game_t *game,
         return true;
     }
 
-    if (state->role_add_open && state->role_add_dropdown_open) {
-        state->role_add_dropdown_open = false;
+    if (state->role_add_open && state->role_add_choice.open) {
+        state->role_add_choice.open = false;
         return true;
     }
 
@@ -100,7 +100,7 @@ void mano_new_game_view_draw_page(mano_frame_t *frame, mano_game_t *game,
     (void)state;
 
     mano_input_block_t *block =
-        flags.modal_open ? mano_input_block_create(frame) : NULL;
+        mano_input_block_create_interactive(frame, !flags.modal_open);
 
     const char *title =
         mano_locale_tr(mano_locale_instance(), "menuNewGame", 11);
@@ -235,7 +235,7 @@ void mano_new_game_view_draw(mano_game_t *game) {
     }
 
     mano_fade_sync(&state->maps_fade, true);
-    mano_fade_advance(&state->maps_fade, 0.016F);
+    mano_screen_advance_fade(frame, &state->maps_fade);
 
     const float reveal =
         assets_ready ? mano_fade_alpha(&state->maps_fade) : 0.0F;

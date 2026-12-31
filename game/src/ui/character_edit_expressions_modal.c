@@ -8,7 +8,6 @@
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/text_field_widget.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
@@ -17,6 +16,7 @@
 #include "manotete/game/data/character.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/screen.h"
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
@@ -165,13 +165,17 @@ void mano_character_edit_expression_modal_draw_name_and_preview(
     const mano_character_name_preview_row_t *row, float alpha) {
     const char *label = TR("expressionName");
 
-    const mano_row_boxes_t boxes = mano_form_split_row(
-        (mano_rect_t){content.x, content.y, row->track_width, content.h},
-        row->row_top, (mano_row_share_t){0.0F});
+    const mano_form_field_row_t row_spec = {
+        .area = {content.x, content.y, row->track_width, content.h},
+        .top = row->row_top,
+        .share = {0.0F},
+        .label = label,
+        .label_size = label != NULL ? strlen(label) : 0U,
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
 
-    mano_screen_field_label(frame, boxes.label, label,
-                            label != NULL ? strlen(label) : 0U, alpha,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t boxes = mano_form_field_row_begin(frame, &row_spec);
 
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
 
@@ -179,10 +183,9 @@ void mano_character_edit_expression_modal_draw_name_and_preview(
                                strlen(editor->expression_name),
                                sizeof(editor->expression_name)};
 
-    (void)mano_text_field_widget_text_input(
-        mano_frame_text_fields(frame), mano_widget_key("expression-name", 15),
-        boxes.control, &text, sizeof(editor->expression_name) - 1U, false,
-        alpha, MANO_TEXT_CHARSET_ANY);
+    (void)mano_screen_text_field(
+        frame, mano_widget_key("expression-name", 15), boxes.control, &text,
+        sizeof(editor->expression_name) - 1U, alpha, MANO_TEXT_CHARSET_ANY);
 
     const mano_rect_t preview = {
         content.x,
@@ -254,11 +257,12 @@ void mano_character_edit_expression_modal_draw_controls(
 
     const char *framing_label = TR("expressionNonHumanoidSprite");
 
-    const mano_toggle_row_look_t look = {
-        .row_id = mano_widget_key("expression-framing-row",
-                                  sizeof("expression-framing-row") - 1U),
-        .box_id = mano_widget_key("expression-framing",
-                                  sizeof("expression-framing") - 1U),
+    const mano_form_check_row_t look = {
+        .area = track,
+        .top = framing_top,
+        .share = {0.0F},
+        .id = mano_widget_key("expression-framing",
+                              sizeof("expression-framing") - 1U),
         .label = framing_label,
         .label_size = framing_label != NULL ? strlen(framing_label) : 0U,
         .value = mano_game_character_editor(game)->expression_non_humanoid,
@@ -267,10 +271,7 @@ void mano_character_edit_expression_modal_draw_controls(
         .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
     };
 
-    if (mano_form_toggle_row(
-            frame,
-            mano_form_split_row(track, framing_top, (mano_row_share_t){0.0F}),
-            look)) {
+    if (mano_form_check_row(frame, &look)) {
         mano_game_character_editor(game)->expression_non_humanoid =
             !mano_game_character_editor(game)->expression_non_humanoid;
     }

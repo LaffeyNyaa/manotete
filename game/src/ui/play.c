@@ -5,12 +5,15 @@
 #include "manotete/engine/ui/deferred_layers.h"
 #include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/dialog_host.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/core/recording_flow.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/room_driver.h"
+#include "manotete/game/recording/playback.h"
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/play_navigation.h"
 #include "manotete/game/ui/play_shared.h"
@@ -114,6 +117,30 @@ static void play_drop_layers(mano_game_t *game, mano_frame_t *frame) {
     }
 }
 
+// The replay reveal keeps the stage black until the playback finished loading
+// and its fade completed, so the picture never shows a half-loaded frame.
+static void play_draw_reveal_cover(mano_game_t *game, mano_frame_t *frame) {
+    const mano_recording_flow_t *recordings = mano_game_recordings(game);
+
+    if (recordings == NULL) {
+        return;
+    }
+
+    const mano_playback_t *playback = mano_recording_flow_playback(recordings);
+
+    const float cover = mano_playback_reveal(playback);
+
+    if (cover <= 0.0F) {
+        return;
+    }
+
+    const mano_color_t black = {0, 0, 0, (uint8_t)(cover * 255.0F)};
+
+    mano_draw_list_fill(
+        mano_surface_painter_draw(mano_frame_surfaces(frame)),
+        mano_frame_metrics_viewport(mano_frame_metrics_of(frame)), black);
+}
+
 static void play_draw_frame_layers(mano_play_view_t *view, mano_game_t *game,
                                    mano_frame_t *frame, bool blocked,
                                    bool script_active) {
@@ -128,6 +155,7 @@ static void play_draw_frame_layers(mano_play_view_t *view, mano_game_t *game,
         }
 
         mano_play_view_draw_play_stage(view, game, frame);
+        play_draw_reveal_cover(game, frame);
         mano_play_view_draw_items_showcase(view, game, frame);
         mano_play_view_draw_play_menus(view, game, frame);
         mano_input_block_destroy(guard);

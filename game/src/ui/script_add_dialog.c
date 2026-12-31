@@ -10,6 +10,7 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/ui_text.h"
@@ -93,15 +94,23 @@ void mano_script_add_dialog_draw_library_row(mano_frame_t *frame,
             }
 
             mano_dropdown_state_t dropdown;
-            dropdown.open = panel->dropdown_open;
-            dropdown.has_selected = true;
-            dropdown.selected = (size_t)mano_script_add_choice_index(view);
+            mano_dropdown_state_sync(&dropdown, panel->dropdown_open,
+                                     mano_script_add_choice_index(view),
+                                     options->count);
             mano_script_add_pick_context_t context = {panel};
 
-            mano_form_dropdown_field(
-                frame, mano_widget_key("play-script-library", 19U),
-                dropdown_row, labels, options->count, &dropdown,
-                mano_script_add_on_pick, &context, ready, opacity);
+            const mano_dropdown_field_spec_t spec = {
+                .id = mano_widget_key("play-script-library", 19U),
+                .value_box = dropdown_row,
+                .options = labels,
+                .count = options->count,
+                .state = &dropdown,
+                .on_pick = mano_script_add_on_pick,
+                .pick_user = &context,
+                .look = {.enabled = ready, .opacity = opacity},
+            };
+
+            mano_dropdown_field_draw(frame, &spec);
 
             panel->dropdown_open = dropdown.open;
             free(labels);

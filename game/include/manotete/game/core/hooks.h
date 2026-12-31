@@ -55,6 +55,11 @@ typedef struct mano_game_hooks {
     void (*on_screen_leave)(void *user, mano_screen_t screen, mano_screen_t to);
     void (*on_session_leave)(void *user, mano_screen_t from, mano_screen_t to);
 
+    /// Stops the main-menu recording backdrop when a screen that owns the
+    /// stage opens; refreshes it when the menu comes back.
+    void (*stop_menu_background)(void *user);
+    void (*refresh_menu_background)(void *user);
+
     /// Recording library construction and maintenance. `library_create`
     /// returns an opaque handle owned by the caller's recording subsystem.
     void *(*library_create)(void *user, const char *root, size_t root_size);

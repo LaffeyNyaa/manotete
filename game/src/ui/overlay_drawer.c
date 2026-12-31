@@ -20,7 +20,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/interactivity_scope.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/screen.h"
 
@@ -244,8 +244,8 @@ void mano_overlay_drawer_draw_error_button(mano_game_t *game,
 
     const mano_button_style_t button = {.alpha = alpha};
 
-    mano_interactivity_scope_t scope =
-        mano_interactivity_scope_begin(frame, true);
+    mano_input_block_t *scope =
+        mano_input_block_create_interactive(frame, true);
 
     const char *label = mano_locale_tr(mano_locale_instance(), "commonOk",
                                        sizeof("commonOk") - 1U);
@@ -258,7 +258,7 @@ void mano_overlay_drawer_draw_error_button(mano_game_t *game,
         (interactive && (mano_screen_enter_pressed(frame) ||
                          mano_screen_escape_pressed(frame)));
 
-    mano_interactivity_scope_end(&scope);
+    mano_input_block_destroy(scope);
 
     if (activated) {
         mano_dialog_host_set_error_open(mano_game_dialogs(game), false);

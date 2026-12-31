@@ -24,11 +24,14 @@ typedef struct mano_map mano_map_t;
 
 #define MANO_MAP_MUSIC_BAR_HEADER_HEIGHT 36.0F
 
-#define MANO_MAP_MUSIC_HEAD_TOP 56.0F
-
 #define MANO_MAP_MUSIC_HEAD_HEIGHT 24.0F
 
-#define MANO_MAP_MUSIC_LIST_TOP 88.0F
+#define MANO_MAP_MUSIC_HEAD_TOP                                                \
+    (MANO_MAP_MUSIC_HEADER_TOP +                                               \
+     ((MANO_MAP_MUSIC_BAR_HEADER_HEIGHT - MANO_MAP_MUSIC_HEAD_HEIGHT) * 0.5F))
+
+#define MANO_MAP_MUSIC_LIST_TOP                                                \
+    (MANO_MAP_MUSIC_HEADER_TOP + MANO_MAP_MUSIC_BAR_HEADER_HEIGHT + 8.0F)
 
 #define MANO_MAP_MUSIC_LIST_MAX_HEIGHT 320.0F
 

@@ -68,7 +68,6 @@ void mano_role_select_page_draw_grid(
     const mano_role_select_actions_t *actions) {
     const mano_rect_t scroll = boxes->scroll;
     const float frame_inset = MANO_THEME_STROKE + MANO_ROLE_SCROLL_PADDING;
-    const float full_width = scroll.w - (frame_inset * 2.0F);
 
     const mano_card_grid_style_t style = {
         MANO_ROLE_CARD_WIDTH + (MANO_THEME_STROKE * 2.0F),
@@ -76,17 +75,11 @@ void mano_role_select_page_draw_grid(
         MANO_ROLE_CARD_MARGIN,
     };
 
-    const mano_card_grid_layout_t probe =
-        mano_cards_measure_grid((mano_rect_t){0.0F, 0.0F, full_width, 0.0F},
-                                roles->count, false, &style);
+    const mano_card_grid_fit_t fit = mano_cards_fit_scrolled_grid(
+        scroll, frame_inset, roles->count, false, &style);
 
-    const float grid_width =
-        (probe.height > scroll.h ? scroll.w - 10.0F : scroll.w) -
-        (frame_inset * 2.0F);
-
-    const mano_card_grid_layout_t layout =
-        mano_cards_measure_grid((mano_rect_t){0.0F, 0.0F, grid_width, 0.0F},
-                                roles->count, false, &style);
+    const float grid_width = fit.width;
+    const mano_card_grid_layout_t layout = fit.layout;
 
     const mano_rect_t content = {
         scroll.x + frame_inset,

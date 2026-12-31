@@ -33,6 +33,16 @@ void mano_playback_timeline_update(mano_playback_timeline_t *timeline,
                                    const mano_play_room_t *room,
                                    uint64_t time_ms);
 
+/// Decodes the voices that will start within the preload window of `time_ms`
+/// without starting any of them, so a gated replay can wait for its first
+/// lines to become playable before the playhead moves.
+void mano_playback_timeline_prepare(mano_playback_timeline_t *timeline,
+                                    const mano_play_room_t *room,
+                                    uint64_t time_ms);
+
+/// @return True while a prepare, seek or decode still waits for a voice clip.
+bool mano_playback_timeline_preparing(const mano_playback_timeline_t *timeline);
+
 /// Starts voices still sounding at a seek target and schedules the rest.
 void mano_playback_timeline_resume(mano_playback_timeline_t *timeline,
                                    const mano_play_room_t *room,

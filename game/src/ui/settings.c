@@ -43,10 +43,11 @@ void mano_screen_host_draw_settings(const mano_screen_host_t *host) {
         if (mano_focus_state_focus_id(mano_frame_focus(frame)) != 0U) {
             (void)mano_screen_consume_escape(frame);
             mano_focus_state_set_focus_id(mano_frame_focus(frame), 0U);
-        } else if (state->display_open || state->language_open) {
+        } else if (state->display_dropdown.open ||
+                   state->language_dropdown.open) {
             (void)mano_screen_consume_escape(frame);
-            state->display_open = false;
-            state->language_open = false;
+            state->display_dropdown.open = false;
+            state->language_dropdown.open = false;
         }
     }
 

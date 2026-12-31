@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/engine/ui/button_widget.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/theme.h"
@@ -14,12 +13,13 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/data/character.h"
+#include "manotete/game/data/model_common.h"
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/data/rename.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/character_edit_color.h"
+#include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
@@ -203,36 +203,14 @@ void mano_character_edit_sync_option_labels(mano_character_state_t *view) {
                                    strlen(genders[index]));
     }
 
-    const char *languages[MANO_TTS_LANGUAGE_COUNT] = {
-        "Original", "Chinese",  "English", "German", "Italian", "Portuguese",
-        "Spanish",  "Japanese", "Korean",  "French", "Russian",
-    };
-
     for (size_t index = 0U; index < MANO_TTS_LANGUAGE_COUNT; ++index) {
-        (void)mano_label_list_push(&view->tts_options, languages[index],
-                                   strlen(languages[index]));
-    }
-}
+        const char *label = mano_tts_label((mano_tts_language_t)index);
 
-void mano_character_edit_draw_labels(mano_frame_t *frame, mano_rect_t name_row,
-                                     mano_rect_t color_row,
-                                     mano_rect_t gender_row,
-                                     mano_rect_t tts_row) {
-    const char *labels[4] = {
-        TR("characterName"),
-        TR("characterThemeColor"),
-        TR("characterGender"),
-        TR("characterTtsLanguage"),
-    };
+        if (label == NULL) {
+            label = "";
+        }
 
-    const mano_rect_t rows[4] = {name_row, color_row, gender_row, tts_row};
-
-    for (size_t index = 0U; index < 4U; ++index) {
-        const char *label = labels[index];
-
-        mano_screen_field_label(frame, rows[index], label,
-                                label != NULL ? strlen(label) : 0U, 1.0F,
-                                MANO_SCREEN_FIELD_CAPTION_SHIFT);
+        (void)mano_label_list_push(&view->tts_options, label, strlen(label));
     }
 }
 
@@ -276,9 +254,10 @@ void mano_character_edit_draw_gender_dropdown(
         return;
     }
 
-    mano_dropdown_state_t state = {.open = view->gender_open,
-                                   .has_selected = true,
-                                   .selected = (size_t)view->gender_index};
+    mano_dropdown_state_t state;
+
+    mano_dropdown_state_sync(&state, view->gender_open, view->gender_index,
+                             view->gender_options.count);
 
     struct {
         mano_game_t *game;
@@ -286,11 +265,21 @@ void mano_character_edit_draw_gender_dropdown(
         mano_character_t *entry;
     } ctx = {game, view, entry};
 
-    mano_form_dropdown_field(frame, mano_widget_key("dd-gender", 9), control,
-                             options, view->gender_options.count, &state,
-                             on_gender_pick, &ctx, true, 1.0F);
+    const mano_dropdown_field_spec_t spec = {
+        .id = mano_widget_key("dd-gender", 9),
+        .value_box = control,
+        .options = options,
+        .count = view->gender_options.count,
+        .state = &state,
+        .on_pick = on_gender_pick,
+        .pick_user = &ctx,
+        .covered = covered,
+        .look = {.enabled = true, .opacity = 1.0F},
+    };
 
-    (void)covered;
+    mano_dropdown_field_draw(frame, &spec);
+
+    view->gender_index = mano_dropdown_state_index(&state);
     view->gender_open = state.open;
     free(options);
 }
@@ -311,11 +300,9 @@ static void on_tts_pick(int index, void *user) {
     (void)mano_store_character_save(mano_game_data(ctx->game), ctx->entry);
 }
 
-void mano_character_edit_draw_tts_and_terms(
+void mano_character_edit_draw_tts_dropdown(
     mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t control,
-    const mano_character_edit_metrics_t *metrics, mano_panel_block_t *covered) {
-    (void)metrics;
+    mano_character_t *entry, mano_rect_t control, mano_panel_block_t *covered) {
     mano_character_edit_sync_option_labels(view);
     const char **options = option_pointers(&view->tts_options);
 
@@ -323,9 +310,10 @@ void mano_character_edit_draw_tts_and_terms(
         return;
     }
 
-    mano_dropdown_state_t state = {.open = view->tts_open,
-                                   .has_selected = true,
-                                   .selected = (size_t)view->tts_index};
+    mano_dropdown_state_t state;
+
+    mano_dropdown_state_sync(&state, view->tts_open, view->tts_index,
+                             view->tts_options.count);
 
     struct {
         mano_game_t *game;
@@ -333,49 +321,23 @@ void mano_character_edit_draw_tts_and_terms(
         mano_character_t *entry;
     } ctx = {game, view, entry};
 
-    mano_form_dropdown_field(frame,
-                             mano_widget_key("dd-tts", sizeof("dd-tts") - 1U),
-                             control, options, view->tts_options.count, &state,
-                             on_tts_pick, &ctx, true, 1.0F);
+    const mano_dropdown_field_spec_t spec = {
+        .id = mano_widget_key("dd-tts", sizeof("dd-tts") - 1U),
+        .value_box = control,
+        .options = options,
+        .count = view->tts_options.count,
+        .state = &state,
+        .on_pick = on_tts_pick,
+        .pick_user = &ctx,
+        .covered = covered,
+        .look = {.enabled = true, .opacity = 1.0F},
+    };
 
-    (void)covered;
+    mano_dropdown_field_draw(frame, &spec);
+
+    view->tts_index = mano_dropdown_state_index(&state);
     view->tts_open = state.open;
     free(options);
-
-    const char *terms = TR("terms");
-
-    const float terms_width = mano_screen_button_width(
-        frame, terms, strlen(terms),
-        (mano_button_metrics_t){.size = MANO_THEME_BODY_SIZE,
-                                .padding = 12.0F,
-                                .height = MANO_ROW_HEIGHT});
-
-    if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("char-terms", 10),
-            (mano_rect_t){.x = control.x,
-                          .y = control.y + MANO_ROW_HEIGHT + MANO_FORM_ROW_GAP,
-                          .w = terms_width,
-                          .h = MANO_ROW_HEIGHT},
-            terms, strlen(terms), NULL)) {
-        (void)mano_text_list_clear(
-            &mano_game_character_editor(game)->terms_snapshot);
-
-        for (size_t index = 0U; index < entry->terms.count; ++index) {
-            const mano_story_term_t *term = &entry->terms.items[index];
-
-            (void)mano_text_list_push(
-                &mano_game_character_editor(game)->terms_snapshot,
-                term->source != NULL ? term->source : "",
-                term->source != NULL ? strlen(term->source) : 0U);
-
-            (void)mano_text_list_push(
-                &mano_game_character_editor(game)->terms_snapshot,
-                term->target != NULL ? term->target : "",
-                term->target != NULL ? strlen(term->target) : 0U);
-        }
-
-        mano_game_character_editor(game)->terms_modal_open = true;
-    }
 }
 
 void mano_character_edit_draw_name_and_color(
@@ -384,9 +346,12 @@ void mano_character_edit_draw_name_and_color(
     mano_rect_t color_control, const mano_character_edit_metrics_t *metrics) {
     (void)metrics;
 
-    const mano_text_input_result_t result = mano_screen_text_field(
+    const mano_color_t theme = {entry->color[0], entry->color[1],
+                                entry->color[2], 255};
+
+    const mano_text_input_result_t result = mano_screen_text_field_tinted(
         frame, mano_widget_key("char-name", 9), name_control, &view->name,
-        MANO_NAME_CAPACITY - 1U, 1.0F, MANO_TEXT_CHARSET_ANY);
+        MANO_NAME_CAPACITY - 1U, 1.0F, MANO_TEXT_CHARSET_ANY, theme);
 
     if (result.submitted || !result.focused) {
         mano_character_edit_commit_name(game, view, entry);

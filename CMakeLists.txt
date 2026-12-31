@@ -289,36 +289,7 @@ target_link_libraries(
 
 mano_configure_target(mano_game)
 
-if(WIN32 AND NOT ANDROID)
-    enable_language(RC)
-
-    set(MANO_RC_ICON "${PROJECT_SOURCE_DIR}/assets/icons/manotete.ico")
-
-    set(MANO_VERSION_TUPLE
-        "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0"
-    )
-
-    # VERSIONINFO stays in sync with the single project() version; the icon path
-    # is absolute because the rendered .rc lives in the build tree.
-    configure_file("${PROJECT_SOURCE_DIR}/apps/desktop/manotete.rc.in"
-                   "${CMAKE_BINARY_DIR}/generated/manotete.rc" @ONLY)
-
-    set(MANO_RESOURCES "${CMAKE_BINARY_DIR}/generated/manotete.rc")
-endif()
-
-add_executable(manotete ${MANO_DESKTOP_SOURCES} ${MANO_RESOURCES})
-
-target_include_directories(manotete
-                           PRIVATE ${PROJECT_SOURCE_DIR}/apps/desktop/include)
-
-target_link_libraries(manotete PRIVATE mano_game)
-
-if(WIN32)
-    set_target_properties(manotete PROPERTIES WIN32_EXECUTABLE TRUE)
-endif()
-
-mano_configure_target(manotete)
-mano_dist_configure_target(manotete)
+add_subdirectory(apps)
 
 if(MANO_BUILD_INFERENCE)
     include(cmake/InferenceShaders.cmake)
@@ -361,15 +332,10 @@ if(MANO_BUILD_INFERENCE)
     mano_configure_target(mano_inference)
     mano_dist_configure_target(mano_inference)
 
-    add_dependencies(manotete mano_inference)
-
-    add_custom_command(
-        TARGET manotete
-        POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${MANO_DIST_DIR}/models"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${PROJECT_SOURCE_DIR}/assets/models" "${MANO_DIST_DIR}/models"
-        VERBATIM)
+    # Android builds libmain.so instead of the desktop executable.
+    if(TARGET manotete)
+        add_dependencies(manotete mano_inference)
+    endif()
 endif()
 
 if(MANO_BUILD_TESTS)

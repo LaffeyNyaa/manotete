@@ -81,7 +81,7 @@ void mano_scene_adjacent_confirm_dialog(mano_game_t *game,
 
     editor->adjacent_add_open = false;
     editor->adjacent_add_index = 0;
-    view->adjacent_open = false;
+    view->adjacent_dropdown.open = false;
     view->adjacent_dialog_open = false;
     memset(&view->adjacent, 0, sizeof(view->adjacent));
 }
@@ -338,7 +338,7 @@ void mano_scene_adjacent_draw_add_controls(
             layout->add_box, label, strlen(label), &style)) {
         editor->adjacent_add_index = 0;
         editor->adjacent_add_open = true;
-        view->adjacent_open = false;
+        view->adjacent_dropdown.open = false;
         view->adjacent_dialog_open = true;
     }
 }

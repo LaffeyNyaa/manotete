@@ -14,6 +14,7 @@
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/surface_painter.h"
+#include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widget_base.h"
 #include "manotete/game/core/game.h"
@@ -243,7 +244,9 @@ mano_map_music_row_boxes_t mano_map_music_measure_row_boxes(mano_rect_t row) {
 
 mano_map_music_modal_layout_t mano_map_music_measure_modal(size_t count) {
     const float rows_height = MANO_MAP_MUSIC_ROW_PITCH * (float)count;
-    const float extra = count == 0U ? MANO_MAP_MUSIC_EMPTY_TOP : 0.0F;
+    const float extra =
+        count == 0U ? MANO_MAP_MUSIC_EMPTY_TOP + MANO_MAP_MUSIC_EMPTY_HEIGHT
+                    : 0.0F;
 
     const float chrome = MANO_MAP_MUSIC_LIST_TOP + extra +
                          MANO_MAP_MUSIC_FOOTER_GAP +
@@ -302,14 +305,13 @@ void mano_map_music_draw_row(mano_frame_t *frame, mano_game_t *game,
         mano_color_scaled_alpha(mano_theme_body_text, opacity),
         MANO_TEXT_ALIGN_LEFT);
 
-    const bool global = mano_widget_pressable(
-        frame, mano_widget_key_index("music-global", 12, index),
-        boxes.global_box,
-        mano_frame_state(frame,
-                         mano_widget_key_index("music-global", 12, index)),
-        true);
+    const bool global_now = mano_button_widget_checkbox(
+        mano_frame_buttons(frame),
+        mano_widget_key_index("music-global", sizeof("music-global") - 1U,
+                              index),
+        boxes.global_box, track->global, true, opacity);
 
-    if (global != track->global) {
+    if (global_now != track->global) {
         mano_map_music_toggle_global(game, index);
     }
 
@@ -355,22 +357,59 @@ void mano_map_music_draw_header_and_rows(
     const char *name = TR("musicName");
     const char *global = TR("musicGlobalPlay");
 
-    mano_screen_label(
-        frame,
-        (mano_rect_t){.x = content.x,
-                      .y = head_y,
-                      .w = global_x - MANO_MAP_MUSIC_COLUMN_GAP - content.x,
-                      .h = MANO_MAP_MUSIC_HEAD_HEIGHT},
-        name, strlen(name), MANO_MAP_MUSIC_HEAD_SIZE, tint,
-        MANO_TEXT_ALIGN_LEFT);
+    const float name_width = global_x - content.x;
 
-    mano_screen_label(frame,
-                      (mano_rect_t){.x = global_x,
-                                    .y = head_y,
-                                    .w = MANO_MAP_MUSIC_GLOBAL_WIDTH,
-                                    .h = MANO_MAP_MUSIC_HEAD_HEIGHT},
-                      global, strlen(global), MANO_MAP_MUSIC_HEAD_SIZE, tint,
-                      MANO_TEXT_ALIGN_CENTER);
+    if (name_width > 0.0F) {
+        mano_screen_label_elided(frame,
+                                 (mano_rect_t){.x = content.x,
+                                               .y = head_y,
+                                               .w = name_width,
+                                               .h = MANO_MAP_MUSIC_HEAD_HEIGHT},
+                                 name, strlen(name), MANO_MAP_MUSIC_HEAD_SIZE,
+                                 tint, MANO_TEXT_ALIGN_LEFT);
+    }
+
+    // "Global play" centers on the checkbox column and yields width before it
+    // could touch the Add button sharing this row.
+    const float global_center = global_x + (MANO_MAP_MUSIC_GLOBAL_WIDTH * 0.5F);
+
+    const float right_room =
+        layout->add_box.x - MANO_MAP_MUSIC_COLUMN_GAP - global_center;
+
+    const float left_room = global_center - content.x;
+
+    const float half_room = fminf(right_room, left_room);
+
+    if (half_room > 0.0F) {
+        const mano_text_style_t head_style = mano_make_text_style(
+            MANO_MAP_MUSIC_HEAD_SIZE, tint, MANO_TEXT_ALIGN_CENTER,
+            MANO_MAP_MUSIC_HEAD_HEIGHT, MANO_FONT_FACE_BODY);
+
+        const float natural = mano_text_engine_measure(
+            mano_surface_painter_text(mano_frame_surfaces(frame)), global,
+            strlen(global), &head_style);
+
+        const float max_width = half_room * 2.0F;
+        const float padded = natural + 2.0F;
+        const float width = padded < max_width ? padded : max_width;
+
+        const mano_rect_t global_box = {
+            .x = global_center - (width * 0.5F),
+            .y = head_y,
+            .w = width,
+            .h = MANO_MAP_MUSIC_HEAD_HEIGHT,
+        };
+
+        if (padded <= max_width) {
+            (void)mano_screen_label(frame, global_box, global, strlen(global),
+                                    MANO_MAP_MUSIC_HEAD_SIZE, tint,
+                                    MANO_TEXT_ALIGN_CENTER);
+        } else {
+            mano_screen_label_elided(frame, global_box, global, strlen(global),
+                                     MANO_MAP_MUSIC_HEAD_SIZE, tint,
+                                     MANO_TEXT_ALIGN_CENTER);
+        }
+    }
 
     const mano_widget_id_t scroll_id = mano_widget_key("music-scroll", 12);
 

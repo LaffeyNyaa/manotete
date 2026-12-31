@@ -5,7 +5,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
+
 #include "manotete/engine/core/json.h"
+#include "manotete/engine/core/log.h"
 #include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/i18n/locale.h"
@@ -357,6 +362,20 @@ bool mano_settings_load(mano_settings_t *target, const char *path) {
     return true;
 }
 
+/// Restricts the settings file to its owner: the stored online keys must not
+/// stay readable by every local account. Windows keeps its own ACL model, so
+/// the call is a no-op there.
+static void settings_restrict_permissions(const char *path) {
+#ifndef _WIN32
+    if (path == NULL || chmod(path, S_IRUSR | S_IWUSR) != 0) {
+        mano_log_message_args(MANO_LOG_LEVEL_WARNING, "logFileWriteFailed",
+                              path != NULL ? path : "");
+    }
+#else
+    (void)path;
+#endif
+}
+
 bool mano_settings_save(const mano_settings_t *source, const char *path) {
     if (source == NULL || path == NULL) {
         return false;
@@ -466,6 +485,10 @@ bool mano_settings_save(const mano_settings_t *source, const char *path) {
         if (dumped.status == MANO_OK && dumped.text != NULL) {
             ok = mano_file_io_write_atomic_text(path, strlen(path), dumped.text,
                                                 strlen(dumped.text)) == MANO_OK;
+
+            if (ok) {
+                settings_restrict_permissions(path);
+            }
         } else {
             ok = false;
         }

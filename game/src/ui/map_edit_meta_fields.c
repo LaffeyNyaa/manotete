@@ -20,6 +20,7 @@
 #include "manotete/game/data/rename.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/map_edit_page.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/scene_edit_page.h"
@@ -45,6 +46,21 @@ typedef struct mano_map_rename_context {
     mano_map_state_t *view;
     mano_map_t *map_data;
 } mano_map_rename_context_t;
+
+static mano_row_boxes_t meta_field_row(mano_frame_t *frame, mano_rect_t area,
+                                       float top, const char *label) {
+    const mano_form_field_row_t spec = {
+        .area = area,
+        .top = top,
+        .share = {.value = 0.35F},
+        .label = label,
+        .label_size = strlen(label),
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    return mano_form_field_row_begin(frame, &spec);
+}
 
 static const char *rename_map(const char *value, size_t value_size,
                               void *user) {
@@ -191,13 +207,9 @@ mano_map_edit_meta_measure(mano_frame_t *frame, const mano_map_t *map_data,
 void mano_map_edit_meta_draw_name(mano_game_t *game, mano_frame_t *frame,
                                   mano_map_state_t *view, mano_map_t *map_data,
                                   mano_rect_t area, float top) {
-    const mano_row_boxes_t row = mano_form_split_row(
-        area, top + META_NAME_TOP, (mano_row_share_t){.value = 0.35F});
-
     const char *label = TR("mapName");
-
-    mano_screen_field_label(frame, row.label, label, strlen(label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t row =
+        meta_field_row(frame, area, top + META_NAME_TOP, label);
 
     const mano_text_input_result_t result = mano_screen_text_field(
         frame, mano_widget_key("map-name", 8), row.control, &view->name,
@@ -217,14 +229,10 @@ void mano_map_edit_meta_draw_thumb(mano_game_t *game, mano_frame_t *frame,
                                    mano_map_state_t *view,
                                    const mano_map_t *map_data, mano_rect_t area,
                                    float top, bool assets_ready) {
-    const mano_row_boxes_t row = mano_form_split_row(
-        area, top + META_THUMB_ROW_TOP, (mano_row_share_t){.value = 0.35F});
-
     const char *label = TR("mapThumbnail");
     const char *upload = TR("mapUploadThumbnail");
-
-    mano_screen_field_label(frame, row.label, label, strlen(label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t row =
+        meta_field_row(frame, area, top + META_THUMB_ROW_TOP, label);
 
     const float upload_width = mano_screen_button_width(
         frame, upload, strlen(upload),
@@ -295,14 +303,10 @@ void mano_map_edit_meta_draw_thumb(mano_game_t *game, mano_frame_t *frame,
 void mano_map_edit_meta_draw_music(mano_frame_t *frame,
                                    mano_map_editor_state_t *editor,
                                    mano_rect_t area, float top) {
-    const mano_row_boxes_t row = mano_form_split_row(
-        area, top + META_MUSIC_TOP, (mano_row_share_t){.value = 0.35F});
-
     const char *label = TR("mapMusic");
     const char *manage = TR("mapManageMusic");
-
-    mano_screen_field_label(frame, row.label, label, strlen(label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t row =
+        meta_field_row(frame, area, top + META_MUSIC_TOP, label);
 
     const float manage_width = mano_screen_button_width(
         frame, manage, strlen(manage),
@@ -356,13 +360,9 @@ void mano_map_edit_meta_draw_spawn(mano_game_t *game, mano_frame_t *frame,
         return;
     }
 
-    const mano_row_boxes_t row = mano_form_split_row(
-        area, top + META_SPAWN_TOP, (mano_row_share_t){.value = 0.35F});
-
     const char *label = TR("mapSpawnPoint");
-
-    mano_screen_field_label(frame, row.label, label, strlen(label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t row =
+        meta_field_row(frame, area, top + META_SPAWN_TOP, label);
 
     const size_t count = map_data->scenes.count;
     const char **options = calloc(count, sizeof(*options));

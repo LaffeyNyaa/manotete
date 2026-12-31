@@ -17,6 +17,7 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/dropdown_helpers.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/ui_text.h"
@@ -289,35 +290,29 @@ mano_rect_t mano_form_contain_box(mano_rect_t box, float aspect) {
 
 bool mano_form_toggle_row(mano_frame_t *frame, mano_row_boxes_t row,
                           mano_toggle_row_look_t look) {
-    mano_screen_field_label(frame, row.label, look.label,
-                            look.label != NULL ? strlen(look.label) : 0U,
-                            look.opacity, look.caption_shift);
+    // Compatibility wrapper over the checkbox row component: the row band is
+    // the hit target and the checkbox id carries the animated state, so the
+    // old separate row id is no longer used.
+    const float band_width = row.label.w + row.control.w;
+    const float share = band_width > 0.0F ? row.label.w / band_width : 0.0F;
 
-    const mano_rect_t band = {
-        .x = row.label.x,
-        .y = row.label.y,
-        .w = row.label.w + row.control.w,
-        .h = row.label.h,
+    const mano_form_check_row_t spec = {
+        .area = {.x = row.label.x,
+                 .y = row.label.y,
+                 .w = band_width,
+                 .h = row.label.h},
+        .top = row.label.y,
+        .share = {.value = share},
+        .id = look.box_id,
+        .label = look.label,
+        .label_size = look.label != NULL ? strlen(look.label) : 0U,
+        .value = look.value,
+        .enabled = look.enabled,
+        .opacity = look.opacity,
+        .caption_shift = look.caption_shift,
     };
 
-    const bool toggled = mano_widget_pressable(
-        frame, look.row_id, band, mano_frame_state(frame, look.row_id),
-        look.enabled);
-
-    const bool shown = toggled ? !look.value : look.value;
-    const float checkbox_size = 24.0F;
-
-    const mano_rect_t box = {
-        .x = row.control.x,
-        .y = row.control.y + ((row.control.h - checkbox_size) * 0.5F),
-        .w = checkbox_size,
-        .h = checkbox_size,
-    };
-
-    mano_button_widget_checkbox(mano_frame_buttons(frame), look.box_id, box,
-                                shown, look.enabled, look.opacity);
-
-    return toggled;
+    return mano_form_check_row(frame, &spec);
 }
 
 void mano_form_section_title(mano_frame_t *frame, mano_rect_t area, float top,
@@ -397,12 +392,18 @@ void mano_form_dropdown_field(mano_frame_t *frame, mano_widget_id_t id,
                               size_t count, mano_dropdown_state_t *state,
                               mano_dropdown_pick_fn on_pick, void *user,
                               bool enabled, float opacity) {
-    mano_dropdown_field(frame, id, value_box, options, count, state, on_pick,
-                        user, NULL,
-                        (mano_dropdown_look_t){
-                            .enabled = enabled,
-                            .opacity = opacity,
-                        });
+    const mano_dropdown_field_spec_t spec = {
+        .id = id,
+        .value_box = value_box,
+        .options = options,
+        .count = count,
+        .state = state,
+        .on_pick = on_pick,
+        .pick_user = user,
+        .look = {.enabled = enabled, .opacity = opacity},
+    };
+
+    mano_dropdown_field_draw(frame, &spec);
 }
 
 void mano_form_dropdown_field_covered(mano_frame_t *frame, mano_widget_id_t id,
@@ -412,8 +413,19 @@ void mano_form_dropdown_field_covered(mano_frame_t *frame, mano_widget_id_t id,
                                       mano_dropdown_pick_fn on_pick, void *user,
                                       mano_panel_block_t *covered,
                                       mano_dropdown_look_t look) {
-    mano_dropdown_field(frame, id, value_box, options, count, state, on_pick,
-                        user, covered, look);
+    const mano_dropdown_field_spec_t spec = {
+        .id = id,
+        .value_box = value_box,
+        .options = options,
+        .count = count,
+        .state = state,
+        .on_pick = on_pick,
+        .pick_user = user,
+        .covered = covered,
+        .look = look,
+    };
+
+    mano_dropdown_field_draw(frame, &spec);
 }
 
 mano_rect_t mano_form_dialog_panel(mano_frame_t *frame, mano_rect_t box,
@@ -473,7 +485,8 @@ mano_dialog_action_t mano_form_dialog_footer(mano_frame_t *frame,
                                              mano_widget_id_t confirm_id,
                                              mano_widget_id_t cancel_id) {
     const float gap = 8.0F;
-    const float width = (area.w - gap) * 0.5F;
+    const bool single = labels.cancel == NULL || labels.cancel_size == 0U;
+    const float width = single ? area.w : (area.w - gap) * 0.5F;
 
     const mano_button_style_t confirm_style = {
         .primary = look.confirm_primary && !look.confirm_danger,
@@ -485,15 +498,21 @@ mano_dialog_action_t mano_form_dialog_footer(mano_frame_t *frame,
         .face_alpha = 1.0F,
     };
 
-    if (mano_button_widget_button(mano_frame_buttons(frame), confirm_id,
-                                  (mano_rect_t){
-                                      .x = area.x,
-                                      .y = area.y,
-                                      .w = width,
-                                      .h = area.h,
-                                  },
-                                  labels.confirm, labels.confirm_size,
-                                  &confirm_style)) {
+    const bool confirmed = mano_button_widget_button(
+        mano_frame_buttons(frame), confirm_id,
+        (mano_rect_t){
+            .x = area.x,
+            .y = area.y,
+            .w = width,
+            .h = area.h,
+        },
+        labels.confirm, labels.confirm_size, &confirm_style);
+
+    if (single) {
+        return confirmed ? MANO_DIALOG_ACTION_CONFIRM : MANO_DIALOG_ACTION_NONE;
+    }
+
+    if (confirmed) {
         return MANO_DIALOG_ACTION_CONFIRM;
     }
 

@@ -4,16 +4,21 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
 #include "manotete/engine/online/dashscope.h"
+#include "manotete/game/assets/cache.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/game_state.h"
 #include "manotete/game/core/lobby_form.h"
+#include "manotete/game/core/screen_router.h"
 #include "manotete/game/core/settings.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/server_address.h"
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/net/session_context.h"
+#include "manotete/game/ui/play_view.h"
 
 static void set_lobby_message(mano_lobby_state_t *form, const char *key) {
     const char *text = mano_locale_tr(mano_locale_instance(), key, strlen(key));
@@ -128,6 +133,177 @@ void mano_game_session_configure_bots(mano_session_config_t *config,
     free(key.text);
 }
 
+void mano_game_lobby_leave(mano_game_t *game) {
+    if (game == NULL) {
+        return;
+    }
+
+    if (game->server_browser != NULL) {
+        mano_server_browser_cancel(game->server_browser);
+    }
+
+    mano_session_t *active = mano_game_session(game);
+
+    if (active != NULL) {
+        const mano_session_context_t *ctx = mano_session_context(active);
+
+        if (ctx != NULL && ctx->host && ctx->server != NULL) {
+            // The room closes with a reason before the session is released so
+            // every client learns why the host went away.
+            mano_session_close_room(active, "netRoomClosed",
+                                    sizeof("netRoomClosed") - 1U);
+        }
+
+        if (game->audio != NULL) {
+            mano_audio_stop_voices(game->audio, active);
+        }
+
+        if (ctx != NULL && ctx->thumbnail_path != NULL &&
+            ctx->thumbnail_path[0] != '\0' && game->assets != NULL) {
+            mano_asset_cache_drop(game->assets, ctx->thumbnail_path,
+                                  strlen(ctx->thumbnail_path));
+        }
+    }
+
+    mano_game_set_session(game, NULL);
+
+    if (active != NULL) {
+        mano_session_destroy(active);
+    }
+
+    mano_game_set_active_play(game, NULL, NULL);
+
+    mano_play_view_t **view_slot = mano_game_play_view_slot(game);
+
+    if (view_slot != NULL && *view_slot != NULL) {
+        mano_play_view_destroy(*view_slot);
+        *view_slot = NULL;
+    }
+}
+
+void mano_game_leave_session_screen(mano_game_t *game) {
+    if (game == NULL) {
+        return;
+    }
+
+    mano_game_stop_music(game);
+    mano_game_lobby_leave(game);
+}
+
+void mano_game_report_session_closed(mano_game_t *game) {
+    if (game == NULL) {
+        return;
+    }
+
+    mano_session_t *session = mano_game_session(game);
+
+    if (session == NULL) {
+        return;
+    }
+
+    const mano_screen_t current = mano_game_current_screen(game);
+    const bool session_screen = current == MANO_SCREEN_ROLE_SELECT ||
+                                current == MANO_SCREEN_LOADING ||
+                                current == MANO_SCREEN_PLAY_STATE;
+
+    if (!session_screen ||
+        mano_session_stage(session) != MANO_SESSION_STAGE_CLOSED ||
+        mano_screen_router_transition_pending(mano_game_screens(game))) {
+        return;
+    }
+
+    const mano_text_result_t failure = mano_session_error_text(session);
+    const char *title =
+        mano_locale_tr(mano_locale_instance(), "netDisconnected",
+                       sizeof("netDisconnected") - 1U);
+
+    if (title == NULL) {
+        title = "";
+    }
+
+    const char *message = "";
+
+    if (failure.status == MANO_OK && failure.text != NULL &&
+        failure.text[0] != '\0') {
+        message = failure.text;
+    } else {
+        const char *fallback =
+            mano_locale_tr(mano_locale_instance(), "netConnectionFailed",
+                           sizeof("netConnectionFailed") - 1U);
+
+        if (fallback != NULL) {
+            message = fallback;
+        }
+    }
+
+    if (current == MANO_SCREEN_PLAY_STATE) {
+        mano_game_stop_music(game);
+    }
+
+    mano_game_set_screen(game, MANO_SCREEN_MENU);
+    mano_game_show_error(game, title, strlen(title), message, strlen(message));
+    free(failure.text);
+}
+
+void mano_game_lobby_enter_new(mano_game_t *game) {
+    if (game == NULL) {
+        return;
+    }
+
+    if (mano_game_session(game) != NULL) {
+        mano_game_lobby_leave(game);
+    }
+
+    mano_lobby_state_t *form = mano_lobby_form_state(mano_game_lobby(game));
+
+    if (form != NULL) {
+        form->map_selected = false;
+        form->map_index = 0U;
+        mano_game_set_transient_text(form->message, sizeof(form->message), NULL,
+                                     0U);
+    }
+
+    const mano_character_list_t *characters =
+        mano_store_characters(mano_game_data(game));
+
+    if (form != NULL &&
+        (characters == NULL || form->character_index >= characters->count)) {
+        form->character_index = 0U;
+    }
+
+    mano_game_set_screen(game, MANO_SCREEN_NEW_GAME);
+}
+
+void mano_game_lobby_enter_join(mano_game_t *game) {
+    if (game == NULL) {
+        return;
+    }
+
+    if (mano_game_session(game) != NULL) {
+        mano_game_lobby_leave(game);
+    }
+
+    if (game->server_browser != NULL) {
+        mano_server_browser_cancel(game->server_browser);
+    }
+
+    mano_lobby_state_t *form = mano_lobby_form_state(mano_game_lobby(game));
+
+    if (form != NULL) {
+        mano_game_set_transient_text(form->message, sizeof(form->message), NULL,
+                                     0U);
+
+        const mano_character_list_t *characters =
+            mano_store_characters(mano_game_data(game));
+
+        if (characters == NULL || form->character_index >= characters->count) {
+            form->character_index = 0U;
+        }
+    }
+
+    mano_game_set_screen(game, MANO_SCREEN_JOIN_GAME);
+}
+
 bool mano_game_start_host(mano_game_t *game) {
     if (game == NULL) {
         return false;
@@ -166,6 +342,7 @@ bool mano_game_start_host(mano_game_t *game) {
     mano_session_config_t config;
     memset(&config, 0, sizeof(config));
     config.host = true;
+    config.game = game;
 
     config.capacity =
         form->capacity<1 ? 1 : form->capacity>(int) MANO_MAX_PLAYERS
@@ -191,6 +368,10 @@ bool mano_game_start_host(mano_game_t *game) {
 
     mano_game_session_configure_voice(&config, saved, NULL, NULL);
     mano_game_session_configure_bots(&config, saved);
+
+    if (mano_game_session(game) != NULL) {
+        mano_game_lobby_leave(game);
+    }
 
     mano_session_t *session = mano_session_create(&config);
 
@@ -234,8 +415,13 @@ bool mano_game_start_join(mano_game_t *game) {
     mano_session_config_t config;
     memset(&config, 0, sizeof(config));
     config.host = false;
+    config.game = game;
     config.join_port = port;
     copy_setting(config.join_host, sizeof(config.join_host), host);
+
+    if (mano_game_session(game) != NULL) {
+        mano_game_lobby_leave(game);
+    }
 
     mano_session_t *session = mano_session_create(&config);
 

@@ -6,7 +6,6 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/text_field_widget.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/game.h"
@@ -15,6 +14,7 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/server_address_dialog.h"
@@ -60,9 +60,20 @@ void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
     const mano_rect_t content = mano_dialog_window_content(shell);
     const bool ready = mano_dialog_window_ready(shell);
 
-    const mano_row_boxes_t row =
-        mano_form_split_row(content, content.y + MANO_FORM_ROW_GAP,
-                            (mano_row_share_t){.value = 0.32F});
+    const char *label =
+        mano_locale_tr(mano_locale_instance(), "labelAddress", 12);
+
+    const mano_form_field_row_t field = {
+        .area = content,
+        .top = content.y + MANO_FORM_ROW_GAP,
+        .share = {.value = 0.32F},
+        .label = label,
+        .label_size = strlen(label),
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t row = mano_form_field_row_begin(frame, &field);
 
     const mano_widget_id_t address_id = mano_widget_key(
         "server-add-address", sizeof("server-add-address") - 1U);
@@ -72,15 +83,9 @@ void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
         view->add_focus = false;
     }
 
-    const char *label =
-        mano_locale_tr(mano_locale_instance(), "labelAddress", 12);
-
-    mano_screen_field_label(frame, row.label, label, strlen(label), alpha,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
-
-    const mano_text_input_result_t typed = mano_text_field_widget_text_input(
-        mano_frame_text_fields(frame), address_id, row.control,
-        &view->add_address, 63U, false, alpha, MANO_TEXT_CHARSET_ANY);
+    const mano_text_input_result_t typed = mano_screen_text_field(
+        frame, address_id, row.control, &view->add_address, 63U, alpha,
+        MANO_TEXT_CHARSET_ANY);
 
     if (typed.changed) {
         free(view->add_error);

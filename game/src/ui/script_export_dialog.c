@@ -16,8 +16,10 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/script_edit_chrome.h"
@@ -83,43 +85,36 @@ static void mano_script_export_start(mano_game_t *game,
     }
 }
 
-typedef struct mano_script_export_choice_context {
-    bool *open;
-    int *selected;
-} mano_script_export_choice_context_t;
-
 static void mano_script_export_choice_pick(int index, void *user) {
-    mano_script_export_choice_context_t *context = user;
-    *context->selected = index;
+    int *selected = user;
+    *selected = index;
 }
 
 static void mano_script_export_draw_choice_row(
-    mano_frame_t *frame, mano_panel_block_t *block, mano_row_boxes_t row,
-    const char *label_text, const char *const *options, size_t count,
-    mano_widget_id_t id, bool *open, int *selected, float opacity) {
-    mano_screen_field_label(frame, row.label, label_text, strlen(label_text),
-                            opacity, 0.0F);
-
+    mano_frame_t *frame, mano_panel_block_t *block, mano_rect_t control,
+    const char *const *options, size_t count, mano_widget_id_t id,
+    mano_dropdown_state_t *state, int *selected, float opacity) {
     if (count == 0) {
         return;
     }
 
-    size_t shown = 0;
+    mano_dropdown_state_sync(state, state->open, *selected, count);
 
-    if (*selected >= 0 && (size_t)*selected < count) {
-        shown = (size_t)*selected;
-    }
+    const mano_dropdown_field_spec_t spec = {
+        .id = id,
+        .value_box = control,
+        .options = options,
+        .count = count,
+        .state = state,
+        .on_pick = mano_script_export_choice_pick,
+        .pick_user = selected,
+        .covered = block,
+        .look = {.enabled = true, .opacity = opacity},
+    };
 
-    mano_dropdown_state_t state = {*open, true, shown};
-    const mano_script_export_choice_context_t context = {open, selected};
+    mano_dropdown_field_draw(frame, &spec);
 
-    mano_form_dropdown_field(frame, id, row.control, options, count, &state,
-                             mano_script_export_choice_pick, (void *)&context,
-                             true, opacity);
-
-    *open = state.open;
-    *selected = (int)state.selected;
-    mano_panel_block_cover(block, state.open, row.control, count);
+    *selected = mano_dropdown_state_index(state);
 }
 
 static void mano_script_export_draw_path_row(
@@ -257,29 +252,45 @@ void mano_script_export_dialog_draw_setting_rows(
             rate_labels[i] = labels.frame_rates.items[i];
         }
 
-        const mano_row_boxes_t resolution_row =
-            mano_form_split_row(content, top, share);
+        const char *resolution_label = mano_script_tr("videoExportResolution");
+
+        const mano_row_boxes_t resolution_row = mano_form_field_row_begin(
+            frame, &(mano_form_field_row_t){
+                       .area = content,
+                       .top = top,
+                       .share = share,
+                       .label = resolution_label,
+                       .label_size = strlen(resolution_label),
+                       .opacity = opacity,
+                   });
 
         mano_script_export_draw_choice_row(
-            frame, block, resolution_row,
-            mano_script_tr("videoExportResolution"), resolution_labels,
+            frame, block, resolution_row.control, resolution_labels,
             labels.resolutions.count,
             mano_widget_key("video-export-resolution",
                             sizeof("video-export-resolution") - 1U),
-            &session->resolution_open, &session->resolution, opacity);
+            &session->resolution_dropdown, &session->resolution, opacity);
 
         top += MANO_ROW_HEIGHT + MANO_FORM_ROW_GAP;
 
-        const mano_row_boxes_t frame_rate_row =
-            mano_form_split_row(content, top, share);
+        const char *frame_rate_label = mano_script_tr("videoExportFrameRate");
+
+        const mano_row_boxes_t frame_rate_row = mano_form_field_row_begin(
+            frame, &(mano_form_field_row_t){
+                       .area = content,
+                       .top = top,
+                       .share = share,
+                       .label = frame_rate_label,
+                       .label_size = strlen(frame_rate_label),
+                       .opacity = opacity,
+                   });
 
         mano_script_export_draw_choice_row(
-            frame, block, frame_rate_row,
-            mano_script_tr("videoExportFrameRate"), rate_labels,
+            frame, block, frame_rate_row.control, rate_labels,
             labels.frame_rates.count,
             mano_widget_key("video-export-fps",
                             sizeof("video-export-fps") - 1U),
-            &session->frame_rate_open, &session->frame_rate, opacity);
+            &session->frame_rate_dropdown, &session->frame_rate, opacity);
     }
 
     free(resolution_labels);
@@ -288,11 +299,17 @@ void mano_script_export_dialog_draw_setting_rows(
     mano_text_list_destroy(&labels.frame_rates);
 
     top += MANO_ROW_HEIGHT + MANO_FORM_ROW_GAP;
-    const mano_row_boxes_t path_row = mano_form_split_row(content, top, share);
     const char *path_label = mano_script_tr("videoExportPath");
 
-    mano_screen_field_label(frame, path_row.label, path_label,
-                            strlen(path_label), opacity, 0.0F);
+    const mano_row_boxes_t path_row =
+        mano_form_field_row_begin(frame, &(mano_form_field_row_t){
+                                             .area = content,
+                                             .top = top,
+                                             .share = share,
+                                             .label = path_label,
+                                             .label_size = strlen(path_label),
+                                             .opacity = opacity,
+                                         });
 
     mano_script_export_draw_path_row(frame, game, path_row.control, session,
                                      opacity);
@@ -332,8 +349,8 @@ void mano_script_export_dialog_draw_settings_footer(
 
     if (action == MANO_DIALOG_ACTION_CONFIRM) {
         if (mano_script_export_target_exists(session->path)) {
-            session->resolution_open = false;
-            session->frame_rate_open = false;
+            session->resolution_dropdown.open = false;
+            session->frame_rate_dropdown.open = false;
             session->overwrite_pending = true;
         } else {
             mano_script_export_start(game, session);

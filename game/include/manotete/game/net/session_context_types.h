@@ -48,6 +48,8 @@ typedef enum mano_session_loading_phase {
 typedef struct mano_session_config {
     bool host;
     bool serve_only;
+    /// Owning game instance the session reads its store and settings through.
+    void *game;
     char room_name[MANO_NET_NAME_CAPACITY];
     int capacity;
     char admin_password[MANO_NET_PASSWORD_CAPACITY];

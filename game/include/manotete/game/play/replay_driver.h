@@ -10,17 +10,20 @@
 #include "manotete/game/item/item.h"
 #include "manotete/game/play/driver.h"
 
-/// A driver for recording playback: there is no room to administer, so the
-/// room-only capabilities are absent and the actions are explicit no-ops.
-/// Recording playback installs its own vtable to move its camera or replay a
-/// history utterance.
+typedef struct mano_playback mano_playback_t;
+
+/// A driver for recording playback: the screen acts as an observer, there is
+/// no room to administer, and moving the camera, teleporting, replaying a
+/// history utterance and resolving an item image all forward to the playback.
 typedef struct mano_play_replay_driver {
     mano_play_driver_t base;
 } mano_play_replay_driver_t;
 
-/// Installs the replay driver's no-op vtable in `driver` and clears its room
-/// probe. `driver` may live on the stack or be embedded in playback state.
-void mano_play_replay_driver_init(mano_play_replay_driver_t *driver);
+/// Installs the replay vtable in `driver` and clears its room probe. `driver`
+/// may live on the stack or be embedded in playback state; `playback` must
+/// outlive the driver.
+void mano_play_replay_driver_init(mano_play_replay_driver_t *driver,
+                                  mano_playback_t *playback);
 
 /// @return The plain driver view, borrowed for the lifetime of `driver`.
 mano_play_driver_t *

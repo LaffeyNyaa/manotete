@@ -14,12 +14,16 @@ uint32_t mano_server_synthesize(mano_server_state_t *state, uint32_t speaker,
                                 int32_t scene, const char *text,
                                 size_t text_size, uint8_t tone);
 
-/// Starts streaming a recorded preset voice through the ordinary voice path.
+/// Starts streaming a recorded preset voice: the file decodes on a worker
+/// and the room then paces its PCM through the ordinary voice path.
 void mano_server_start_preset_voice(mano_server_state_t *state,
                                     uint32_t speaker, bool has_scene,
                                     int32_t scene, uint32_t utterance,
-                                    const int16_t *samples, size_t sample_count,
-                                    uint32_t sample_rate);
+                                    const char *path);
+
+/// @return The next reserved utterance id for a preset voice, or 0 when the
+/// room is unavailable.
+uint32_t mano_server_next_preset_utterance(mano_server_state_t *state);
 
 /// Cancels any preset voice still streaming for `speaker`.
 void mano_server_cancel_preset_voice(mano_server_state_t *state,
@@ -50,6 +54,13 @@ void mano_server_music_update(mano_server_state_t *state);
 
 /// Starts the room's global music sequence.
 void mano_server_music_start(mano_server_state_t *state);
+
+/// Pauses the background music for a script playback, remembering the
+/// ordinal to resume in `playback.resume_music`.
+void mano_server_music_pause_for_script(mano_server_state_t *state);
+
+/// Resumes the background music at `index` after a script playback ends.
+void mano_server_music_resume(mano_server_state_t *state, uint32_t index);
 
 /// Broadcasts the global music index to all peers.
 void mano_server_music_publish(mano_server_state_t *state);

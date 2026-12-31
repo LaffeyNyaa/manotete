@@ -12,6 +12,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_export_layout.h"
@@ -155,14 +156,14 @@ void mano_script_export_progress_dialog_draw_cancel(
         MANO_THEME_BODY_SIZE,
     };
 
+    // Cancel stays live even while a screen transition gates the rest of the
+    // frame; only the interactive gate is scoped through the shared guard.
     mano_focus_state_t *focus = mano_frame_focus(frame);
-    const bool was_interactive = mano_focus_state_interactive(focus);
     const bool was_blocked = mano_focus_state_blocked(focus);
-
-    mano_focus_state_set_interactive(
-        focus, !terminal && mano_fade_revealed(&session->progress));
-
     mano_focus_state_set_blocked(focus, false);
+
+    mano_input_block_t *guard = mano_input_block_create_interactive(
+        frame, !terminal && mano_fade_revealed(&session->progress));
 
     const char *cancel = mano_script_tr("commonCancel");
 
@@ -173,6 +174,6 @@ void mano_script_export_progress_dialog_draw_cancel(
         mano_video_export_job_cancel(session->job);
     }
 
-    mano_focus_state_set_interactive(focus, was_interactive);
+    mano_input_block_destroy(guard);
     mano_focus_state_set_blocked(focus, was_blocked);
 }

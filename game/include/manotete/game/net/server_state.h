@@ -1,6 +1,7 @@
 #ifndef MANO_GAME_NET_SERVER_STATE_H
 #define MANO_GAME_NET_SERVER_STATE_H
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -9,8 +10,17 @@
 #include "manotete/game/net/accept_wait.h"
 #include "manotete/game/net/protocol_wire_types.h"
 #include "manotete/game/net/script_host_types.h"
+#include "manotete/game/net/server_limits.h"
 #include "manotete/game/net/server_types.h"
 #include "manotete/game/play/room_types.h"
+
+/// Probe result sentinel for a length probe still running.
+#define MANO_MUSIC_PROBE_OPEN UINT32_MAX
+
+/// Preset decode handoff sentinels: the slot while a decode runs and the
+/// value that marks a failed one.
+#define MANO_PRESET_DECODE_OPEN UINT32_MAX
+#define MANO_PRESET_DECODE_FAIL ((uintptr_t)1)
 
 /// Aggregate host-side state owned by the server and borrowed by its
 /// components. Every text and list member is released by the owning server.
@@ -36,12 +46,16 @@ typedef struct mano_server_data {
     size_t map_index;
     uint32_t global_music_index;
     uint32_t next_peer_id;
+    /// Peer id of the host's own loopback client; the only peer admitted
+    /// while the room is still closed.
+    uint32_t local_peer;
     uint32_t catalog_seq;
     uint64_t ticks;
     uint64_t last_memory_log;
     uint64_t last_accept_log;
     uint64_t last_reclaim;
     uint64_t last_refresh;
+    uint64_t ping_ticks;
     uint64_t last_broadcast;
     uint64_t boot_digests_ready;
     size_t upload_used;
@@ -88,12 +102,49 @@ typedef struct mano_server_data {
     void *scripts;
     void *voice;
     void *packet_io;
+    /// Content-addressed cache the room reads uploaded files from and writes
+    /// verified uploads into.
+    void *upload_cache;
     uint32_t script_generation;
     uint32_t snapshot_generation;
     uint32_t script_list_seq;
     mano_server_script_list_t script_rows;
     mano_server_script_playback_t playback;
     bool playback_active;
+    /// Global-music clock: probed track length and when it started, so the
+    /// playlist advances on real durations rather than a fixed interval.
+    uint64_t music_length_ms;
+    uint64_t music_started_ticks;
+    /// Monotonic token matching one in-flight length probe; the probe that
+    /// answers with a stale token is ignored.
+    _Atomic uint32_t music_probe_token;
+    /// Pending probe result: MANO_MUSIC_PROBE_OPEN while running, 0 on
+    /// failure, otherwise the track length in milliseconds.
+    _Atomic uint32_t music_probe_result;
+    /// Global music is paused for a script playback; its ordinal comes back
+    /// when the playback ends.
+    bool music_paused;
+    /// Recorded preset voices the room is pacing to the peers; only the
+    /// server update thread walks the list.
+    mano_preset_voice_list_t preset_voices;
+    /// Next utterance id a preset voice takes, inside the reserved range.
+    uint32_t preset_utterance;
+    /// Handoff slot the decode worker fills: MANO_PRESET_DECODE_OPEN while
+    /// running, MANO_PRESET_DECODE_FAIL on failure, otherwise the malloc'ed
+    /// int16 sample block the update thread owns after reading.
+    _Atomic uintptr_t preset_decoded_samples;
+    /// Sample rate and count the worker handed in with the sample block.
+    _Atomic uint32_t preset_decoded_rate;
+    _Atomic uint32_t preset_decoded_count;
+    /// Monotonic token matching one in-flight decode; the decode that
+    /// answers with a stale token is ignored.
+    _Atomic uint32_t preset_decode_token;
+    uint32_t preset_decode_seq;
+    /// The preset entry currently decoding, borrowed from `preset_voices`.
+    mano_preset_voice_t *preset_decoding;
+    /// Owning session context, borrowed for flattening scripts against the
+    /// host's library; the server never releases it.
+    void *owner;
 } mano_server_data_t;
 
 /// The host's authoritative room state. Owns its ENet host and all resources,
@@ -112,6 +163,9 @@ mano_server_data_t *mano_server_state_data(mano_server_state_t *state);
 
 /// @return The ENet host, or NULL when no host is bound.
 void *mano_server_state_host(mano_server_state_t *state);
+
+/// @return The background probe pool, or NULL when probing is unavailable.
+void *mano_server_state_probe_pool(mano_server_state_t *state);
 
 /// Binds the ENet server host on `port`; returns OK or an error status.
 mano_status_t mano_server_state_bind(mano_server_state_t *state, uint16_t port);

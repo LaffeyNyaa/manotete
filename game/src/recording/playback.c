@@ -11,6 +11,7 @@
 #include "manotete/game/item/item.h"
 #include "manotete/game/play/music.h"
 #include "manotete/game/play/presentation.h"
+#include "manotete/game/play/replay_driver.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/recording/definition.h"
@@ -20,9 +21,15 @@
 #include "manotete/game/recording/playback_derive.h"
 #include "manotete/game/recording/recording_text.h"
 #include "manotete/game/recording/replay_state.h"
+#include "manotete/game/recording/replay_state_helpers.h"
 
 #define MANO_PLAYBACK_MAX_FRAME_DELTA 0.25
 #define MANO_PLAYBACK_NO_MUSIC_INDEX UINT32_MAX
+#define MANO_PLAYBACK_REVEAL_NS (400ULL * 1000ULL * 1000ULL)
+#define MANO_PLAYBACK_MUSIC_UNPROBED 0
+#define MANO_PLAYBACK_MUSIC_PROBING 1
+#define MANO_PLAYBACK_MUSIC_DECODABLE 2
+#define MANO_PLAYBACK_MUSIC_UNUSABLE 3
 
 typedef struct mano_playback_work {
     void (*run)(void *context);
@@ -40,9 +47,15 @@ struct mano_playback {
     mano_replay_derive_sink_t *sink;
     mano_playback_audio_t *voices;
     mano_play_music_director_t *music;
+    mano_play_replay_driver_t driver;
 
     mano_playback_status_t state;
     const mano_replay_source_t *source;
+    bool reveal_enabled;
+    bool reveal_done;
+    bool started;
+    uint64_t reveal_start_ns;
+    atomic_int music_probe;
     mano_manifest_t meta;
     uint64_t duration_ms;
     mano_play_room_t room;
@@ -491,6 +504,31 @@ void mano_playback_update(mano_playback_t *playback) {
         return;
     }
 
+    // The reveal gate keeps the picture black while the first texture, music
+    // and voice window are still decoding; the clock only starts after the
+    // fade covers the decode hiccup, so playback never begins on a frame
+    // that is not fully loaded.
+    if (playback->reveal_enabled && playback->reveal_start_ns == 0U) {
+        if (mano_playback_busy(playback) ||
+            mano_playback_audio_busy(playback->voices)) {
+            playback->last_ns = now;
+            return;
+        }
+
+        playback->reveal_start_ns = now;
+    }
+
+    if (playback->reveal_enabled &&
+        now - playback->reveal_start_ns < MANO_PLAYBACK_REVEAL_NS) {
+        mano_playback_audio_pump_history(playback->voices,
+                                         (uint64_t)SDL_GetTicks());
+
+        playback->last_ns = now;
+        return;
+    }
+
+    playback->reveal_done = true;
+
     double delta = playback->last_ns == 0U
                        ? 0.0
                        : (double)(now - playback->last_ns) / 1.0e9;
@@ -760,6 +798,40 @@ bool mano_playback_busy(const mano_playback_t *playback) {
     return playback->state == MANO_PLAYBACK_LOADING ||
            playback->derive_running || playback->derive_pending ||
            mano_playback_audio_busy(playback->voices);
+}
+
+void mano_playback_set_reveal(mano_playback_t *playback, bool enabled) {
+    if (playback == NULL || playback->reveal_enabled == enabled) {
+        return;
+    }
+
+    playback->reveal_enabled = enabled;
+
+    if (!enabled) {
+        playback->reveal_start_ns = 0U;
+        playback->reveal_done = true;
+    }
+}
+
+float mano_playback_reveal(const mano_playback_t *playback) {
+    if (playback == NULL || !playback->reveal_enabled ||
+        playback->reveal_done) {
+        return 0.0F;
+    }
+
+    const uint64_t now = SDL_GetTicksNS();
+
+    if (playback->reveal_start_ns == 0U || now <= playback->reveal_start_ns) {
+        return 1.0F;
+    }
+
+    const uint64_t elapsed = now - playback->reveal_start_ns;
+
+    if (elapsed >= MANO_PLAYBACK_REVEAL_NS) {
+        return 0.0F;
+    }
+
+    return 1.0F - (float)((double)elapsed / (double)MANO_PLAYBACK_REVEAL_NS);
 }
 
 mano_play_room_t *mano_playback_room(mano_playback_t *playback) {

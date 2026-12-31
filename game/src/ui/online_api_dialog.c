@@ -8,6 +8,8 @@
 #include "manotete/game/core/settings.h"
 #include "manotete/game/core/settings_types.h"
 #include "manotete/game/core/text_list.h"
+#include "manotete/game/ui/dropdown_helpers.h"
+#include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/online_config_window.h"
 #include "manotete/game/ui/online_modal_fade.h"
@@ -62,8 +64,8 @@ static void begin_close_config(mano_online_api_state_t *state,
     }
 
     modal->closing = true;
-    modal->provider_open = false;
-    modal->model_open = false;
+    modal->provider.open = false;
+    modal->model.open = false;
     modal->focus_request = false;
 
     if (state->voices.open) {
@@ -75,11 +77,15 @@ static void begin_close_config(mano_online_api_state_t *state,
 
 void mano_online_api_state_init(mano_online_api_state_t *state) {
     memset(state, 0, sizeof(*state));
-    state->tts.fade = 0.0F;
-    state->mt.fade = 0.0F;
-    state->bots.fade = 0.0F;
-    state->voices.fade = 0.0F;
-    state->voices.confirm_fade = 0.0F;
+
+    const mano_fade_t closed = {
+        .current = 0.0F, .target = 0.0F, .speed = MANO_ONLINE_MODAL_FADE_SPEED};
+
+    state->tts.fade = closed;
+    state->mt.fade = closed;
+    state->bots.fade = closed;
+    state->voices.fade = closed;
+    state->voices.confirm_fade = closed;
 }
 
 void mano_online_api_state_destroy(mano_online_api_state_t *state) {
@@ -102,7 +108,7 @@ bool mano_online_api_is_open(const mano_online_api_state_t *state) {
 bool mano_online_api_dropdown_open(const mano_online_api_state_t *state,
                                    mano_online_config_dialog_t dialog) {
     const mano_online_config_modal_t *modal = config_modal_const(state, dialog);
-    return modal->provider_open || modal->model_open;
+    return modal->provider.open || modal->model.open;
 }
 
 bool mano_online_api_online_checked(const mano_game_t *game,
@@ -174,8 +180,8 @@ void mano_online_api_cancel(mano_online_api_state_t *state) {
 void mano_online_api_close_dropdowns(mano_online_api_state_t *state,
                                      mano_online_config_dialog_t dialog) {
     mano_online_config_modal_t *modal = config_modal(state, dialog);
-    modal->provider_open = false;
-    modal->model_open = false;
+    modal->provider.open = false;
+    modal->model.open = false;
 }
 
 void mano_lobby_host_open_config(const mano_lobby_host_t *host,
@@ -193,11 +199,9 @@ void mano_lobby_host_open_config(const mano_lobby_host_t *host,
 
     modal->open = true;
     modal->closing = false;
-    modal->fade = 0.0F;
-    modal->provider_open = false;
-    modal->model_open = false;
-    modal->provider_index = 0;
-    modal->model_index = 0;
+    mano_fade_reset(&modal->fade);
+    mano_dropdown_state_sync(&modal->provider, false, 0, 1U);
+    mano_dropdown_state_sync(&modal->model, false, 0, 1U);
     modal->focus_request = true;
 
     const char *key = "";
@@ -256,7 +260,7 @@ void mano_lobby_host_draw(const mano_lobby_host_t *host,
 
     mano_game_t *game = mano_lobby_host_owner(host);
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
-    const float delta = 0.016F;
+    const float delta = mano_frame_metrics_dt(mano_frame_metrics_of(frame));
 
     for (int index = 0; index < 3; ++index) {
         mano_online_config_modal_t *modal =
@@ -264,14 +268,14 @@ void mano_lobby_host_draw(const mano_lobby_host_t *host,
 
         mano_online_modal_fade_advance_config(modal, delta);
 
-        if (modal->fade <= 0.0F && modal->closing) {
+        if (mano_fade_released(&modal->fade) && modal->closing) {
             release_config(modal);
         }
     }
 
     mano_online_modal_fade_advance_voices(&state->voices, delta);
 
-    if (state->voices.fade <= 0.0F && state->voices.closing) {
+    if (mano_fade_released(&state->voices.fade) && state->voices.closing) {
         mano_online_modal_fade_release_voices(&state->voices);
     }
 
@@ -289,7 +293,7 @@ void mano_lobby_host_draw(const mano_lobby_host_t *host,
             dialog == MANO_ONLINE_CONFIG_DIALOG_TTS);
     }
 
-    if (state->voices.open || state->voices.confirm_fade > 0.0F) {
+    if (state->voices.open || mano_fade_visible(&state->voices.confirm_fade)) {
         mano_online_voices_window_draw_popup(frame, game, state, voices_screen,
                                              voices_screen_size,
                                              MANO_ONLINE_VOICES_LIST_MAX);

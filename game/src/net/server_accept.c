@@ -5,6 +5,7 @@
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
+#include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots_speech.h"
 #include "manotete/game/net/server_limits.h"
@@ -198,6 +199,7 @@ static bool mano_accept_ready_peer(mano_server_state_t *state, int32_t spawn,
 
     /* A player entering the middle of a playback joins it at once. */
     mano_server_script_list_send(state, peer->id);
+    mano_server_script_send_state(state, peer->id);
     return true;
 }
 

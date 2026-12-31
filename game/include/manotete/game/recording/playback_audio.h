@@ -33,6 +33,15 @@ void mano_playback_audio_attach(mano_playback_audio_t *audio,
 void mano_playback_audio_update(mano_playback_audio_t *audio,
                                 const mano_play_room_t *room, uint64_t time_ms);
 
+/// Decodes the voices due within the preload window from `time_ms` without
+/// starting any of them, and collects finished decodes into the ready cache.
+void mano_playback_audio_prepare(mano_playback_audio_t *audio,
+                                 const mano_play_room_t *room,
+                                 uint64_t time_ms);
+
+/// True while a prepared clip is still decoding.
+bool mano_playback_audio_preparing(const mano_playback_audio_t *audio);
+
 /// Starts voices still sounding at a seek target and schedules the rest.
 void mano_playback_audio_resume(mano_playback_audio_t *audio,
                                 const mano_play_room_t *room, uint64_t time_ms,

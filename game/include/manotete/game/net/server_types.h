@@ -168,9 +168,13 @@ typedef struct mano_preset_voice {
     size_t sample_count;
     size_t next_frame;
     uint64_t next_ticks;
-    bool failed;
-    bool cancelled;
 } mano_preset_voice_t;
+
+typedef struct mano_preset_voice_list {
+    mano_preset_voice_t *items;
+    size_t count;
+    size_t capacity;
+} mano_preset_voice_list_t;
 
 /// One broadcast voice stream as the bot scheduler observes it.
 typedef struct mano_server_voice_stream {

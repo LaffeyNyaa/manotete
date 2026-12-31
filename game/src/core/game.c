@@ -23,6 +23,7 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/editor/import_flow.h"
 #include "manotete/game/editor/pending_deletion.h"
+#include "manotete/game/play/music.h"
 #include "manotete/game/ui/about.h"
 #include "manotete/game/ui/state_join.h"
 
@@ -160,12 +161,8 @@ void mano_game_release_pending_assets(mano_game_t *game) {
 
 void mano_game_stop_music(mano_game_t *game) {
     if (game != NULL && game->music != NULL && game->audio != NULL) {
-        // The music director is owned by the play subsystem; the hook lets it
-        // stop its current track through the shared audio device.
-        if (game->hooks.on_session_leave != NULL) {
-            game->hooks.on_session_leave(
-                game->hooks.user, MANO_SCREEN_PLAY_STATE, MANO_SCREEN_MENU);
-        }
+        mano_play_music_director_stop((mano_play_music_director_t *)game->music,
+                                      game->audio);
     }
 }
 

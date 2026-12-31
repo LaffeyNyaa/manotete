@@ -16,6 +16,7 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/scene_edit_page.h"
 #include "manotete/game/ui/screen.h"
@@ -109,27 +110,38 @@ void mano_character_edit_close_tone_modal(mano_game_t *game) {
 }
 
 void mano_character_edit_draw_tone_field(mano_game_t *game, mano_frame_t *frame,
-                                         mano_rect_t label_row,
-                                         mano_rect_t control_row, float top) {
+                                         mano_rect_t content, float top) {
     const char *label = TR("characterTone");
+    const size_t label_size = strlen(label);
 
-    mano_screen_field_label(frame, label_row, label, strlen(label), 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t row = {
+        .area = content,
+        .top = top,
+        .share = {0.0F},
+        .label = label,
+        .label_size = label_size,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t boxes = mano_form_field_row_begin(frame, &row);
 
     const float width =
         mano_screen_button_width(
-            frame, label, strlen(label),
+            frame, label, label_size,
             (mano_button_metrics_t){.size = MANO_THEME_BODY_SIZE,
                                     .padding = 12.0F,
                                     .height = MANO_ROW_HEIGHT}) +
 
         SIDE_BUTTON_EXTRA;
 
-    if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("char-tone", 9),
-            (mano_rect_t){
-                .x = control_row.x, .y = top, .w = width, .h = MANO_ROW_HEIGHT},
-            label, strlen(label), NULL)) {
+    if (mano_button_widget_button(mano_frame_buttons(frame),
+                                  mano_widget_key("char-tone", 9),
+                                  (mano_rect_t){.x = boxes.control.x,
+                                                .y = top,
+                                                .w = width,
+                                                .h = MANO_ROW_HEIGHT},
+                                  label, label_size, NULL)) {
         mano_character_edit_open_tone_modal(game);
     }
 }
@@ -186,15 +198,22 @@ void mano_character_edit_draw_tone_modal(mano_game_t *game, mano_frame_t *frame,
 
     const float sample_top = track.y + BODY_TOP_INSET - offset;
 
-    const mano_row_boxes_t sample_row = mano_form_split_row(
-        track, sample_top, (mano_row_share_t){.value = 0.35F});
-
     const char *sample = TR("characterVoiceSample");
     const char *import = TR("characterImportVoice");
     const char *none = TR("labelNotSelected");
 
-    mano_screen_field_label(frame, sample_row.label, sample, strlen(sample),
-                            alpha, MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t sample_spec = {
+        .area = track,
+        .top = sample_top,
+        .share = {.value = 0.35F},
+        .label = sample,
+        .label_size = strlen(sample),
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t sample_row =
+        mano_form_field_row_begin(frame, &sample_spec);
 
     const float import_width =
         mano_screen_button_width(
@@ -238,13 +257,20 @@ void mano_character_edit_draw_tone_modal(mano_game_t *game, mano_frame_t *frame,
 
     const float fish_top = sample_top + MANO_ROW_HEIGHT + MANO_FORM_ROW_GAP;
 
-    const mano_row_boxes_t fish_row = mano_form_split_row(
-        track, fish_top, (mano_row_share_t){.value = 0.35F});
-
     const char *fish = TR("characterFishVoiceId");
 
-    mano_screen_field_label(frame, fish_row.label, fish, strlen(fish), alpha,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t fish_spec = {
+        .area = track,
+        .top = fish_top,
+        .share = {.value = 0.35F},
+        .label = fish,
+        .label_size = strlen(fish),
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t fish_row =
+        mano_form_field_row_begin(frame, &fish_spec);
 
     if (entry->fish_audio_voice == NULL) {
         entry->fish_audio_voice = mano_ui_text_duplicate("", 0U);

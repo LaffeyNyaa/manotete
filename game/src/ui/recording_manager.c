@@ -6,7 +6,6 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/engine/ui/draw_list.h"
-#include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/theme.h"
@@ -178,14 +177,6 @@ void mano_lobby_host_draw_recording_manager(const mano_lobby_host_t *host) {
     const bool modal_active = state->rename_open || state->delete_open ||
                               mano_fade_alive(&state->rename_modal) ||
                               mano_fade_alive(&state->delete_modal);
-
-    if (modal_active && mano_screen_consume_escape(frame)) {
-        state->rename_open = false;
-        mano_fade_sync(&state->rename_modal, false);
-        state->delete_open = false;
-        mano_fade_sync(&state->delete_modal, false);
-        mano_focus_state_set_focus_id(mano_frame_focus(frame), 0U);
-    }
 
     mano_draw_list_fill(
         mano_surface_painter_draw(mano_frame_surfaces(frame)),

@@ -8,6 +8,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/package_flow.h"
 #include "manotete/game/data/store.h"
+#include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/screen_types.h"
 
 struct mano_role_grid_cache {
@@ -152,8 +153,7 @@ mano_role_grid_cache_refresh_cards(mano_role_grid_cache_t *cache,
     for (size_t index = 0; index < roles->count; ++index) {
         const mano_playable_role_t *role = &roles->items[index];
         const mano_image_t asset = role_image(game, role);
-        mano_card_view_t card;
-        memset(&card, 0, sizeof(card));
+        mano_card_view_t card = mano_card_view_defaults();
         card.name = role->name;
         card.name_size = role->name != NULL ? strlen(role->name) : 0;
         card.image = asset.texture;

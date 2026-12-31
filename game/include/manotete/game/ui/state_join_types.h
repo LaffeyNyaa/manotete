@@ -38,8 +38,7 @@ typedef struct mano_new_game_state {
     bool maps_ready;
     mano_fade_t maps_fade;
     bool role_add_open;
-    int role_add_index;
-    bool role_add_dropdown_open;
+    mano_dropdown_state_t role_add_choice;
     mano_fade_t role_list_modal;
     mano_fade_t role_add_modal;
     bool role_list_cancelled;

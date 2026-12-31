@@ -55,3 +55,9 @@ float mano_anim_spring_step(float value, float *velocity, float target,
 
     return value;
 }
+
+float mano_anim_smoothstep(float progress) {
+    const float t =
+        progress < 0.0F ? 0.0F : (progress > 1.0F ? 1.0F : progress);
+    return (t * t) * (3.0F - (2.0F * t));
+}

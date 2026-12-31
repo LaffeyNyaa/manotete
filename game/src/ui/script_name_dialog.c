@@ -17,6 +17,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_editor_host.h"
@@ -234,15 +235,21 @@ void mano_script_name_dialog_draw_rows(mano_game_t *game, mano_frame_t *frame,
     const float name_top = content.y + MANO_FORM_ROW_GAP;
     const mano_row_share_t share = {0.0F};
 
-    const mano_row_boxes_t name_row =
-        mano_form_split_row(content, name_top, share);
-
     const char *name_label =
         mano_locale_tr(mano_locale_instance(), "scriptNameLabel", 15);
 
-    mano_screen_field_label(frame, name_row.label, name_label,
-                            strlen(name_label), alpha,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t name_spec = {
+        .area = content,
+        .top = name_top,
+        .share = share,
+        .label = name_label,
+        .label_size = strlen(name_label),
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t name_row =
+        mano_form_field_row_begin(frame, &name_spec);
 
     const mano_widget_id_t name_id = mano_widget_key(
         "script-create-input", sizeof("script-create-input") - 1U);
@@ -283,14 +290,21 @@ void mano_script_name_dialog_draw_rows(mano_game_t *game, mano_frame_t *frame,
     const float map_top =
         name_row.control.y + name_row.control.h + MANO_FORM_ROW_GAP;
 
-    const mano_row_boxes_t map_row =
-        mano_form_split_row(content, map_top, share);
-
     const char *map_label =
         mano_locale_tr(mano_locale_instance(), "scriptMapLabel", 14);
 
-    mano_screen_field_label(frame, map_row.label, map_label, strlen(map_label),
-                            alpha, MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t map_spec = {
+        .area = content,
+        .top = map_top,
+        .share = share,
+        .label = map_label,
+        .label_size = strlen(map_label),
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t map_row =
+        mano_form_field_row_begin(frame, &map_spec);
 
     const size_t count = maps != NULL ? maps->count : 0;
     mano_text_list_t options;

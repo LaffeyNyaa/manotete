@@ -71,10 +71,11 @@ bool mano_card_list_page_update_modal_fades(mano_game_t *game,
                                             mano_frame_t *frame,
                                             mano_card_list_page_t *view);
 
-/// Draws and applies the delete confirmation modal.
-void mano_card_list_page_update_delete_modal(mano_game_t *game,
-                                             mano_frame_t *frame,
-                                             mano_card_list_page_t *view);
+/// Draws and applies the delete confirmation modal. Confirming starts the
+/// card's fade-out on `cards`, which `view` snapshots until the fade finishes.
+void mano_card_list_page_update_delete_modal(
+    mano_game_t *game, mano_frame_t *frame, mano_card_list_page_t *view,
+    const mano_card_view_list_t *cards);
 
 /// Draws and applies the package import, overwrite and message modals.
 void mano_card_list_page_update_package_modals(mano_game_t *game,
@@ -86,11 +87,13 @@ void mano_card_list_page_draw_chrome(mano_game_t *game, mano_frame_t *frame,
                                      const mano_page_boxes_t *boxes,
                                      const mano_card_list_spec_t *spec);
 
-/// Draws the scrolling wrapped card grid and routes its presses.
+/// Draws the scrolling wrapped card grid and routes its presses. `view` owns
+/// the per-card glide, fade-in and fade-out state, so deleted cards fade out
+/// before the next layout glides the remaining cards to their new slots.
 void mano_card_list_page_draw_grid(mano_game_t *game, mano_frame_t *frame,
                                    const mano_page_boxes_t *boxes,
                                    const mano_card_list_spec_t *spec,
                                    const mano_card_view_list_t *cards,
-                                   float reveal);
+                                   float reveal, mano_card_list_page_t *view);
 
 #endif // MANO_GAME_UI_CARD_LIST_PAGE_H

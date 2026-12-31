@@ -1,6 +1,5 @@
 #include "manotete/game/ui/card_grid_drawer.h"
 
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,8 +9,7 @@
 #include "manotete/engine/ui/pointer_input.h"
 #include "manotete/engine/ui/widget_base.h"
 
-static const float slot_follow_speed = 18.0F;
-static const float slot_snap_distance = 0.5F;
+static const float slot_glide_seconds = 0.22F;
 static const float hover_speed = 8.0F;
 
 void mano_reorder_list_reset(mano_reorder_list_view_t *view) {
@@ -94,6 +92,14 @@ void mano_reorder_list_hover(mano_reorder_list_view_t *view, size_t slot) {
     view->drop = slot;
 }
 
+static mano_rect_t *slot_layer(mano_reorder_list_view_t *view, size_t layer) {
+    return view->slots + (view->slot_count * layer);
+}
+
+static float *slot_clocks(mano_reorder_list_view_t *view) {
+    return (float *)(view->slots + (view->slot_count * 3U));
+}
+
 void mano_reorder_list_animate(mano_reorder_list_view_t *view, float delta,
                                const mano_rect_t *cells, size_t count) {
     if (!view->dragging || count == 0 || cells == NULL) {
@@ -103,30 +109,47 @@ void mano_reorder_list_animate(mano_reorder_list_view_t *view, float delta,
 
     if (view->slot_count != count) {
         free(view->slots);
-        view->slots = malloc(count * sizeof(*view->slots));
-        view->slot_count = view->slots == NULL ? 0 : count;
+        // The glide layers share one allocation with `slots`: editor states
+        // free the slots pointer directly, so a second allocation would leak
+        // there.
+        const size_t stride = (3U * sizeof(mano_rect_t)) + sizeof(float);
+        view->slots = malloc(count * stride);
+        view->slot_count = view->slots == NULL ? 0U : count;
 
         if (view->slots == NULL) {
             return;
         }
 
         memcpy(view->slots, cells, count * sizeof(*cells));
+        memcpy(slot_layer(view, 1U), cells, count * sizeof(*cells));
+        memcpy(slot_layer(view, 2U), cells, count * sizeof(*cells));
+        memset(slot_clocks(view), 0, count * sizeof(float));
     }
 
-    const float amount = 1.0F - expf(-slot_follow_speed * delta);
+    mano_rect_t *froms = slot_layer(view, 1U);
+    mano_rect_t *goals = slot_layer(view, 2U);
+    float *clocks = slot_clocks(view);
 
     for (size_t index = 0; index < count; ++index) {
-        const mano_rect_t target = cells[mano_reorder_list_slot(view, index)];
+        const mano_rect_t goal = cells[mano_reorder_list_slot(view, index)];
         mano_rect_t *box = &view->slots[index];
 
-        box->x += (target.x - box->x) * amount;
-        box->y += (target.y - box->y) * amount;
-
-        if (fabsf(target.x - box->x) < slot_snap_distance &&
-            fabsf(target.y - box->y) < slot_snap_distance) {
-            box->x = target.x;
-            box->y = target.y;
+        if (goal.x != goals[index].x || goal.y != goals[index].y) {
+            froms[index] = *box;
+            goals[index] = goal;
+            clocks[index] = 0.0F;
         }
+
+        if (clocks[index] < slot_glide_seconds) {
+            clocks[index] += delta;
+
+            if (clocks[index] > slot_glide_seconds) {
+                clocks[index] = slot_glide_seconds;
+            }
+        }
+
+        *box = mano_cards_glide_box(froms[index], goals[index],
+                                    clocks[index] / slot_glide_seconds);
     }
 }
 
@@ -173,11 +196,238 @@ mano_card_grid_drawer_card_slot(mano_rect_t area, size_t index, size_t columns,
     return box;
 }
 
-void mano_card_grid_drawer_draw_card_frame(mano_frame_t *frame,
-                                           const mano_card_geometry_t *geometry,
-                                           const mano_card_view_t *card,
-                                           mano_widget_state_t *state,
-                                           float opacity, bool plus) {
+static const float motion_glide_seconds = 0.24F;
+static const float motion_appear_seconds = 0.22F;
+static const float motion_appear_scale = 0.96F;
+
+// The add card's identity in the motion list; a stored id never starts with a
+// control byte, so it cannot collide with a real card.
+static const char motion_plus_identity[] = "\x01plus";
+
+static mano_widget_id_t motion_widget_key(const char *family,
+                                          size_t family_size, char part,
+                                          const char *key, size_t key_size) {
+    char *suffix = malloc(key_size + 1U);
+
+    if (suffix == NULL) {
+        return 0U;
+    }
+
+    suffix[0] = part;
+
+    if (key_size > 0U) {
+        memcpy(suffix + 1U, key, key_size);
+    }
+
+    const mano_widget_suffix_t parts = {
+        .prefix = family,
+        .prefix_size = family_size,
+        .suffix = suffix,
+        .suffix_size = key_size + 1U,
+    };
+
+    const mano_widget_id_t id = mano_widget_key_suffix(parts);
+    free(suffix);
+    return id;
+}
+
+static void motion_discard(mano_card_motion_t *items, size_t count) {
+    if (items == NULL) {
+        return;
+    }
+
+    for (size_t index = 0; index < count; ++index) {
+        free(items[index].key);
+    }
+
+    free(items);
+}
+
+static bool rect_matches(mano_rect_t left, mano_rect_t right) {
+    return left.x == right.x && left.y == right.y && left.w == right.w &&
+           left.h == right.h;
+}
+
+void mano_card_motion_list_reset(mano_card_motion_list_t *list) {
+    if (list == NULL) {
+        return;
+    }
+
+    motion_discard(list->items, list->count);
+    list->items = NULL;
+    list->count = 0U;
+    list->fresh = true;
+}
+
+void mano_card_motion_list_sync(mano_card_motion_list_t *list,
+                                const mano_card_view_t *cards, size_t count,
+                                const char *plus_label, size_t plus_size,
+                                const char *family, size_t family_size,
+                                mano_rect_t area, size_t columns,
+                                const mano_card_grid_style_t *style) {
+    if (list == NULL) {
+        return;
+    }
+
+    const bool has_plus = plus_label != NULL && plus_size > 0U;
+    const size_t total = count + (has_plus ? 1U : 0U);
+    mano_card_motion_t *previous = list->items;
+    const size_t old_count = list->count;
+    mano_card_motion_t *next = total > 0U ? calloc(total, sizeof(*next)) : NULL;
+
+    if (total == 0U || next == NULL) {
+        motion_discard(previous, old_count);
+        list->items = NULL;
+        list->count = 0U;
+        list->fresh = false;
+        return;
+    }
+
+    for (size_t index = 0; index < total; ++index) {
+        const bool plus = index >= count;
+        char buffer[32];
+        size_t key_size = 0U;
+        const char *key =
+            plus ? motion_plus_identity
+                 : mano_cards_identity(&cards[index], buffer, sizeof(buffer),
+                                       index, &key_size);
+
+        if (plus) {
+            key_size = sizeof(motion_plus_identity) - 1U;
+        }
+
+        const mano_rect_t slot = mano_card_grid_drawer_card_slot(
+            area, plus ? count : index, columns, style);
+
+        mano_card_motion_t *item = &next[index];
+        size_t match = SIZE_MAX;
+
+        for (size_t old = 0; old < old_count; ++old) {
+            if (mano_cards_key_equal(previous[old].key, previous[old].key_size,
+                                     key, key_size)) {
+                match = old;
+                break;
+            }
+        }
+
+        if (match != SIZE_MAX) {
+            *item = previous[match];
+            memset(&previous[match], 0, sizeof(previous[match]));
+
+            if (!rect_matches(item->target, slot)) {
+                item->from = item->box;
+                item->target = slot;
+                item->glide = 0.0F;
+            }
+
+            continue;
+        }
+
+        item->key = malloc(key_size + 1U);
+
+        if (item->key == NULL) {
+            motion_discard(next, index + 1U);
+            motion_discard(previous, old_count);
+            list->items = NULL;
+            list->count = 0U;
+            list->fresh = false;
+            return;
+        }
+
+        if (key_size > 0U) {
+            memcpy(item->key, key, key_size);
+        }
+
+        item->key[key_size] = '\0';
+        item->key_size = key_size;
+
+        if (plus) {
+            item->body_id = mano_card_grid_drawer_widget_key(
+                family, family_size, 0U, MANO_CARD_WIDGET_PLUS);
+        } else {
+            item->body_id =
+                motion_widget_key(family, family_size, 'b', key, key_size);
+            item->delete_id =
+                motion_widget_key(family, family_size, 'd', key, key_size);
+        }
+
+        if (item->body_id == 0U) {
+            item->body_id = mano_card_grid_drawer_widget_key(
+                family, family_size, index, MANO_CARD_WIDGET_BODY);
+        }
+
+        if (item->delete_id == 0U) {
+            item->delete_id = mano_card_grid_drawer_widget_key(
+                family, family_size, index, MANO_CARD_WIDGET_DELETE);
+        }
+
+        item->box = slot;
+        item->from = slot;
+        item->target = slot;
+        item->glide = motion_glide_seconds;
+        item->appear = list->fresh ? motion_appear_seconds : 0.0F;
+    }
+
+    motion_discard(previous, old_count);
+    list->items = next;
+    list->count = total;
+    list->fresh = false;
+}
+
+void mano_card_motion_list_advance(mano_card_motion_list_t *list, float delta) {
+    if (list == NULL) {
+        return;
+    }
+
+    for (size_t index = 0; index < list->count; ++index) {
+        mano_card_motion_t *item = &list->items[index];
+
+        if (item->glide < motion_glide_seconds) {
+            item->glide += delta;
+
+            if (item->glide > motion_glide_seconds) {
+                item->glide = motion_glide_seconds;
+            }
+        }
+
+        item->box = mano_cards_glide_box(item->from, item->target,
+                                         item->glide / motion_glide_seconds);
+
+        if (item->appear < motion_appear_seconds) {
+            item->appear += delta;
+
+            if (item->appear > motion_appear_seconds) {
+                item->appear = motion_appear_seconds;
+            }
+        }
+    }
+}
+
+const mano_card_motion_t *
+mano_card_motion_list_at(const mano_card_motion_list_t *list, size_t index) {
+    if (list == NULL || index >= list->count) {
+        return NULL;
+    }
+
+    return &list->items[index];
+}
+
+float mano_card_motion_alpha(const mano_card_motion_t *item) {
+    return mano_cards_transition(item->appear, motion_appear_seconds);
+}
+
+bool mano_card_motion_settled(const mano_card_motion_t *item) {
+    return item->glide >= motion_glide_seconds &&
+           item->appear >= motion_appear_seconds;
+}
+
+float mano_card_motion_scale(const mano_card_motion_t *item) {
+    return motion_appear_scale +
+           ((1.0F - motion_appear_scale) * mano_card_motion_alpha(item));
+}
+
+static mano_card_face_look_t card_face_look(const mano_card_view_t *card,
+                                            float opacity) {
     mano_card_face_look_t look;
     look.tint = mano_theme_surface;
     look.has_border = false;
@@ -187,6 +437,15 @@ void mano_card_grid_drawer_draw_card_frame(mano_frame_t *frame,
     look.fit = card->fit;
     look.image_dim = card->disabled ? 0.45F : 1.0F;
     look.opacity = opacity;
+    return look;
+}
+
+void mano_card_grid_drawer_draw_card_frame(mano_frame_t *frame,
+                                           const mano_card_geometry_t *geometry,
+                                           const mano_card_view_t *card,
+                                           mano_widget_state_t *state,
+                                           float opacity, bool plus) {
+    const mano_card_face_look_t look = card_face_look(card, opacity);
 
     mano_card_surface_draw_face(frame, geometry, &look);
 
@@ -215,6 +474,27 @@ void mano_card_grid_drawer_draw_card_frame(mano_frame_t *frame,
     if (plus) {
         mano_card_surface_draw_plus_mark(frame, geometry, opacity);
     }
+}
+
+void mano_card_grid_drawer_draw_ghost_card(mano_frame_t *frame,
+                                           const mano_card_view_t *card,
+                                           mano_rect_t box, float opacity) {
+    const mano_card_geometry_t geometry =
+        mano_card_geometry_for(box, MANO_THEME_CARD_RADIUS);
+    const mano_card_face_look_t look = card_face_look(card, opacity);
+
+    mano_card_surface_draw_face(frame, &geometry, &look);
+
+    const mano_card_bar_look_t bar = {card->name,
+                                      card->name_size,
+                                      card->name_tint,
+                                      MANO_CARD_BAR_HEIGHT,
+                                      MANO_THEME_CARD_NAME_SIZE,
+                                      false,
+                                      false,
+                                      opacity};
+
+    mano_card_surface_draw_bar(frame, &geometry, &bar);
 }
 
 void mano_card_grid_drawer_sync_drag_slots(mano_frame_t *frame, size_t count,
@@ -284,26 +564,23 @@ void mano_card_grid_drawer_handle_delete_press(
     }
 }
 
-void mano_card_grid_drawer_draw_grid_card(
-    mano_frame_t *frame, const char *family, size_t family_size, size_t index,
-    const mano_card_view_t *card, mano_rect_t box,
-    mano_reorder_list_view_t *reorder, bool dragging, bool *touch_started,
-    mano_card_grid_result_t *result, float opacity) {
+static void draw_grid_card_in(mano_frame_t *frame, const mano_card_view_t *card,
+                              mano_rect_t box, mano_widget_id_t body_id,
+                              mano_widget_id_t delete_id,
+                              mano_reorder_list_view_t *reorder, bool dragging,
+                              bool *touch_started, size_t index,
+                              mano_card_grid_result_t *result, float opacity,
+                              bool input_allowed) {
     const mano_card_geometry_t geometry =
         mano_card_geometry_for(box, MANO_THEME_CARD_RADIUS);
-
-    const mano_widget_id_t body_id = mano_card_grid_drawer_widget_key(
-        family, family_size, index, MANO_CARD_WIDGET_BODY);
-
-    const mano_widget_id_t delete_id = mano_card_grid_drawer_widget_key(
-        family, family_size, index, MANO_CARD_WIDGET_DELETE);
 
     mano_widget_state_t *body = mano_frame_state(frame, body_id);
     mano_widget_state_t *remove = mano_frame_state(frame, delete_id);
 
     const bool enabled = !card->disabled;
-    // A card that is still fading in takes no input and shows no hover.
-    const bool interactive = enabled && opacity >= 1.0F;
+    // A card that is still fading in, moving or fading out takes no input and
+    // shows no hover.
+    const bool interactive = input_allowed && enabled && opacity >= 1.0F;
     const bool hot = interactive && mano_frame_hot(frame, box);
 
     const bool over_delete =
@@ -325,8 +602,8 @@ void mano_card_grid_drawer_draw_grid_card(
 
     mano_focus_state_t *focus = mano_frame_focus(frame);
 
-    const bool held =
-        buttons.down && mano_focus_state_pressed_id(focus) == body_id;
+    const bool held = interactive && buttons.down &&
+                      mano_focus_state_pressed_id(focus) == body_id;
 
     mano_frame_approach(
         frame, &body->press,
@@ -346,15 +623,15 @@ void mano_card_grid_drawer_draw_grid_card(
     if (buttons.released && mano_focus_state_pressed_id(focus) == body_id) {
         mano_focus_state_set_pressed_id(focus, 0);
 
-        if ((reorder == NULL || touch.finger_released) &&
+        if (interactive && (reorder == NULL || touch.finger_released) &&
             mano_frame_hot(frame, box)) {
             result->has_pressed = true;
             result->pressed = index;
         }
     }
 
-    if (reorder != NULL && !dragging && !*touch_started && touch.long_pressed &&
-        hot && !over_delete) {
+    if (reorder != NULL && touch_started != NULL && !dragging &&
+        !*touch_started && touch.long_pressed && hot && !over_delete) {
         mano_reorder_list_begin_touch(reorder, index, box);
         *touch_started = true;
     }
@@ -368,15 +645,34 @@ void mano_card_grid_drawer_draw_grid_card(
     }
 }
 
-void mano_card_grid_drawer_draw_plus_card(
-    mano_frame_t *frame, const char *family, size_t family_size,
-    mano_rect_t area, size_t count, size_t columns,
-    const mano_card_grid_style_t *style, const char *plus_label,
-    size_t plus_label_size, bool dragging, mano_card_grid_result_t *result,
-    float opacity) {
-    const mano_rect_t box =
-        mano_card_grid_drawer_card_slot(area, count, columns, style);
+void mano_card_grid_drawer_draw_grid_card(
+    mano_frame_t *frame, const char *family, size_t family_size, size_t index,
+    const mano_card_view_t *card, mano_rect_t box,
+    mano_reorder_list_view_t *reorder, bool dragging, bool *touch_started,
+    mano_card_grid_result_t *result, float opacity) {
+    const mano_widget_id_t body_id = mano_card_grid_drawer_widget_key(
+        family, family_size, index, MANO_CARD_WIDGET_BODY);
 
+    const mano_widget_id_t delete_id = mano_card_grid_drawer_widget_key(
+        family, family_size, index, MANO_CARD_WIDGET_DELETE);
+
+    draw_grid_card_in(frame, card, box, body_id, delete_id, reorder, dragging,
+                      touch_started, index, result, opacity, true);
+}
+
+void mano_card_grid_drawer_draw_keyed_card(
+    mano_frame_t *frame, const mano_card_view_t *card, mano_rect_t box,
+    mano_widget_id_t body_id, mano_widget_id_t delete_id, bool input_allowed,
+    size_t index, mano_card_grid_result_t *result, float opacity) {
+    draw_grid_card_in(frame, card, box, body_id, delete_id, NULL, false, NULL,
+                      index, result, opacity, input_allowed);
+}
+
+void mano_card_grid_drawer_draw_plus_card_in(
+    mano_frame_t *frame, const char *family, size_t family_size,
+    mano_rect_t box, const char *plus_label, size_t plus_label_size,
+    bool dragging, bool input_allowed, mano_card_grid_result_t *result,
+    float opacity) {
     const mano_card_geometry_t geometry =
         mano_card_geometry_for(box, MANO_THEME_CARD_RADIUS);
 
@@ -390,8 +686,9 @@ void mano_card_grid_drawer_draw_plus_card(
     const mano_widget_id_t id = mano_card_grid_drawer_widget_key(
         family, family_size, 0, MANO_CARD_WIDGET_PLUS);
 
+    const bool interactive = input_allowed && opacity >= 1.0F;
     mano_widget_state_t *state = mano_frame_state(frame, id);
-    const bool hot = opacity >= 1.0F && mano_frame_hot(frame, box);
+    const bool hot = interactive && mano_frame_hot(frame, box);
 
     mano_frame_approach(frame, &state->hover,
                         (mano_anim_glide_t){hot ? 1.0F : 0.0F, hover_speed});
@@ -400,7 +697,8 @@ void mano_card_grid_drawer_draw_plus_card(
         mano_pointer_input_buttons(mano_frame_pointer(frame));
 
     mano_focus_state_t *focus = mano_frame_focus(frame);
-    const bool held = buttons.down && mano_focus_state_pressed_id(focus) == id;
+    const bool held =
+        interactive && buttons.down && mano_focus_state_pressed_id(focus) == id;
 
     mano_frame_approach(
         frame, &state->press,
@@ -414,13 +712,27 @@ void mano_card_grid_drawer_draw_plus_card(
     if (buttons.released && mano_focus_state_pressed_id(focus) == id) {
         mano_focus_state_set_pressed_id(focus, 0);
 
-        if (mano_frame_hot(frame, box)) {
+        if (interactive && mano_frame_hot(frame, box)) {
             result->plus_pressed = true;
         }
     }
 
     mano_card_grid_drawer_draw_card_frame(frame, &geometry, &plus, state,
                                           opacity, true);
+}
+
+void mano_card_grid_drawer_draw_plus_card(
+    mano_frame_t *frame, const char *family, size_t family_size,
+    mano_rect_t area, size_t count, size_t columns,
+    const mano_card_grid_style_t *style, const char *plus_label,
+    size_t plus_label_size, bool dragging, mano_card_grid_result_t *result,
+    float opacity) {
+    const mano_rect_t box =
+        mano_card_grid_drawer_card_slot(area, count, columns, style);
+
+    mano_card_grid_drawer_draw_plus_card_in(frame, family, family_size, box,
+                                            plus_label, plus_label_size,
+                                            dragging, true, result, opacity);
 }
 
 void mano_card_grid_drawer_draw_dragged_card(

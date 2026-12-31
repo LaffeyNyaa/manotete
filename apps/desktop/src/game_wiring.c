@@ -243,7 +243,19 @@ static void hook_on_session_leave(void *user, mano_screen_t from,
 
     wiring->active_room = NULL;
     wiring->active_driver = NULL;
-    mano_game_set_active_play(wiring->game, NULL, NULL);
+
+    // Stops session music, closes the room with a reason and releases the
+    // session and its play view.
+    mano_game_leave_session_screen(wiring->game);
+    wiring->play_view = NULL;
+}
+
+static void hook_stop_menu_background(void *user) {
+    mano_game_stop_menu_background(mano_game_wiring_of(user)->game);
+}
+
+static void hook_refresh_menu_background(void *user) {
+    mano_game_refresh_menu_background(mano_game_wiring_of(user)->game);
 }
 
 static void *hook_library_create(void *user, const char *root,
@@ -457,6 +469,10 @@ static void *hook_playback_create(void *user, const char *directory,
     wiring->playback =
         mano_playback_create(wiring->game, directory, directory_size);
 
+    // Only the replay screen enters through this hook, so the menu backdrop
+    // playback keeps its own immediate start without the reveal gate.
+    mano_playback_set_reveal(wiring->playback, true);
+
     return wiring->playback;
 }
 
@@ -564,6 +580,14 @@ void mano_game_wiring_update_session(mano_game_wiring_t *wiring) {
     if (session != NULL) {
         mano_session_update(session);
 
+        // An unexpected closure reports itself and returns to the menu; the
+        // leave hook releases the session once the transition commits.
+        mano_game_report_session_closed(wiring->game);
+
+        if (mano_game_play_view(wiring->game) == NULL) {
+            wiring->play_view = NULL;
+        }
+
         if (wiring->net_driver == NULL) {
             wiring->net_driver = mano_play_net_driver_create(session);
         }
@@ -642,6 +666,8 @@ mano_game_wiring_t *mano_game_wiring_create(mano_game_t *game) {
         .on_screen_enter = hook_on_screen_enter,
         .on_screen_leave = hook_on_screen_leave,
         .on_session_leave = hook_on_session_leave,
+        .stop_menu_background = hook_stop_menu_background,
+        .refresh_menu_background = hook_refresh_menu_background,
         .library_create = hook_library_create,
         .library_destroy = hook_library_destroy,
         .recover_recordings = hook_recover_recordings,

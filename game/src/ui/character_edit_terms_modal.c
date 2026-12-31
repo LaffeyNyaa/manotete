@@ -11,7 +11,6 @@
 #include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/text_field_widget.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_base.h"
@@ -299,12 +298,11 @@ bool mano_character_edit_terms_modal_draw_term_row(
                                           MANO_CHARACTER_BODY_GAP,
                                       row.y, metrics->input_width, row.h};
 
-        const mano_text_input_result_t result =
-            mano_text_field_widget_text_input(
-                mano_frame_text_fields(frame),
-                mano_widget_key_index(part == 0 ? "term-source" : "term-target",
-                                      11U, index),
-                box, &text, 0U, false, metrics->alpha, MANO_TEXT_CHARSET_ANY);
+        const mano_text_input_result_t result = mano_screen_text_field(
+            frame,
+            mano_widget_key_index(part == 0 ? "term-source" : "term-target",
+                                  11U, index),
+            box, &text, 0U, metrics->alpha, MANO_TEXT_CHARSET_ANY);
 
         if (result.changed) {
             free(*slot);

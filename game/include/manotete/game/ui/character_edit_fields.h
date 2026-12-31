@@ -56,27 +56,22 @@ void mano_character_edit_tint_input_text(mano_frame_t *frame,
 /// Rebuilds the localized gender and TTS option labels.
 void mano_character_edit_sync_option_labels(mano_character_state_t *view);
 
-/// Draws the field labels of the character form.
-void mano_character_edit_draw_labels(mano_frame_t *frame, mano_rect_t name_row,
-                                     mano_rect_t color_row,
-                                     mano_rect_t gender_row,
-                                     mano_rect_t tts_row);
-
 /// Draws the name field and the RGB color channels.
 void mano_character_edit_draw_name_and_color(
     mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
     mano_character_t *entry, mano_rect_t name_control,
     mano_rect_t color_control, const mano_character_edit_metrics_t *metrics);
 
-/// Draws the gender dropdown.
+/// Draws the gender dropdown; its option panel blocks the controls it covers
+/// through `covered`.
 void mano_character_edit_draw_gender_dropdown(
     mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
     mano_character_t *entry, mano_rect_t control, mano_panel_block_t *covered);
 
-/// Draws the TTS language dropdown and the terms button.
-void mano_character_edit_draw_tts_and_terms(
+/// Draws the TTS language dropdown; its option panel blocks the controls it
+/// covers through `covered`.
+void mano_character_edit_draw_tts_dropdown(
     mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t control,
-    const mano_character_edit_metrics_t *metrics, mano_panel_block_t *covered);
+    mano_character_t *entry, mano_rect_t control, mano_panel_block_t *covered);
 
 #endif // MANO_GAME_UI_CHARACTER_EDIT_FIELDS_H

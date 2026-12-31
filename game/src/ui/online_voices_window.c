@@ -10,7 +10,9 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/text_list.h"
+#include "manotete/game/ui/dialog_prompt.h"
 #include "manotete/game/ui/dialog_window.h"
+#include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/online_api_dialog.h"
 #include "manotete/game/ui/online_config_fields.h"
@@ -37,6 +39,49 @@ static void queue_operation(mano_online_api_state_t *state,
     mano_online_voice_jobs_submit(&state->voices.jobs, &target);
 }
 
+static void draw_delete_all_confirm(mano_frame_t *frame,
+                                    mano_online_api_state_t *state) {
+    mano_online_voices_modal_t *voices = &state->voices;
+
+    const char *title =
+        mano_locale_tr(mano_locale_instance(), "roomClonedVoiceDeleteAll", 24);
+
+    const char *body = mano_locale_tr(mano_locale_instance(),
+                                      "roomClonedVoiceDeleteAllConfirm", 31);
+
+    const char *confirm =
+        mano_locale_tr(mano_locale_instance(), "commonDelete", 12);
+
+    const mano_dialog_prompt_t prompt = {
+        .title = title,
+        .title_size = title != NULL ? strlen(title) : 0U,
+        .text = body,
+        .text_size = body != NULL ? strlen(body) : 0U,
+        .confirm = confirm,
+        .confirm_size = confirm != NULL ? strlen(confirm) : 0U,
+        .danger = true,
+        .cancel = true,
+    };
+
+    const bool ready =
+        voices->confirm_open && mano_fade_revealed(&voices->confirm_fade);
+
+    const mano_dialog_action_t action = mano_dialog_prompt_draw(
+        frame, mano_fade_alpha(&voices->confirm_fade), ready, &prompt);
+
+    if (action == MANO_DIALOG_ACTION_NONE || !voices->confirm_open) {
+        return;
+    }
+
+    voices->confirm_open = false;
+
+    if (action == MANO_DIALOG_ACTION_CONFIRM) {
+        queue_operation(state, "", 0U, true, true);
+        mano_text_list_destroy(&voices->ids);
+        mano_text_list_init(&voices->ids);
+    }
+}
+
 void mano_online_voices_window_draw_popup(
     mano_frame_t *frame, mano_game_t *game, mano_online_api_state_t *state,
     const char *screen, size_t screen_size, float list_max_height) {
@@ -45,8 +90,8 @@ void mano_online_voices_window_draw_popup(
     (void)screen_size;
 
     mano_online_voices_modal_t *voices = &state->voices;
-    const float opacity = voices->fade;
-    const bool ready = voices->fade >= 1.0F && !voices->closing;
+    const float opacity = mano_fade_alpha(&voices->fade);
+    const bool ready = mano_fade_revealed(&voices->fade);
 
     const float height = MANO_FORM_DIALOG_CONTENT_TOP + list_max_height +
                          MANO_ONLINE_CONFIG_FOOTER_GAP * 2.0F +
@@ -94,40 +139,28 @@ void mano_online_voices_window_draw_popup(
     const char *cancel =
         mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
 
-    const float cancel_width = MANO_SCREEN_HEADER_ACTION_MARGIN +
-                               MANO_ONLINE_CONFIG_VOICE_CANCEL_PADDING;
-
-    const mano_button_style_t style = {
-        .danger = true,
-        .alpha = alpha,
+    const mano_dialog_labels_t labels = {
+        .confirm = delete_all,
+        .confirm_size = strlen(delete_all),
+        .cancel = cancel,
+        .cancel_size = strlen(cancel),
     };
 
-    const mano_button_style_t cancel_style = {.alpha = alpha};
+    const mano_dialog_look_t look = {
+        .confirm_primary = true,
+        .confirm_danger = true,
+        .confirm_enabled = true,
+        .opacity = alpha,
+    };
 
-    if (mano_button_widget_button(
-            mano_frame_buttons(frame),
-            mano_widget_key("online-voices-delete-all",
-                            sizeof("online-voices-delete-all") - 1U),
-            (mano_rect_t){.x = footer.x,
-                          .y = footer.y,
-                          .w = footer.w - cancel_width - 8.0F,
-                          .h = footer_height},
-            delete_all, strlen(delete_all), &style)) {
-        voices->confirm_open = true;
-    }
-
-    const bool cancel_pressed = mano_button_widget_button(
-        mano_frame_buttons(frame), mano_widget_key("online-voices-cancel", 20),
-        (mano_rect_t){.x = mano_rect_right(footer) - cancel_width,
-                      .y = footer.y,
-                      .w = cancel_width,
-                      .h = footer_height},
-        cancel, strlen(cancel), &cancel_style);
-
-    const bool escape =
-        mano_dialog_window_ready(shell) && mano_screen_consume_escape(frame);
+    const mano_dialog_action_t action = mano_form_dialog_footer(
+        frame, footer, labels, look,
+        mano_widget_key("online-voices-delete-all",
+                        sizeof("online-voices-delete-all") - 1U),
+        mano_widget_key("online-voices-cancel", 20));
 
     const bool ready_now = mano_dialog_window_ready(shell);
+    const bool escape = ready_now && mano_screen_consume_escape(frame);
 
     mano_dialog_window_destroy(shell);
 
@@ -138,34 +171,16 @@ void mano_online_voices_window_draw_popup(
         return;
     }
 
-    if (voices->confirm_open && voices->confirm_fade >= 1.0F) {
-        const char *title_key = mano_locale_tr(mano_locale_instance(),
-                                               "roomClonedVoiceDeleteAll", 24);
-
-        const char *body = mano_locale_tr(
-            mano_locale_instance(), "roomClonedVoiceDeleteAllConfirm", 31);
-
-        const bool confirm = mano_form_dialog_confirmed(frame, false);
-        const bool reject = mano_form_dialog_cancelled(frame, false);
-
-        if (confirm || reject) {
-            voices->confirm_open = false;
-
-            if (confirm) {
-                queue_operation(state, "", 0U, true, true);
-                mano_text_list_destroy(&voices->ids);
-                mano_text_list_init(&voices->ids);
-            }
-        }
-
-        (void)title_key;
-        (void)body;
+    if (voices->confirm_open || mano_fade_visible(&voices->confirm_fade)) {
+        draw_delete_all_confirm(frame, state);
         return;
     }
 
-    if (ready_now && (cancel_pressed || escape)) {
+    if (ready_now && (action == MANO_DIALOG_ACTION_CANCEL || escape)) {
         voices->closing = true;
         voices->confirm_open = false;
         mano_online_modal_fade_cancel_jobs(voices);
+    } else if (ready_now && action == MANO_DIALOG_ACTION_CONFIRM) {
+        voices->confirm_open = true;
     }
 }

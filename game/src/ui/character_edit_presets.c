@@ -14,7 +14,7 @@
 #include "manotete/game/data/model_common.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/character_edit_presets_commit.h"
-#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/preset_voice_row.h"
 #include "manotete/game/ui/screen.h"
 
@@ -41,14 +41,19 @@ void mano_character_edit_reset_preset_editors(mano_frame_t *frame) {
 void mano_character_edit_draw_presets_field(
     mano_game_t *game, mano_frame_t *frame, mano_rect_t content,
     const mano_character_edit_metrics_t *metrics) {
-    const mano_row_boxes_t row = mano_form_split_row(
-        content, metrics->presets_top, (mano_row_share_t){0.0F});
-
     const char *label = TR("presetsField");
 
-    mano_screen_field_label(frame, row.label, label,
-                            label != NULL ? strlen(label) : 0U, 1.0F,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t row_spec = {
+        .area = content,
+        .top = metrics->presets_top,
+        .share = {0.0F},
+        .label = label,
+        .label_size = label != NULL ? strlen(label) : 0U,
+        .opacity = 1.0F,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t row = mano_form_field_row_begin(frame, &row_spec);
 
     const char *title = TR("presetsTitle");
 

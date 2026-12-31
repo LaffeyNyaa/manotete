@@ -56,11 +56,11 @@ void mano_menu_page_enter_about(mano_game_t *game) {
 }
 
 void mano_menu_page_enter_new_game(mano_game_t *game) {
-    mano_game_set_screen(game, MANO_SCREEN_NEW_GAME);
+    mano_game_lobby_enter_new(game);
 }
 
 void mano_menu_page_enter_join_game(mano_game_t *game) {
-    mano_game_set_screen(game, MANO_SCREEN_JOIN_GAME);
+    mano_game_lobby_enter_join(game);
 }
 
 void mano_menu_page_quit_game(mano_game_t *game) {

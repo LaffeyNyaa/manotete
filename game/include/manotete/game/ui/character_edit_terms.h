@@ -4,8 +4,16 @@
 #include <stdbool.h>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/rect.h"
+#include "manotete/game/ui/character_edit_fields_types.h"
 
 typedef struct mano_game mano_game_t;
+
+/// Draws the terms field row: its label and the button that opens the terms
+/// modal after snapshotting the character's current terms.
+void mano_character_edit_draw_terms_field(
+    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
+    mano_rect_t content, const mano_character_edit_metrics_t *metrics);
 
 /// Draws the centered terminology modal.
 void mano_character_edit_draw_terms_modal(mano_game_t *game,

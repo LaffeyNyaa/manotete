@@ -59,7 +59,9 @@ mano_row_boxes_t mano_form_split_row(mano_rect_t area, float top,
 /// @return The box an image of `aspect` fills inside `box` without cropping.
 mano_rect_t mano_form_contain_box(mano_rect_t box, float aspect);
 
-/// Draws the row and reports whether a press flipped its value.
+/// Draws the row and reports whether a press flipped its value. Compatibility
+/// wrapper over `mano_form_check_row`: the whole band toggles and hover/press
+/// animate the box, keyed by `look.box_id`; `look.row_id` is unused.
 bool mano_form_toggle_row(mano_frame_t *frame, mano_row_boxes_t row,
                           mano_toggle_row_look_t look);
 
@@ -90,14 +92,20 @@ int mano_form_dropdown_animated(mano_frame_t *frame, mano_widget_id_t id,
                                 const char *const *options, size_t count,
                                 mano_dropdown_state_t *state, float opacity);
 
-/// Draws a dropdown field whose option list lives for the whole frame.
+/// Draws a dropdown field whose option list lives for the whole frame. The
+/// panel queues as a deferred popup, closes on an outside press that it
+/// consumes, clamps and flips above the box near the bottom edge, picks only
+/// once fully open and keeps its rows clear of the scrollbar gutter.
+/// Thin wrapper over `mano_dropdown_field_draw`.
 void mano_form_dropdown_field(mano_frame_t *frame, mano_widget_id_t id,
                               mano_rect_t value_box, const char *const *options,
                               size_t count, mano_dropdown_state_t *state,
                               mano_dropdown_pick_fn on_pick, void *user,
                               bool enabled, float opacity);
 
-/// Draws the full dropdown field with an input cover and custom look.
+/// Draws the full dropdown field with a panel input cover, a custom label
+/// hook and the full presentation. Thin wrapper over
+/// `mano_dropdown_field_draw`.
 void mano_form_dropdown_field_covered(mano_frame_t *frame, mano_widget_id_t id,
                                       mano_rect_t value_box,
                                       const char *const *options, size_t count,
@@ -120,7 +128,9 @@ mano_rect_t mano_form_dialog_panel(mano_frame_t *frame, mano_rect_t box,
                                    const char *title, size_t title_size,
                                    float opacity);
 
-/// Draws the Confirm and Cancel buttons of a dialog footer, confirm first.
+/// Draws the Confirm and Cancel buttons of a dialog footer, confirm first and
+/// both sharing `area` with the 8 dp gap between them. A NULL or empty
+/// `labels.cancel` draws only the confirm button across the whole footer.
 mano_dialog_action_t mano_form_dialog_footer(mano_frame_t *frame,
                                              mano_rect_t area,
                                              mano_dialog_labels_t labels,

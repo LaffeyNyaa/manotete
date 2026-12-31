@@ -11,6 +11,7 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
 #include "manotete/game/net/session_load_owned.h"
+#include "manotete/game/net/session_private.h"
 #include "manotete/game/net/session_room.h"
 #include "manotete/game/net/session_scripts.h"
 #include "manotete/game/play/presentation.h"
@@ -116,12 +117,27 @@ void mano_session_apply_reject(mano_session_t *session, const void *data,
 
 void mano_session_apply_room_closed(mano_session_t *session, const void *data,
                                     size_t size) {
-    (void)data;
-    (void)size;
-
-    if (session != NULL) {
-        mano_session_room_set_error(session, "roomClosed", 10U);
+    if (session == NULL) {
+        return;
     }
+
+    const char *reason = "roomClosed";
+    size_t reason_size = sizeof("roomClosed") - 1U;
+
+    if (data != NULL && size >= sizeof(mano_message_room_closed_t)) {
+        const mano_message_room_closed_t *closed =
+            (const mano_message_room_closed_t *)data;
+
+        const size_t text_size =
+            mano_text_length(closed->reason, sizeof(closed->reason));
+
+        if (text_size > 0U) {
+            reason = closed->reason;
+            reason_size = text_size;
+        }
+    }
+
+    mano_session_room_set_error(session, reason, reason_size);
 }
 
 void mano_session_apply_room_state_packet(mano_session_t *session,
@@ -162,7 +178,7 @@ void mano_session_apply_enter_accepted(mano_session_t *session,
     ctx->room->self_id = accepted->player_id;
     ctx->room->has_listener_scene = true;
     ctx->room->listener_scene = accepted->scene;
-    ctx->stage = (uint8_t)MANO_SESSION_STAGE_PLAYING;
+    mano_session_private_set_stage(session, MANO_SESSION_STAGE_PLAYING);
     ctx->waiting_reason = (uint8_t)MANO_ACCEPT_WAIT_NONE;
 }
 

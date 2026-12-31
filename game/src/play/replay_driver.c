@@ -3,7 +3,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
+#include "manotete/game/recording/playback.h"
+
+static mano_playback_t *replay_playback(const void *context) {
+    return (mano_playback_t *)context;
+}
 
 static bool replay_observer_mode(const void *context) {
     (void)context;
@@ -31,8 +37,7 @@ static void replay_submit_chat(void *context, const char *text,
 }
 
 static void replay_submit_move(void *context, int scene) {
-    (void)context;
-    (void)scene;
+    mano_playback_submit_move(replay_playback(context), scene);
 }
 
 static void replay_submit_stand(void *context, uint32_t target) {
@@ -46,8 +51,7 @@ static void replay_submit_expression(void *context, uint32_t index) {
 }
 
 static void replay_submit_teleport(void *context, uint32_t target) {
-    (void)context;
-    (void)target;
+    mano_playback_submit_teleport(replay_playback(context), target);
 }
 
 static bool replay_admin_available(const void *context) {
@@ -69,29 +73,32 @@ static void replay_submit_kick(void *context, uint32_t target) {
 
 static bool replay_history_voice_available(const void *context,
                                            uint32_t utterance) {
-    (void)context;
-    (void)utterance;
-    return false;
+    return mano_playback_history_voice_available(replay_playback(context),
+                                                 utterance);
 }
 
 static void replay_play_history_voice(void *context, uint32_t utterance) {
-    (void)context;
-    (void)utterance;
+    mano_playback_history_play_voice(replay_playback(context), utterance);
 }
 
-static void replay_stop_history_voice(void *context) { (void)context; }
+static void replay_stop_history_voice(void *context) {
+    mano_playback_history_stop_voice(replay_playback(context));
+}
 
 static bool replay_history_voice_playing(const void *context) {
-    (void)context;
-    return false;
+    return mano_playback_history_voice_playing(replay_playback(context));
 }
 
 static mano_text_result_t
 replay_item_image_path(const void *context,
                        const uint8_t hash[MANO_ITEM_HASH_SIZE]) {
-    (void)context;
-    (void)hash;
-    return (mano_text_result_t){MANO_OK, NULL};
+    char *path = mano_playback_item_image_path(replay_playback(context), hash);
+
+    if (path == NULL) {
+        return (mano_text_result_t){MANO_ERR_NOT_FOUND, NULL};
+    }
+
+    return (mano_text_result_t){MANO_OK, path};
 }
 
 static const mano_play_driver_vtable_t REPLAY_VTABLE = {
@@ -113,14 +120,15 @@ static const mano_play_driver_vtable_t REPLAY_VTABLE = {
     .item_image_path = &replay_item_image_path,
 };
 
-void mano_play_replay_driver_init(mano_play_replay_driver_t *driver) {
+void mano_play_replay_driver_init(mano_play_replay_driver_t *driver,
+                                  mano_playback_t *playback) {
     if (driver == NULL) {
         return;
     }
 
     driver->base = (mano_play_driver_t){
         .vtable = &REPLAY_VTABLE,
-        .context = NULL,
+        .context = playback,
         .room = NULL,
     };
 }

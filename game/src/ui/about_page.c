@@ -10,11 +10,11 @@
 #include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/theme.h"
-#include "manotete/engine/ui/widget_base.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/about/document.h"
 #include "manotete/game/about/embedded_documents.h"
 #include "manotete/game/ui/about.h"
+#include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
 
 #define MANO_ABOUT_ROW_HEIGHT 38.0F
@@ -130,49 +130,15 @@ static float measured_document(mano_frame_t *frame, mano_about_state_t *state,
 
 static bool draw_row(mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
                      const char *label, size_t label_size, bool selected) {
-    mano_widget_state_t *widget = mano_frame_state(frame, id);
-    const bool pressed = mano_widget_pressable(frame, id, box, widget, true);
-
-    const float blend =
-        mano_widget_approach_select(frame, widget, selected, MANO_HOVER_SPEED);
-
-    const mano_state_shares_t shares = {
-        .hover = widget->hover,
-        .select = blend,
-        .press = widget->press,
-    };
-
-    const mano_face_steps_t face_steps = {
-        .rest = mano_theme_control,
-        .hover = mano_theme_control_hover,
-        .lit = mano_theme_selected,
-        .press = mano_theme_control_press,
-    };
-
-    const mano_face_steps_t line_steps = {
-        .rest = mano_theme_border,
-        .hover = mano_theme_border_hover,
-        .lit = mano_theme_border_strong,
-        .press = mano_theme_border_press,
-    };
-
-    const mano_corners_t radius =
-        mano_uniform_corners(MANO_THEME_CONTROL_RADIUS);
-
-    mano_draw_list_t *draw =
-        mano_surface_painter_draw(mano_frame_surfaces(frame));
-
-    mano_draw_list_fill_rounded(
-        draw, box, mano_widget_face_color(face_steps, shares), radius);
-
-    mano_draw_list_stroke(draw, box, mano_widget_face_color(line_steps, shares),
-                          radius, MANO_THEME_STROKE);
+    const mano_row_paint_t paint = mano_list_row_paint(
+        frame, id, box,
+        (mano_row_look_t){.selected = selected, .enabled = true}, 1.0F);
 
     mano_text_style_t style = mano_make_text_style(
         MANO_ABOUT_ROW_FONT,
-        mano_color_mix(mano_theme_body_text, mano_theme_body_text_hover, blend),
+        mano_color_mix(mano_theme_body_text, mano_theme_body_text_hover,
+                       paint.blend),
         MANO_TEXT_ALIGN_LEFT, MANO_ABOUT_ROW_HEIGHT, MANO_FONT_FACE_BODY);
-
     style.ellipsis = true;
 
     const mano_edge_insets_t inset = {
@@ -182,11 +148,14 @@ static bool draw_row(mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
         .bottom = 0.0F,
     };
 
-    mano_text_engine_draw(mano_surface_painter_text(mano_frame_surfaces(frame)),
-                          draw, label, label_size, mano_rect_inset(box, inset),
-                          &style);
+    mano_text_engine_t *text =
+        mano_surface_painter_text(mano_frame_surfaces(frame));
 
-    return pressed;
+    mano_text_engine_draw(
+        text, mano_surface_painter_draw(mano_frame_surfaces(frame)), label,
+        label_size, mano_rect_inset(box, inset), &style);
+
+    return paint.pressed;
 }
 
 static void reset_text_scroll(mano_frame_t *frame, mano_about_state_t *state) {

@@ -6,6 +6,8 @@
 #include <stdint.h>
 
 #include "manotete/game/core/text_list_types.h"
+#include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/form_types.h"
 
 /// Which online configuration modal is shown.
 typedef enum mano_online_config_dialog {
@@ -34,11 +36,9 @@ typedef struct mano_online_voice_job_list {
 typedef struct mano_online_config_modal {
     bool open;
     bool closing;
-    float fade;
-    bool provider_open;
-    int provider_index;
-    bool model_open;
-    int model_index;
+    mano_fade_t fade;
+    mano_dropdown_state_t provider;
+    mano_dropdown_state_t model;
     char *key;
     bool focus_request;
 } mano_online_config_modal_t;
@@ -47,9 +47,9 @@ typedef struct mano_online_config_modal {
 typedef struct mano_online_voices_modal {
     bool open;
     bool closing;
-    float fade;
+    mano_fade_t fade;
     bool confirm_open;
-    float confirm_fade;
+    mano_fade_t confirm_fade;
     char *api_key;
     mano_text_list_t ids;
     mano_online_voice_job_list_t jobs;

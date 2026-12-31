@@ -20,6 +20,11 @@ mano_script_host_playback(mano_server_state_t *state);
 /// Releases `state`'s script playback and all its strings.
 void mano_script_host_stop(mano_server_state_t *state);
 
+/// Resends the running playback's state and current line to a peer that
+/// joined mid-script; a no-op when no playback runs.
+void mano_server_script_send_state(mano_server_state_t *state,
+                                   uint32_t peer_id);
+
 /// Stages `name` from the host's own library and starts playback at `line_ms`.
 /// @return OK, or an error status when the script cannot be staged.
 mano_status_t mano_script_host_start(mano_server_state_t *state,

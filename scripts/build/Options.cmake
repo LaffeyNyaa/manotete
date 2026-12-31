@@ -66,7 +66,9 @@ function(mano_options_parse)
         elseif(arg STREQUAL "--no-tests")
             set(run_tests OFF)
         else()
-            mano_options_error("error: unrecognized argument: ${arg}")
+            mano_options_error(
+                "error: unrecognized argument: ${arg}\n       Usage: cmake -P scripts/Build.cmake -- [--msvc|--clang|--gcc|--android] [--debug|--release|--minsizerel] [--inference] [--no-tests]"
+            )
         endif()
     endwhile()
 

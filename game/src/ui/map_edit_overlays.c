@@ -15,6 +15,7 @@
 #include "manotete/game/core/game_types.h"
 #include "manotete/game/core/package_flow.h"
 #include "manotete/game/data/map.h"
+#include "manotete/game/data/model_common.h"
 #include "manotete/game/editor/editor_types.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/cards_dialog.h"
@@ -25,6 +26,7 @@
 #include "manotete/game/ui/scene_edit_page.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define FLOOR_ARROW_TOP 9.0F
 #define FLOOR_ARROW_RIGHT 14.0F
@@ -36,11 +38,6 @@
 #define MENU_BORDER 1.0F
 #define MENU_BODY ((MENU_PADDING * 2.0F) + (MENU_BORDER * 2.0F))
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
-
-static void floor_label(float value, char *out, size_t capacity) {
-    const int floor = (int)lroundf(value / 3.0F);
-    (void)snprintf(out, capacity, "F%d", floor);
-}
 
 void mano_map_edit_draw_floor_dropdown(mano_frame_t *frame,
                                        mano_map_editor_state_t *editor,
@@ -88,12 +85,15 @@ void mano_map_edit_draw_floor_dropdown(mano_frame_t *frame,
     }
 
     if (floor_count > 0U) {
-        char shown[32];
-        floor_label(floors[selected], shown, sizeof(shown));
+        const mano_text_result_t shown = mano_floor_label(floors[selected]);
 
-        mano_screen_label(frame, box, shown, strlen(shown),
-                          MANO_THEME_BODY_SIZE, mano_theme_body_text,
-                          MANO_TEXT_ALIGN_CENTER);
+        if (shown.status == MANO_OK && shown.text != NULL) {
+            mano_screen_label(frame, box, shown.text, strlen(shown.text),
+                              MANO_THEME_BODY_SIZE, mano_theme_body_text,
+                              MANO_TEXT_ALIGN_CENTER);
+        }
+
+        free(shown.text);
     }
 
     const char *glyph = "\xE2\x96\xBC";
@@ -117,20 +117,44 @@ void mano_map_edit_draw_floor_dropdown(mano_frame_t *frame,
         return;
     }
 
+    // The editor keeps floors in ascending order; the list presents the
+    // highest storey first, so a shown index mirrors the data array.
     char **options = calloc(floor_count, sizeof(*options));
 
     if (options == NULL) {
+        view->floor_open = false;
         return;
     }
 
-    for (size_t index = 0U; index < floor_count; ++index) {
-        char label[32];
-        floor_label(floors[index], label, sizeof(label));
-        options[index] = mano_ui_text_duplicate(label, strlen(label));
+    for (size_t shown = 0U; shown < floor_count; ++shown) {
+        const size_t index = floor_count - 1U - shown;
+        const mano_text_result_t label = mano_floor_label(floors[index]);
+
+        if (label.status == MANO_OK && label.text != NULL) {
+            options[shown] = label.text;
+        } else {
+            free(label.text);
+            options[shown] = mano_ui_text_duplicate("", 0U);
+        }
+
+        if (options[shown] == NULL) {
+            for (size_t other = 0U; other < floor_count; ++other) {
+                free(options[other]);
+            }
+
+            free(options);
+            view->floor_open = false;
+            return;
+        }
     }
 
+    const size_t shown_selected = floor_count - 1U - selected;
+
     mano_dropdown_state_t state_choice = {
-        .open = view->floor_open, .has_selected = true, .selected = selected};
+        .open = view->floor_open,
+        .has_selected = true,
+        .selected = shown_selected,
+    };
 
     const int picked = mano_form_dropdown_animated(
         frame, id, box, (const char *const *)options, floor_count,
@@ -140,7 +164,7 @@ void mano_map_edit_draw_floor_dropdown(mano_frame_t *frame,
 
     if (picked >= 0 && (size_t)picked < floor_count) {
         editor->has_floor_y = true;
-        editor->floor_y = floors[(size_t)picked];
+        editor->floor_y = floors[floor_count - 1U - (size_t)picked];
     }
 
     for (size_t index = 0U; index < floor_count; ++index) {

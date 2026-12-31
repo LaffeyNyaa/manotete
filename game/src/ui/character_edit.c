@@ -52,7 +52,8 @@ measure_edit(mano_frame_t *frame, const mano_page_boxes_t *boxes,
     metrics.gender_top = metrics.color_top + ROW_STEP;
     metrics.tts_top = metrics.gender_top + ROW_STEP;
     metrics.tone_top = metrics.tts_top + ROW_STEP;
-    metrics.presets_top = metrics.tone_top + ROW_STEP;
+    metrics.terms_top = metrics.tone_top + ROW_STEP;
+    metrics.presets_top = metrics.terms_top + ROW_STEP;
     metrics.persona_top = metrics.presets_top + ROW_STEP;
 
     metrics.section_top = metrics.persona_top +
@@ -165,6 +166,7 @@ static void draw_character_edit_fields(mano_game_t *game, mano_frame_t *frame,
     shifted.gender_top -= offset;
     shifted.tts_top -= offset;
     shifted.tone_top -= offset;
+    shifted.terms_top -= offset;
     shifted.presets_top -= offset;
     shifted.persona_top -= offset;
     shifted.section_top -= offset;
@@ -176,11 +178,9 @@ static void draw_character_edit_fields(mano_game_t *game, mano_frame_t *frame,
     mano_character_edit_draw_fields(game, frame, view, entry, content, &shifted,
                                     panel);
 
-    const mano_row_boxes_t tone_row = mano_form_split_row(
-        content, shifted.tone_top, (mano_row_share_t){0.0F});
+    mano_character_edit_draw_tone_field(game, frame, content, shifted.tone_top);
 
-    mano_character_edit_draw_tone_field(game, frame, tone_row.label,
-                                        tone_row.control, shifted.tone_top);
+    mano_character_edit_draw_terms_field(game, frame, view, content, &shifted);
 
     mano_character_edit_draw_presets_field(game, frame, content, &shifted);
 

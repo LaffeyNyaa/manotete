@@ -28,4 +28,11 @@ void mano_tests_anim_curves(void) {
 
     MANO_CHECK(fabsf(value - 1.0F) < 0.001F);
     MANO_CHECK(fabsf(velocity) < 0.001F);
+
+    MANO_CHECK(fabsf(mano_anim_smoothstep(0.0F) - 0.0F) < 0.0001F);
+    MANO_CHECK(fabsf(mano_anim_smoothstep(1.0F) - 1.0F) < 0.0001F);
+    MANO_CHECK(fabsf(mano_anim_smoothstep(0.5F) - 0.5F) < 0.0001F);
+    MANO_CHECK(fabsf(mano_anim_smoothstep(0.25F) - 0.15625F) < 0.0001F);
+    MANO_CHECK(fabsf(mano_anim_smoothstep(-2.0F) - 0.0F) < 0.0001F);
+    MANO_CHECK(fabsf(mano_anim_smoothstep(3.0F) - 1.0F) < 0.0001F);
 }

@@ -53,6 +53,19 @@ bool mano_button_widget_checkbox(mano_button_widget_t *widget,
                                  mano_widget_id_t id, mano_rect_t box,
                                  bool checked, bool enabled, float opacity);
 
+/// Draws a checkbox square that reacts to `hit_box` while painting only
+/// `box`: hovering or pressing anywhere in `hit_box` drives the square's
+/// hover and press animation and toggles it, so a row can make its whole band
+/// the click target without lighting up the row itself.
+/// @param box Painted square.
+/// @param hit_box Region whose hover and press drive the square; pass `box`
+/// for a square that reacts only over itself.
+/// @return The checkbox value after this frame's input.
+bool mano_button_widget_checkbox_in(mano_button_widget_t *widget,
+                                    mano_widget_id_t id, mano_rect_t box,
+                                    mano_rect_t hit_box, bool checked,
+                                    bool enabled, float opacity);
+
 /// Draws a slider over the given value and writes the dragged value back.
 /// @param value Slider value before input, and the dragged value after.
 /// @param range Value range the thumb maps onto.

@@ -21,6 +21,17 @@ uint64_t mano_session_private_note_receive(mano_session_t *session,
 void mano_session_private_set_stage(mano_session_t *session,
                                     mano_session_stage_t stage);
 
+/// Marks the session closed with a localized error key.
+void mano_session_private_fail(mano_session_t *session, const char *key,
+                               size_t key_size);
+
+/// Starts an ENet connection of the session's client host to `host:port`.
+bool mano_session_private_client_connect(mano_session_t *session,
+                                         const char *host, uint16_t port);
+
+/// @return Borrowed server aggregate data owned by `session`, or NULL.
+void *mano_session_private_server_data(mano_session_t *session);
+
 /// @return Malloc'ed cached path of the available resource `(owner, rel)`,
 /// or NULL when the resource is absent; caller frees.
 char *mano_session_private_resource_path(const mano_session_t *session,

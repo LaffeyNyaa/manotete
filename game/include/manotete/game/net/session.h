@@ -32,6 +32,14 @@ void mano_session_update(mano_session_t *session);
 /// @return The shared plain C session data, or NULL.
 mano_session_context_t *mano_session_context(mano_session_t *session);
 
+/// Tells every connected peer why the room is going away and drops them.
+void mano_session_close_room(mano_session_t *session, const char *reason_key,
+                             size_t reason_size);
+
+/// @return OK and the localized session error text, which the caller frees;
+/// ERR_NOT_FOUND when the session holds no error.
+mano_text_result_t mano_session_error_text(const mano_session_t *session);
+
 /// @return The shared room model the play screen draws, or NULL.
 const mano_play_room_t *mano_session_room_const(const mano_session_t *session);
 

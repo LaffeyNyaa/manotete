@@ -12,6 +12,7 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
 #include "manotete/game/net/session_net.h"
+#include "manotete/game/net/session_private.h"
 
 bool mano_session_request_role(mano_session_t *session,
                                const mano_playable_role_t *role) {
@@ -106,7 +107,7 @@ void mano_session_net_try_claim(mano_session_t *session) {
     }
 
     ctx->claim_sent = true;
-    ctx->stage = (uint8_t)MANO_SESSION_STAGE_LOADING;
+    mano_session_private_set_stage(session, MANO_SESSION_STAGE_LOADING);
     ctx->loading_step = (uint8_t)MANO_SESSION_LOADING_SYNC;
 
     mano_message_claim_t claim;

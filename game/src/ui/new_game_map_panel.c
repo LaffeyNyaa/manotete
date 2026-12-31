@@ -17,6 +17,8 @@
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/card_grid_drawer.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/new_game_host_form.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/screen.h"
@@ -53,31 +55,16 @@ void mano_new_game_map_panel_draw(mano_frame_t *frame, mano_game_t *game,
     const mano_map_list_t *maps = mano_store_maps(mano_game_data(game));
     const size_t count = maps != NULL ? maps->count : 0U;
 
-    float grid_width = base.w;
+    const mano_card_grid_fit_t fit = mano_cards_fit_scrolled_grid(
+        interior, MANO_NEW_GAME_PANEL_PADDING, count, false, &map_grid_style);
 
-    mano_card_grid_layout_t grid = mano_cards_measure_grid(
-        (mano_rect_t){.x = 0.0F, .y = 0.0F, .w = grid_width, .h = 0.0F}, count,
-        false, &map_grid_style);
-
-    float content_height = maps_content_height(&grid);
-
-    if (mano_scrolls(interior, content_height)) {
-        grid_width = fmaxf(1.0F, base.w - MANO_SCROLL_GUTTER);
-
-        grid = mano_cards_measure_grid(
-            (mano_rect_t){.x = 0.0F, .y = 0.0F, .w = grid_width, .h = 0.0F},
-            count, false, &map_grid_style);
-
-        content_height = maps_content_height(&grid);
-    }
-
-    const float usable_width =
-        mano_scroll_content_width(interior, content_height);
+    const float content_height = maps_content_height(&fit.layout);
+    const float grid_width = fit.width;
 
     const mano_rect_t inner = {
         .x = base.x,
         .y = base.y,
-        .w = fmaxf(1.0F, usable_width - (MANO_NEW_GAME_PANEL_PADDING * 2.0F)),
+        .w = fmaxf(1.0F, fit.width),
         .h = base.h,
     };
 
@@ -111,16 +98,12 @@ void mano_new_game_map_panel_draw(mano_frame_t *frame, mano_game_t *game,
                           hint, strlen(hint), MANO_THEME_SMALL_SIZE,
                           mano_theme_secondary, MANO_TEXT_ALIGN_LEFT);
     } else if (!assets_ready) {
-        const char *hint =
-            mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
-
-        mano_screen_label(frame,
-                          (mano_rect_t){.x = inner.x,
-                                        .y = hint_top,
-                                        .w = inner.w,
-                                        .h = MANO_MAP_EMPTY_HEIGHT},
-                          hint, strlen(hint), MANO_THEME_SMALL_SIZE,
-                          mano_theme_secondary, MANO_TEXT_ALIGN_LEFT);
+        mano_cards_draw_loading(
+            frame,
+            (mano_rect_t){.x = inner.x,
+                          .y = hint_top,
+                          .w = inner.w,
+                          .h = fmaxf(0.0F, mano_rect_bottom(base) - hint_top)});
     } else {
         mano_card_view_t *cards = calloc(count, sizeof(*cards));
 
@@ -140,25 +123,30 @@ void mano_new_game_map_panel_draw(mano_frame_t *frame, mano_game_t *game,
                                                       strlen(thumbnail))
                         : (mano_image_t){.texture = MANO_TEXTURE_NONE};
 
-                cards[index] = (mano_card_view_t){
-                    .name = entry->name,
-                    .name_size = strlen(entry->name),
-                    .image = cover.texture,
-                    .image_aspect = mano_image_aspect(&cover),
-                    .fit = MANO_CARD_FIT_COVER,
-                    .name_tint = mano_theme_body_text,
-                    .selected = lobby != NULL && lobby->map_selected &&
-                                lobby->map_index == index,
-                };
+                mano_card_view_t card = mano_card_view_defaults();
+                card.name = entry->name;
+                card.name_size = strlen(entry->name);
+                card.image = cover.texture;
+                card.image_aspect = mano_image_aspect(&cover);
+                card.selected = lobby != NULL && lobby->map_selected &&
+                                lobby->map_index == index;
+                cards[index] = card;
             }
+
+            // The grid fades in as one block once its images are ready; it
+            // accepts no click until that reveal settles.
+            mano_input_block_t *grid_guard =
+                opacity >= 1.0F ? NULL : mano_input_block_create(frame);
 
             const mano_card_grid_result_t result = mano_cards_draw_grid(
                 frame, "map-card", 8,
                 (mano_rect_t){.x = inner.x,
                               .y = hint_top,
                               .w = grid_width,
-                              .h = grid.height},
+                              .h = fit.layout.height},
                 cards, count, "", 0U, &map_grid_style, NULL, opacity);
+
+            mano_input_block_destroy(grid_guard);
 
             if (result.has_pressed && lobby != NULL) {
                 mano_lobby_state_t *mutable_lobby =

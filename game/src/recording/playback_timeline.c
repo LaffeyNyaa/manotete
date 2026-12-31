@@ -374,6 +374,32 @@ void mano_playback_timeline_attach(mano_playback_timeline_t *timeline,
     }
 }
 
+void mano_playback_timeline_prepare(mano_playback_timeline_t *timeline,
+                                    const mano_play_room_t *room,
+                                    uint64_t time_ms) {
+    if (timeline == NULL || timeline->source == NULL) {
+        return;
+    }
+
+    const uint64_t limit = time_ms + MANO_REPLAY_VOICE_PRELOAD_MS;
+
+    while (timeline->preload_cursor < timeline->schedule_count &&
+           timeline_start_of(timeline,
+                             timeline->schedule[timeline->preload_cursor]) <=
+               limit) {
+        timeline_preload(timeline, room,
+                         timeline->schedule[timeline->preload_cursor]);
+
+        ++timeline->preload_cursor;
+    }
+}
+
+bool mano_playback_timeline_preparing(
+    const mano_playback_timeline_t *timeline) {
+    return timeline != NULL &&
+           (timeline->seek_decodes > 0U || timeline->pending_count > 0U);
+}
+
 void mano_playback_timeline_update(mano_playback_timeline_t *timeline,
                                    const mano_play_room_t *room,
                                    uint64_t time_ms) {

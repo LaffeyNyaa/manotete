@@ -6,36 +6,39 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/button_widget.h"
-#include "manotete/engine/ui/context.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/surface_painter.h"
-#include "manotete/engine/ui/text_field_widget.h"
+#include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/lobby_form.h"
 #include "manotete/game/core/settings.h"
 #include "manotete/game/data/store.h"
+#include "manotete/game/ui/dialog_window.h"
+#include "manotete/game/ui/dropdown_helpers.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/new_game_metrics.h"
+#include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state_join.h"
+#include "manotete/game/ui/ui_text.h"
 
 #define MANO_ROLE_MODAL_WIDTH 420.0F
+#define MANO_ROLE_ADD_DIALOG_WIDTH 340.0F
 #define MANO_ROLE_ROW_PITCH 40.0F
 #define MANO_ROLE_EMPTY_HEIGHT 36.0F
 #define MANO_ROLE_HEADER_HEIGHT 32.0F
-#define MANO_ROLE_FIRST_GAP 12.0F
-#define MANO_ROLE_FOOTER_GAP 10.0F
-#define MANO_ROLE_DIALOG_TOP 56.0F
-#define MANO_ROLE_DIALOG_PADDING 16.0F
+#define MANO_ROLE_FIRST_GAP 8.0F
+#define MANO_ROLE_FOOTER_GAP 12.0F
+#define MANO_ROLE_ACTION_SPACE 80.0F
+#define MANO_ROLE_ADD_BUTTON_PADDING 14.0F
 
 static void release_role_add_modal(mano_new_game_state_t *state) {
     state->role_add_open = false;
-    state->role_add_index = 0;
-    state->role_add_dropdown_open = false;
+    state->role_add_choice = (mano_dropdown_state_t){0};
     mano_fade_reset(&state->role_add_modal);
 }
 
@@ -170,20 +173,39 @@ void mano_new_game_roles_close_role_add_modal(mano_new_game_state_t *state) {
     }
 
     state->role_add_open = false;
-    state->role_add_dropdown_open = false;
+    state->role_add_choice.open = false;
     mano_fade_sync(&state->role_add_modal, false);
 }
 
-static void draw_modal_frame(mano_frame_t *frame, mano_rect_t box,
-                             float opacity) {
-    const mano_panel_look_t look = {
-        .face = mano_theme_dialog,
-        .line = mano_theme_border_strong,
-        .radius = MANO_THEME_PANEL_RADIUS,
-    };
+static bool listed_role(const mano_lobby_state_t *lobby, const char *id) {
+    if (id == NULL) {
+        return false;
+    }
 
-    mano_surface_painter_panel_surface(mano_frame_surfaces(frame), box, look,
-                                       opacity);
+    for (size_t index = 0U; index < lobby->prepared_roles.count; ++index) {
+        const char *candidate = lobby->prepared_roles.items[index].character_id;
+
+        if (candidate != NULL && strcmp(candidate, id) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static size_t collect_candidates(const mano_lobby_state_t *lobby,
+                                 const mano_character_list_t *characters,
+                                 size_t *out, size_t capacity) {
+    size_t found = 0U;
+
+    for (size_t index = 0U; index < characters->count && found < capacity;
+         ++index) {
+        if (!listed_role(lobby, characters->items[index].id)) {
+            out[found++] = index;
+        }
+    }
+
+    return found;
 }
 
 static void draw_role_row(mano_frame_t *frame, const mano_lobby_state_t *lobby,
@@ -232,13 +254,104 @@ static void draw_role_row(mano_frame_t *frame, const mano_lobby_state_t *lobby,
     }
 }
 
+static float add_button_width(mano_frame_t *frame, const char *label,
+                              size_t label_size) {
+    const mano_text_style_t add_text = mano_make_text_style(
+        MANO_THEME_SMALL_SIZE, mano_theme_body_text, MANO_TEXT_ALIGN_CENTER,
+        MANO_ROLE_HEADER_HEIGHT, MANO_FONT_FACE_BODY);
+
+    return mano_text_engine_measure(
+               mano_surface_painter_text(mano_frame_surfaces(frame)), label,
+               label_size, &add_text) +
+           ((MANO_ROLE_ADD_BUTTON_PADDING + MANO_THEME_STROKE) * 2.0F);
+}
+
+static void draw_role_list_header(mano_frame_t *frame,
+                                  const mano_lobby_state_t *lobby,
+                                  mano_new_game_state_t *state,
+                                  const mano_character_list_t *characters,
+                                  mano_rect_t content, float opacity,
+                                  bool ready) {
+    const float header_top = content.y;
+
+    const char *add_label =
+        mano_locale_tr(mano_locale_instance(), "commonAdd", 9);
+
+    const size_t add_size = add_label != NULL ? strlen(add_label) : 0U;
+    const float add_width = add_button_width(frame, add_label, add_size);
+
+    const float name_width =
+        fmaxf(1.0F, content.w - MANO_ROLE_ACTION_SPACE - add_width - 12.0F);
+
+    const char *character_label =
+        mano_locale_tr(mano_locale_instance(), "roleListCharacter", 17);
+
+    const char *unique_label =
+        mano_locale_tr(mano_locale_instance(), "roleListUnique", 14);
+
+    mano_screen_label_elided(
+        frame,
+        (mano_rect_t){content.x, header_top, name_width,
+                      MANO_ROLE_HEADER_HEIGHT},
+        character_label, character_label != NULL ? strlen(character_label) : 0,
+        MANO_THEME_SMALL_SIZE,
+        mano_color_scaled_alpha(mano_theme_secondary, opacity),
+        MANO_TEXT_ALIGN_LEFT);
+
+    mano_screen_label_elided(
+        frame,
+        (mano_rect_t){content.x + name_width, header_top,
+                      content.w - name_width - add_width - 12.0F,
+                      MANO_ROLE_HEADER_HEIGHT},
+        unique_label, unique_label != NULL ? strlen(unique_label) : 0,
+        MANO_THEME_SMALL_SIZE,
+        mano_color_scaled_alpha(mano_theme_secondary, opacity),
+        MANO_TEXT_ALIGN_CENTER);
+
+    size_t *candidates = characters != NULL && characters->count > 0U
+                             ? malloc(characters->count * sizeof(*candidates))
+                             : NULL;
+
+    const size_t candidate_count =
+        candidates != NULL ? collect_candidates(lobby, characters, candidates,
+                                                characters->count)
+                           : 0U;
+
+    free(candidates);
+
+    const mano_button_style_t add_style = {
+        false,
+        false,
+        candidate_count == 0U,
+        MANO_THEME_SMALL_SIZE,
+        MANO_TEXT_ALIGN_CENTER,
+        opacity,
+        1.0F,
+    };
+
+    if (ready &&
+        mano_button_widget_button(
+            mano_frame_buttons(frame),
+            mano_widget_key("role-add", sizeof("role-add") - 1U),
+            (mano_rect_t){mano_rect_right(content) - add_width, header_top,
+                          add_width, MANO_ROLE_HEADER_HEIGHT},
+            add_label, add_size, &add_style)) {
+        state->role_add_choice = (mano_dropdown_state_t){
+            .open = false,
+            .has_selected = true,
+            .selected = 0U,
+        };
+        state->role_add_open = true;
+        mano_fade_sync(&state->role_add_modal, true);
+    }
+}
+
 void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
                                      mano_frame_t *frame,
                                      mano_new_game_state_t *state) {
     mano_game_t *game = mano_lobby_host_owner(host);
     mano_lobby_state_t *lobby = mano_lobby_form_state(mano_game_lobby(game));
 
-    (void)mano_game_data(game);
     mano_screen_advance_fade(frame, &state->role_list_modal);
 
     if (lobby == NULL || !lobby->role_list_open) {
@@ -256,51 +369,56 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
         return;
     }
 
-    const mano_rect_t viewport =
-        mano_frame_metrics_viewport(mano_frame_metrics_of(frame));
-
     const float rows_height =
         lobby->prepared_roles.count == 0U
             ? MANO_ROLE_EMPTY_HEIGHT
             : (float)lobby->prepared_roles.count * MANO_ROLE_ROW_PITCH;
 
-    const float height = MANO_ROLE_DIALOG_TOP + MANO_ROLE_FIRST_GAP +
-                         MANO_ROLE_HEADER_HEIGHT + rows_height +
-                         MANO_ROLE_FOOTER_GAP + MANO_THEME_MODAL_FOOTER_HEIGHT +
-                         MANO_ROLE_DIALOG_PADDING + MANO_THEME_STROKE;
+    const float height = MANO_FORM_DIALOG_CONTENT_TOP +
+                         MANO_ROLE_HEADER_HEIGHT + MANO_ROLE_FIRST_GAP +
+                         rows_height + MANO_ROLE_FOOTER_GAP +
+                         MANO_THEME_MODAL_FOOTER_HEIGHT +
+                         MANO_FORM_DIALOG_PADDING + MANO_THEME_STROKE;
 
-    const mano_rect_t box = {
-        .x = (viewport.w - MANO_ROLE_MODAL_WIDTH) * 0.5F,
-        .y = (viewport.h - height) * 0.5F,
-        .w = MANO_ROLE_MODAL_WIDTH,
-        .h = height,
-    };
-
-    draw_modal_frame(frame, box, opacity);
-
-    const char *header =
+    const char *title =
         mano_locale_tr(mano_locale_instance(), "roomHostRoles", 13);
 
-    mano_screen_label(
-        frame,
-        (mano_rect_t){.x = box.x + MANO_ROLE_DIALOG_PADDING,
-                      .y = box.y + MANO_ROLE_FIRST_GAP,
-                      .w = box.w - (MANO_ROLE_DIALOG_PADDING * 2.0F),
-                      .h = MANO_ROLE_HEADER_HEIGHT},
-        header, strlen(header), MANO_THEME_SECTION_SIZE, mano_theme_body_text,
-        MANO_TEXT_ALIGN_LEFT);
+    const bool ready =
+        !state->role_add_open && mano_fade_revealed(&state->role_list_modal);
 
-    const float rows_top = box.y + MANO_ROLE_DIALOG_TOP + MANO_ROLE_FIRST_GAP;
+    const mano_dialog_shape_t shape = {
+        .width = MANO_ROLE_MODAL_WIDTH,
+        .height = height,
+        .margin = MANO_MODAL_MARGIN,
+    };
 
-    const float footer_top = mano_rect_bottom(box) -
-                             MANO_THEME_MODAL_FOOTER_HEIGHT -
-                             MANO_ROLE_DIALOG_PADDING;
+    mano_dialog_window_t *shell = mano_dialog_window_create(
+        frame, shape, title, strlen(title), opacity, ready);
+
+    if (shell == NULL) {
+        return;
+    }
+
+    const float alpha = mano_dialog_window_alpha(shell);
+    const mano_rect_t content = mano_dialog_window_content(shell);
+    const mano_rect_t footer = mano_dialog_window_footer_box(shell);
+    const bool ready_now = mano_dialog_window_ready(shell);
+
+    const mano_store_t *data = mano_game_data(game);
+    const mano_character_list_t *characters =
+        data != NULL ? mano_store_characters(data) : NULL;
+
+    draw_role_list_header(frame, lobby, state, characters, content, alpha,
+                          ready_now);
+
+    const float rows_top =
+        content.y + MANO_ROLE_HEADER_HEIGHT + MANO_ROLE_FIRST_GAP;
 
     const mano_rect_t list_view = {
-        .x = box.x + MANO_ROLE_DIALOG_PADDING,
+        .x = content.x,
         .y = rows_top,
-        .w = box.w - (MANO_ROLE_DIALOG_PADDING * 2.0F),
-        .h = fmaxf(0.0F, footer_top - MANO_ROLE_FOOTER_GAP - rows_top),
+        .w = content.w,
+        .h = fmaxf(0.0F, footer.y - MANO_ROLE_FOOTER_GAP - rows_top),
     };
 
     const mano_widget_id_t scroll_id = mano_widget_key("role-list-scroll", 16);
@@ -320,7 +438,8 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
                                         .w = list_view.w,
                                         .h = MANO_ROLE_EMPTY_HEIGHT},
                           empty, strlen(empty), MANO_THEME_SMALL_SIZE,
-                          mano_theme_secondary, MANO_TEXT_ALIGN_LEFT);
+                          mano_color_scaled_alpha(mano_theme_secondary, alpha),
+                          MANO_TEXT_ALIGN_LEFT);
     } else {
         for (size_t index = 0U; index < lobby->prepared_roles.count; ++index) {
             draw_role_row(
@@ -330,7 +449,7 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
                                    ((float)index * MANO_ROLE_ROW_PITCH),
                               .w = list_view.w,
                               .h = MANO_ROW_HEIGHT},
-                opacity, &remove_index);
+                alpha, &remove_index);
         }
     }
 
@@ -350,47 +469,39 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
                                      .offset = offset};
 
     mano_scroll_widget_area_end(mano_frame_scrolling(frame), scroll_id,
-                                list_view, view, opacity);
+                                list_view, view, alpha);
 
-    const float footer_y = footer_top;
-    const char *add = mano_locale_tr(mano_locale_instance(), "commonAdd", 9);
     const char *ok = mano_locale_tr(mano_locale_instance(), "commonOk", 8);
-
     const char *cancel =
         mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
 
-    const mano_button_style_t button_style = {.alpha = opacity};
+    const mano_dialog_labels_t labels = {
+        .confirm = ok,
+        .confirm_size = strlen(ok),
+        .cancel = cancel,
+        .cancel_size = strlen(cancel),
+    };
 
-    if (mano_button_widget_button(
-            mano_frame_buttons(frame), mano_widget_key("role-add", 8),
-            (mano_rect_t){.x = box.x + MANO_ROLE_DIALOG_PADDING,
-                          .y = footer_y,
-                          .w = 100.0F,
-                          .h = MANO_THEME_MODAL_FOOTER_HEIGHT},
-            add, strlen(add), &button_style)) {
-        state->role_add_open = true;
-        mano_fade_sync(&state->role_add_modal, true);
+    const mano_dialog_look_t look = {
+        .confirm_primary = true,
+        .confirm_enabled = true,
+        .opacity = alpha,
+    };
+
+    mano_dialog_action_t action = mano_form_dialog_footer(
+        frame, footer, labels, look,
+        mano_widget_key("role-confirm", sizeof("role-confirm") - 1U),
+        mano_widget_key("role-cancel", sizeof("role-cancel") - 1U));
+
+    if (ready_now && mano_screen_consume_escape(frame)) {
+        action = MANO_DIALOG_ACTION_CANCEL;
     }
 
-    if (mano_button_widget_button(
-            mano_frame_buttons(frame),
-            mano_widget_key("role-confirm", sizeof("role-confirm") - 1U),
-            (mano_rect_t){.x = mano_rect_right(box) - 220.0F,
-                          .y = footer_y,
-                          .w = 100.0F,
-                          .h = MANO_THEME_MODAL_FOOTER_HEIGHT},
-            ok, strlen(ok), &button_style)) {
+    mano_dialog_window_destroy(shell);
+
+    if (action == MANO_DIALOG_ACTION_CONFIRM) {
         mano_lobby_host_confirm_role_modal(host);
-    }
-
-    if (mano_button_widget_button(
-            mano_frame_buttons(frame),
-            mano_widget_key("role-cancel", sizeof("role-cancel") - 1U),
-            (mano_rect_t){.x = mano_rect_right(box) - 110.0F,
-                          .y = footer_y,
-                          .w = 100.0F,
-                          .h = MANO_THEME_MODAL_FOOTER_HEIGHT},
-            cancel, strlen(cancel), &button_style)) {
+    } else if (action == MANO_DIALOG_ACTION_CANCEL) {
         mano_lobby_host_cancel_role_modal(host);
     }
 }
@@ -398,132 +509,176 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
 void mano_new_game_roles_draw_role_add_modal(mano_frame_t *frame,
                                              mano_game_t *game,
                                              mano_new_game_state_t *state) {
-    (void)mano_game_data(game);
     mano_screen_advance_fade(frame, &state->role_add_modal);
 
-    if (!state->role_add_open) {
-        mano_fade_reset(&state->role_add_modal);
+    if (!state->role_add_open && !mano_fade_visible(&state->role_add_modal)) {
+        release_role_add_modal(state);
         return;
     }
 
     const float opacity = mano_fade_alpha(&state->role_add_modal);
 
     if (opacity <= 0.0F) {
-        if (state->role_add_modal.target <= 0.0F) {
+        if (!state->role_add_open && state->role_add_modal.target <= 0.0F) {
             release_role_add_modal(state);
         }
 
         return;
     }
 
-    const mano_rect_t viewport =
-        mano_frame_metrics_viewport(mano_frame_metrics_of(frame));
+    const float height = MANO_FORM_DIALOG_CONTENT_TOP + MANO_FORM_ROW_GAP +
+                         MANO_ROW_HEIGHT + MANO_ROLE_FOOTER_GAP +
+                         MANO_THEME_MODAL_FOOTER_HEIGHT +
+                         MANO_FORM_DIALOG_PADDING + MANO_THEME_STROKE;
 
-    const float width = 340.0F;
-    const float height = 180.0F;
+    const char *title =
+        mano_locale_tr(mano_locale_instance(), "roleListAddTitle", 16);
 
-    const mano_rect_t box = {
-        .x = (viewport.w - width) * 0.5F,
-        .y = (viewport.h - height) * 0.5F,
-        .w = width,
-        .h = height,
+    const bool ready =
+        state->role_add_open && mano_fade_revealed(&state->role_add_modal);
+
+    const mano_dialog_shape_t shape = {
+        .width = MANO_ROLE_ADD_DIALOG_WIDTH,
+        .height = height,
+        .margin = MANO_MODAL_MARGIN,
     };
 
-    draw_modal_frame(frame, box, opacity);
+    mano_dialog_window_t *shell = mano_dialog_window_create(
+        frame, shape, title, strlen(title), opacity, ready);
 
-    const char *label =
-        mano_locale_tr(mano_locale_instance(), "roomHostRoles", 13);
+    if (shell == NULL) {
+        return;
+    }
 
+    const float alpha = mano_dialog_window_alpha(shell);
+    const mano_rect_t content = mano_dialog_window_content(shell);
+    const mano_rect_t footer = mano_dialog_window_footer_box(shell);
+    const bool ready_now = mano_dialog_window_ready(shell);
+
+    const mano_store_t *data = mano_game_data(game);
+    const mano_character_list_t *characters =
+        data != NULL ? mano_store_characters(data) : NULL;
+    mano_lobby_state_t *lobby = mano_lobby_form_state(mano_game_lobby(game));
+
+    const size_t character_count = characters != NULL ? characters->count : 0U;
+
+    size_t *candidates = character_count > 0U
+                             ? malloc(character_count * sizeof(*candidates))
+                             : NULL;
+
+    const size_t candidate_count =
+        candidates != NULL && lobby != NULL
+            ? collect_candidates(lobby, characters, candidates, character_count)
+            : 0U;
+
+    const size_t option_count = candidate_count + 1U;
+    const char **options = calloc(option_count, sizeof(*options));
+
+    const char *pick =
+        mano_locale_tr(mano_locale_instance(), "roleListPick", 12);
+
+    if (options != NULL) {
+        options[0] = pick != NULL ? pick : "";
+
+        for (size_t index = 0U; index < candidate_count; ++index) {
+            const char *name = characters->items[candidates[index]].name;
+            options[index + 1U] = name != NULL ? name : "";
+        }
+
+        mano_dropdown_state_sync(
+            &state->role_add_choice, state->role_add_choice.open,
+            (int)state->role_add_choice.selected, option_count);
+
+        const char *label =
+            mano_locale_tr(mano_locale_instance(), "roleListCharacter", 17);
+
+        const mano_form_field_row_t field = {
+            .area = content,
+            .top = content.y + MANO_FORM_ROW_GAP,
+            .share = {.value = 0.40F},
+            .label = label,
+            .label_size = strlen(label),
+            .opacity = alpha,
+            .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+        };
+
+        const mano_row_boxes_t row = mano_form_field_row_begin(frame, &field);
+
+        mano_panel_block_t *covered = mano_panel_block_create(frame);
+
+        const mano_dropdown_field_spec_t spec = {
+            .id = mano_widget_key("role-add-choice",
+                                  sizeof("role-add-choice") - 1U),
+            .value_box = row.control,
+            .options = options,
+            .count = option_count,
+            .state = &state->role_add_choice,
+            .covered = covered,
+            .look = {.enabled = ready_now, .opacity = alpha},
+        };
+
+        mano_dropdown_field_draw(frame, &spec);
+        mano_panel_block_destroy(covered);
+    } else {
+        mano_dropdown_state_sync(&state->role_add_choice, false, 0, 0U);
+    }
+
+    const char *add = mano_locale_tr(mano_locale_instance(), "commonAdd", 9);
     const char *cancel =
         mano_locale_tr(mano_locale_instance(), "commonCancel", 12);
 
-    const mano_button_style_t button_style = {.alpha = opacity};
+    const size_t selected = state->role_add_choice.selected;
+    const bool confirm_enabled = ready_now && selected > 0U;
 
-    mano_screen_label(
-        frame,
-        (mano_rect_t){.x = box.x + MANO_ROLE_DIALOG_PADDING,
-                      .y = box.y + MANO_ROLE_DIALOG_PADDING,
-                      .w = box.w - (MANO_ROLE_DIALOG_PADDING * 2.0F),
-                      .h = 28.0F},
-        label, strlen(label), MANO_THEME_SECTION_SIZE, mano_theme_body_text,
-        MANO_TEXT_ALIGN_LEFT);
+    const mano_dialog_labels_t labels = {
+        .confirm = add,
+        .confirm_size = strlen(add),
+        .cancel = cancel,
+        .cancel_size = strlen(cancel),
+    };
 
-    const char *add = mano_locale_tr(mano_locale_instance(), "commonAdd", 9);
+    const mano_dialog_look_t look = {
+        .confirm_primary = true,
+        .confirm_enabled = confirm_enabled,
+        .opacity = alpha,
+    };
 
-    if (mano_button_widget_button(
-            mano_frame_buttons(frame),
-            mano_widget_key("role-add-confirm",
-                            sizeof("role-add-confirm") - 1U),
-            (mano_rect_t){.x = box.x + MANO_ROLE_DIALOG_PADDING,
-                          .y = mano_rect_bottom(box) -
-                               MANO_THEME_MODAL_FOOTER_HEIGHT - 8.0F,
-                          .w = 100.0F,
-                          .h = MANO_THEME_MODAL_FOOTER_HEIGHT},
-            add, strlen(add), &button_style)) {
-        const mano_store_t *data = mano_game_data(game);
+    mano_dialog_action_t action = mano_form_dialog_footer(
+        frame, footer, labels, look,
+        mano_widget_key("role-add-confirm", sizeof("role-add-confirm") - 1U),
+        mano_widget_key("role-add-cancel", sizeof("role-add-cancel") - 1U));
 
-        if (data != NULL) {
-            const mano_character_list_t *characters =
-                mano_store_characters(data);
+    if (ready_now && mano_screen_consume_escape(frame)) {
+        action = MANO_DIALOG_ACTION_CANCEL;
+    }
 
-            const size_t index = (size_t)state->role_add_index;
+    mano_dialog_window_destroy(shell);
 
-            if (index < characters->count) {
-                mano_lobby_state_t *lobby =
-                    mano_lobby_form_state(mano_game_lobby(game));
+    if (action == MANO_DIALOG_ACTION_CONFIRM && confirm_enabled &&
+        selected <= candidate_count && candidates != NULL && lobby != NULL &&
+        characters != NULL) {
+        const size_t picked = candidates[selected - 1U];
+        const mano_character_t *choice = &characters->items[picked];
+        const size_t index = lobby->prepared_roles.count;
 
-                const char *id = characters->items[index].id;
-                const size_t id_size = strlen(id);
-                char *copy = malloc(id_size + 1U);
+        if (mano_lobby_host_role_list_copy(&lobby->prepared_roles,
+                                           lobby->prepared_roles.items,
+                                           lobby->prepared_roles.count + 1U)) {
+            const size_t length = choice->id != NULL ? strlen(choice->id) : 0U;
 
-                if (copy != NULL) {
-                    memcpy(copy, id, id_size);
-                    copy[id_size] = '\0';
+            lobby->prepared_roles.items[index].character_id =
+                mano_ui_text_duplicate(choice->id, length);
 
-                    if (lobby->prepared_roles.count ==
-                        lobby->prepared_roles.capacity) {
-                        const size_t capacity =
-                            lobby->prepared_roles.capacity == 0U
-                                ? 4U
-                                : lobby->prepared_roles.capacity * 2U;
-
-                        mano_lobby_host_role_t *grown =
-                            realloc(lobby->prepared_roles.items,
-                                    capacity * sizeof(*grown));
-
-                        if (grown != NULL) {
-                            lobby->prepared_roles.items = grown;
-                            lobby->prepared_roles.capacity = capacity;
-                        }
-                    }
-
-                    if (lobby->prepared_roles.count <
-                        lobby->prepared_roles.capacity) {
-                        lobby->prepared_roles
-                            .items[lobby->prepared_roles.count++] =
-
-                            (mano_lobby_host_role_t){.character_id = copy,
-                                                     .unique = false};
-                    } else {
-                        free(copy);
-                    }
-                }
+            if (lobby->prepared_roles.items[index].character_id != NULL) {
+                lobby->prepared_roles.items[index].unique = false;
             }
+
+            mano_new_game_roles_close_role_add_modal(state);
         }
-
-        release_role_add_modal(state);
+    } else if (action == MANO_DIALOG_ACTION_CANCEL) {
+        mano_new_game_roles_close_role_add_modal(state);
     }
 
-    if (mano_button_widget_button(
-            mano_frame_buttons(frame),
-            mano_widget_key("role-add-cancel", sizeof("role-add-cancel") - 1U),
-            (mano_rect_t){.x = mano_rect_right(box) - MANO_ROLE_DIALOG_PADDING -
-                               100.0F,
-                          .y = mano_rect_bottom(box) -
-                               MANO_THEME_MODAL_FOOTER_HEIGHT - 8.0F,
-                          .w = 100.0F,
-                          .h = MANO_THEME_MODAL_FOOTER_HEIGHT},
-            cancel, strlen(cancel), &button_style)) {
-        release_role_add_modal(state);
-    }
+    free(options);
+    free(candidates);
 }

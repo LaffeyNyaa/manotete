@@ -14,7 +14,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/screen_router_types.h"
 #include "manotete/game/ui/dialog_window.h"
-#include "manotete/game/ui/interactivity_scope.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/script_edit_chrome.h"
@@ -146,8 +146,8 @@ void mano_script_export_dialog_open(mano_game_t *game,
         session->frame_rate = MANO_SCRIPT_EXPORT_FRAME_RATE_COUNT - 1;
     }
 
-    session->resolution_open = false;
-    session->frame_rate_open = false;
+    session->resolution_dropdown.open = false;
+    session->frame_rate_dropdown.open = false;
     session->cancelling = false;
     session->overwrite_pending = false;
     mano_fade_reset(&session->overwrite);
@@ -165,8 +165,8 @@ void mano_script_export_dialog_dismiss_settings(mano_script_state_t *state) {
         mano_script_state_video_export(state);
 
     mano_fade_sync(&session->settings, false);
-    session->resolution_open = false;
-    session->frame_rate_open = false;
+    session->resolution_dropdown.open = false;
+    session->frame_rate_dropdown.open = false;
     session->overwrite_pending = false;
 }
 
@@ -210,8 +210,8 @@ void mano_script_export_dialog_draw_settings(mano_game_t *game,
 
     const mano_rect_t content = mano_dialog_window_content(shell);
 
-    mano_interactivity_scope_t scope =
-        mano_interactivity_scope_begin(frame, interactive);
+    mano_input_block_t *scope =
+        mano_input_block_create_interactive(frame, interactive);
 
     mano_panel_block_t *block = mano_panel_block_create(frame);
 
@@ -225,7 +225,7 @@ void mano_script_export_dialog_draw_settings(mano_game_t *game,
         mano_panel_block_destroy(block);
     }
 
-    mano_interactivity_scope_end(&scope);
+    mano_input_block_destroy(scope);
     mano_dialog_window_destroy(shell);
     mano_script_export_dialog_draw_overwrite_prompt(game, session, frame);
 }

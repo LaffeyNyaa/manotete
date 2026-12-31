@@ -442,7 +442,6 @@ set(MANO_GAME_SOURCES
     game/src/ui/bar_readouts.c
     game/src/ui/bots_conversation.c
     game/src/ui/bots_stats_caption.c
-    game/src/ui/card_dialog_drawer.c
     game/src/ui/card_grid_drawer.c
     game/src/ui/card_list_page.c
     game/src/ui/card_lists.c
@@ -465,6 +464,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/character_edit_terms.c
     game/src/ui/character_edit_terms_modal.c
     game/src/ui/character_edit_voice.c
+    game/src/ui/dialog_prompt.c
     game/src/ui/dialog_window.c
     game/src/ui/dialogue.c
     game/src/ui/drag_list.c
@@ -474,8 +474,8 @@ set(MANO_GAME_SOURCES
     game/src/ui/export_result.c
     game/src/ui/fade.c
     game/src/ui/form.c
+    game/src/ui/form_row.c
     game/src/ui/input_block.c
-    game/src/ui/interactivity_scope.c
     game/src/ui/label_cache.c
     game/src/ui/link_detour.c
     game/src/ui/link_row_routing.c

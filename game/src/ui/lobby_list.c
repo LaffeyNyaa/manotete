@@ -203,7 +203,8 @@ void mano_lobby_host_draw_server_list(const mano_lobby_host_t *host,
     mano_server_list_page_draw_toolbar(game, area, opacity, interactive);
 
     if (view->click_timer > 0.0F) {
-        view->click_timer -= 0.016F;
+        view->click_timer -=
+            mano_frame_metrics_dt(mano_frame_metrics_of(frame));
 
         if (view->click_timer < 0.0F) {
             view->click_timer = 0.0F;

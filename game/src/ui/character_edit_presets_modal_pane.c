@@ -9,7 +9,6 @@
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/text_area_widget.h"
 #include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/text_field_widget.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
@@ -19,6 +18,7 @@
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/form_row.h"
 #include "manotete/game/ui/preset_voice_row.h"
 #include "manotete/game/ui/scene_edit_page.h"
 #include "manotete/game/ui/screen.h"
@@ -137,14 +137,20 @@ void mano_character_edit_draw_preset_detail(mano_game_t *game,
 
     const float label_share = mano_preset_voice_row_label_share(frame, pane);
 
-    const mano_row_boxes_t name_row =
-        mano_form_split_row(pane, pane.y, (mano_row_share_t){label_share});
-
     const char *name_label = TR("presetsName");
 
-    mano_screen_field_label(frame, name_row.label, name_label,
-                            name_label != NULL ? strlen(name_label) : 0U, alpha,
-                            MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_form_field_row_t name_spec = {
+        .area = pane,
+        .top = pane.y,
+        .share = {label_share},
+        .label = name_label,
+        .label_size = name_label != NULL ? strlen(name_label) : 0U,
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
+
+    const mano_row_boxes_t name_row =
+        mano_form_field_row_begin(frame, &name_spec);
 
     mano_text_buffer_t name = {
         item->name != NULL ? item->name : "",
@@ -153,11 +159,9 @@ void mano_character_edit_draw_preset_detail(mano_game_t *game,
     };
 
     if (item->name != NULL) {
-        const mano_text_input_result_t result =
-            mano_text_field_widget_text_input(
-                mano_frame_text_fields(frame),
-                mano_widget_key("preset-name", 11U), name_row.control, &name,
-                MANO_PRESET_NAME_CAPACITY, false, alpha, MANO_TEXT_CHARSET_ANY);
+        const mano_text_input_result_t result = mano_screen_text_field(
+            frame, mano_widget_key("preset-name", 11U), name_row.control, &name,
+            MANO_PRESET_NAME_CAPACITY, alpha, MANO_TEXT_CHARSET_ANY);
 
         if (result.changed) {
             mano_game_character_editor(game)->presets_message[0] = '\0';
@@ -215,12 +219,18 @@ void mano_character_edit_draw_preset_detail(mano_game_t *game,
 
     const char *voice_label = TR("presetsVoice");
 
-    const mano_row_boxes_t voice_row =
-        mano_form_split_row(pane, voice_top, (mano_row_share_t){label_share});
+    const mano_form_field_row_t voice_spec = {
+        .area = pane,
+        .top = voice_top,
+        .share = {label_share},
+        .label = voice_label,
+        .label_size = voice_label != NULL ? strlen(voice_label) : 0U,
+        .opacity = alpha,
+        .caption_shift = MANO_SCREEN_FIELD_CAPTION_SHIFT,
+    };
 
-    mano_screen_field_label(frame, voice_row.label, voice_label,
-                            voice_label != NULL ? strlen(voice_label) : 0U,
-                            alpha, MANO_SCREEN_FIELD_CAPTION_SHIFT);
+    const mano_row_boxes_t voice_row =
+        mano_form_field_row_begin(frame, &voice_spec);
 
     const mano_preset_voice_boxes_t boxes = mano_preset_voice_row_measure_boxes(
         frame, voice_row.control, voice_top);

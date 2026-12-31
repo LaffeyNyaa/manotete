@@ -1,12 +1,13 @@
 #include "manotete/game/ui/script_edit_chrome_dropdown.h"
 
 #include <stddef.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "manotete/engine/ui/dropdown_widget.h"
 #include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/widget_common.h"
+#include "manotete/game/ui/dropdown_helpers.h"
+#include "manotete/game/ui/form.h"
 
 void mano_script_chrome_dropdown_draw(
     mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
@@ -14,50 +15,52 @@ void mano_script_chrome_dropdown_draw(
     int selected, bool *open, float alpha, mano_script_pick_fn on_pick,
     void *user, bool enabled, bool centered,
     mano_script_dropdown_insets_t insets, mano_rect_t *panel_area) {
-    const bool usable = enabled && count > 0;
+    const char *const *items = options != NULL && options->items != NULL
+                                   ? (const char *const *)options->items
+                                   : NULL;
+
+    if (items == NULL) {
+        count = 0U;
+    } else if (count > options->count) {
+        count = options->count;
+    }
+
+    const bool usable = enabled && count > 0U;
 
     if (!usable) {
         *open = false;
     }
 
-    const size_t shown_size = shown != NULL ? strlen(shown) : 0;
+    const size_t shown_size = shown != NULL ? strlen(shown) : 0U;
     const bool has_current = selected >= 0 && (size_t)selected < count;
-    const size_t current = has_current ? (size_t)selected : 0;
+    const size_t current = has_current ? (size_t)selected : 0U;
 
     (void)mano_dropdown_widget_button(mano_frame_dropdowns(frame), id, box,
                                       shown, shown_size, open, usable, alpha);
 
-    mano_dropdown_option_t *entries = NULL;
+    if (usable) {
+        mano_dropdown_state_t state = {
+            .open = *open,
+            .has_selected = has_current,
+            .selected = current,
+        };
 
-    if (count > 0) {
-        entries = malloc(count * sizeof(*entries));
-    }
+        const int picked = mano_dropdown_animate(frame, id, box, items, count,
+                                                 &state, NULL, NULL, alpha);
 
-    if (entries != NULL) {
-        for (size_t i = 0; i < count; ++i) {
-            entries[i].text = options->items[i];
-            entries[i].size = strlen(options->items[i]);
+        *open = state.open;
+
+        if (picked >= 0 && on_pick != NULL) {
+            on_pick(picked, user);
         }
+    } else {
+        // A disabled or empty dropdown still lets an open panel fade away.
+        (void)mano_form_dropdown_reveal(frame, id, false);
     }
 
-    const mano_widget_state_t *state = mano_frame_state(frame, id);
-    const float reveal = state != NULL ? state->reveal : 0.0F;
-    const size_t actual_count = entries != NULL ? count : 0;
+    const float reveal = mano_frame_state(frame, id)->reveal;
 
-    mano_dropdown_widget_panel(mano_frame_dropdowns(frame), id, box, entries,
-                               actual_count, reveal, alpha, has_current,
-                               current, false);
-
-    const int picked = mano_dropdown_widget_panel_pick(
-        mano_frame_dropdowns(frame), id, box, actual_count);
-
-    if (picked >= 0 && on_pick != NULL) {
-        on_pick(picked, user);
-    }
-
-    free(entries);
-
-    if (panel_area != NULL && (*open || reveal > 0.0F)) {
+    if (panel_area != NULL && count > 0U && (*open || reveal > 0.0F)) {
         *panel_area = mano_dropdown_widget_panel_box(
             mano_frame_dropdowns(frame), box, count, reveal);
     }
