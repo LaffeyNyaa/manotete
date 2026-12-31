@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - "v*"
-
 # Actions stay pinned to full commit SHAs (with the tag they name beside them)
 # so a mutable major tag cannot redirect a release build to new code.
 permissions:
@@ -95,7 +94,7 @@ jobs:
           restore-keys: vcpkg-windows-
       - name: Build
         shell: bash
-        run: python scripts/build.py --clang --minsizerel
+        run: cmake -P scripts/Build.cmake -- --clang --minsizerel
       - name: Package
         shell: bash
         env:
@@ -178,7 +177,7 @@ jobs:
           restore-keys: vcpkg-linux-
       - name: Build
         shell: bash
-        run: python3 scripts/build.py --clang --minsizerel
+        run: cmake -P scripts/Build.cmake -- --clang --minsizerel
       - name: Package
         shell: bash
         env:
@@ -266,7 +265,7 @@ jobs:
           echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
       - name: Build
         shell: bash
-        run: python3 scripts/build.py --android --minsizerel
+        run: cmake -P scripts/Build.cmake -- --android --minsizerel
       - name: Package
         shell: bash
         env:

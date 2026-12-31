@@ -11,7 +11,7 @@ if(NOT DEFINED ENV{ANDROID_NDK_HOME} OR "$ENV{ANDROID_NDK_HOME}" STREQUAL "")
     message(
         FATAL_ERROR
             "The arm64-android triplet needs ANDROID_NDK_HOME to point at an installed NDK; "
-            "build through scripts/build.py --android, which sets it, or export it yourself."
+            "build through scripts/Build.cmake --android, which sets it, or export it yourself."
     )
 endif()
 

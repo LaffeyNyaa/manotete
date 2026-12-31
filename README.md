@@ -18,10 +18,10 @@ Manotete is a multiplayer online visual novel game written in C17. Everything is
 
 ## Building
 
-You need Python 3, CMake, a C17 compiler (MSVC, Clang or GCC) and vcpkg with `VCPKG_ROOT` configured. Then run:
+You need CMake, a C17 compiler (MSVC, Clang or GCC) and vcpkg with `VCPKG_ROOT` configured. Then run:
 
 ```
-python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release|--minsizerel] [--inference] [--no-tests]
+cmake -P scripts/Build.cmake -- [--msvc|--clang|--gcc|--android] [--debug|--release|--minsizerel] [--inference] [--no-tests]
 ```
 
 The game lands in `build/<toolchain>-<configuration>/dist`. `--inference` additionally builds the local inference library and downloads its translation GGUF model from HuggingFace. Android builds also need the Android SDK/NDK and a JDK, and are signed with the key named by `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`.

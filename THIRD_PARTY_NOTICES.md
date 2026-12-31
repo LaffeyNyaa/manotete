@@ -5,7 +5,6 @@ third-party work listed below. This document states, for each component: the res
 the SPDX license identifier (or the license's own name where no SPDX id applies), the upstream
 project, the copyright or notice line exactly as it appears in the upstream license file, and
 the file under [licenses/](licenses/) that holds that component's license text.
-
 See [CREDITS.md](CREDITS.md) for the short acknowledgement page.
 
 ## How the license texts in `licenses/` were obtained
@@ -19,7 +18,6 @@ without normalising anything first. Components that ship the same kind of licens
 separate copies, each carrying its own copyright lines: zlib and libWebP both use permissive texts
 and store 1002 and 2932 bytes respectively, and the MIT and BSD-3-Clause texts likewise appear
 once per component rather than once per identifier.
-
 Every text that arrives through a vcpkg port was downloaded from the upstream project at the tag
 vcpkg resolved for the pinned baseline and then compared with the copy vcpkg already had in its
 build tree (`buildtrees/<port>/src/<resolved directory>`) by `SHA256`; all of them matched.
@@ -27,7 +25,6 @@ Components that do not come from a vcpkg port record their own upstream source �
 revision, or the commit a vendored file was taken from — in their sections below. The bytes and
 hash quoted per component below are of the stored file, so the check can be repeated with
 `Get-FileHash licenses/<component>.txt -Algorithm SHA256`.
-
 Several components publish more than one text, and they are stored as one file per component,
 joined with a single blank line between parts, each part verbatim:
 
@@ -45,9 +42,7 @@ joined with a single blank line between parts, each part verbatim:
 - `licenses/libwebp.txt`: `COPYING`, then `PATENTS` of libWebP 1.6.0.
 - `licenses/libcurl.txt`: `COPYING`, then the quoted ISC notice of `lib/curlx/inet_ntop.c` and
   `inet_pton.c` of curl 8.23.0.
-
-Two display notes, neither of which changes a stored byte:
-
+  Two display notes, neither of which changes a stored byte:
 - A handful of upstream texts use typographic symbols (the copyright sign, en and em dashes,
   curly quotes). The device font the interface uses covers the Latin alphabet but not those
   symbols, and the text rasterizer prints a question mark for a glyph a face lacks. The About
@@ -214,10 +209,8 @@ Two display notes, neither of which changes a stored byte:
   public-domain grant places no notice condition on a binary distribution, and the About screen is
   scoped to texts a build must carry. The file stays in `licenses/` so a build can be traced.
 - Notice lines, as they appear at the top of `dr_mp3.h` and in the stored license:
-
   > `MP3 audio decoder. Choice of public domain or MIT-0. See license statements at the end of this file.`
   > `This is free and unencumbered software released into the public domain.`
-
 - dr_mp3's decoder derives from minimp3 (the header says so and quotes its CC0 dedication at the
   bottom); the project no longer uses the `minimp3` vcpkg port, so that port's separate text is
   gone with it.
@@ -344,11 +337,9 @@ Two display notes, neither of which changes a stored byte:
   identical to the resolved tree in vcpkg's build tree. Both alternatives are in this one file.
 - Notice lines, as they appear in upstream `LICENSE` ("This software is available under 2
   licenses -- choose whichever you prefer."):
-
   > `ALTERNATIVE A - MIT License`
   > `Copyright (c) 2017 Sean Barrett`
   > `ALTERNATIVE B - Public Domain (www.unlicense.org)`
-
 - Note: the vcpkg port metadata records the second alternative as `CC-PDDC`; the upstream file
   resolved for this version labels it the Unlicense / public domain, and both descriptions are
   reproduced above rather than reconciled.
@@ -365,9 +356,7 @@ Two display notes, neither of which changes a stored byte:
   <https://raw.githubusercontent.com/Mbed-TLS/mbedtls/mbedtls-3.6.5/LICENSE> (tag `mbedtls-3.6.5`),
   which is the version the manifest's baseline resolves.
 - Copyright line, as it appears in `LICENSE`:
-
   > `Copyright The Mbed TLS Contributors`
-
 - Why it is listed although the Windows build does not contain it: the Android target resolves
   curl's TLS feature to this library, and the custom triplet links it as a shared object inside
   the APK, so that distribution must carry its text; it does, compiled into the binary and shown
@@ -393,7 +382,7 @@ Two display notes, neither of which changes a stored byte:
 
 # 2. Build-time / host tooling (not shipped, not linked into the game)
 
-These run only on the developer machine during `python scripts/build.py`. Their objects are not
+These run only on the developer machine during `cmake -P scripts/Build.cmake`. Their objects are not
 part of any redistributed binary, which limits the obligations to attribution.
 
 ## glslang 16.4.0 (host feature `tools`)
@@ -416,11 +405,9 @@ part of any redistributed binary, which limits the obligations to attribution.
   shader-dictionary terms. Deviating from the "Apache-2.0 OR MIT" shorthand, this is what the
   resolved upstream file actually says.
 - Copyright lines, as they appear in upstream `LICENSE.txt`:
-
   > `// Copyright (C) 2015-2018 Google, Inc.`
   > `Copyright (c) 2002, NVIDIA Corporation.`
   > `** Copyright (c) 2014-2016 The Khronos Group Inc.`
-
 - Used for: compiling the GLSL 440 shader masters (engine and inference) to SPIR-V at build time.
 
 ## SPIRV-Cross 1.4.363.0 (host)
@@ -443,10 +430,8 @@ part of any redistributed binary, which limits the obligations to attribution.
   the resolved tree in vcpkg's build tree.
 - Copyright lines, as they appear in upstream `.reuse/dep5` and `LICENSES/LicenseRef-KhronosFreeUse.txt`
   (upstream `LICENSE` is the bare Apache-2.0 text and carries no copyright line):
-
   > `Copyright: 2016-2021 The Khronos Group, Inc.`
   > `Copyright (c) 2014-2020 The Khronos Group Inc.`
-
 - Used for: generating HLSL (Shader Model 5.0), GLSL 440 and GLSL ES 310 from SPIR-V at build time.
 
 ## SPIRV-Headers 1.4.363.0 — transitive (via SPIRV-Cross, host)
@@ -484,7 +469,6 @@ Dependency acquisition and the build environment: `vcpkg` itself is MIT
 [licenses/vcpkg.txt](licenses/vcpkg.txt) — 1073 bytes, SHA-256
 `1ee376fc340e0aa6ad6a3581c94126e741468705096ac92263048a21daa86460`, from
 <https://raw.githubusercontent.com/microsoft/vcpkg/5cad485d1ddb649c8fa1022bf0b3908555e6e6ba/LICENSE.txt>.
-
 The helper ports it pulls in for this build (`vcpkg-cmake`, `vcpkg-cmake-config`,
 `vcpkg-cmake-get-vars`, `vcpkg-make`, `vcpkg-tool-meson`, `vcpkg-get-python-packages`, and
 `gperf`) are vcpkg infrastructure that runs only on the build host. Their individual
@@ -502,9 +486,7 @@ this project's distribution.
   with the standard Apache-2.0 text and then appends the notices for software bundled inside
   the Gradle distribution; the whole file is stored.
 - Notice line, as it appears in the Gradle distribution's `NOTICE` file:
-
   > `NOTICE file corresponding to the section 4 d of the Apache License, Version 2.0, in this case for the Gradle distribution.`
-
 - Neither the stored `LICENSE` nor `NOTICE` prints a copyright line naming the holder; the
   holder is Gradle, Inc. per the upstream project. Used only to package the Android build; the
   wrapper is not inside the APK.
@@ -522,7 +504,6 @@ this project's distribution.
 HLSL is precompiled to DXBC at build time with `fxc` from the installed Windows SDK. The SDK is
 not a redistributable third-party dependency of this project and no SDK license text is included
 here; the generated DXBC is this project's own build output. The About page does not list `fxc`: no license text is bundled for it.
-
 ---
 
 # 3. Test executable (not shipped)
@@ -531,7 +512,6 @@ The test suite is plain C with CTest and no third-party test framework: one exec
 lightweight assertion macros, each case selected by a command-line argument and registered with
 `add_test`. It is built only when `MANOTETE_BUILD_TESTS` is on, and no test binary or test-only
 dependency is distributed with the game, so no test-only license text is stored in `licenses/`.
-
 ---
 
 # 4. Vendored upstream source in this repository
@@ -547,9 +527,7 @@ upstream tree. Provenance is recorded in
 
 - License: the SDL zlib license, [licenses/sdl.txt](licenses/sdl.txt); SPDX `Zlib`.
 - Copyright line, as it appears in SDL 3.4.20's `LICENSE.txt`:
-
   > `Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>`
-
 - The vendored `.java` files carry no per-file copyright or license header of their own; they are
   covered by the SDL distribution notice quoted above, which is reproduced here to satisfy
   restriction 3 of the zlib license.
@@ -560,7 +538,7 @@ upstream tree. Provenance is recorded in
 
 # 5. AI model (downloaded during the build, not in the source tree)
 
-The GGUF file is not part of this repository. `python scripts/build.py --inference` downloads
+The GGUF file is not part of this repository. `cmake -P scripts/Build.cmake -- --inference` downloads
 it from <https://huggingface.co/LaffeyNyaa/manotete> into the gitignored `assets/models`. The
 upstream model card is the authoritative source for model details and limitations. The model
 is Apache-2.0; a build that carries inference embeds its license text and the About page lists

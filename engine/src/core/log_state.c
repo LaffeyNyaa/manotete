@@ -18,7 +18,14 @@
 // disk the game ships onto.
 static const uint64_t MAX_LOG_FILE_BYTES = UINT64_C(16) * 1024U * 1024U;
 
-static const size_t MAX_LOG_FILES = 8U;
+// MSVC C mode has no VLA, so the sizes of stack arrays must be macros.
+#define MANO_MAX_LOG_FILES 8U
+
+#define MANO_LOG_NAME_CAPACITY 96U
+
+#define MANO_LINE_SCRATCH_CAPACITY 4096U
+
+#define MANO_LOG_HEAD_CAPACITY 64U
 
 static const int MAX_CONSECUTIVE_WRITE_FAILURES = 3;
 
@@ -31,14 +38,6 @@ static const char LOG_TOKEN_DIGITS[] = "0123456789abcdef";
 static const char LOG_UNAVAILABLE_KEY[] = "logFileUnavailable";
 
 static const size_t LOG_TOKEN_LENGTH = 6U;
-
-static const size_t LOG_NAME_CAPACITY = 96U;
-
-static const size_t LINE_SCRATCH_CAPACITY = 4096U;
-
-// `[2026-03-07 09:05:02.041] [ERROR] ` is 35 bytes, so 64 leaves room for a
-// year wider than four digits.
-static const size_t LOG_HEAD_CAPACITY = 64U;
 
 struct mano_log_state {
     SDL_Mutex *mutex;
@@ -57,17 +56,18 @@ struct mano_log_state {
 
 static size_t build_head(mano_log_level_t level,
                          const mano_log_calendar_t *stamp, char *out) {
-    const int written = snprintf(
-        out, LOG_HEAD_CAPACITY, "[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] ",
-        stamp->year, stamp->month, stamp->day, stamp->hour, stamp->minute,
-        stamp->second, stamp->millisecond, mano_log_level_name(level));
+    const int written =
+        snprintf(out, MANO_LOG_HEAD_CAPACITY,
+                 "[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] ", stamp->year,
+                 stamp->month, stamp->day, stamp->hour, stamp->minute,
+                 stamp->second, stamp->millisecond, mano_log_level_name(level));
 
     if (written <= 0) {
         return 0U;
     }
 
-    if ((size_t)written >= LOG_HEAD_CAPACITY) {
-        return LOG_HEAD_CAPACITY - 1U;
+    if ((size_t)written >= MANO_LOG_HEAD_CAPACITY) {
+        return MANO_LOG_HEAD_CAPACITY - 1U;
     }
 
     return (size_t)written;
@@ -139,7 +139,7 @@ static void build_log_name(char *out, const mano_log_calendar_t *stamp) {
     // otherwise append to one file and interleave their lines. The timestamp
     // stays the fixed-width prefix, so the newest-first name sort that keeps
     // the most recent files is unaffected.
-    (void)snprintf(out, LOG_NAME_CAPACITY,
+    (void)snprintf(out, MANO_LOG_NAME_CAPACITY,
                    "%04d%02d%02d-%02d%02d%02d-%03d-%s.log", stamp->year,
                    stamp->month, stamp->day, stamp->hour, stamp->minute,
                    stamp->second, stamp->millisecond, token);
@@ -175,14 +175,14 @@ static void prune_logs(const char *directory, const char *current) {
         }
     }
 
-    if (total <= MAX_LOG_FILES) {
+    if (total <= MANO_MAX_LOG_FILES) {
         SDL_free(found);
         return;
     }
 
     qsort(found, total, sizeof(*found), compare_names_descending);
 
-    for (size_t index = MAX_LOG_FILES; index < total; ++index) {
+    for (size_t index = MANO_MAX_LOG_FILES; index < total; ++index) {
         const char *name = found[index];
 
         // The newest file is the one being written, so deleting it would lose
@@ -249,7 +249,7 @@ static FILE *open_append_file(const char *path) {
 }
 
 static bool open_stream(mano_log_state_t *state) {
-    char name[LOG_NAME_CAPACITY];
+    char name[MANO_LOG_NAME_CAPACITY];
 
     const mano_log_calendar_t stamp = mano_log_now_calendar();
 
@@ -399,7 +399,7 @@ static void warn_open_failure(mano_log_state_t *state) {
                            ? rendered.text
                            : template_text;
 
-    char head[LOG_HEAD_CAPACITY];
+    char head[MANO_LOG_HEAD_CAPACITY];
 
     const mano_log_calendar_t stamp = mano_log_now_calendar();
 
@@ -591,9 +591,9 @@ void mano_log_state_write(mano_log_state_t *state, mano_log_level_t level,
 
     const mano_log_calendar_t stamp = mano_log_now_calendar();
 
-    char head[LOG_HEAD_CAPACITY];
+    char head[MANO_LOG_HEAD_CAPACITY];
     const size_t head_size = build_head(level, &stamp, head);
-    char scratch[LINE_SCRATCH_CAPACITY];
+    char scratch[MANO_LINE_SCRATCH_CAPACITY];
 
     // The console sees every line before the file is opened, so the very first
     // record is not lost when the file cannot be created.

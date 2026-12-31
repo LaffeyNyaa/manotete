@@ -15,7 +15,7 @@ the repository the game was built from:
 - Project: <https://github.com/LaffeyNyaa/manotete>
 - The shipped version is the commit the game's `About the Game` page prints (equivalently, the tag
   whose name matches that version); that same commit is the one the binary was built from.
-- Building it requires nothing beyond what the repository documents: `python scripts/build.py`
+- Building it requires nothing beyond what the repository documents: `cmake -P scripts/Build.cmake`
   plus the toolchain, vcpkg and model download described in `README.md` and `AGENTS.md`. The build
   script fetches every third-party library from the pinned vcpkg baseline recorded in `vcpkg.json`
   and the translation model from the mirror below, so the repository is self-sufficient apart from

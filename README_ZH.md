@@ -18,10 +18,10 @@ Manotete 是一款使用 C17 编写的多人在线视觉小说游戏。所有创
 
 ## 构建
 
-需要已配置好 `VCPKG_ROOT` 的 vcpkg，以及 Python 3、CMake 和 C17 编译器（MSVC、Clang 或 GCC）。然后执行：
+需要已配置好 `VCPKG_ROOT` 的 vcpkg，以及 CMake 和 C17 编译器（MSVC、Clang 或 GCC）。然后执行：
 
 ```
-python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release|--minsizerel] [--inference] [--no-tests]
+cmake -P scripts/Build.cmake -- [--msvc|--clang|--gcc|--android] [--debug|--release|--minsizerel] [--inference] [--no-tests]
 ```
 
 构建产物位于 `build/<工具链>-<配置>/dist`。`--inference` 会额外构建本地推理库并从 HuggingFace 下载其翻译 GGUF 模型。Android 构建还需要 Android SDK/NDK 与 JDK，并使用 `ANDROID_KEYSTORE_PATH` 和 `ANDROID_KEYSTORE_PASSWORD` 指定的密钥签名。

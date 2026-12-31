@@ -10,11 +10,12 @@
 #include "manotete/engine/ui/draw_list_types.h"
 
 // One chunk stays inside the 16-bit index range a single draw can address,
-// which is also what every backend's index buffer is sized for.
-static const size_t VERTEX_CHUNK_LIMIT = 16384U;
+// which is also what every backend's index buffer is sized for. Two triangles
+// per quad, so a chunk of quads fills exactly this many indices. MSVC C mode
+// has no VLA, so these sizes must be macros.
+#define MANO_VERTEX_CHUNK_LIMIT 16384U
 
-// Two triangles per quad, so a chunk of quads fills exactly this many indices.
-static const size_t INDEX_CHUNK_LIMIT = (VERTEX_CHUNK_LIMIT / 2U) * 3U;
+#define MANO_INDEX_CHUNK_LIMIT ((MANO_VERTEX_CHUNK_LIMIT / 2U) * 3U)
 
 // The parts list is cleared on every gather, so its capacity has to grow here
 // instead of inside a push helper the other file keeps private.
@@ -99,7 +100,7 @@ void mano_draw_list_state_gather_chunk(mano_draw_list_state_t *state) {
     state->parts.count = 0U;
 
     while (state->batch_index < state->batches.count &&
-           state->index_total < INDEX_CHUNK_LIMIT) {
+           state->index_total < MANO_INDEX_CHUNK_LIMIT) {
         const mano_batch_t *current = &state->batches.items[state->batch_index];
 
         const size_t end = current->first + current->count;
@@ -111,7 +112,7 @@ void mano_draw_list_state_gather_chunk(mano_draw_list_state_t *state) {
         while (stop < end) {
             const size_t next = end < stop + 3U ? end : stop + 3U;
 
-            if (state->index_total + (next - stop) > INDEX_CHUNK_LIMIT) {
+            if (state->index_total + (next - stop) > MANO_INDEX_CHUNK_LIMIT) {
                 break;
             }
 
@@ -131,7 +132,7 @@ void mano_draw_list_state_gather_chunk(mano_draw_list_state_t *state) {
                 state->last_vertex > high + 1U ? state->last_vertex : high + 1U;
 
             if (state->index_total > 0U &&
-                span_last - span_first > VERTEX_CHUNK_LIMIT) {
+                span_last - span_first > MANO_VERTEX_CHUNK_LIMIT) {
                 break;
             }
 

@@ -24,6 +24,18 @@ if(ANDROID)
     set(MANO_BUILD_INFERENCE OFF)
 endif()
 
+# The build-time embedders are host executables built with the host compiler in
+# Release configuration before this build; the build scripts pass their paths
+# here (scripts/Build.cmake for the native and Android flows, so the Android
+# cross build also uses host-built tools).
+if(NOT MANO_EMBED_LOCALES_EXE OR NOT MANO_EMBED_LICENSES_EXE)
+    message(
+        FATAL_ERROR
+            "MANO_EMBED_LOCALES_EXE and MANO_EMBED_LICENSES_EXE must point to "
+            "host-built embed tools; build the tools project under build/tools "
+            "(scripts/Build.cmake does this automatically).")
+endif()
+
 function(
     mano_add_embedded_binary
     header
@@ -62,14 +74,10 @@ set(MANO_LOCALES_GENERATED_SOURCE
 add_custom_command(
     OUTPUT "${MANO_LOCALES_HEADER}" "${MANO_LOCALES_GENERATED_SOURCE}"
     COMMAND
-        "${CMAKE_COMMAND}" -P "${PROJECT_SOURCE_DIR}/cmake/EmbedLocales.cmake"
-        "${MANO_LOCALES_HEADER}" "${MANO_LOCALES_GENERATED_SOURCE}"
-        "mano_i18n_embedded" "en" ${MANO_LOCALES_SOURCES}
-    DEPENDS ${MANO_LOCALES_SOURCES}
-            "${PROJECT_SOURCE_DIR}/cmake/EmbedLocales.cmake"
-            "${PROJECT_SOURCE_DIR}/cmake/EmbedPython.cmake"
-            "${PROJECT_SOURCE_DIR}/scripts/embed/embed_common.py"
-            "${PROJECT_SOURCE_DIR}/scripts/embed/embed_locales.py"
+        "${MANO_EMBED_LOCALES_EXE}" "${MANO_LOCALES_HEADER}"
+        "${MANO_LOCALES_GENERATED_SOURCE}" "mano_i18n_embedded" "en"
+        ${MANO_LOCALES_SOURCES}
+    DEPENDS ${MANO_LOCALES_SOURCES} "${MANO_EMBED_LOCALES_EXE}"
     COMMENT "Embedding localized text"
     VERBATIM)
 
@@ -139,15 +147,9 @@ list(APPEND MANO_LICENSE_TEXTS "${PROJECT_SOURCE_DIR}/SOURCE_OFFER.md")
 
 add_custom_command(
     OUTPUT "${MANO_LICENSE_HEADER}" "${MANO_LICENSE_GENERATED_SOURCE}"
-    COMMAND
-        "${CMAKE_COMMAND}" -P "${PROJECT_SOURCE_DIR}/cmake/EmbedLicenses.cmake"
-        "${MANO_LICENSE_HEADER}" "${MANO_LICENSE_GENERATED_SOURCE}"
-        ${MANO_LICENSE_TEXTS}
-    DEPENDS ${MANO_LICENSE_TEXTS}
-            "${PROJECT_SOURCE_DIR}/cmake/EmbedLicenses.cmake"
-            "${PROJECT_SOURCE_DIR}/cmake/EmbedPython.cmake"
-            "${PROJECT_SOURCE_DIR}/scripts/embed/embed_common.py"
-            "${PROJECT_SOURCE_DIR}/scripts/embed/embed_licenses.py"
+    COMMAND "${MANO_EMBED_LICENSES_EXE}" "${MANO_LICENSE_HEADER}"
+            "${MANO_LICENSE_GENERATED_SOURCE}" ${MANO_LICENSE_TEXTS}
+    DEPENDS ${MANO_LICENSE_TEXTS} "${MANO_EMBED_LICENSES_EXE}"
     COMMENT "Embedding About texts"
     VERBATIM)
 
