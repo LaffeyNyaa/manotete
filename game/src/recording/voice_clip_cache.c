@@ -2,8 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
-
-#include <SDL3/SDL.h>
+#include <threads.h>
 
 #define MANO_VOICE_CACHE_LIMIT 8U
 
@@ -13,7 +12,7 @@ typedef struct mano_voice_cache_entry {
 } mano_voice_cache_entry_t;
 
 struct mano_voice_clip_cache {
-    SDL_Mutex *mutex;
+    mtx_t mutex;
     mano_voice_cache_entry_t *entries;
     size_t count;
     size_t capacity;
@@ -33,9 +32,7 @@ mano_voice_clip_cache_t *mano_voice_clip_cache_create(void) {
         return NULL;
     }
 
-    cache->mutex = SDL_CreateMutex();
-
-    if (cache->mutex == NULL) {
+    if (mtx_init(&cache->mutex, mtx_plain) != thrd_success) {
         free(cache);
         return NULL;
     }
@@ -53,7 +50,7 @@ void mano_voice_clip_cache_destroy(mano_voice_clip_cache_t *cache) {
     }
 
     free(cache->entries);
-    SDL_DestroyMutex(cache->mutex);
+    mtx_destroy(&cache->mutex);
     free(cache);
 }
 
@@ -64,7 +61,7 @@ const mano_clip_t *mano_voice_clip_cache_find(mano_voice_clip_cache_t *cache,
         return NULL;
     }
 
-    SDL_LockMutex(cache->mutex);
+    (void)mtx_lock(&cache->mutex);
     const mano_clip_t *result = NULL;
 
     for (size_t i = 0; i < cache->count; ++i) {
@@ -75,7 +72,7 @@ const mano_clip_t *mano_voice_clip_cache_find(mano_voice_clip_cache_t *cache,
         }
     }
 
-    SDL_UnlockMutex(cache->mutex);
+    (void)mtx_unlock(&cache->mutex);
     return result;
 }
 
@@ -88,7 +85,7 @@ void mano_voice_clip_cache_insert(mano_voice_clip_cache_t *cache,
     }
 
     if (clip == NULL) {
-        SDL_LockMutex(cache->mutex);
+        (void)mtx_lock(&cache->mutex);
 
         for (size_t i = 0; i < cache->count; ++i) {
             if (strlen(cache->entries[i].path) == path_size &&
@@ -103,7 +100,7 @@ void mano_voice_clip_cache_insert(mano_voice_clip_cache_t *cache,
             }
         }
 
-        SDL_UnlockMutex(cache->mutex);
+        (void)mtx_unlock(&cache->mutex);
         return;
     }
 
@@ -117,14 +114,14 @@ void mano_voice_clip_cache_insert(mano_voice_clip_cache_t *cache,
     memcpy(copy, path, path_size);
     copy[path_size] = '\0';
 
-    SDL_LockMutex(cache->mutex);
+    (void)mtx_lock(&cache->mutex);
 
     for (size_t i = 0; i < cache->count; ++i) {
         if (strcmp(cache->entries[i].path, copy) == 0) {
             mano_clip_destroy(cache->entries[i].clip);
             cache->entries[i].clip = clip;
             free(copy);
-            SDL_UnlockMutex(cache->mutex);
+            (void)mtx_unlock(&cache->mutex);
             return;
         }
     }
@@ -139,7 +136,7 @@ void mano_voice_clip_cache_insert(mano_voice_clip_cache_t *cache,
         if (entries == NULL) {
             free(copy);
             mano_clip_destroy(clip);
-            SDL_UnlockMutex(cache->mutex);
+            (void)mtx_unlock(&cache->mutex);
             return;
         }
 
@@ -160,5 +157,5 @@ void mano_voice_clip_cache_insert(mano_voice_clip_cache_t *cache,
         --cache->count;
     }
 
-    SDL_UnlockMutex(cache->mutex);
+    (void)mtx_unlock(&cache->mutex);
 }

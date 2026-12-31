@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <threads.h>
 
 #include <SDL3/SDL.h>
 
@@ -43,7 +44,7 @@ struct mano_recorder {
     mano_manifest_t meta;
     uint64_t start_ticks;
     mano_activity_claim_t claim;
-    SDL_Mutex *failure_mutex;
+    mtx_t failure_mutex;
     atomic_bool finishing;
     atomic_bool failed;
     mano_capture_journal_t *journal;
@@ -107,14 +108,14 @@ void mano_recorder_report_failure(void *context, const char *reason,
                                   size_t reason_size) {
     mano_recorder_t *recorder = context;
     char *copy = mano_recorder_copy_text(reason, reason_size);
-    SDL_LockMutex(recorder->failure_mutex);
+    (void)mtx_lock(&recorder->failure_mutex);
     bool first = !atomic_load(&recorder->failed);
 
     if (first) {
         atomic_store(&recorder->failed, true);
     }
 
-    SDL_UnlockMutex(recorder->failure_mutex);
+    (void)mtx_unlock(&recorder->failure_mutex);
 
     if (first) {
         mano_log_message_args(MANO_LOG_LEVEL_ERROR, "logRecordingFailed",
@@ -512,11 +513,10 @@ mano_recorder_t *mano_recorder_create(mano_game_t *game,
     recorder->game = game;
     recorder->session = session;
     recorder->start_ticks = (uint64_t)SDL_GetTicks();
-    recorder->failure_mutex = SDL_CreateMutex();
     atomic_init(&recorder->finishing, false);
     atomic_init(&recorder->failed, false);
 
-    if (recorder->failure_mutex == NULL) {
+    if (mtx_init(&recorder->failure_mutex, mtx_plain) != thrd_success) {
         mano_recorder_capture_destroy(recorder->capture);
         free(recorder);
         return NULL;
@@ -592,9 +592,7 @@ void mano_recorder_destroy(mano_recorder_t *recorder) {
     mano_recorder_capture_destroy(recorder->capture);
     mano_activity_claim_destroy(&recorder->claim);
 
-    if (recorder->failure_mutex != NULL) {
-        SDL_DestroyMutex(recorder->failure_mutex);
-    }
+    mtx_destroy(&recorder->failure_mutex);
 
     mano_manifest_destroy(&recorder->meta);
     free(recorder->events_path);

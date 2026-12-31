@@ -63,8 +63,8 @@ endfunction()
 # of key constants and one compressed text arena shared by all languages.
 set(MANO_LOCALES_DIR "${PROJECT_SOURCE_DIR}/assets/locales")
 
-file(GLOB_RECURSE MANO_LOCALES_SOURCES CONFIGURE_DEPENDS
-     "${MANO_LOCALES_DIR}/*.json")
+set(MANO_LOCALES_SOURCES "${MANO_LOCALES_DIR}/en.json"
+                         "${MANO_LOCALES_DIR}/zh.json")
 
 set(MANO_LOCALES_HEADER "${MANO_ENGINE_GENERATED_DIR}/locales_embedded.h")
 
@@ -111,8 +111,28 @@ set(MANO_LICENSE_HEADER
 set(MANO_LICENSE_GENERATED_SOURCE
     "${CMAKE_BINARY_DIR}/generated/manotete/game/about/licenses_embedded.c")
 
-file(GLOB_RECURSE MANO_LICENSE_TEXTS CONFIGURE_DEPENDS
-     "${PROJECT_SOURCE_DIR}/licenses/*.txt")
+set(MANO_LICENSE_TEXTS
+    "${PROJECT_SOURCE_DIR}/licenses/dr_mp3.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/enet.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/freetype.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/glslang.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/gradle.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/hy-mt2.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/libcurl.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/libogg.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/libvorbis.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/libwebp.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/mbedtls.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/miniz.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/octicons.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/openssl.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/sdl.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/speexdsp.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/spirv-cross.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/spirv-headers.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/stb.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/vcpkg.txt"
+    "${PROJECT_SOURCE_DIR}/licenses/zlib.txt")
 
 # Compliance scope: the binary embeds only the license texts of components that
 # actually ship inside it, so build-time tools stay out (the shader toolchain

@@ -2,11 +2,10 @@
 
 #include <stdlib.h>
 #include <string.h>
-
-#include <SDL3/SDL.h>
+#include <threads.h>
 
 struct mano_voice_completion_queue {
-    SDL_Mutex *mutex;
+    mtx_t mutex;
     mano_voice_completion_list_t completions;
 };
 
@@ -50,9 +49,7 @@ mano_voice_completion_queue_t *mano_voice_completion_queue_instance(void) {
             return NULL;
         }
 
-        queue->mutex = SDL_CreateMutex();
-
-        if (queue->mutex == NULL) {
+        if (mtx_init(&queue->mutex, mtx_plain) != thrd_success) {
             free(queue);
             queue = NULL;
             return NULL;
@@ -65,12 +62,12 @@ mano_voice_completion_queue_t *mano_voice_completion_queue_instance(void) {
 mano_status_t
 mano_voice_completion_queue_post(mano_voice_completion_queue_t *queue,
                                  mano_voice_completion_t completion) {
-    if (queue == NULL || queue->mutex == NULL) {
+    if (queue == NULL) {
         mano_voice_completion_destroy(&completion);
         return MANO_ERR_INVALID;
     }
 
-    SDL_LockMutex(queue->mutex);
+    (void)mtx_lock(&queue->mutex);
 
     mano_voice_completion_list_t *list = &queue->completions;
 
@@ -81,7 +78,7 @@ mano_voice_completion_queue_post(mano_voice_completion_queue_t *queue,
             realloc(list->items, next * sizeof(*grown));
 
         if (grown == NULL) {
-            SDL_UnlockMutex(queue->mutex);
+            (void)mtx_unlock(&queue->mutex);
             mano_voice_completion_destroy(&completion);
             return MANO_ERR_ALLOC;
         }
@@ -91,7 +88,7 @@ mano_voice_completion_queue_post(mano_voice_completion_queue_t *queue,
     }
 
     list->items[list->count++] = completion;
-    SDL_UnlockMutex(queue->mutex);
+    (void)mtx_unlock(&queue->mutex);
     return MANO_OK;
 }
 
@@ -100,11 +97,11 @@ mano_voice_completion_queue_take(mano_voice_completion_queue_t *queue,
                                  const char *screen, size_t screen_size) {
     mano_voice_completion_list_t taken = {0};
 
-    if (queue == NULL || queue->mutex == NULL) {
+    if (queue == NULL) {
         return taken;
     }
 
-    SDL_LockMutex(queue->mutex);
+    (void)mtx_lock(&queue->mutex);
 
     for (size_t index = 0U; index < queue->completions.count;) {
         const char *stored = queue->completions.items[index].screen;
@@ -146,6 +143,6 @@ mano_voice_completion_queue_take(mano_voice_completion_queue_t *queue,
         --queue->completions.count;
     }
 
-    SDL_UnlockMutex(queue->mutex);
+    (void)mtx_unlock(&queue->mutex);
     return taken;
 }

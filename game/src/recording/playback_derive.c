@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <threads.h>
 
 #include "manotete/engine/core/log.h"
 #include "manotete/game/play/room.h"
@@ -45,9 +46,7 @@ mano_replay_derive_sink_t *mano_replay_derive_sink_create(void) {
         return NULL;
     }
 
-    sink->mutex = SDL_CreateMutex();
-
-    if (sink->mutex == NULL) {
+    if (mtx_init(&sink->mutex, mtx_plain) != thrd_success) {
         free(sink);
         return NULL;
     }
@@ -62,7 +61,7 @@ void mano_replay_derive_sink_destroy(mano_replay_derive_sink_t *sink) {
     }
 
     mano_replay_derive_result_list_destroy(&sink->results);
-    SDL_DestroyMutex(sink->mutex);
+    mtx_destroy(&sink->mutex);
     free(sink);
 }
 
@@ -73,7 +72,7 @@ void mano_replay_derive_sink_push(mano_replay_derive_sink_t *sink,
         return;
     }
 
-    SDL_LockMutex(sink->mutex);
+    (void)mtx_lock(&sink->mutex);
 
     if (sink->results.count == sink->results.capacity) {
         size_t next =
@@ -93,7 +92,7 @@ void mano_replay_derive_sink_push(mano_replay_derive_sink_t *sink,
         memset(result, 0, sizeof(*result));
     }
 
-    SDL_UnlockMutex(sink->mutex);
+    (void)mtx_unlock(&sink->mutex);
     mano_replay_derive_result_destroy(result);
 }
 
@@ -103,10 +102,10 @@ void mano_replay_derive_sink_take(mano_replay_derive_sink_t *sink,
         return;
     }
 
-    SDL_LockMutex(sink->mutex);
+    (void)mtx_lock(&sink->mutex);
     *out = sink->results;
     memset(&sink->results, 0, sizeof(sink->results));
-    SDL_UnlockMutex(sink->mutex);
+    (void)mtx_unlock(&sink->mutex);
 }
 
 void mano_playback_derive_load(mano_replay_derive_sink_t *sink,

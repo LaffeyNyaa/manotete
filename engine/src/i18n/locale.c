@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <threads.h>
 
 #include <SDL3/SDL.h>
 
@@ -387,30 +388,48 @@ void mano_locale_destroy(mano_locale_t *locale) {
     free(locale);
 }
 
-mano_locale_t *mano_locale_instance(void) {
-    static mano_locale_t *instance = NULL;
-    static SDL_SpinLock gate = 0;
+typedef struct locale_instance_gate {
+    once_flag once;
+    mtx_t mutex;
+    bool ready;
+    mano_locale_t *value;
+} locale_instance_gate_t;
 
-    if (instance != NULL) {
-        return instance;
+static locale_instance_gate_t *locale_instance_gate(void) {
+    static locale_instance_gate_t gate = {.once = ONCE_FLAG_INIT};
+    return &gate;
+}
+
+static void init_locale_gate(void) {
+    locale_instance_gate_t *gate = locale_instance_gate();
+    gate->ready = mtx_init(&gate->mutex, mtx_plain) == thrd_success;
+}
+
+mano_locale_t *mano_locale_instance(void) {
+    locale_instance_gate_t *gate = locale_instance_gate();
+    call_once(&gate->once, init_locale_gate);
+
+    if (!gate->ready) {
+        return NULL;
     }
 
-    SDL_LockSpinlock(&gate);
+    (void)mtx_lock(&gate->mutex);
 
-    if (instance == NULL) {
-        instance = mano_locale_create();
+    if (gate->value == NULL) {
+        gate->value = mano_locale_create();
 
-        if (instance != NULL) {
+        if (gate->value != NULL) {
             // Registering here keeps the log sink's direction independent of
             // i18n: core never reaches i18n, and the sink only calls through
             // the callback it is given.
             mano_log_state_set_localizer(mano_log_state_instance(),
-                                         mano_locale_log_translate, instance);
+                                         mano_locale_log_translate,
+                                         gate->value);
         }
     }
 
-    SDL_UnlockSpinlock(&gate);
-    return instance;
+    (void)mtx_unlock(&gate->mutex);
+    return gate->value;
 }
 
 const char *mano_locale_instance_tr(const char *key) {

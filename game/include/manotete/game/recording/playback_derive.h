@@ -5,8 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#include <SDL3/SDL.h>
+#include <threads.h>
 
 #include "manotete/game/recording/playback_derive_types.h"
 
@@ -15,7 +14,7 @@
 
 /// What the derivation workers deposit and the main thread collects.
 typedef struct mano_replay_derive_sink {
-    SDL_Mutex *mutex;
+    mtx_t mutex;
     mano_replay_derive_result_list_t results;
     atomic_int camera;
 } mano_replay_derive_sink_t;

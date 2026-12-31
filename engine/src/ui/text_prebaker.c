@@ -5,8 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <SDL3/SDL.h>
+#include <threads.h>
 
 #include "manotete/engine/ui/glyph_key.h"
 #include "manotete/engine/ui/text_rasterizer.h"
@@ -18,10 +17,12 @@ typedef struct mano_prebaker_request {
 
 struct mano_text_prebaker {
     const mano_font_set_t *fonts;
-    SDL_Mutex *lock;
-    SDL_Condition *wake;
-    SDL_Thread **workers;
+    mtx_t lock;
+    cnd_t wake;
+    thrd_t *workers;
     int worker_count;
+    bool lock_ready;
+    bool wake_ready;
 
     mano_prebaker_request_t *requests;
     size_t request_head;
@@ -170,7 +171,7 @@ static bool push_result(mano_text_prebaker_t *prebaker,
     return true;
 }
 
-static int SDLCALL prebaker_worker(void *data) {
+static int prebaker_worker(void *data) {
     mano_text_prebaker_t *prebaker = (mano_text_prebaker_t *)data;
     mano_text_rasterizer_t *rasterizer = NULL;
 
@@ -179,14 +180,14 @@ static int SDLCALL prebaker_worker(void *data) {
     }
 
     for (;;) {
-        SDL_LockMutex(prebaker->lock);
+        (void)mtx_lock(&prebaker->lock);
 
         while (!prebaker->stopping && prebaker->request_count == 0U) {
-            SDL_WaitCondition(prebaker->wake, prebaker->lock);
+            (void)cnd_wait(&prebaker->wake, &prebaker->lock);
         }
 
         if (prebaker->stopping) {
-            SDL_UnlockMutex(prebaker->lock);
+            (void)mtx_unlock(&prebaker->lock);
             break;
         }
 
@@ -198,7 +199,7 @@ static int SDLCALL prebaker_worker(void *data) {
 
         prebaker->request_count -= 1U;
 
-        SDL_UnlockMutex(prebaker->lock);
+        (void)mtx_unlock(&prebaker->lock);
 
         mano_baked_glyph_t baked;
         mano_baked_glyph_init(&baked);
@@ -211,7 +212,7 @@ static int SDLCALL prebaker_worker(void *data) {
                                             request.codepoint, &baked);
         }
 
-        SDL_LockMutex(prebaker->lock);
+        (void)mtx_lock(&prebaker->lock);
 
         queued_remove(prebaker,
                       mano_glyph_key(request.face, request.codepoint));
@@ -220,7 +221,7 @@ static int SDLCALL prebaker_worker(void *data) {
             mano_baked_glyph_release(&baked);
         }
 
-        SDL_UnlockMutex(prebaker->lock);
+        (void)mtx_unlock(&prebaker->lock);
     }
 
     mano_text_rasterizer_destroy(rasterizer);
@@ -241,18 +242,24 @@ mano_text_prebaker_t *mano_text_prebaker_create(int worker_count,
     }
 
     prebaker->fonts = fonts;
-    prebaker->lock = SDL_CreateMutex();
-    prebaker->wake = SDL_CreateCondition();
 
-    if (prebaker->lock == NULL || prebaker->wake == NULL) {
+    if (mtx_init(&prebaker->lock, mtx_plain) != thrd_success) {
         mano_text_prebaker_destroy(prebaker);
         return NULL;
     }
 
+    prebaker->lock_ready = true;
+
+    if (cnd_init(&prebaker->wake) != thrd_success) {
+        mano_text_prebaker_destroy(prebaker);
+        return NULL;
+    }
+
+    prebaker->wake_ready = true;
+
     const int count = worker_count < 1 ? 1 : worker_count;
 
-    prebaker->workers =
-        (SDL_Thread **)calloc((size_t)count, sizeof(SDL_Thread *));
+    prebaker->workers = (thrd_t *)calloc((size_t)count, sizeof(thrd_t));
 
     if (prebaker->workers == NULL) {
         mano_text_prebaker_destroy(prebaker);
@@ -260,10 +267,8 @@ mano_text_prebaker_t *mano_text_prebaker_create(int worker_count,
     }
 
     for (int index = 0; index < count; ++index) {
-        prebaker->workers[prebaker->worker_count] =
-            SDL_CreateThread(prebaker_worker, "mano-glyph-bake", prebaker);
-
-        if (prebaker->workers[prebaker->worker_count] == NULL) {
+        if (thrd_create(&prebaker->workers[prebaker->worker_count],
+                        prebaker_worker, prebaker) != thrd_success) {
             mano_text_prebaker_destroy(prebaker);
             return NULL;
         }
@@ -279,17 +284,15 @@ void mano_text_prebaker_destroy(mano_text_prebaker_t *prebaker) {
         return;
     }
 
-    if (prebaker->lock != NULL && prebaker->wake != NULL) {
-        SDL_LockMutex(prebaker->lock);
+    if (prebaker->lock_ready && prebaker->wake_ready) {
+        (void)mtx_lock(&prebaker->lock);
         prebaker->stopping = true;
-        SDL_BroadcastCondition(prebaker->wake);
-        SDL_UnlockMutex(prebaker->lock);
+        (void)cnd_broadcast(&prebaker->wake);
+        (void)mtx_unlock(&prebaker->lock);
     }
 
     for (int index = 0; index < prebaker->worker_count; ++index) {
-        if (prebaker->workers[index] != NULL) {
-            SDL_WaitThread(prebaker->workers[index], NULL);
-        }
+        (void)thrd_join(prebaker->workers[index], NULL);
     }
 
     for (size_t index = 0U; index < prebaker->result_count; ++index) {
@@ -299,8 +302,14 @@ void mano_text_prebaker_destroy(mano_text_prebaker_t *prebaker) {
         mano_baked_glyph_release(&prebaker->results[at]);
     }
 
-    SDL_DestroyCondition(prebaker->wake);
-    SDL_DestroyMutex(prebaker->lock);
+    if (prebaker->wake_ready) {
+        (void)cnd_destroy(&prebaker->wake);
+    }
+
+    if (prebaker->lock_ready) {
+        (void)mtx_destroy(&prebaker->lock);
+    }
+
     free(prebaker->workers);
     free(prebaker->requests);
     free(prebaker->results);
@@ -310,11 +319,11 @@ void mano_text_prebaker_destroy(mano_text_prebaker_t *prebaker) {
 
 void mano_text_prebaker_request(mano_text_prebaker_t *prebaker,
                                 mano_font_face_t face, uint32_t codepoint) {
-    if (prebaker == NULL || prebaker->lock == NULL) {
+    if (prebaker == NULL || !prebaker->lock_ready) {
         return;
     }
 
-    SDL_LockMutex(prebaker->lock);
+    (void)mtx_lock(&prebaker->lock);
 
     if (queued_insert(prebaker, mano_glyph_key(face, codepoint))) {
         const mano_prebaker_request_t request = {face, codepoint};
@@ -322,20 +331,20 @@ void mano_text_prebaker_request(mano_text_prebaker_t *prebaker,
         if (!push_request(prebaker, request)) {
             queued_remove(prebaker, mano_glyph_key(face, codepoint));
         } else {
-            SDL_SignalCondition(prebaker->wake);
+            (void)cnd_signal(&prebaker->wake);
         }
     }
 
-    SDL_UnlockMutex(prebaker->lock);
+    (void)mtx_unlock(&prebaker->lock);
 }
 
 bool mano_text_prebaker_take(mano_text_prebaker_t *prebaker,
                              mano_baked_glyph_t *out) {
-    if (prebaker == NULL || out == NULL || prebaker->lock == NULL) {
+    if (prebaker == NULL || out == NULL || !prebaker->lock_ready) {
         return false;
     }
 
-    SDL_LockMutex(prebaker->lock);
+    (void)mtx_lock(&prebaker->lock);
 
     bool taken = false;
 
@@ -350,6 +359,6 @@ bool mano_text_prebaker_take(mano_text_prebaker_t *prebaker,
         taken = true;
     }
 
-    SDL_UnlockMutex(prebaker->lock);
+    (void)mtx_unlock(&prebaker->lock);
     return taken;
 }

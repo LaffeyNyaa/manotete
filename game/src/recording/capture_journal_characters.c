@@ -2,8 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
-
-#include <SDL3/SDL.h>
+#include <threads.h>
 
 #include "manotete/engine/core/json.h"
 #include "manotete/engine/platform/file.h"
@@ -16,7 +15,7 @@
 
 struct mano_capture_character_writer {
     char *directory;
-    SDL_Mutex *mutex;
+    mtx_t mutex;
     char **lines;
     size_t count;
     size_t capacity;
@@ -71,9 +70,7 @@ mano_capture_character_writer_t *mano_capture_character_writer_create(
         return NULL;
     }
 
-    writer->mutex = SDL_CreateMutex();
-
-    if (writer->mutex == NULL) {
+    if (mtx_init(&writer->mutex, mtx_plain) != thrd_success) {
         free(directory);
         free(writer);
         return NULL;
@@ -91,10 +88,10 @@ void mano_capture_character_writer_destroy(
         return;
     }
 
-    SDL_LockMutex(writer->mutex);
+    (void)mtx_lock(&writer->mutex);
     character_writer_clear(writer);
-    SDL_UnlockMutex(writer->mutex);
-    SDL_DestroyMutex(writer->mutex);
+    (void)mtx_unlock(&writer->mutex);
+    mtx_destroy(&writer->mutex);
     free(writer->directory);
     free(writer);
 }
@@ -133,14 +130,14 @@ bool mano_capture_character_writer_append(
     line[size] = '\0';
     free(dumped.text);
 
-    SDL_LockMutex(writer->mutex);
+    (void)mtx_lock(&writer->mutex);
 
     if (writer->count == writer->capacity) {
         size_t next = writer->capacity == 0U ? 8U : writer->capacity * 2U;
         char **lines = realloc(writer->lines, next * sizeof(*lines));
 
         if (lines == NULL) {
-            SDL_UnlockMutex(writer->mutex);
+            (void)mtx_unlock(&writer->mutex);
             free(line);
             return false;
         }
@@ -156,7 +153,7 @@ bool mano_capture_character_writer_append(
         writer->in_flight = true;
     }
 
-    SDL_UnlockMutex(writer->mutex);
+    (void)mtx_unlock(&writer->mutex);
 
     if (in_flight) {
         return true;
@@ -167,10 +164,10 @@ bool mano_capture_character_writer_append(
         return true;
     }
 
-    SDL_LockMutex(writer->mutex);
+    (void)mtx_lock(&writer->mutex);
     character_writer_clear(writer);
     writer->in_flight = false;
-    SDL_UnlockMutex(writer->mutex);
+    (void)mtx_unlock(&writer->mutex);
 
     character_writer_report(writer, "packageErrorSave",
                             sizeof("packageErrorSave") - 1U);
@@ -182,7 +179,7 @@ void mano_capture_character_writer_run(void *context) {
     mano_capture_character_writer_t *writer = context;
 
     for (;;) {
-        SDL_LockMutex(writer->mutex);
+        (void)mtx_lock(&writer->mutex);
         char **batch = writer->lines;
         size_t count = writer->count;
         writer->lines = NULL;
@@ -194,7 +191,7 @@ void mano_capture_character_writer_run(void *context) {
             writer->attempts = 0U;
         }
 
-        SDL_UnlockMutex(writer->mutex);
+        (void)mtx_unlock(&writer->mutex);
 
         if (count == 0U) {
             free(batch);
@@ -239,7 +236,7 @@ void mano_capture_character_writer_run(void *context) {
         mano_recording_text_list_destroy(&lines);
 
         if (failed) {
-            SDL_LockMutex(writer->mutex);
+            (void)mtx_lock(&writer->mutex);
 
             bool exhausted =
                 ++writer->attempts >= MANO_CAPTURE_CHARACTER_MAX_ATTEMPTS;
@@ -276,7 +273,7 @@ void mano_capture_character_writer_run(void *context) {
                 writer->attempts = 0U;
             }
 
-            SDL_UnlockMutex(writer->mutex);
+            (void)mtx_unlock(&writer->mutex);
 
             for (size_t i = 0U; i < count; ++i) {
                 free(batch[i]);
@@ -290,9 +287,9 @@ void mano_capture_character_writer_run(void *context) {
             return;
         }
 
-        SDL_LockMutex(writer->mutex);
+        (void)mtx_lock(&writer->mutex);
         writer->attempts = 0U;
-        SDL_UnlockMutex(writer->mutex);
+        (void)mtx_unlock(&writer->mutex);
 
         for (size_t i = 0U; i < count; ++i) {
             free(batch[i]);
