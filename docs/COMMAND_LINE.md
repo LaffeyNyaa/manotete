@@ -4,9 +4,9 @@
 - Both headless modes read the options saved on that machine and never write them back. Every line, including every refusal, goes through the logging module in the game's current language, and the process then reports one of the four codes under [Exit codes](#exit-codes).
 - Arguments are read left to right, and a launch mode takes the argument after it as its value. `--import` and `--map` cannot be combined; a second launch mode, a missing value or any other argument logs one localized `ERROR` naming the accepted arguments and exits with `3`. A value that begins with `--` counts as missing, so the next option is never taken as a value.
 
-## `--no-shader-cache`
+## `--no-cache`
 
-- Windowed only: clears the shader cache before the first compile, as [RENDERING.md](RENDERING.md) describes. A headless run accepts it and has nothing to clear.
+- Windowed only: clears the shader and font caches (`cache/shaders` and `cache/fonts` under the preferences directory) before the first compile and font bake, so both are rebuilt and stored again, as [RENDERING.md](RENDERING.md) describes. Other cached data, such as downloaded resources, is kept. A headless run accepts it and has nothing to clear.
 
 ## `--import <file>`
 

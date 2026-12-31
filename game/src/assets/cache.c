@@ -501,16 +501,18 @@ void mano_asset_cache_pump(mano_asset_cache_t *cache) {
         const size_t path_size = strlen(path);
         asset_entry_t *entry = cache_find(cache, path, path_size);
 
-        if (entry == NULL || entry->queued ||
-            entry->attempts >= MANO_ASSET_CACHE_MAX_ATTEMPTS ||
-            SDL_GetTicks() < entry->retry_ticks) {
-            ++index;
-            continue;
-        }
+        if (entry != NULL && !entry->queued &&
+            entry->attempts < MANO_ASSET_CACHE_MAX_ATTEMPTS) {
+            if (SDL_GetTicks() < entry->retry_ticks) {
+                ++index;
+                continue;
+            }
 
-        if (!enqueue(cache, path, path_size, entry)) {
-            mark_failed(entry);
-            schedule_retry(cache, path, path_size);
+            if (!enqueue(cache, path, path_size, entry)) {
+                mark_failed(entry);
+                ++index;
+                continue;
+            }
         }
 
         free(path);

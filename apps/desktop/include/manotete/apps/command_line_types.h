@@ -12,12 +12,13 @@ typedef enum mano_launch_mode {
 
 /// The parsed launch request; `argument` holds the package path of
 /// `MANO_LAUNCH_MODE_IMPORT` and the map query of `MANO_LAUNCH_MODE_MAP`.
-/// `argument` is owned by the caller and released with
-/// `mano_command_line_clear`.
+/// `clear_cache` asks the windowed launch to clear the regenerable startup
+/// caches before the first compile and font bake. `argument` is owned by the
+/// caller and released with `mano_command_line_clear`.
 typedef struct mano_command_line {
     mano_launch_mode_t mode;
     char *argument;
-    bool clear_shader_cache;
+    bool clear_cache;
 } mano_command_line_t;
 
 #endif // MANO_APPS_COMMAND_LINE_TYPES_H

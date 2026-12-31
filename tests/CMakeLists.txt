@@ -24,7 +24,8 @@ add_executable(
     src/test_online.c
     src/test_gpu_gl.c
     src/test_inference_bridge.c
-    src/test_text_layout.c)
+    src/test_text_layout.c
+    src/test_font_bake.c)
 
 target_include_directories(
     mano_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -61,7 +62,8 @@ set(MANO_TEST_CASES
     online
     gpu_gl
     inference_bridge
-    text_layout)
+    text_layout
+    font_bake)
 
 foreach(test_case ${MANO_TEST_CASES})
     add_test(NAME mano_${test_case} COMMAND mano_tests ${test_case})

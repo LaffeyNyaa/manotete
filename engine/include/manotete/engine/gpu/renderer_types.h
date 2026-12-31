@@ -61,13 +61,11 @@ typedef struct mano_pixel_size {
     int height;
 } mano_pixel_size_t;
 
-/// What a renderer is created with: the window it draws into, whether a
-/// present waits for vertical sync, and whether the shader cache directory is
-/// cleared before the backend opens it.
+/// What a renderer is created with: the window it draws into and whether a
+/// present waits for vertical sync.
 typedef struct mano_renderer_config {
     SDL_Window *window;
     bool vsync;
-    bool clear_shader_cache;
 } mano_renderer_config_t;
 
 /// The sub-rectangle of a texture an update writes its tightly packed pixels

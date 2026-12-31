@@ -128,10 +128,15 @@ void mano_replay_state_attach_characters(
 
             for (size_t k = 0U; k < c->expressions.count; ++k) {
                 const mano_expression_t *e = &c->expressions.items[k];
+                const char *name = e->name != NULL ? e->name : "";
+                const char *sprite = e->sprite != NULL ? e->sprite : "";
 
-                (void)mano_character_expression_add(&temp, e->name,
-                                                    strlen(e->name), e->sprite,
-                                                    strlen(e->sprite));
+                mano_expression_t *added = mano_character_expression_add(
+                    &temp, name, strlen(name), sprite, strlen(sprite));
+
+                if (added != NULL) {
+                    added->non_humanoid = e->non_humanoid;
+                }
             }
 
             for (size_t k = 0U; k < c->terms.count; ++k) {

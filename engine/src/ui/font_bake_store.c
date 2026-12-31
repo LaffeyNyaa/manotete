@@ -72,21 +72,26 @@ static void run_bake_save(void *context) {
             mano_file_temp_path(job->path, strlen(job->path));
 
         if (staged.status == MANO_OK && staged.text != NULL) {
+            const size_t staged_size = strlen(staged.text);
             const mano_status_t written = mano_file_io_write(
-                staged.text, strlen(staged.text), encoded.data, encoded.size);
+                staged.text, staged_size, encoded.data, encoded.size);
+            bool renamed = false;
 
             if (written == MANO_OK) {
                 const mano_file_path_pair_t pair = {
                     .source = staged.text,
-                    .source_size = strlen(staged.text),
+                    .source_size = staged_size,
                     .destination = job->path,
                     .destination_size = strlen(job->path),
                 };
 
-                if (mano_file_io_rename(&pair) == MANO_OK &&
-                    job->directory != NULL) {
-                    mano_font_bake_store_prune(job->directory, job->path);
-                }
+                renamed = mano_file_io_rename(&pair) == MANO_OK;
+            }
+
+            if (!renamed) {
+                (void)mano_file_io_remove_quiet(staged.text, staged_size);
+            } else if (job->directory != NULL) {
+                mano_font_bake_store_prune(job->directory, job->path);
             }
 
             free(staged.text);
@@ -224,7 +229,7 @@ mano_status_t mano_font_bake_store_read_entries(const char *path,
 
     free(bytes.data);
 
-    if (status != MANO_OK) {
+    if (status == MANO_ERR_PARSE) {
         (void)mano_file_io_remove_quiet(path, path_size);
     }
 

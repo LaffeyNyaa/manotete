@@ -15,7 +15,6 @@
 #include "manotete/engine/gpu/renderer_state.h"
 #include "manotete/engine/gpu/renderer_state_types.h"
 #include "manotete/engine/gpu/renderer_types.h"
-#include "manotete/engine/gpu/shader_cache.h"
 
 #include "locales_embedded.h"
 
@@ -205,10 +204,6 @@ mano_status_t mano_renderer_create(const mano_renderer_config_t *config,
     if (renderer->backend == NULL) {
         mano_renderer_destroy(renderer);
         return MANO_ERR_ALLOC;
-    }
-
-    if (config->clear_shader_cache) {
-        mano_shader_cache_clear();
     }
 
     mano_backend_capabilities_t capabilities = {0};

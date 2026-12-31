@@ -31,6 +31,11 @@ function(mano_configure_target target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /utf-8 /permissive- /MP)
 
+        if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+            # MSVC keeps C11 atomics behind this switch; without it C17 defines
+            # __STDC_NO_ATOMICS__ and <stdatomic.h> fails to compile.
+            target_compile_options(${target} PRIVATE /experimental:c11atomics)
+        endif()
         if(CMAKE_C_COMPILER_ID MATCHES "Clang")
             target_compile_options(${target} PRIVATE -Wshadow -Wundef
                                                      -Wpointer-arith)

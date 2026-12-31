@@ -10,9 +10,4 @@
 /// platform cannot resolve the preference directory; or ERR_ALLOC.
 mano_text_result_t mano_shader_cache_directory(void);
 
-/// Removes everything inside the shader cache directory and recreates it
-/// empty, then logs `logShaderCacheCleared`. Does nothing when no writable
-/// directory is available.
-void mano_shader_cache_clear(void);
-
 #endif // MANO_ENGINE_GPU_SHADER_CACHE_H

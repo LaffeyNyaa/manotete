@@ -21,7 +21,7 @@ void mano_command_line_clear(mano_command_line_t *command_line) {
     free(command_line->argument);
     command_line->argument = NULL;
     command_line->mode = MANO_LAUNCH_MODE_WINDOWED;
-    command_line->clear_shader_cache = false;
+    command_line->clear_cache = false;
 }
 
 static bool option_value(int argc, char *argv[], int index, const char **out) {
@@ -104,8 +104,8 @@ mano_status_t mano_command_line_parser_parse(mano_command_line_parser_t *parser,
             continue;
         }
 
-        if (strcmp(argument, "--no-shader-cache") == 0) {
-            parser->parsed.clear_shader_cache = true;
+        if (strcmp(argument, "--no-cache") == 0) {
+            parser->parsed.clear_cache = true;
             continue;
         }
 

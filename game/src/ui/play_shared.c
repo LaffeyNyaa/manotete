@@ -463,7 +463,13 @@ mano_play_modal_list_layout(mano_play_modal_layout_input_t input) {
 bool mano_play_resolve_stage_image(mano_game_t *game, const char *path,
                                    size_t path_size,
                                    mano_play_stage_image_t *out) {
-    if (out == NULL || path == NULL || path_size == 0U) {
+    if (out == NULL) {
+        return false;
+    }
+
+    memset(out, 0, sizeof(*out));
+
+    if (path == NULL || path_size == 0U) {
         return false;
     }
 

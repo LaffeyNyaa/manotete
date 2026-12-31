@@ -37,7 +37,7 @@ static const char LOG_TOKEN_DIGITS[] = "0123456789abcdef";
 
 static const char LOG_UNAVAILABLE_KEY[] = "logFileUnavailable";
 
-static const size_t LOG_TOKEN_LENGTH = 6U;
+#define MANO_LOG_TOKEN_LENGTH 6U
 
 struct mano_log_state {
     SDL_Mutex *mutex;
@@ -127,13 +127,13 @@ static char *join_path(const char *directory, const char *name) {
 }
 
 static void build_log_name(char *out, const mano_log_calendar_t *stamp) {
-    char token[LOG_TOKEN_LENGTH + 1U];
+    char token[MANO_LOG_TOKEN_LENGTH + 1U];
 
-    for (size_t index = 0U; index < LOG_TOKEN_LENGTH; ++index) {
+    for (size_t index = 0U; index < MANO_LOG_TOKEN_LENGTH; ++index) {
         token[index] = LOG_TOKEN_DIGITS[SDL_rand(16)];
     }
 
-    token[LOG_TOKEN_LENGTH] = '\0';
+    token[MANO_LOG_TOKEN_LENGTH] = '\0';
 
     // The token keeps two windows launched in the same second apart: both would
     // otherwise append to one file and interleave their lines. The timestamp

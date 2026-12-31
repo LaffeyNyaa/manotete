@@ -25,6 +25,7 @@ void mano_tests_online(void);
 void mano_tests_gpu_gl(void);
 void mano_tests_inference_bridge(void);
 void mano_tests_text_layout(void);
+void mano_tests_font_bake(void);
 
 const mano_tests_case_t mano_tests_cases[] = {
     {"bytes_round_trip", mano_tests_bytes_round_trip},
@@ -50,6 +51,7 @@ const mano_tests_case_t mano_tests_cases[] = {
     {"gpu_gl", mano_tests_gpu_gl},
     {"inference_bridge", mano_tests_inference_bridge},
     {"text_layout", mano_tests_text_layout},
+    {"font_bake", mano_tests_font_bake},
 };
 
 const size_t mano_tests_case_count =

@@ -89,6 +89,7 @@ set(MANO_ENGINE_SOURCES
     engine/src/online/tokenhub_client.c
     engine/src/platform/app.c
     engine/src/platform/archive.c
+    engine/src/platform/cache.c
     engine/src/platform/digest_memo.c
     engine/src/platform/env.c
     engine/src/platform/failure_queue.c

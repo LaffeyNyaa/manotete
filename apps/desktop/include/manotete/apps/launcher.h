@@ -25,7 +25,7 @@ mano_launcher_t *mano_launcher_create(mano_console_host_t *console,
 void mano_launcher_destroy(mano_launcher_t *launcher);
 
 /// Runs the windowed game until the window closes; the launch request only
-/// decides whether the shader cache starts clear.
+/// decides whether the startup caches start clear.
 /// @return One of `mano_exit_code_t`, logging any failure.
 int mano_launcher_run_windowed(const mano_launcher_t *launcher,
                                const mano_command_line_t *args);

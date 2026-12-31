@@ -5,14 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "manotete/engine/core/log.h"
-#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/engine/platform/paths.h"
-
-#include "locales_embedded.h"
 
 #define SHADER_CACHE_SUBDIR "cache/shaders"
 
@@ -47,24 +43,4 @@ mano_text_result_t mano_shader_cache_directory(void) {
 
     (void)mano_file_io_make_dir(directory.text, strlen(directory.text));
     return directory;
-}
-
-void mano_shader_cache_clear(void) {
-    mano_text_result_t directory = mano_shader_cache_directory();
-
-    if (directory.status != MANO_OK || directory.text == NULL ||
-        directory.text[0] == '\0') {
-        free(directory.text);
-        return;
-    }
-
-    const size_t size = strlen(directory.text);
-
-    (void)mano_file_io_remove_tree(directory.text, size);
-    (void)mano_file_io_make_dir(directory.text, size);
-
-    mano_log_message(MANO_LOG_LEVEL_INFO,
-                     mano_i18n_embedded_key_logShaderCacheCleared);
-
-    free(directory.text);
 }

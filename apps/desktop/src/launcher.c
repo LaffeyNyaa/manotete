@@ -13,6 +13,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/platform/app.h"
+#include "manotete/engine/platform/cache.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/headless.h"
@@ -264,10 +265,13 @@ static int mano_launcher_drive_windowed(const mano_launcher_t *launcher,
         return MANO_EXIT_CODE_FAILED;
     }
 
+    if (args->clear_cache) {
+        mano_cache_clear();
+    }
+
     const mano_renderer_config_t gpu_config = {
         .window = mano_app_window(app),
         .vsync = app_config.vsync,
-        .clear_shader_cache = args->clear_shader_cache,
     };
 
     mano_renderer_t *gpu = NULL;

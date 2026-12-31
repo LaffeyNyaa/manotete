@@ -190,12 +190,49 @@ static bool replay_make_map(mano_play_map_t *out, const char *directory,
 static bool replay_make_character(mano_play_character_t *out,
                                   const char *directory,
                                   const mano_character_t *value) {
-    (void)directory;
     mano_character_t temp = {0};
 
     if (mano_character_clone(value, &temp) != MANO_OK) {
         return false;
     }
+
+    for (size_t i = 0U; i < temp.expressions.count; ++i) {
+        mano_expression_t *expression = &temp.expressions.items[i];
+        const bool has_sprite =
+            expression->sprite != NULL && expression->sprite[0] != '\0';
+        char *resolved =
+            has_sprite
+                ? mano_replay_resolve_asset(directory, expression->sprite)
+                : NULL;
+
+        if (has_sprite && resolved == NULL) {
+            mano_character_destroy(&temp);
+            return false;
+        }
+
+        free(expression->sprite);
+        expression->sprite = resolved;
+    }
+
+    char *voice_rel = NULL;
+    char *voice = NULL;
+
+    if (temp.voice != NULL && temp.voice[0] != '\0') {
+        voice_rel = mano_replay_copy_cstr(temp.voice);
+        voice = mano_replay_resolve_asset(directory, temp.voice);
+
+        if (voice_rel == NULL || voice == NULL) {
+            free(voice_rel);
+            free(voice);
+            mano_character_destroy(&temp);
+            return false;
+        }
+    }
+
+    free(temp.persona);
+    temp.persona = NULL;
+    free(temp.voice);
+    temp.voice = NULL;
 
     memset(out, 0, sizeof(*out));
     out->id = temp.id;
@@ -207,8 +244,9 @@ static bool replay_make_character(mano_play_character_t *out,
     out->expressions = temp.expressions;
     out->terms = temp.terms;
     out->presets = temp.presets;
-    out->voice = temp.voice;
+    out->voice_rel = voice_rel;
     out->fish_audio_voice = temp.fish_audio_voice;
+    out->voice = voice;
     out->loaded = true;
     return true;
 }

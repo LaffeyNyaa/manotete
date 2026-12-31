@@ -9,11 +9,16 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/theme.h"
+#include "manotete/game/assets/cache.h"
 #include "manotete/game/core/game.h"
-#include "manotete/game/play/room_types.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/play/stage_motion.h"
 #include "manotete/game/recording/playback.h"
 #include "manotete/game/ui/menu_background_stage.h"
 #include "manotete/game/ui/menu_scene_choice.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/stage_sprite_layout.h"
 
 #define MANO_MENU_START_MARGIN_SECONDS 30.0
 #define MANO_MENU_UTTERANCE_LEAD_SECONDS 3.0
@@ -59,6 +64,105 @@ static double random_between(uint32_t *seed, double low, double high) {
 
 static uint64_t position_ms(const mano_menu_background_t *bg) {
     return (uint64_t)(mano_playback_position(bg->playback) * 1000.0);
+}
+
+static bool watched_scene(const mano_menu_background_t *bg, int *out_scene) {
+    const mano_play_room_t *room = mano_playback_room(bg->playback);
+    int32_t scene = 0;
+
+    if (room != NULL && mano_play_room_current_scene(room, &scene)) {
+        *out_scene = (int)scene;
+        return true;
+    }
+
+    if (mano_playback_has_camera_scene(bg->playback)) {
+        *out_scene = mano_playback_camera_scene(bg->playback);
+        return true;
+    }
+
+    return false;
+}
+
+static const char *watched_scene_image(const mano_play_room_t *room,
+                                       bool has_scene, int scene) {
+    if (room == NULL || !has_scene || scene < 0 ||
+        (size_t)scene >= room->map.scenes.count) {
+        return NULL;
+    }
+
+    return room->map.scenes.items[scene].image;
+}
+
+static void prefetch_watched_resources(const mano_menu_background_t *bg) {
+    mano_asset_cache_t *assets = mano_game_assets(bg->game);
+    const mano_play_room_t *room = mano_playback_room(bg->playback);
+
+    if (assets == NULL || room == NULL) {
+        return;
+    }
+
+    int scene = 0;
+    const char *image =
+        watched_scene_image(room, watched_scene(bg, &scene), scene);
+
+    if (image != NULL && image[0] != '\0') {
+        mano_asset_cache_prefetch(assets, image, strlen(image));
+    }
+
+    for (size_t index = 0U; index < room->players.count; ++index) {
+        const mano_play_player_t *member = &room->players.items[index];
+
+        if (member->info.in_game == 0 ||
+            member->alpha <= MANO_PLAY_STAGE_MINIMUM_OPACITY) {
+            continue;
+        }
+
+        const uint32_t expression = mano_play_rules_current_expression(member);
+
+        const char *path = mano_play_rules_expression_path(member, expression);
+
+        if (path != NULL && path[0] != '\0') {
+            mano_asset_cache_prefetch(assets, path, strlen(path));
+        }
+    }
+}
+
+static bool watched_resources_ready(const mano_menu_background_t *bg) {
+    const mano_asset_cache_t *assets = mano_game_assets(bg->game);
+    const mano_play_room_t *room = mano_playback_room(bg->playback);
+
+    if (assets == NULL || room == NULL) {
+        return true;
+    }
+
+    int scene = 0;
+    const char *image =
+        watched_scene_image(room, watched_scene(bg, &scene), scene);
+
+    if (image != NULL && image[0] != '\0' &&
+        !mano_asset_cache_settled(assets, image, strlen(image))) {
+        return false;
+    }
+
+    for (size_t index = 0U; index < room->players.count; ++index) {
+        const mano_play_player_t *member = &room->players.items[index];
+
+        if (member->info.in_game == 0 ||
+            member->alpha <= MANO_PLAY_STAGE_MINIMUM_OPACITY) {
+            continue;
+        }
+
+        const uint32_t expression = mano_play_rules_current_expression(member);
+
+        const char *path = mano_play_rules_expression_path(member, expression);
+
+        if (path != NULL && path[0] != '\0' &&
+            !mano_asset_cache_settled(assets, path, strlen(path))) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 static bool choose_camera_scene(mano_menu_background_t *bg, bool has_current,
@@ -111,7 +215,9 @@ static void await_first_scene(mano_menu_background_t *bg) {
         }
     }
 
-    if (!mano_playback_busy(bg->playback)) {
+    prefetch_watched_resources(bg);
+
+    if (!mano_playback_busy(bg->playback) && watched_resources_ready(bg)) {
         bg->ready = true;
     }
 }
@@ -189,7 +295,9 @@ static void advance_scene_fade(mano_menu_background_t *bg, double dt) {
         break;
 
     case MANO_MENU_SCENE_FADE_BLACK:
-        if (!mano_playback_busy(bg->playback)) {
+        prefetch_watched_resources(bg);
+
+        if (!mano_playback_busy(bg->playback) && watched_resources_ready(bg)) {
             bg->scene_fade = MANO_MENU_SCENE_FADE_IN;
         }
 
@@ -350,18 +458,114 @@ void mano_menu_background_update(mano_menu_background_t *bg) {
         mano_playback_position(bg->playback), dt);
 }
 
+static void draw_watched_background(const mano_menu_background_t *bg,
+                                    mano_draw_list_t *draw,
+                                    mano_rect_t viewport) {
+    const mano_play_room_t *room = mano_playback_room(bg->playback);
+    int scene = 0;
+    const char *path =
+        watched_scene_image(room, watched_scene(bg, &scene), scene);
+
+    if (path == NULL || path[0] == '\0') {
+        mano_draw_list_fill(draw, viewport, mano_play_stage_fill);
+        return;
+    }
+
+    mano_play_stage_image_t image = {0};
+
+    if (!mano_play_resolve_stage_image(bg->game, path, strlen(path), &image)) {
+        mano_draw_list_fill(draw, viewport, mano_play_stage_fill);
+        return;
+    }
+
+    mano_stage_draw_background(draw, viewport, &image);
+}
+
+static void draw_watched_sprites(const mano_menu_background_t *bg,
+                                 mano_draw_list_t *draw, mano_rect_t viewport) {
+    const mano_play_room_t *room = mano_playback_room(bg->playback);
+
+    if (room == NULL) {
+        return;
+    }
+
+    for (size_t index = 0U; index < room->players.count; ++index) {
+        const mano_play_player_t *member = &room->players.items[index];
+
+        if (member->info.in_game == 0 ||
+            member->alpha <= MANO_PLAY_STAGE_MINIMUM_OPACITY) {
+            continue;
+        }
+
+        const uint32_t current = mano_play_rules_current_expression(member);
+
+        const bool has_previous =
+            member->has_previous_expression && member->expression_fade < 1.0F;
+
+        const uint32_t earlier =
+            has_previous ? member->previous_expression : current;
+
+        const char *current_path =
+            mano_play_rules_expression_path(member, current);
+
+        mano_play_stage_image_t current_image = {0};
+        const bool current_ready =
+            current_path != NULL && current_path[0] != '\0' &&
+            mano_play_resolve_stage_image(bg->game, current_path,
+                                          strlen(current_path), &current_image);
+
+        mano_play_stage_image_t earlier_image = {0};
+
+        if (has_previous) {
+            const char *earlier_path =
+                mano_play_rules_expression_path(member, earlier);
+
+            if (earlier_path != NULL && earlier_path[0] != '\0') {
+                (void)mano_play_resolve_stage_image(bg->game, earlier_path,
+                                                    strlen(earlier_path),
+                                                    &earlier_image);
+            }
+        }
+
+        if (!current_ready && !has_previous) {
+            continue;
+        }
+
+        const mano_sprite_change_t change = {
+            .previous = has_previous ? &earlier_image : NULL,
+            .current = &current_image,
+            .paint =
+                {
+                    .center_x = member->x,
+                    .opacity = member->alpha,
+                },
+            .previous_humanoid =
+                mano_play_rules_expression_humanoid(member, earlier),
+            .current_humanoid =
+                mano_play_rules_expression_humanoid(member, current),
+            .fade = member->expression_fade,
+        };
+
+        const mano_stage_sprite_pair_t pair =
+            mano_stage_make_sprite_pair(&change);
+
+        mano_stage_sprite_change(draw, viewport, &pair);
+    }
+}
+
 void mano_menu_background_draw(const mano_menu_background_t *bg,
                                mano_frame_t *frame) {
-    mano_surface_painter_t *painter = mano_frame_surfaces(frame);
+    mano_draw_list_t *draw =
+        mano_surface_painter_draw(mano_frame_surfaces(frame));
 
     const mano_rect_t viewport =
         mano_frame_metrics_viewport(mano_frame_metrics_of(frame));
 
-    mano_draw_list_fill(mano_surface_painter_draw(painter), viewport,
-                        mano_theme_backdrop);
+    mano_draw_list_fill(draw, viewport, mano_theme_backdrop);
+    draw_watched_background(bg, draw, viewport);
+    draw_watched_sprites(bg, draw, viewport);
 
-    mano_menu_background_draw_stage_mask((mano_frame_t *)frame,
-                                         bg->scene_fade_alpha);
+    mano_menu_background_draw_stage_mask(frame, bg->scene_fade_alpha);
 }
 
 bool mano_menu_background_ready(const mano_menu_background_t *bg) {

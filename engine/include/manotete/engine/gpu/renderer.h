@@ -18,8 +18,7 @@ typedef struct mano_renderer mano_renderer_t;
 
 /// Creates a renderer on `config->window`; the handle owns nothing of the
 /// window, which must outlive it.
-/// @param config Window, vertical sync and cache-clearing choice; `window`
-/// must not be NULL.
+/// @param config Window and vertical sync; `window` must not be NULL.
 /// @param out Receives the handle only on success; the caller releases it with
 /// `mano_renderer_destroy`.
 /// @return OK, ERR_INVALID for a NULL config, out parameter or window,

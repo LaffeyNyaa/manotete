@@ -15,7 +15,7 @@ set(MANO_KEYSTORE_ALIAS "manotete")
 # compiler name as-is.
 set(MANO_TOOLCHAIN_clang "clang" "ON" "Ninja" "" "-DCMAKE_C_COMPILER=clang")
 set(MANO_TOOLCHAIN_gcc "gcc" "ON" "Ninja" "" "-DCMAKE_C_COMPILER=gcc")
-set(MANO_TOOLCHAIN_msvc "msvc" "OFF" "Visual Studio 18 2026" "x64" "")
+set(MANO_TOOLCHAIN_msvc "msvc" "ON" "Visual Studio 18 2026" "x64" "")
 
 # Fields of the selected toolchain row, filled by mano_options_parse so any
 # later scope can read them without re-deriving the row name.

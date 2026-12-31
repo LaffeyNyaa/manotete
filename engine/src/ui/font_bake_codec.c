@@ -198,6 +198,14 @@ static int compare_keys(const void *left, const void *right) {
     return a < b ? -1 : (a > b ? 1 : 0);
 }
 
+static bool key_is_valid(uint64_t key) {
+    const uint64_t face = key >> 32U;
+    const uint32_t codepoint = (uint32_t)key;
+
+    return face <= 1U && codepoint < 0x110000U &&
+           (codepoint < 0xD800U || codepoint >= 0xE000U);
+}
+
 uint64_t mano_font_bake_fingerprint(const mano_font_set_t *fonts,
                                     const char *version) {
     uint64_t value =
@@ -275,12 +283,20 @@ mano_font_bake_encode(uint64_t fingerprint,
 
         const bool shows = glyph->visible;
 
-        const uint32_t texel_width =
-            shows && glyph->texel_width > 0 ? (uint32_t)glyph->texel_width : 0U;
+        const bool texels_valid =
+            !shows || (glyph->texel_width > 0 && glyph->texel_height > 0 &&
+                       (uint32_t)glyph->texel_width <= BAKE_MAX_TEXEL_SIDE &&
+                       (uint32_t)glyph->texel_height <= BAKE_MAX_TEXEL_SIDE);
 
-        const uint32_t texel_height = shows && glyph->texel_height > 0
-                                          ? (uint32_t)glyph->texel_height
-                                          : 0U;
+        if (!key_is_valid(key) || !texels_valid) {
+            ok = false;
+            break;
+        }
+
+        const uint32_t texel_width = shows ? (uint32_t)glyph->texel_width : 0U;
+
+        const uint32_t texel_height =
+            shows ? (uint32_t)glyph->texel_height : 0U;
 
         ok = writer_u64(&raw, key) && writer_u8(&raw, shows ? 1U : 0U) &&
              writer_u16(&raw, (uint16_t)texel_width) &&
@@ -307,12 +323,18 @@ mano_font_bake_encode(uint64_t fingerprint,
         return result;
     }
 
+    const uint32_t raw_size = (uint32_t)raw.size;
+
     mano_bytes_result_t compressed = mano_raw_zlib_deflate(raw.data, raw.size);
 
     writer_release(&raw);
 
-    if (compressed.status != MANO_OK || compressed.data == NULL) {
+    if (compressed.status != MANO_OK) {
         return compressed;
+    }
+
+    if (compressed.data == NULL) {
+        return (mano_bytes_result_t){MANO_ERR_ALLOC, NULL, 0U};
     }
 
     mano_byte_writer_t file = {NULL, 0U, 0U};
@@ -320,7 +342,7 @@ mano_font_bake_encode(uint64_t fingerprint,
     ok = writer_u32(&file, BAKE_FILE_MAGIC) &&
          writer_u32(&file, BAKE_FILE_FORMAT) &&
          writer_u64(&file, fingerprint) && writer_u32(&file, (uint32_t)count) &&
-         writer_u32(&file, (uint32_t)raw.size) &&
+         writer_u32(&file, raw_size) &&
          writer_append(&file, compressed.data, compressed.size);
 
     free(compressed.data);
@@ -377,6 +399,7 @@ mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
     mano_baked_glyph_table_t table;
     mano_baked_glyph_table_init(&table);
     bool ok = true;
+    bool alloc_failed = false;
 
     for (uint32_t index = 0U; index < count && ok; ++index) {
         uint64_t key = 0U;
@@ -399,10 +422,8 @@ mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
         const uint32_t codepoint = (uint32_t)key;
         const bool shows = visible == 1U;
 
-        if (!ok || (index > 0U && key <= previous) || face > 1U ||
-            codepoint >= 0x110000U ||
-            (codepoint >= 0xD800U && codepoint < 0xE000U) || visible > 1U ||
-            shows != (width != 0U) || shows != (height != 0U) ||
+        if (!ok || (index > 0U && key <= previous) || !key_is_valid(key) ||
+            visible > 1U || shows != (width != 0U) || shows != (height != 0U) ||
             (shows &&
              (width > BAKE_MAX_TEXEL_SIDE || height > BAKE_MAX_TEXEL_SIDE))) {
             ok = false;
@@ -421,6 +442,7 @@ mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
             mano_baked_glyph_table_claim(&table, key, NULL);
 
         if (slot == NULL) {
+            alloc_failed = true;
             ok = false;
             break;
         }
@@ -441,6 +463,7 @@ mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
             slot->texels = (uint8_t *)malloc(texel_count);
 
             if (slot->texels == NULL) {
+                alloc_failed = true;
                 ok = false;
                 break;
             }
@@ -459,7 +482,7 @@ mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
 
     if (!ok) {
         mano_baked_glyph_table_release(&table);
-        return MANO_ERR_PARSE;
+        return alloc_failed ? MANO_ERR_ALLOC : MANO_ERR_PARSE;
     }
 
     *out = table;
