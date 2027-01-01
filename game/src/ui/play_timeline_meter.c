@@ -10,7 +10,7 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
 
-mano_color_t mano_play_timeline_meter_color(mano_frame_t *frame,
+mano_color_t mano_play_timeline_meter_color(const mano_frame_t *frame,
                                             bool dragging) {
     const mano_widget_id_t timeline_id = mano_widget_key("play-timeline", 13U);
     mano_widget_state_t *timeline = mano_frame_state(frame, timeline_id);
@@ -34,7 +34,7 @@ mano_color_t mano_play_timeline_meter_color(mano_frame_t *frame,
                           fminf(fmaxf(press, 0.0F), 1.0F));
 }
 
-void mano_play_timeline_meter_fill(mano_frame_t *frame, mano_rect_t bar,
+void mano_play_timeline_meter_fill(const mano_frame_t *frame, mano_rect_t bar,
                                    float fraction, mano_color_t meter) {
     if (fraction <= 0.0F) {
         return;

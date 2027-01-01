@@ -274,8 +274,8 @@ mano_text_result_t mano_store_script_dir(const mano_store_t *store,
 /// @param target Character whose expression is deleted; must not be NULL.
 /// @param index Expression position.
 /// @return True when the expression was removed.
-bool mano_store_expression_delete(mano_store_t *store, mano_character_t *target,
-                                  size_t index);
+bool mano_store_expression_delete(mano_store_t *store,
+                                  const mano_character_t *target, size_t index);
 
 /// Releases every entry of a character list and clears it.
 /// @param items List to clear; NULL is a no-op.

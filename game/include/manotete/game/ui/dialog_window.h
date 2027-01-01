@@ -24,7 +24,7 @@ typedef struct mano_dialog_window mano_dialog_window_t;
 /// value; `ready` is the caller's own gate for whether the dialog may take
 /// input this frame. Release with `mano_dialog_window_destroy`.
 /// @return The dialog shell, or NULL on allocation failure.
-mano_dialog_window_t *mano_dialog_window_create(mano_frame_t *frame,
+mano_dialog_window_t *mano_dialog_window_create(const mano_frame_t *frame,
                                                 mano_dialog_shape_t shape,
                                                 const char *title,
                                                 size_t title_size,

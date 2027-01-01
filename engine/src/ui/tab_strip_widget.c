@@ -33,18 +33,18 @@ static const float INDICATOR_RATE = 16.0F;
 
 static const float INDICATOR_SNAP = 0.05F;
 
-typedef struct tab_indicator_goal {
+typedef struct {
     float x;
     float w;
 } tab_indicator_goal;
 
-typedef struct tab_layout {
+typedef struct {
     float *text_widths;
     size_t count;
     float capacity;
 } tab_layout;
 
-typedef struct tab_sizing {
+typedef struct {
     bool fitted;
     float slice;
 } tab_sizing;

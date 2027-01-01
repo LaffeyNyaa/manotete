@@ -8,7 +8,8 @@ typedef struct mano_play_stage_snapshot mano_play_stage_snapshot_t;
 
 /// Paints a frozen stage snapshot — its fill, background and sprites — the way
 /// the live stage draws them.
-void mano_play_snapshot_painter_draw(mano_game_t *game, mano_frame_t *frame,
+void mano_play_snapshot_painter_draw(const mano_game_t *game,
+                                     const mano_frame_t *frame,
                                      const mano_play_stage_snapshot_t *snapshot,
                                      float opacity);
 

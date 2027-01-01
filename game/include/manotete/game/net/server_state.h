@@ -6,6 +6,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/network/stack.h"
 #include "manotete/game/item/item_types.h"
 #include "manotete/game/net/accept_wait.h"
 #include "manotete/game/net/protocol_wire_types.h"
@@ -147,30 +149,29 @@ typedef struct mano_server_data {
     void *owner;
 } mano_server_data_t;
 
-/// The host's authoritative room state. Owns its ENet host and all resources,
-/// catalog rows, peers and item definitions; exposes its POD state through
-/// `mano_server_state_data`.
+/// The host's authoritative room state. Owns its reliable UDP transport host
+/// and all resources, catalog rows, peers and item definitions; exposes its
+/// POD state through `mano_server_state_data`.
 typedef struct mano_server_state mano_server_state_t;
 
 /// Creates the host state for `data`; returns NULL on allocation failure.
 mano_server_state_t *mano_server_state_create(mano_server_data_t *data);
 
-/// Closes the ENet host and releases owned buffers.
+/// Releases the reliable UDP transport host and owned buffers.
 void mano_server_state_destroy(mano_server_state_t *state);
 
 /// @return The borrowed aggregate data, or NULL.
 mano_server_data_t *mano_server_state_data(mano_server_state_t *state);
 
-/// @return The ENet host, or NULL when no host is bound.
-void *mano_server_state_host(mano_server_state_t *state);
-
 /// @return The background probe pool, or NULL when probing is unavailable.
 void *mano_server_state_probe_pool(mano_server_state_t *state);
 
-/// Binds the ENet server host on `port`; returns OK or an error status.
+/// Binds the reliable UDP server host on `port`; returns OK or an error
+/// status.
 mano_status_t mano_server_state_bind(mano_server_state_t *state, uint16_t port);
 
-/// Polls ENet, advances all server work and services queued packets.
+/// Polls the transport host, advances all server work and services queued
+/// packets.
 void mano_server_state_update(mano_server_state_t *state);
 
 /// Handles one decoded protocol message from `peer`.
@@ -190,7 +191,8 @@ void mano_server_state_close_room(mano_server_state_t *state,
 
 /// Called when a peer connects or disconnects.
 void mano_server_state_client_connected(mano_server_state_t *state,
-                                        uint32_t peer_id, void *enet_peer);
+                                        uint32_t peer_id,
+                                        mano_net_peer_t *net_peer);
 
 void mano_server_state_client_disconnected(mano_server_state_t *state,
                                            uint32_t peer_id);

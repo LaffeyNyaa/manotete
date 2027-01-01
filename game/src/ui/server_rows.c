@@ -87,9 +87,9 @@ mano_server_rows_entry_label(const mano_game_t *game, size_t index,
     };
 }
 
-const mano_server_probe_status_t *mano_server_rows_probe(mano_game_t *game,
-                                                         const char *address,
-                                                         size_t address_size) {
+const mano_server_probe_status_t *
+mano_server_rows_probe(const mano_game_t *game, const char *address,
+                       size_t address_size) {
     const mano_server_browser_t *browser = mano_game_server_browser(game);
 
     if (browser == NULL) {
@@ -100,7 +100,7 @@ const mano_server_probe_status_t *mano_server_rows_probe(mano_game_t *game,
 }
 
 mano_server_row_labels_t
-mano_server_rows_labels(mano_game_t *game, size_t index,
+mano_server_rows_labels(const mano_game_t *game, size_t index,
                         const mano_lobby_server_t *entry) {
     const char *address = entry->address != NULL ? entry->address : "";
 
@@ -118,11 +118,11 @@ mano_server_rows_labels(mano_game_t *game, size_t index,
     };
 }
 
-size_t *mano_server_rows_order(mano_game_t *game, size_t *out_count) {
+size_t *mano_server_rows_order(const mano_game_t *game, size_t *out_count) {
     return mano_server_display_order(mano_game_settings(game), out_count);
 }
 
-bool mano_server_rows_incompatible(mano_game_t *game, size_t index) {
+bool mano_server_rows_incompatible(const mano_game_t *game, size_t index) {
     const mano_settings_t *settings = mano_game_settings(game);
 
     if (settings == NULL || index >= settings->lobby_servers.count) {

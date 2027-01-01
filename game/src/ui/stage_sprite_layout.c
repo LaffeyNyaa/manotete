@@ -58,7 +58,8 @@ mano_rect_t mano_stage_sprite_box(mano_rect_t viewport, mano_sprite_fit_t fit,
     return box;
 }
 
-void mano_stage_sprite_change(mano_draw_list_t *draw, mano_rect_t viewport,
+void mano_stage_sprite_change(const mano_draw_list_t *draw,
+                              mano_rect_t viewport,
                               const mano_stage_sprite_pair_t *sprites) {
     if (draw == NULL) {
         return;
@@ -103,7 +104,8 @@ void mano_stage_sprite_change(mano_draw_list_t *draw, mano_rect_t viewport,
         style, sprites->fade);
 }
 
-void mano_stage_draw_background(mano_draw_list_t *draw, mano_rect_t viewport,
+void mano_stage_draw_background(const mano_draw_list_t *draw,
+                                mano_rect_t viewport,
                                 const mano_play_stage_image_t *background) {
     if (draw == NULL || !stage_image_ready(background)) {
         return;

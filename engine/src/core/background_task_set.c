@@ -11,7 +11,7 @@ enum { BACKGROUND_TASK_SET_INITIAL_CAPACITY = 4 };
 
 // Entries are allocated one by one and tracked by pointer so the array can
 // grow without ever copying an atomic object, which memcpy may not touch.
-typedef struct background_task_entry {
+typedef struct {
     thrd_t thread;
     atomic_bool finished;
     mano_background_task_t job;

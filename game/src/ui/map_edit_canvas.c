@@ -111,7 +111,7 @@ static bool ensure_cards(mano_map_card_fade_t **cards, size_t *capacity,
     return true;
 }
 
-void mano_map_edit_sync_meta(mano_game_t *game, mano_map_state_t *view,
+void mano_map_edit_sync_meta(const mano_game_t *game, mano_map_state_t *view,
                              mano_map_editor_state_t *editor,
                              const mano_map_t *map_data) {
     const uint64_t meta_hash = mano_map_canvas_meta_source_hash(game, map_data);
@@ -178,7 +178,7 @@ void mano_map_edit_sync_meta(mano_game_t *game, mano_map_state_t *view,
     editor->floor_y = view->floors[shown];
 }
 
-void mano_map_edit_canvas_sync_canvas(mano_frame_t *frame,
+void mano_map_edit_canvas_sync_canvas(const mano_frame_t *frame,
                                       mano_map_state_t *view,
                                       const mano_map_editor_state_t *editor,
                                       const mano_map_t *map_data) {
@@ -254,8 +254,9 @@ void mano_map_edit_canvas_sync_canvas(mano_frame_t *frame,
     mano_link_request_list_destroy(&requests);
 }
 
-void mano_map_edit_canvas_draw_body(mano_game_t *game, mano_frame_t *frame,
-                                    mano_map_state_t *view,
+void mano_map_edit_canvas_draw_body(const mano_game_t *game,
+                                    const mano_frame_t *frame,
+                                    const mano_map_state_t *view,
                                     const mano_map_layout_t *layout,
                                     const mano_canvas_camera_t *camera,
                                     bool assets_ready, bool has_hovered,

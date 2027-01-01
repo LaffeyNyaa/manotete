@@ -15,7 +15,7 @@
 static const uint32_t MANO_MISSING_CODEPOINT = 0x003FU;
 static const float MANO_MISSING_ADVANCE = 0.5F;
 
-typedef struct mano_face_slot {
+typedef struct {
     FT_Face face;
     float ascent;
     float descent;
@@ -95,7 +95,7 @@ static bool slot_for(const mano_text_rasterizer_t *state, mano_font_face_t face,
     return true;
 }
 
-typedef struct mano_face_glyph {
+typedef struct {
     FT_Face face;
     FT_UInt index;
 } mano_face_glyph_t;

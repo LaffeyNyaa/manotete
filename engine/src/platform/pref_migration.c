@@ -20,28 +20,28 @@
 #define BACKUP_TOKEN_LENGTH 6U
 
 // One destination that was occupied and whose occupier was renamed aside.
-typedef struct moved_aside {
+typedef struct {
     char *name;
     char *backup;
 } moved_aside;
 
 // A list of owned NUL-terminated names, used for the entries one listing
 // found and for the names whose move failed.
-typedef struct name_list {
+typedef struct {
     char **items;
     size_t count;
     size_t capacity;
 } name_list;
 
 // The planned moves; the three texts of every entry are owned here.
-typedef struct move_list {
+typedef struct {
     mano_migration_entry_t *items;
     size_t count;
     size_t capacity;
 } move_list;
 
 // The destinations whose occupier was renamed aside.
-typedef struct conflict_list {
+typedef struct {
     moved_aside *items;
     size_t count;
     size_t capacity;
@@ -184,7 +184,7 @@ static bool conflict_list_push(conflict_list *list, moved_aside aside) {
 
 // Collects one entry name of the nested directory into the list the plan is
 // built from.
-typedef struct name_collection {
+typedef struct {
     name_list *names;
     bool failed;
 } name_collection;

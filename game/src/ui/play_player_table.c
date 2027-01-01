@@ -12,7 +12,7 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/ui/play_shared.h"
 
-const char *mano_play_player_table_ping_text(uint32_t ping, char *buffer,
+const char *mano_play_player_table_ping_text(uint32_t ping, const char *buffer,
                                              size_t capacity) {
     if (buffer == NULL || capacity == 0U) {
         return "";
@@ -32,7 +32,8 @@ const char *mano_play_player_table_ping_text(uint32_t ping, char *buffer,
     return buffer;
 }
 
-void mano_play_player_table_draw_head(mano_frame_t *frame, mano_rect_t row,
+void mano_play_player_table_draw_head(const mano_frame_t *frame,
+                                      mano_rect_t row,
                                       mano_play_table_columns_t columns,
                                       float opacity) {
     float x = row.x;

@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/gpu/renderer_types.h"
 
@@ -36,15 +37,16 @@ void mano_d3d11_output_destroy(mano_d3d11_output_t *output);
 /// @param output Output handle.
 /// @param window SDL window whose native handle receives the swap chain.
 /// @param vsync Whether a present waits for vertical sync.
-/// @return True when the device and the first framebuffers exist.
-bool mano_d3d11_output_initialize(mano_d3d11_output_t *output,
-                                  SDL_Window *window, bool vsync);
+/// @return OK, or ERR_STATE when the device or the first framebuffers cannot
+/// be created.
+mano_status_t mano_d3d11_output_initialize(mano_d3d11_output_t *output,
+                                           SDL_Window *window, bool vsync);
 
 /// Resizes the swap chain and recreates the framebuffers when the window size
 /// changed.
-/// @return False when this frame cannot be drawn.
-bool mano_d3d11_output_prepare_frame(mano_d3d11_output_t *output,
-                                     mano_pixel_size_t surface);
+/// @return OK, or ERR_STATE when this frame cannot be drawn.
+mano_status_t mano_d3d11_output_prepare_frame(mano_d3d11_output_t *output,
+                                              mano_pixel_size_t surface);
 
 /// Clears the framebuffers for a new frame, or the capture target while a
 /// capture frame is bound.
@@ -56,15 +58,16 @@ void mano_d3d11_output_present(mano_d3d11_output_t *output);
 
 /// Allocates the offscreen RGBA8 target frames bracketed by
 /// `capture_frame_begin` draw into instead of the swap chain.
-/// @return False when the size is out of range or the target cannot be
-/// created.
-bool mano_d3d11_output_capture_begin(mano_d3d11_output_t *output,
-                                     mano_pixel_size_t surface);
+/// @return OK, or ERR_STATE when the size is out of range or the target cannot
+/// be created.
+mano_status_t mano_d3d11_output_capture_begin(mano_d3d11_output_t *output,
+                                              mano_pixel_size_t surface);
 
 /// Marks the frames drawn next as offscreen capture frames, so the render
 /// target and depth views resolve to the capture surface.
-/// @return False when no capture target exists.
-bool mano_d3d11_output_capture_frame_begin(mano_d3d11_output_t *output);
+/// @return OK, or ERR_STATE when no capture target exists.
+mano_status_t
+mano_d3d11_output_capture_frame_begin(mano_d3d11_output_t *output);
 
 /// Closes the offscreen frame opened by `capture_frame_begin`; cheap and safe
 /// to call repeatedly.
@@ -110,9 +113,10 @@ mano_d3d11_output_target_size(const mano_d3d11_output_t *output);
 
 /// Loads the shader cache metadata from disk and compares its fingerprint with
 /// the current device and shaders.
-/// @return False when no cache directory, no metadata file, or a stale
-/// fingerprint makes the cache unusable.
-bool mano_d3d11_output_cache_load(mano_d3d11_output_t *output);
+/// @return OK on a fingerprint match, ERR_NOT_FOUND when no metadata file
+/// exists or the fingerprint is stale, ERR_INVALID for a NULL output or an
+/// empty cache directory.
+mano_status_t mano_d3d11_output_cache_load(mano_d3d11_output_t *output);
 
 /// Writes the shader cache metadata with the current fingerprint.
 void mano_d3d11_output_cache_store(mano_d3d11_output_t *output);

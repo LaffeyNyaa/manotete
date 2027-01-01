@@ -44,9 +44,9 @@ mano_role_select_measure_boxes(const mano_frame_t *frame) {
     return boxes;
 }
 
-void mano_role_select_draw(mano_game_t *game,
+void mano_role_select_draw(const mano_game_t *game,
                            const mano_role_select_room_info_t *info,
-                           mano_role_grid_cache_t *cache,
+                           const mano_role_grid_cache_t *cache,
                            const mano_playable_role_list_t *roles,
                            const mano_role_select_actions_t *actions) {
     if (game == NULL || info == NULL) {

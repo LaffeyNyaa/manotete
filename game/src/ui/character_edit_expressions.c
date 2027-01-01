@@ -26,8 +26,8 @@
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-void mano_character_edit_draw_expression_modal(mano_game_t *game,
-                                               mano_frame_t *frame,
+void mano_character_edit_draw_expression_modal(const mano_game_t *game,
+                                               const mano_frame_t *frame,
                                                float opacity,
                                                bool interactive) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
@@ -95,9 +95,10 @@ void mano_character_edit_draw_expression_modal(mano_game_t *game,
 }
 
 void mano_character_edit_draw_expressions(
-    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t content,
-    const mano_character_edit_metrics_t *metrics, bool assets_ready) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_character_state_t *view, mano_character_t *entry,
+    mano_rect_t content, const mano_character_edit_metrics_t *metrics,
+    bool assets_ready) {
     const char *section = TR("characterExpressions");
 
     mano_form_section_title(frame, content, metrics->section_top, section,

@@ -67,7 +67,7 @@ void mano_script_asset_paths_append_sprites(
     }
 }
 
-void mano_script_asset_paths_append_scene(mano_game_t *game,
+void mano_script_asset_paths_append_scene(const mano_game_t *game,
                                           const mano_script_document_t *script,
                                           const mano_map_t *map, size_t index,
                                           mano_text_list_t *paths) {

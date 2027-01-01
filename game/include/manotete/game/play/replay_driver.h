@@ -23,7 +23,7 @@ typedef struct mano_play_replay_driver {
 /// may live on the stack or be embedded in playback state; `playback` must
 /// outlive the driver.
 void mano_play_replay_driver_init(mano_play_replay_driver_t *driver,
-                                  mano_playback_t *playback);
+                                  const mano_playback_t *playback);
 
 /// @return The plain driver view, borrowed for the lifetime of `driver`.
 mano_play_driver_t *

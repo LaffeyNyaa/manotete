@@ -44,7 +44,7 @@ static const char *const MANO_TITLE_FILES[11] = {
 static const int MANO_SCAN_MAX_DEPTH = 8;
 static const int MANO_SCAN_BEST_SCORE = 7;
 
-typedef struct directory_list {
+typedef struct {
     char **items;
     size_t count;
     size_t capacity;
@@ -270,7 +270,7 @@ static int face_score(FT_Face face) {
     return score;
 }
 
-typedef struct fallback_search {
+typedef struct {
     FT_Library library;
     char *directory;
     size_t directory_size;

@@ -262,7 +262,7 @@ advance_finishing(mano_video_export_job_state_t *state, mano_game_t *game) {
 
 mano_video_export_phase_t
 mano_video_export_job_advance(mano_video_export_job_state_t *state,
-                              mano_game_t *game) {
+                              const mano_game_t *game) {
     if (state == NULL) {
         return MANO_VIDEO_EXPORT_PHASE_IDLE;
     }

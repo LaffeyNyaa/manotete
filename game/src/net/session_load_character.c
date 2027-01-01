@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/character_json.h"
 #include "manotete/game/net/net_collections.h"
@@ -165,32 +166,32 @@ void mano_session_apply_character_parts(mano_play_player_t *player,
     }
 }
 
-bool mano_session_character_load(mano_session_t *session,
-                                 mano_play_player_t *player, const char *text,
-                                 size_t size) {
+mano_status_t mano_session_character_load(mano_session_t *session,
+                                          mano_play_player_t *player,
+                                          const char *text, size_t size) {
     if (session == NULL || player == NULL || text == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     const size_t id_size = mano_text_length(player->info.character_id,
                                             sizeof(player->info.character_id));
 
     if (id_size == 0U) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     if (player->character.loaded && player->character.id != NULL &&
         mano_net_text_equal(player->character.id, strlen(player->character.id),
                             player->info.character_id, id_size)) {
-        return true;
+        return MANO_OK;
     }
 
     mano_character_json_t parsed;
     memset(&parsed, 0, sizeof(parsed));
 
-    if (!mano_parse_character_json(text, size, &parsed)) {
+    if (mano_parse_character_json(text, size, &parsed) != MANO_OK) {
         mano_character_json_destroy(&parsed);
-        return false;
+        return MANO_ERR_IO;
     }
 
     (void)mano_net_str_set(&player->character.id, player->info.character_id,
@@ -201,7 +202,7 @@ bool mano_session_character_load(mano_session_t *session,
     mano_session_apply_character_json(player, &parsed);
     mano_session_apply_character_parts(player, &parsed);
     mano_character_json_destroy(&parsed);
-    return true;
+    return MANO_OK;
 }
 
 void mano_session_resolve_character(mano_session_t *session,

@@ -92,7 +92,7 @@ static void close_file(mano_android_muxer_t *muxer) {
     }
 }
 
-static bool flush_pending(mano_android_muxer_t *muxer) {
+static mano_status_t flush_pending(mano_android_muxer_t *muxer) {
     const mano_pending_tracks_t tracks = {muxer->video_track,
                                           muxer->audio_track};
 
@@ -157,36 +157,36 @@ void mano_android_muxer_destroy(mano_android_muxer_t *muxer) {
 // Staging an export through the preferences directory is the only way to hand
 // a finished file to a content URI: the muxer needs a seekable descriptor,
 // which a document-provider URI cannot supply.
-static bool stage_temp(mano_android_muxer_t *muxer) {
+static mano_status_t stage_temp(mano_android_muxer_t *muxer) {
     if (!muxer->target_is_uri) {
         muxer->temp = copy_text(muxer->target, muxer->target_size);
         muxer->temp_size = muxer->target_size;
-        return muxer->temp != NULL;
+        return muxer->temp != NULL ? MANO_OK : MANO_ERR_ALLOC;
     }
 
     const mano_text_result_t staged =
         mano_temp_name_make(mano_temp_name_instance());
 
     if (staged.status != MANO_OK || staged.text == NULL) {
-        return false;
+        return staged.status != MANO_OK ? staged.status : MANO_ERR_ALLOC;
     }
 
     muxer->temp = staged.text;
     muxer->temp_size = strlen(staged.text);
-    return true;
+    return MANO_OK;
 }
 
-bool mano_android_muxer_open(mano_android_muxer_t *muxer, const char *target,
-                             size_t target_size) {
+mano_status_t mano_android_muxer_open(mano_android_muxer_t *muxer,
+                                      const char *target, size_t target_size) {
     if (muxer == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     release_target(muxer);
     forget_temp(muxer);
 
     if (target == NULL || target_size == 0U) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     muxer->target = copy_text(target, target_size);
@@ -194,7 +194,7 @@ bool mano_android_muxer_open(mano_android_muxer_t *muxer, const char *target,
 
     if (muxer->target == NULL) {
         mano_android_muxer_abort(muxer);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     muxer->target_is_uri =
@@ -202,9 +202,9 @@ bool mano_android_muxer_open(mano_android_muxer_t *muxer, const char *target,
 
     mano_pending_samples_set_limit(muxer->pending, MAX_PENDING_BYTES);
 
-    if (!stage_temp(muxer)) {
+    if (stage_temp(muxer) != MANO_OK) {
         mano_android_muxer_abort(muxer);
-        return false;
+        return MANO_ERR_IO;
     }
 
     // "w+b" creates or truncates the file and keeps it readable as well as
@@ -214,7 +214,7 @@ bool mano_android_muxer_open(mano_android_muxer_t *muxer, const char *target,
 
     if (muxer->file == NULL) {
         mano_android_muxer_abort(muxer);
-        return false;
+        return MANO_ERR_IO;
     }
 
     const Sint64 number =
@@ -223,7 +223,7 @@ bool mano_android_muxer_open(mano_android_muxer_t *muxer, const char *target,
 
     if (number < 0 || number > (Sint64)INT_MAX) {
         mano_android_muxer_abort(muxer);
-        return false;
+        return MANO_ERR_IO;
     }
 
     muxer->muxer =
@@ -231,10 +231,10 @@ bool mano_android_muxer_open(mano_android_muxer_t *muxer, const char *target,
 
     if (muxer->muxer == NULL) {
         mano_android_muxer_abort(muxer);
-        return false;
+        return MANO_ERR_IO;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 bool mano_android_muxer_has_track(const mano_android_muxer_t *muxer,
@@ -243,20 +243,20 @@ bool mano_android_muxer_has_track(const mano_android_muxer_t *muxer,
            (video ? muxer->video_track : muxer->audio_track) >= 0;
 }
 
-bool mano_android_muxer_add_track(mano_android_muxer_t *muxer, bool video,
-                                  AMediaFormat *format) {
+mano_status_t mano_android_muxer_add_track(mano_android_muxer_t *muxer,
+                                           bool video, AMediaFormat *format) {
     if (format == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (muxer == NULL || mano_android_muxer_has_track(muxer, video)) {
         (void)AMediaFormat_delete(format);
-        return muxer != NULL;
+        return muxer != NULL ? MANO_OK : MANO_ERR_INVALID;
     }
 
     if (muxer->muxer == NULL) {
         (void)AMediaFormat_delete(format);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     const ssize_t added = AMediaMuxer_addTrack(muxer->muxer, format);
@@ -264,21 +264,21 @@ bool mano_android_muxer_add_track(mano_android_muxer_t *muxer, bool video,
     (void)AMediaFormat_delete(format);
 
     if (added < 0) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     *track_slot(muxer, video) = (int)added;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_android_muxer_ensure_started(mano_android_muxer_t *muxer,
-                                       bool require_both) {
+mano_status_t mano_android_muxer_ensure_started(mano_android_muxer_t *muxer,
+                                                bool require_both) {
     if (muxer == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (muxer->started) {
-        return true;
+        return MANO_OK;
     }
 
     const bool has_video = muxer->video_track >= 0;
@@ -286,15 +286,15 @@ bool mano_android_muxer_ensure_started(mano_android_muxer_t *muxer,
 
     if ((require_both && (!has_video || !has_audio)) ||
         (!has_video && !has_audio)) {
-        return true;
+        return MANO_OK;
     }
 
     if (muxer->muxer == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     if (AMediaMuxer_start(muxer->muxer) != AMEDIA_OK) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     muxer->started = true;
@@ -305,11 +305,11 @@ bool mano_android_muxer_started(const mano_android_muxer_t *muxer) {
     return muxer != NULL && muxer->started;
 }
 
-bool mano_android_muxer_write(mano_android_muxer_t *muxer, bool video,
-                              const uint8_t *data,
-                              const AMediaCodecBufferInfo *info) {
+mano_status_t mano_android_muxer_write(mano_android_muxer_t *muxer, bool video,
+                                       const uint8_t *data,
+                                       const AMediaCodecBufferInfo *info) {
     if (muxer == NULL || info == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (!muxer->started) {
@@ -319,39 +319,39 @@ bool mano_android_muxer_write(mano_android_muxer_t *muxer, bool video,
     const int track = video ? muxer->video_track : muxer->audio_track;
 
     if (track < 0) {
-        return true;
+        return MANO_OK;
     }
 
     return AMediaMuxer_writeSampleData(muxer->muxer, (size_t)track, data,
-                                       info) == AMEDIA_OK;
+                                       info) == AMEDIA_OK
+               ? MANO_OK
+               : MANO_ERR_IO;
 }
 
-static bool publish_temp(mano_android_muxer_t *muxer) {
+static mano_status_t publish_temp(mano_android_muxer_t *muxer) {
     const mano_file_path_pair_t pair = {muxer->temp, muxer->temp_size,
                                         muxer->target, muxer->target_size};
 
-    if (mano_file_io_copy_stream(&pair) != MANO_OK) {
-        discard_temp(muxer);
-        return false;
-    }
+    const mano_status_t copied = mano_file_io_copy_stream(&pair);
 
     discard_temp(muxer);
-    return true;
+    return copied;
 }
 
-bool mano_android_muxer_finish(mano_android_muxer_t *muxer) {
+mano_status_t mano_android_muxer_finish(mano_android_muxer_t *muxer) {
     if (muxer == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
-    if (!mano_android_muxer_ensure_started(muxer, false) || !muxer->started) {
+    if (mano_android_muxer_ensure_started(muxer, false) != MANO_OK ||
+        !muxer->started) {
         mano_android_muxer_abort(muxer);
-        return false;
+        return MANO_ERR_IO;
     }
 
     if (AMediaMuxer_stop(muxer->muxer) != AMEDIA_OK) {
         mano_android_muxer_abort(muxer);
-        return false;
+        return MANO_ERR_IO;
     }
 
     muxer->started = false;
@@ -363,7 +363,7 @@ bool mano_android_muxer_finish(mano_android_muxer_t *muxer) {
 
     if (!publish_uri) {
         forget_temp(muxer);
-        return true;
+        return MANO_OK;
     }
 
     return publish_temp(muxer);

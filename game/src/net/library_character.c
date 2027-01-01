@@ -2,17 +2,19 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/net/net_collections.h"
 
-bool mano_library_character(const void *game, const char *id, size_t id_size,
-                            const mano_character_t **out) {
+mano_status_t mano_library_character(const void *game, const char *id,
+                                     size_t id_size,
+                                     const mano_character_t **out) {
     if (out != NULL) {
         *out = NULL;
     }
 
     if (game == NULL || id == NULL || id_size == 0U || out == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_character_t *current =
@@ -21,11 +23,11 @@ bool mano_library_character(const void *game, const char *id, size_t id_size,
     if (current == NULL || current->id == NULL ||
         strlen(current->id) != id_size ||
         memcmp(current->id, id, id_size) != 0) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     *out = current;
-    return true;
+    return MANO_OK;
 }
 
 mano_text_result_t

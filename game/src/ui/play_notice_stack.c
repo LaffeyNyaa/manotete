@@ -113,7 +113,7 @@ void mano_play_notice_stack_advance(mano_play_ui_notice_t *notice, float dt) {
     }
 }
 
-void mano_play_notice_stack_limit(mano_play_ui_notice_list_t *notices) {
+void mano_play_notice_stack_limit(const mano_play_ui_notice_list_t *notices) {
     size_t live = 0U;
 
     for (size_t index = 0U; index < notices->count; ++index) {
@@ -170,7 +170,7 @@ play_notice_measure_one(mano_frame_t *frame,
 }
 
 mano_play_notice_measure_list_t
-mano_play_notice_stack_measure(mano_frame_t *frame,
+mano_play_notice_stack_measure(const mano_frame_t *frame,
                                const mano_play_ui_notice_list_t *notices) {
     mano_play_notice_measure_list_t measures;
     memset(&measures, 0, sizeof(measures));
@@ -197,7 +197,7 @@ mano_play_notice_stack_measure(mano_frame_t *frame,
 }
 
 void mano_play_notice_stack_trim(
-    mano_play_ui_notice_list_t *notices,
+    const mano_play_ui_notice_list_t *notices,
     const mano_play_notice_measure_list_t *measures, float budget) {
     const size_t first = play_first_notice_kept(measures, budget);
     const size_t count = first < notices->count ? first : notices->count;
@@ -209,7 +209,7 @@ void mano_play_notice_stack_trim(
     }
 }
 
-void mano_play_notice_stack_layout(mano_frame_t *frame,
+void mano_play_notice_stack_layout(const mano_frame_t *frame,
                                    mano_play_ui_notice_t *notice,
                                    const mano_play_notice_measure_t *measure,
                                    float *next_y) {

@@ -60,7 +60,7 @@ void mano_dashscope_voice_list_destroy(mano_dashscope_voice_list_t *entries) {
     entries->capacity = 0U;
 }
 
-typedef struct voice_body_context {
+typedef struct {
     mano_online_text_buffer_t response;
     bool overflowed;
     bool allocation_failed;

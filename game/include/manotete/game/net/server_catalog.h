@@ -5,15 +5,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/protocol_resource_types.h"
 #include "manotete/game/net/server_state.h"
 
 /// Inserts or refreshes one catalog row from an upload offer, enforcing the
 /// global and per-owner ceilings and rebuilding the lookup tables.
-/// @return True when the row was registered.
-bool mano_server_catalog_add(mano_server_state_t *state,
-                             const mano_message_upload_offer_t *offer,
-                             uint32_t provider);
+/// @return OK when the row was registered.
+mano_status_t mano_server_catalog_add(mano_server_state_t *state,
+                                      const mano_message_upload_offer_t *offer,
+                                      uint32_t provider);
 
 /// Removes every catalog row owned by `owner`.
 void mano_server_catalog_remove_owner(mano_server_state_t *state,

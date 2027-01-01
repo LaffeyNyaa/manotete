@@ -1,4 +1,4 @@
-#include "manotete/game/ui/voice_preview.h"
+﻿#include "manotete/game/ui/voice_preview.h"
 
 #include <stdatomic.h>
 #include <stdlib.h>

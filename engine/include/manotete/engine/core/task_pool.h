@@ -9,7 +9,7 @@
 /// One callback and the context it receives. `run` is required for work;
 /// `context` is borrowed for the whole lifetime of the job and is never
 /// dereferenced by the pool itself.
-typedef struct mano_task_pool_job {
+typedef struct {
     void (*run)(void *context);
     void *context;
 } mano_task_pool_job_t;

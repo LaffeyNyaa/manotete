@@ -3,8 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <enet/enet.h>
-
+#include "manotete/engine/network/stack.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/server_catalog.h"
@@ -62,7 +61,8 @@ bool mano_server_peer_offer_due(mano_server_peer_t *peer, uint64_t now) {
 }
 
 mano_server_peer_t *mano_server_peers_add(mano_server_state_t *state,
-                                          uint32_t peer_id, void *enet_peer) {
+                                          uint32_t peer_id,
+                                          mano_net_peer_t *net_peer) {
     if (state == NULL) {
         return NULL;
     }
@@ -82,7 +82,7 @@ mano_server_peer_t *mano_server_peers_add(mano_server_state_t *state,
     mano_server_peer_t *peer = &data->peers.items[data->peers.count++];
     memset(peer, 0, sizeof(*peer));
     peer->id = peer_id;
-    peer->enet_peer = enet_peer;
+    peer->net_peer = net_peer;
     peer->connected_ticks = mano_net_ticks();
     peer->catalog_state_seq = data->catalog_seq;
     return peer;
@@ -147,13 +147,13 @@ void mano_server_peers_heartbeat(mano_server_state_t *state) {
             memset(&ping, 0, sizeof(ping));
             ping.token = peer->ping_token;
 
-            (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_PING,
+            (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_PING,
                                              &ping, sizeof(ping), false);
         }
 
         if (peer->disconnect_at != 0ULL && now >= peer->disconnect_at) {
-            if (peer->enet_peer != NULL) {
-                enet_peer_disconnect((ENetPeer *)peer->enet_peer, 0U);
+            if (peer->net_peer != NULL) {
+                mano_net_peer_disconnect(peer->net_peer);
             }
         }
     }

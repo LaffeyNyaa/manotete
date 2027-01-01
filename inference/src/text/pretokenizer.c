@@ -1,5 +1,6 @@
 #include "manotete/inference/text/pretokenizer.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -11,7 +12,7 @@
 typedef uint64_t (*mano_text_match_fn_t)(const uint32_t *cpts, uint64_t end,
                                          uint64_t pos);
 
-typedef struct qwen2_step {
+typedef struct {
     const uint32_t *cpts;
     uint64_t count;
     uint64_t pos;
@@ -19,7 +20,7 @@ typedef struct qwen2_step {
     uint16_t flags;
 } qwen2_step_t;
 
-typedef struct hy_step {
+typedef struct {
     const uint32_t *cpts;
     uint64_t end;
     uint64_t pos;
@@ -488,7 +489,8 @@ mano_status_t mano_text_pretokenize(mano_text_pre_t mode, const char *text,
         const size_t start = byte_pos;
         uint32_t cpt = 0xFFFDU;
 
-        if (!mano_text_unicode_cpt_from_utf8(text, bound, &byte_pos, &cpt)) {
+        if (mano_text_unicode_cpt_from_utf8(text, bound, &byte_pos, &cpt) !=
+            MANO_OK) {
             byte_pos = start + 1U;
         }
 

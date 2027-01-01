@@ -11,7 +11,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_editor_host.h"
 
-bool mano_script_close_dialogs(mano_script_state_t *state) {
+bool mano_script_close_dialogs(const mano_script_state_t *state) {
     if (mano_script_state_message_modal(state)->target > 0.0F) {
         mano_fade_sync(mano_script_state_message_modal(state), false);
         return true;
@@ -37,7 +37,7 @@ bool mano_script_close_dialogs(mano_script_state_t *state) {
 }
 
 void mano_script_editor_host_draw_script_delete(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
     bool interactive) {
     mano_game_t *game = mano_script_editor_host_owner(host);
     mano_script_state_t *state = mano_game_script_view(game);
@@ -127,7 +127,7 @@ void mano_script_editor_host_draw_script_delete(
 }
 
 void mano_script_editor_host_draw_script_message(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
     bool interactive) {
     mano_game_t *game = mano_script_editor_host_owner(host);
     mano_script_state_t *state = mano_game_script_view(game);

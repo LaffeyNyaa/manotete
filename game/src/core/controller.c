@@ -2,6 +2,8 @@
 
 #include <stdlib.h>
 
+#include "manotete/engine/core/status.h"
+
 struct mano_controller {
     mano_game_t *runtime;
 };
@@ -16,7 +18,7 @@ mano_controller_t *mano_controller_create(const mano_game_config_t *source) {
     controller->runtime = mano_game_create();
 
     if (controller->runtime == NULL ||
-        !mano_game_configure(controller->runtime, source)) {
+        mano_game_configure(controller->runtime, source) != MANO_OK) {
         mano_controller_destroy(controller);
         return NULL;
     }

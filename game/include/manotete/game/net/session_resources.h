@@ -5,16 +5,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/session.h"
 
 /// Queues an upload offer for a local resource and sends up to the in-flight
 /// limit on the next frame.
-bool mano_session_resources_enqueue_offer(mano_session_t *session,
-                                          const char *rel, size_t rel_size,
-                                          const char *path, size_t path_size,
-                                          uint8_t kind, uint32_t owner,
-                                          const uint8_t hash[MANO_HASH_SIZE],
-                                          uint32_t size);
+mano_status_t mano_session_resources_enqueue_offer(
+    mano_session_t *session, const char *rel, size_t rel_size, const char *path,
+    size_t path_size, uint8_t kind, uint32_t owner,
+    const uint8_t hash[MANO_HASH_SIZE], uint32_t size);
 
 /// Offers the local player's character files to the room.
 void mano_session_resources_offer_character(mano_session_t *session);

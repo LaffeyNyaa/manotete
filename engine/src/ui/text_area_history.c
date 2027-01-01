@@ -215,28 +215,33 @@ void mano_text_area_history_record(mano_text_area_history_t *history) {
     release_snapshots(&state->redo);
 }
 
-bool mano_text_area_history_insert(mano_text_area_history_t *history,
-                                   const char *incoming, size_t incoming_size) {
+mano_status_t mano_text_area_history_insert(mano_text_area_history_t *history,
+                                            const char *incoming,
+                                            size_t incoming_size) {
     if (history == NULL || history->session == NULL ||
         (incoming == NULL && incoming_size != 0U)) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_text_area_session_t *session = history->session;
     mano_text_buffer_t edited;
 
-    if (!buffer_copy(session->text, &edited)) {
-        return false;
+    const mano_status_t copied = buffer_copy(session->text, &edited);
+
+    if (copied != MANO_OK) {
+        return copied;
     }
 
     size_t caret = session->state->caret;
     size_t anchor = session->state->anchor;
 
-    if (!mano_text_edit_buffer_text_insert(&edited, &caret, &anchor, incoming,
-                                           incoming_size, session->max_length,
-                                           MANO_TEXT_CHARSET_ANY)) {
+    const mano_status_t inserted = mano_text_edit_buffer_text_insert(
+        &edited, &caret, &anchor, incoming, incoming_size, session->max_length,
+        MANO_TEXT_CHARSET_ANY);
+
+    if (inserted != MANO_OK) {
         free(edited.data);
-        return false;
+        return inserted;
     }
 
     mano_text_area_history_record(history);
@@ -245,7 +250,7 @@ bool mano_text_area_history_insert(mano_text_area_history_t *history,
     session->state->anchor = anchor;
     free(edited.data);
 
-    return true;
+    return MANO_OK;
 }
 
 bool mano_text_area_history_erase_selection(mano_text_area_history_t *history) {

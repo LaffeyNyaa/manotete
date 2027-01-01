@@ -12,7 +12,7 @@ struct mano_curl_runtime {
 // `curl_global_init` is process-wide and not thread-safe, so the one call runs
 // inside `call_once`; the outcome is stored beside it and every client reads
 // the frozen value afterwards.
-typedef struct mano_curl_runtime_state {
+typedef struct {
     once_flag once;
     mano_curl_runtime_t runtime;
 } mano_curl_runtime_state_t;

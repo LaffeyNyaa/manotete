@@ -23,7 +23,7 @@ bool mano_replay_state_load(mano_replay_source_t *out, const char *directory,
 /// with the same speaker's earliest unclaimed voice event that starts at or
 /// after it.
 void mano_replay_state_pair_legacy_voice_utterances(
-    mano_recording_event_t *events, size_t count);
+    const mano_recording_event_t *events, size_t count);
 
 /// Attaches the recorded character data to every player that does not carry it
 /// yet.
@@ -39,7 +39,7 @@ void mano_replay_state_apply_event(mano_play_room_t *target,
 
 /// Replays every event at or before `time_ms`, continuing where `cursor` left
 /// off.
-void mano_replay_state_apply_events_up_to(mano_play_room_t *target,
+void mano_replay_state_apply_events_up_to(const mano_play_room_t *target,
                                           const mano_replay_source_t *source,
                                           uint64_t time_ms,
                                           mano_replay_cursor_t *cursor);

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/json.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/data/model_json.h"
@@ -74,7 +75,7 @@ void mano_session_load_map(mano_session_t *session) {
         return;
     }
 
-    if (mano_session_map_load(session)) {
+    if (mano_session_map_load(session) == MANO_OK) {
         mano_session_load_resolve_music(session);
     }
 }
@@ -116,11 +117,12 @@ void mano_session_load_character(mano_session_t *session,
     }
 }
 
-bool mano_session_load_owned_add(mano_session_t *session,
-                                 const uint8_t hash[MANO_HASH_SIZE],
-                                 uint32_t size, uint8_t kind, uint32_t owner,
-                                 const char *rel, size_t rel_size,
-                                 const char *path, size_t path_size) {
+mano_status_t mano_session_load_owned_add(mano_session_t *session,
+                                          const uint8_t hash[MANO_HASH_SIZE],
+                                          uint32_t size, uint8_t kind,
+                                          uint32_t owner, const char *rel,
+                                          size_t rel_size, const char *path,
+                                          size_t path_size) {
     return mano_session_owned_add(session, hash, size, kind, owner, rel,
                                   rel_size, path, path_size);
 }
@@ -165,18 +167,18 @@ void mano_session_load_release_character(mano_session_t *session,
     }
 }
 
-bool mano_session_load_parse_character(const char *text, size_t size,
-                                       mano_play_character_t *out) {
+mano_status_t mano_session_load_parse_character(const char *text, size_t size,
+                                                mano_play_character_t *out) {
     if (text == NULL || out == NULL) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     mano_character_json_t parsed;
     memset(&parsed, 0, sizeof(parsed));
 
-    if (!mano_parse_character_json(text, size, &parsed)) {
+    if (mano_parse_character_json(text, size, &parsed) != MANO_OK) {
         mano_character_json_destroy(&parsed);
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     free(out->name);
@@ -265,13 +267,13 @@ bool mano_session_load_parse_character(const char *text, size_t size,
 
     out->loaded = true;
     mano_character_json_destroy(&parsed);
-    return true;
+    return MANO_OK;
 }
 
-bool mano_session_load_parse_map(const char *text, size_t size,
-                                 mano_play_map_t *out) {
+mano_status_t mano_session_load_parse_map(const char *text, size_t size,
+                                          mano_play_map_t *out) {
     if (text == NULL || size == 0U || out == NULL) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     mano_json_t *root = NULL;
@@ -279,7 +281,7 @@ bool mano_session_load_parse_map(const char *text, size_t size,
     if (mano_json_parse(text, size, &root) != MANO_OK || root == NULL ||
         root->kind != MANO_JSON_OBJECT) {
         mano_json_destroy(root);
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     const mano_json_t *name = mano_json_get(root, "name", 4U);
@@ -317,7 +319,7 @@ bool mano_session_load_parse_map(const char *text, size_t size,
             mano_scene_t parsed;
             memset(&parsed, 0, sizeof(parsed));
 
-            if (!mano_model_json_scene_from_json(item, &parsed)) {
+            if (mano_model_json_scene_from_json(item, &parsed) != MANO_OK) {
                 continue;
             }
 
@@ -344,7 +346,7 @@ bool mano_session_load_parse_map(const char *text, size_t size,
             mano_music_track_t parsed;
             memset(&parsed, 0, sizeof(parsed));
 
-            if (!mano_model_json_music_from_json(item, &parsed)) {
+            if (mano_model_json_music_from_json(item, &parsed) != MANO_OK) {
                 continue;
             }
 
@@ -360,7 +362,11 @@ bool mano_session_load_parse_map(const char *text, size_t size,
     }
 
     mano_json_destroy(root);
-    return out->scenes.count > 0U;
+    if (out->scenes.count > 0U) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_PARSE;
 }
 
 void mano_session_load_resolve_music(mano_session_t *session) {

@@ -37,10 +37,10 @@ bool mano_online_api_online_switch_enabled(const mano_game_t *game,
 void mano_online_api_close(mano_online_api_state_t *state);
 
 /// Marks queued voice operations unwanted and drops all dialogs at once.
-void mano_online_api_cancel(mano_online_api_state_t *state);
+void mano_online_api_cancel(const mano_online_api_state_t *state);
 
 /// Closes the dropdowns of the configuration modal of `dialog`.
-void mano_online_api_close_dropdowns(mano_online_api_state_t *state,
+void mano_online_api_close_dropdowns(const mano_online_api_state_t *state,
                                      mano_online_config_dialog_t dialog);
 
 #endif // MANO_GAME_UI_ONLINE_API_DIALOG_H

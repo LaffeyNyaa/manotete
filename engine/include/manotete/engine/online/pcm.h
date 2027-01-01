@@ -10,7 +10,7 @@
 /// One block of decoded PCM samples, reused across feeds so a stream does not
 /// reallocate per chunk. `items` is allocated by the callee and released by the
 /// caller with `mano_pcm16_samples_destroy`.
-typedef struct mano_pcm16_samples {
+typedef struct {
     int16_t *items;
     size_t count;
     size_t capacity;

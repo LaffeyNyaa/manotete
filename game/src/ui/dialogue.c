@@ -49,7 +49,7 @@ mano_rect_t mano_play_dialogue_box(const mano_frame_t *frame) {
 }
 
 static float
-mano_dialogue_draw_speaker(mano_frame_t *frame, mano_rect_t content,
+mano_dialogue_draw_speaker(const mano_frame_t *frame, mano_rect_t content,
                            const char *speaker, size_t speaker_size,
                            const mano_dialogue_style_t *style, float opacity) {
     mano_text_style_t name_style = mano_make_text_style(
@@ -89,7 +89,7 @@ mano_dialogue_draw_speaker(mano_frame_t *frame, mano_rect_t content,
     return name_height > style->name_height ? name_height : style->name_height;
 }
 
-static void mano_dialogue_draw_text_body(mano_frame_t *frame,
+static void mano_dialogue_draw_text_body(const mano_frame_t *frame,
                                          mano_rect_t content, float body_bottom,
                                          const char *text, size_t text_size,
                                          const mano_typewriter_t *typer,
@@ -163,7 +163,7 @@ static void mano_dialogue_draw_text_body(mano_frame_t *frame,
                                 opacity);
 }
 
-mano_rect_t mano_dialogue_panel(mano_frame_t *frame, mano_rect_t box,
+mano_rect_t mano_dialogue_panel(const mano_frame_t *frame, mano_rect_t box,
                                 const mano_dialogue_style_t *style) {
     const float opacity = style->opacity < 0.0F
                               ? 0.0F
@@ -197,7 +197,7 @@ mano_rect_t mano_dialogue_panel(mano_frame_t *frame, mano_rect_t box,
     };
 }
 
-void mano_dialogue_body(mano_frame_t *frame, mano_rect_t content,
+void mano_dialogue_body(const mano_frame_t *frame, mano_rect_t content,
                         float body_bottom, mano_dialogue_lines_t lines,
                         const mano_typewriter_t *typer,
                         const mano_dialogue_style_t *style,

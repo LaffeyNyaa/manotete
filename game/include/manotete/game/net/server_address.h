@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 
 /// Default port for joining a room.
@@ -15,10 +16,11 @@
 
 /// Parses `host:port` into a host buffer and port. IPv6 literals in brackets
 /// are accepted; `out_host` must hold `MANO_SERVER_ADDRESS_CAPACITY` bytes.
-/// @return True when the address has a valid non-empty host and a port in
+/// @return OK when the address has a valid non-empty host and a port in
 /// 1..65535; `*out_port` receives `MANO_DEFAULT_JOIN_PORT` when omitted.
-bool mano_server_address_parse(const char *text, size_t size, char *out_host,
-                               size_t host_capacity, uint16_t *out_port);
+mano_status_t mano_server_address_parse(const char *text, size_t size,
+                                        char *out_host, size_t host_capacity,
+                                        uint16_t *out_port);
 
 /// @return Canonical `host:port` rendering of `text`, caller frees; an empty
 /// string when unparsable.

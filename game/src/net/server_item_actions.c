@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/net/bot_item_outcome.h"
@@ -43,8 +44,8 @@ static bool scene_valid(const mano_server_data_t *data, int32_t scene) {
            (size_t)scene < data->room->map.scenes.count;
 }
 
-static bool build_actor_location(mano_server_data_t *data,
-                                 item_actor_t *actor) {
+static mano_status_t build_actor_location(mano_server_data_t *data,
+                                          item_actor_t *actor) {
     if (actor->peer != NULL) {
         mano_server_role_t *role = NULL;
 
@@ -67,7 +68,11 @@ static bool build_actor_location(mano_server_data_t *data,
                 .name = role->name,
                 .name_size = mano_text_length(role->name, sizeof(role->name))};
 
-            return mano_item_location_at_role(&actor->where, &key) == MANO_OK;
+            if (mano_item_location_at_role(&actor->where, &key) == MANO_OK) {
+                return MANO_OK;
+            }
+
+            return MANO_ERR_INVALID;
         }
 
         const mano_item_player_key_t key = {
@@ -82,13 +87,17 @@ static bool build_actor_location(mano_server_data_t *data,
                 mano_text_length(actor->peer->info.character_name,
                                  sizeof(actor->peer->info.character_name))};
 
-        return mano_item_location_at_player(&actor->where, &key) == MANO_OK;
+        if (mano_item_location_at_player(&actor->where, &key) == MANO_OK) {
+            return MANO_OK;
+        }
+
+        return MANO_ERR_INVALID;
     }
 
     mano_server_bot_t *bot = actor->server_bot;
 
     if (bot == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_server_role_t *role = NULL;
@@ -111,7 +120,11 @@ static bool build_actor_location(mano_server_data_t *data,
             .name = role->name,
             .name_size = mano_text_length(role->name, sizeof(role->name))};
 
-        return mano_item_location_at_role(&actor->where, &key) == MANO_OK;
+        if (mano_item_location_at_role(&actor->where, &key) == MANO_OK) {
+            return MANO_OK;
+        }
+
+        return MANO_ERR_INVALID;
     }
 
     const mano_item_player_key_t key = {
@@ -125,7 +138,11 @@ static bool build_actor_location(mano_server_data_t *data,
         .character_name_size =
             bot->character_name != NULL ? strlen(bot->character_name) : 0U};
 
-    return mano_item_location_at_player(&actor->where, &key) == MANO_OK;
+    if (mano_item_location_at_player(&actor->where, &key) == MANO_OK) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
 static bool find_actor(mano_server_state_t *state, item_actor_t *actor,
@@ -152,7 +169,7 @@ static bool find_actor(mano_server_state_t *state, item_actor_t *actor,
         memcpy(actor->nickname, peer->info.nickname,
                sizeof(actor->nickname) - 1U);
 
-        return build_actor_location(data, actor);
+        return build_actor_location(data, actor) == MANO_OK;
     }
 
     mano_server_bots_t *controller =
@@ -174,7 +191,7 @@ static bool find_actor(mano_server_state_t *state, item_actor_t *actor,
            sizeof(actor->name) - 1U);
 
     memcpy(actor->nickname, bot->info.nickname, sizeof(actor->nickname) - 1U);
-    return build_actor_location(data, actor);
+    return build_actor_location(data, actor) == MANO_OK;
 }
 
 static uint64_t *ready_ticks_of(mano_server_state_t *state,
@@ -307,11 +324,11 @@ static void fill_event(item_actor_t *actor, const mano_item_definition_t *entry,
 
 static void send_actor_event(mano_server_state_t *state, item_actor_t *actor,
                              const mano_item_action_event_t *event) {
-    if (actor->peer != NULL && actor->peer->enet_peer != NULL) {
+    if (actor->peer != NULL && actor->peer->net_peer != NULL) {
         const mano_message_item_event_t message =
             mano_item_event_message(event);
 
-        (void)mano_server_packet_enqueue(actor->peer->enet_peer,
+        (void)mano_server_packet_enqueue(actor->peer->net_peer,
                                          MANO_MSG_ITEM_EVENT, &message,
                                          sizeof(message), true);
 
@@ -443,8 +460,8 @@ static mano_item_error_t run_show(mano_server_state_t *state,
         const mano_server_peer_t *peer = &data->peers.items[index];
 
         if (mano_holds_slot(peer) && peer->ingame && !peer->observer &&
-            peer->info.scene == actor->scene && peer->enet_peer != NULL) {
-            (void)mano_server_packet_enqueue(peer->enet_peer,
+            peer->info.scene == actor->scene && peer->net_peer != NULL) {
+            (void)mano_server_packet_enqueue(peer->net_peer,
                                              MANO_MSG_ITEM_EVENT, &message,
                                              sizeof(message), true);
         }
@@ -454,13 +471,14 @@ static mano_item_error_t run_show(mano_server_state_t *state,
     return MANO_ITEM_ERROR_NONE;
 }
 
-static bool resolve_target(mano_server_state_t *state, item_actor_t *actor,
-                           uint32_t target_id, mano_item_location_t *where,
-                           char *name, size_t capacity) {
+static mano_status_t resolve_target(mano_server_state_t *state,
+                                    item_actor_t *actor, uint32_t target_id,
+                                    mano_item_location_t *where, char *name,
+                                    size_t capacity) {
     mano_server_data_t *data = mano_server_state_data(state);
 
     if (target_id == 0U || target_id == actor->id) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_server_peer_t *peer = mano_server_peer_by_id(data, target_id);
@@ -468,7 +486,7 @@ static bool resolve_target(mano_server_state_t *state, item_actor_t *actor,
     if (peer != NULL) {
         if (!mano_holds_slot(peer) || !peer->ingame || peer->observer ||
             peer->info.scene != actor->scene) {
-            return false;
+            return MANO_ERR_INVALID;
         }
 
         item_actor_t target;
@@ -476,9 +494,9 @@ static bool resolve_target(mano_server_state_t *state, item_actor_t *actor,
         target.id = target_id;
         target.peer = peer;
 
-        if (!build_actor_location(data, &target)) {
+        if (build_actor_location(data, &target) != MANO_OK) {
             actor_destroy(&target);
-            return false;
+            return MANO_ERR_INVALID;
         }
 
         *where = target.where;
@@ -489,7 +507,7 @@ static bool resolve_target(mano_server_state_t *state, item_actor_t *actor,
                                 : peer->info.nickname;
 
         memcpy(name, label, mano_text_length(label, capacity - 1U));
-        return true;
+        return MANO_OK;
     }
 
     mano_server_bots_t *controller =
@@ -501,7 +519,7 @@ static bool resolve_target(mano_server_state_t *state, item_actor_t *actor,
 
     if (bot != NULL) {
         if (!mano_bot_in_room(bot->status) || bot->info.scene != actor->scene) {
-            return false;
+            return MANO_ERR_INVALID;
         }
 
         item_actor_t target;
@@ -510,9 +528,9 @@ static bool resolve_target(mano_server_state_t *state, item_actor_t *actor,
         target.bot = true;
         target.server_bot = bot;
 
-        if (!build_actor_location(data, &target)) {
+        if (build_actor_location(data, &target) != MANO_OK) {
             actor_destroy(&target);
-            return false;
+            return MANO_ERR_INVALID;
         }
 
         *where = target.where;
@@ -522,7 +540,7 @@ static bool resolve_target(mano_server_state_t *state, item_actor_t *actor,
             bot->character_name != NULL ? bot->character_name : "";
 
         memcpy(name, label, mano_text_length(label, capacity - 1U));
-        return true;
+        return MANO_OK;
     }
 
     for (size_t index = 0U; index < data->roles.count; ++index) {
@@ -537,17 +555,17 @@ static bool resolve_target(mano_server_state_t *state, item_actor_t *actor,
                 .name_size = mano_text_length(role->name, sizeof(role->name))};
 
             if (mano_item_location_at_role(where, &key) != MANO_OK) {
-                return false;
+                return MANO_ERR_INVALID;
             }
 
             memcpy(name, role->name,
                    mano_text_length(role->name, capacity - 1U));
 
-            return true;
+            return MANO_OK;
         }
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }
 
 static mano_item_error_t run_give(mano_server_state_t *state,
@@ -557,8 +575,8 @@ static mano_item_error_t run_give(mano_server_state_t *state,
     mano_item_location_t where;
     char target_name[MANO_NET_NAME_CAPACITY] = {0};
 
-    if (!resolve_target(state, actor, target_id, &where, target_name,
-                        sizeof(target_name))) {
+    if (resolve_target(state, actor, target_id, &where, target_name,
+                       sizeof(target_name)) != MANO_OK) {
         return MANO_ITEM_ERROR_INVALIDLOCATION;
     }
 
@@ -579,11 +597,11 @@ static mano_item_error_t run_give(mano_server_state_t *state,
     mano_server_data_t *data = mano_server_state_data(state);
     mano_server_peer_t *target_peer = mano_server_peer_by_id(data, target_id);
 
-    if (target_peer != NULL && target_peer->enet_peer != NULL) {
+    if (target_peer != NULL && target_peer->net_peer != NULL) {
         const mano_message_item_event_t message =
             mano_item_event_message(&event);
 
-        (void)mano_server_packet_enqueue(target_peer->enet_peer,
+        (void)mano_server_packet_enqueue(target_peer->net_peer,
                                          MANO_MSG_ITEM_EVENT, &message,
                                          sizeof(message), true);
     } else if (target_peer == NULL) {

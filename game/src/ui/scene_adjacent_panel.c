@@ -58,7 +58,7 @@ static mano_rect_t *slot_boxes(size_t count, mano_rect_t area, float rows_top) {
     return cells;
 }
 
-void mano_scene_adjacent_confirm_dialog(mano_game_t *game,
+void mano_scene_adjacent_confirm_dialog(const mano_game_t *game,
                                         mano_scene_state_t *view) {
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
     mano_map_t *map_data = mano_game_current_map(game);
@@ -86,12 +86,10 @@ void mano_scene_adjacent_confirm_dialog(mano_game_t *game,
     memset(&view->adjacent, 0, sizeof(view->adjacent));
 }
 
-void mano_scene_adjacent_commit_changes(mano_game_t *game, mano_frame_t *frame,
-                                        mano_scene_state_t *view,
-                                        mano_map_t *map_data,
-                                        const mano_scene_t *item,
-                                        bool has_removed,
-                                        size_t removed_index) {
+void mano_scene_adjacent_commit_changes(
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_scene_state_t *view, const mano_map_t *map_data,
+    const mano_scene_t *item, bool has_removed, size_t removed_index) {
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
 
     if (has_removed && removed_index < mano_scene_adjacent_count(item)) {
@@ -134,9 +132,9 @@ void mano_scene_adjacent_commit_changes(mano_game_t *game, mano_frame_t *frame,
     }
 }
 
-void mano_scene_adjacent_draw_faces(mano_frame_t *frame, mano_rect_t name_box,
-                                    const char *name, size_t name_size,
-                                    mano_rect_t remove_box,
+void mano_scene_adjacent_draw_faces(const mano_frame_t *frame,
+                                    mano_rect_t name_box, const char *name,
+                                    size_t name_size, mano_rect_t remove_box,
                                     const mano_scene_adjacent_face_t *face) {
     const mano_corners_t radius =
         mano_uniform_corners(MANO_THEME_CONTROL_RADIUS);
@@ -186,7 +184,7 @@ void mano_scene_adjacent_draw_faces(mano_frame_t *frame, mano_rect_t name_box,
 }
 
 mano_scene_adjacent_row_result_t
-mano_scene_adjacent_draw_row(mano_frame_t *frame, mano_rect_t row_box,
+mano_scene_adjacent_draw_row(const mano_frame_t *frame, mano_rect_t row_box,
                              const char *name, size_t name_size, size_t index,
                              const mano_scene_adjacent_row_widths_t *widths) {
     const mano_rect_t name_box = {
@@ -247,7 +245,8 @@ mano_scene_adjacent_draw_row(mano_frame_t *frame, mano_rect_t row_box,
     return result;
 }
 
-float mano_scene_adjacent_empty_rows_height(mano_frame_t *frame, float width) {
+float mano_scene_adjacent_empty_rows_height(const mano_frame_t *frame,
+                                            float width) {
     const char *hint = TR("sceneNoAdjacent");
 
     const mano_text_style_t style =
@@ -259,7 +258,7 @@ float mano_scene_adjacent_empty_rows_height(mano_frame_t *frame, float width) {
         strlen(hint), &style, width);
 }
 
-void mano_scene_adjacent_hover_drag_slot(mano_scene_state_t *view,
+void mano_scene_adjacent_hover_drag_slot(const mano_scene_state_t *view,
                                          const mano_frame_t *frame,
                                          const mano_rect_t *cells,
                                          size_t cell_count) {
@@ -284,7 +283,7 @@ void mano_scene_adjacent_hover_drag_slot(mano_scene_state_t *view,
 }
 
 mano_scene_adjacent_panel_layout_t
-mano_scene_adjacent_measure_panel(mano_frame_t *frame, mano_rect_t area,
+mano_scene_adjacent_measure_panel(const mano_frame_t *frame, mano_rect_t area,
                                   float top) {
     const float add_top =
         top + MANO_FORM_SECTION_HEIGHT +
@@ -323,7 +322,7 @@ mano_scene_adjacent_measure_panel(mano_frame_t *frame, mano_rect_t area,
 }
 
 void mano_scene_adjacent_draw_add_controls(
-    mano_frame_t *frame, mano_map_editor_state_t *editor,
+    const mano_frame_t *frame, mano_map_editor_state_t *editor,
     mano_scene_state_t *view, const mano_map_t *map_data,
     const mano_scene_adjacent_panel_layout_t *layout) {
     const char *label = TR("commonAdd");
@@ -344,8 +343,8 @@ void mano_scene_adjacent_draw_add_controls(
 }
 
 bool mano_scene_adjacent_draw_rows(
-    mano_frame_t *frame, mano_scene_state_t *view, const mano_map_t *map_data,
-    const mano_scene_t *item, mano_rect_t area,
+    const mano_frame_t *frame, const mano_scene_state_t *view,
+    const mano_map_t *map_data, const mano_scene_t *item, mano_rect_t area,
     const mano_scene_adjacent_panel_layout_t *layout, size_t *removed_index) {
     const bool dragging = mano_drag_list_active(&view->adjacent);
     const size_t dragged = mano_drag_list_dragged(&view->adjacent);
@@ -414,7 +413,7 @@ bool mano_scene_adjacent_draw_rows(
     return false;
 }
 
-void mano_scene_adjacent_draw_empty(mano_frame_t *frame, mano_rect_t area,
+void mano_scene_adjacent_draw_empty(const mano_frame_t *frame, mano_rect_t area,
                                     float rows_top) {
     const char *hint = TR("sceneNoAdjacent");
     const float height = mano_scene_adjacent_empty_rows_height(frame, area.w);
@@ -432,8 +431,8 @@ void mano_scene_adjacent_draw_empty(mano_frame_t *frame, mano_rect_t area,
 }
 
 void mano_scene_adjacent_draw_held_row(
-    mano_frame_t *frame, mano_scene_state_t *view, const mano_map_t *map_data,
-    const mano_scene_t *item, mano_rect_t area,
+    const mano_frame_t *frame, const mano_scene_state_t *view,
+    const mano_map_t *map_data, const mano_scene_t *item, mano_rect_t area,
     const mano_scene_adjacent_panel_layout_t *layout) {
     const size_t dragged = mano_drag_list_dragged(&view->adjacent);
     const int target = mano_scene_adjacent_at(item, dragged);

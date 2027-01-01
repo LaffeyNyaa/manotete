@@ -87,7 +87,7 @@ mano_rect_t mano_screen_header_action_box(const mano_frame_t *frame,
     };
 }
 
-float mano_screen_button_width(mano_frame_t *frame, const char *label,
+float mano_screen_button_width(const mano_frame_t *frame, const char *label,
                                size_t label_size,
                                mano_button_metrics_t metrics) {
     const mano_text_style_t style =
@@ -101,7 +101,7 @@ float mano_screen_button_width(mano_frame_t *frame, const char *label,
            ((metrics.padding + MANO_THEME_STROKE) * 2.0F);
 }
 
-mano_rect_t mano_screen_button_box(mano_frame_t *frame, mano_point_t at,
+mano_rect_t mano_screen_button_box(const mano_frame_t *frame, mano_point_t at,
                                    const char *label, size_t label_size,
                                    mano_button_metrics_t metrics) {
     const float width =
@@ -184,7 +184,7 @@ bool mano_screen_enter_pressed(const mano_frame_t *frame) {
     return key_pressed(frame, SDLK_RETURN) || key_pressed(frame, SDLK_KP_ENTER);
 }
 
-bool mano_screen_consume_escape(mano_frame_t *frame) {
+bool mano_screen_consume_escape(const mano_frame_t *frame) {
     if (mano_focus_state_blocked(mano_frame_focus(frame))) {
         return false;
     }
@@ -195,7 +195,7 @@ bool mano_screen_consume_escape(mano_frame_t *frame) {
     return escape || android;
 }
 
-bool mano_screen_consume_enter(mano_frame_t *frame) {
+bool mano_screen_consume_enter(const mano_frame_t *frame) {
     if (mano_focus_state_blocked(mano_frame_focus(frame))) {
         return false;
     }
@@ -206,7 +206,8 @@ bool mano_screen_consume_enter(mano_frame_t *frame) {
     return enter || keypad;
 }
 
-void mano_screen_advance_fade(mano_frame_t *frame, mano_fade_t *value) {
+void mano_screen_advance_fade(const mano_frame_t *frame,
+                              const mano_fade_t *value) {
     if (mano_fade_settled(value)) {
         return;
     }
@@ -215,7 +216,7 @@ void mano_screen_advance_fade(mano_frame_t *frame, mano_fade_t *value) {
                       mano_frame_metrics_dt(mano_frame_metrics_of(frame)));
 }
 
-void mano_screen_page_panel(mano_frame_t *frame, mano_rect_t box) {
+void mano_screen_page_panel(const mano_frame_t *frame, mano_rect_t box) {
     const mano_panel_look_t look = {
         .face = mano_theme_panel,
         .line = mano_theme_border,
@@ -234,8 +235,9 @@ static mano_button_metrics_t default_button_metrics(void) {
     };
 }
 
-bool mano_screen_draw_header_action(mano_frame_t *frame, mano_widget_id_t id,
-                                    const char *label, size_t label_size) {
+bool mano_screen_draw_header_action(const mano_frame_t *frame,
+                                    mano_widget_id_t id, const char *label,
+                                    size_t label_size) {
     const mano_button_metrics_t metrics = default_button_metrics();
 
     const float width =
@@ -247,7 +249,7 @@ bool mano_screen_draw_header_action(mano_frame_t *frame, mano_widget_id_t id,
                                      label_size, NULL);
 }
 
-bool mano_screen_page_header(mano_frame_t *frame, const char *title,
+bool mano_screen_page_header(const mano_frame_t *frame, const char *title,
                              size_t title_size, bool back_enabled,
                              float alpha) {
     const mano_rect_t body = mano_screen_page_area(frame);
@@ -327,9 +329,9 @@ bool mano_screen_page_header(mano_frame_t *frame, const char *title,
     return pressed;
 }
 
-float mano_screen_label(mano_frame_t *frame, mano_rect_t box, const char *text,
-                        size_t text_size, int size, mano_color_t tint,
-                        mano_text_align_t align) {
+float mano_screen_label(const mano_frame_t *frame, mano_rect_t box,
+                        const char *text, size_t text_size, int size,
+                        mano_color_t tint, mano_text_align_t align) {
     const mano_text_style_t style =
         mano_make_text_style(size, tint, align, box.h, MANO_FONT_FACE_BODY);
 
@@ -341,7 +343,7 @@ float mano_screen_label(mano_frame_t *frame, mano_rect_t box, const char *text,
         box, &style);
 }
 
-float mano_screen_label_elided(mano_frame_t *frame, mano_rect_t box,
+float mano_screen_label_elided(const mano_frame_t *frame, mano_rect_t box,
                                const char *text, size_t text_size, int size,
                                mano_color_t tint, mano_text_align_t align) {
     const mano_text_style_t style =
@@ -365,7 +367,7 @@ float mano_screen_label_elided(mano_frame_t *frame, mano_rect_t box,
     return height;
 }
 
-void mano_screen_field_label(mano_frame_t *frame, mano_rect_t box,
+void mano_screen_field_label(const mano_frame_t *frame, mano_rect_t box,
                              const char *text, size_t text_size, float alpha,
                              float shift) {
     mano_color_t tint = mano_theme_secondary;
@@ -401,8 +403,9 @@ void mano_screen_field_label(mano_frame_t *frame, mano_rect_t box,
     }
 }
 
-void mano_screen_draw_image(mano_frame_t *frame, const mano_image_t *asset,
-                            mano_rect_t box, mano_image_style_t style) {
+void mano_screen_draw_image(const mano_frame_t *frame,
+                            const mano_image_t *asset, mano_rect_t box,
+                            mano_image_style_t style) {
     if (asset->texture == MANO_TEXTURE_NONE) {
         return;
     }
@@ -412,8 +415,8 @@ void mano_screen_draw_image(mano_frame_t *frame, const mano_image_t *asset,
 }
 
 mano_text_input_result_t
-mano_screen_text_field(mano_frame_t *frame, mano_widget_id_t id,
-                       mano_rect_t box, mano_text_buffer_t *text,
+mano_screen_text_field(const mano_frame_t *frame, mano_widget_id_t id,
+                       mano_rect_t box, const mano_text_buffer_t *text,
                        size_t max_length, float opacity,
                        mano_text_charset_t charset) {
     return mano_text_field_widget_text_input(mano_frame_text_fields(frame), id,
@@ -422,8 +425,8 @@ mano_screen_text_field(mano_frame_t *frame, mano_widget_id_t id,
 }
 
 mano_text_input_result_t
-mano_screen_text_field_tinted(mano_frame_t *frame, mano_widget_id_t id,
-                              mano_rect_t box, mano_text_buffer_t *text,
+mano_screen_text_field_tinted(const mano_frame_t *frame, mano_widget_id_t id,
+                              mano_rect_t box, const mano_text_buffer_t *text,
                               size_t max_length, float opacity,
                               mano_text_charset_t charset, mano_color_t tint) {
     return mano_text_field_widget_text_input_tinted(

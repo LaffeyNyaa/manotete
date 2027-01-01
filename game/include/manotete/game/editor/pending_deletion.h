@@ -8,6 +8,6 @@ typedef struct mano_game mano_game_t;
 /// and repairs the selection, in that order. Nothing happens when no delete is
 /// pending or the indexed entity has disappeared since the dialog opened.
 /// @param owner Game whose pending delete kind and index are read.
-void mano_pending_deletion_run(mano_game_t *owner);
+void mano_pending_deletion_run(const mano_game_t *owner);
 
 #endif // MANO_GAME_EDITOR_PENDING_DELETION_H

@@ -4,9 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <enet/enet.h>
-
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/task_pool.h"
+#include "manotete/engine/network/stack.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -24,7 +24,7 @@
 
 struct mano_server_state {
     mano_server_data_t *data;
-    ENetHost *host;
+    mano_net_host_t *host;
     mano_byte_list_t room_buffer;
     mano_byte_list_t catalog_buffer;
     mano_byte_list_t download_buffer;
@@ -86,7 +86,7 @@ void mano_server_state_destroy(mano_server_state_t *state) {
     state->probe_pool = NULL;
 
     if (state->host != NULL) {
-        enet_host_destroy(state->host);
+        mano_net_host_destroy(state->host);
         state->host = NULL;
     }
 
@@ -119,8 +119,86 @@ mano_server_data_t *mano_server_state_data(mano_server_state_t *state) {
     return state != NULL ? state->data : NULL;
 }
 
-void *mano_server_state_host(mano_server_state_t *state) {
-    return state != NULL ? (void *)state->host : NULL;
+// One polled transport event for the server's own host.
+static void server_on_net_event(void *user, const mano_net_event_t *event) {
+    mano_server_state_t *state = user;
+    mano_server_data_t *data = state->data;
+    const uint64_t now = data->ticks;
+
+    switch (event->kind) {
+    case MANO_NET_EVENT_CONNECTED: {
+        const uint32_t id = ++data->next_peer_id;
+
+        mano_server_peer_t *peer =
+            mano_server_peers_add(state, id, event->peer);
+
+        if (peer != NULL) {
+            peer->connected_ticks = now;
+        }
+
+        // Only the host's own loopback client is admitted while the room is
+        // still being prepared; everyone else is told why and dropped.
+        const bool local =
+            (mano_net_peer_remote_host(event->peer) >> 24U) == 127U;
+
+        if (local) {
+            data->local_peer = id;
+        } else if (!data->room_open) {
+            mano_message_reject_t reject;
+            memset(&reject, 0, sizeof(reject));
+            mano_net_field_copy(reject.reason, sizeof(reject.reason),
+                                "netHostPreparing",
+                                sizeof("netHostPreparing") - 1U);
+
+            mano_server_state_send(state, id, MANO_MSG_REJECT, &reject,
+                                   sizeof(reject), true);
+
+            if (peer != NULL) {
+                peer->disconnect_at = now + MANO_SERVER_KICK_DELAY_MS;
+            }
+        }
+
+        break;
+    }
+
+    case MANO_NET_EVENT_RECEIVE: {
+        const mano_server_peer_t *peer =
+            data->peers.items != NULL
+                ? mano_server_peer_by_net(data, event->peer)
+                : NULL;
+
+        if (peer != NULL) {
+            mano_server_state_receive(state, peer->id, event->type, event->data,
+                                      event->size);
+        }
+
+        break;
+    }
+
+    case MANO_NET_EVENT_DISCONNECTED: {
+        const mano_server_peer_t *peer =
+            data->peers.items != NULL
+                ? mano_server_peer_by_net(data, event->peer)
+                : NULL;
+
+        if (peer != NULL) {
+            mano_server_peers_drop(state, peer->id);
+        }
+
+        break;
+    }
+
+    case MANO_NET_EVENT_CONNECT_FAILED:
+    default:
+        break;
+    }
+}
+
+/// Services the transport host: reads datagrams, answers ACKs and pumps
+/// queued reliable data.
+static void server_host_service(mano_server_state_t *state, uint64_t now) {
+    mano_net_host_poll(state->host, now, server_on_net_event, state);
+    mano_net_host_flush(state->host, now);
 }
 
 void *mano_server_state_probe_pool(mano_server_state_t *state) {
@@ -134,14 +212,9 @@ mano_status_t mano_server_state_bind(mano_server_state_t *state,
     }
 
     if (state->host != NULL) {
-        enet_host_destroy(state->host);
+        mano_net_host_destroy(state->host);
         state->host = NULL;
     }
-
-    ENetAddress address;
-    memset(&address, 0, sizeof(address));
-    address.host = ENET_HOST_ANY;
-    address.port = port;
 
     // The capacity applies to players who entered the room, so the connections
     // of everyone still on the join screen are kept on top of it.
@@ -149,10 +222,18 @@ mano_status_t mano_server_state_bind(mano_server_state_t *state,
         (size_t)(state->data->capacity > 0 ? state->data->capacity : 1) +
         MANO_LOBBY_VIEWER_SLOTS;
 
-    state->host = enet_host_create(&address, max_clients, 2U, 0U, 0U);
+    state->host = mano_net_host_create(max_clients);
 
     if (state->host == NULL) {
-        return MANO_ERR_IO;
+        return MANO_ERR_ALLOC;
+    }
+
+    const mano_status_t status = mano_net_host_listen(state->host, port);
+
+    if (status != MANO_OK) {
+        mano_net_host_destroy(state->host);
+        state->host = NULL;
+        return status;
     }
 
     state->data->port = port;
@@ -359,8 +440,8 @@ void mano_server_state_send(mano_server_state_t *state, uint32_t peer_id,
         for (size_t index = 0U; index < state->data->peers.count; ++index) {
             const mano_server_peer_t *peer = &state->data->peers.items[index];
 
-            if (peer->enet_peer != NULL) {
-                mano_server_packet_enqueue(peer->enet_peer, type, data, size,
+            if (peer->net_peer != NULL) {
+                mano_server_packet_enqueue(peer->net_peer, type, data, size,
                                            reliable);
             }
         }
@@ -371,8 +452,8 @@ void mano_server_state_send(mano_server_state_t *state, uint32_t peer_id,
     for (size_t index = 0U; index < state->data->peers.count; ++index) {
         const mano_server_peer_t *peer = &state->data->peers.items[index];
 
-        if (peer->id == peer_id && peer->enet_peer != NULL) {
-            mano_server_packet_enqueue(peer->enet_peer, type, data, size,
+        if (peer->id == peer_id && peer->net_peer != NULL) {
+            mano_server_packet_enqueue(peer->net_peer, type, data, size,
                                        reliable);
 
             break;
@@ -428,24 +509,21 @@ void mano_server_state_close_room(mano_server_state_t *state,
                            sizeof(closed), true);
 
     if (state->host != NULL) {
-        enet_host_flush(state->host);
-
         for (size_t index = 0U; index < state->data->peers.count; ++index) {
-            ENetPeer *peer =
-                (ENetPeer *)state->data->peers.items[index].enet_peer;
+            mano_net_peer_t *net_peer =
+                state->data->peers.items[index].net_peer;
 
-            if (peer != NULL && peer->state == ENET_PEER_STATE_CONNECTED) {
-                enet_peer_disconnect(peer, 0U);
+            if (net_peer != NULL && mano_net_peer_is_connected(net_peer)) {
+                mano_net_peer_disconnect(net_peer);
             }
         }
-
-        enet_host_flush(state->host);
     }
 }
 
 void mano_server_state_client_connected(mano_server_state_t *state,
-                                        uint32_t peer_id, void *enet_peer) {
-    (void)mano_server_peers_add(state, peer_id, enet_peer);
+                                        uint32_t peer_id,
+                                        mano_net_peer_t *net_peer) {
+    (void)mano_server_peers_add(state, peer_id, net_peer);
 }
 
 void mano_server_state_client_disconnected(mano_server_state_t *state,
@@ -466,85 +544,7 @@ void mano_server_state_update(mano_server_state_t *state) {
     state->data->ticks = mano_net_ticks();
     const uint64_t now = state->data->ticks;
 
-    ENetEvent event;
-
-    while (enet_host_service(state->host, &event, 0U) > 0) {
-        switch (event.type) {
-        case ENET_EVENT_TYPE_CONNECT: {
-            const uint32_t id = ++state->data->next_peer_id;
-
-            mano_server_peer_t *peer =
-                mano_server_peers_add(state, id, event.peer);
-
-            if (peer != NULL) {
-                peer->connected_ticks = now;
-            }
-
-            // Only the host's own loopback client is admitted while the room
-            // is still being prepared; everyone else is told why and dropped.
-            const uint32_t address =
-                ENET_NET_TO_HOST_32(event.peer->address.host);
-            const bool local = (address >> 24U) == 127U;
-
-            if (local) {
-                state->data->local_peer = id;
-            } else if (!state->data->room_open) {
-                mano_message_reject_t reject;
-                memset(&reject, 0, sizeof(reject));
-                mano_net_field_copy(reject.reason, sizeof(reject.reason),
-                                    "netHostPreparing",
-                                    sizeof("netHostPreparing") - 1U);
-
-                mano_server_state_send(state, id, MANO_MSG_REJECT, &reject,
-                                       sizeof(reject), true);
-
-                if (peer != NULL) {
-                    peer->disconnect_at = now + MANO_SERVER_KICK_DELAY_MS;
-                }
-            }
-
-            break;
-        }
-
-        case ENET_EVENT_TYPE_RECEIVE: {
-            uint32_t id = 0U;
-
-            const mano_server_peer_t *peer =
-                state->data->peers.items != NULL
-                    ? mano_server_peer_by_enet(state->data, event.peer)
-                    : NULL;
-
-            if (peer != NULL) {
-                id = peer->id;
-
-                const uint32_t type =
-                    (uint32_t)(uintptr_t)event.packet->userData;
-
-                mano_server_state_receive(state, id, type, event.packet->data,
-                                          event.packet->dataLength);
-            }
-
-            enet_packet_destroy(event.packet);
-            break;
-        }
-
-        case ENET_EVENT_TYPE_DISCONNECT: {
-            const mano_server_peer_t *peer =
-                state->data->peers.items != NULL
-                    ? mano_server_peer_by_enet(state->data, event.peer)
-                    : NULL;
-
-            if (peer != NULL) {
-                mano_server_peers_drop(state, peer->id);
-            }
-
-            break;
-        }
-
-        case ENET_EVENT_TYPE_NONE:
-            break;
-        }
-    }
+    server_host_service(state, now);
 
     mano_server_peers_heartbeat(state);
 

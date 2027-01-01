@@ -13,7 +13,7 @@
 #define MANO_PLAY_VOICE_HINT_HEIGHT 20.0F
 #define MANO_PLAY_DIALOGUE_SHADOW_ALPHA_SHARE 0.65F
 
-bool mano_play_dialog_chat_row_tone_available(mano_game_t *game,
+bool mano_play_dialog_chat_row_tone_available(const mano_game_t *game,
                                               const mano_play_room_t *room) {
     if (game == NULL || room == NULL) {
         return false;
@@ -47,7 +47,7 @@ bool mano_play_dialog_chat_row_tone_available(mano_game_t *game,
     return room->voice_fish ? has_reference : has_sample;
 }
 
-bool mano_play_dialog_chat_row_preset_available(mano_game_t *game,
+bool mano_play_dialog_chat_row_preset_available(const mano_game_t *game,
                                                 const mano_play_room_t *room) {
     if (game == NULL || room == NULL) {
         return false;
@@ -66,7 +66,7 @@ bool mano_play_dialog_chat_row_preset_available(mano_game_t *game,
 }
 
 void mano_play_dialog_chat_row_draw_voice_notice(const mano_play_room_t *room,
-                                                 mano_frame_t *frame,
+                                                 const mano_frame_t *frame,
                                                  mano_rect_t content,
                                                  float *text_bottom) {
     if (room == NULL || text_bottom == NULL) {

@@ -87,13 +87,13 @@ mano_text_result_t mano_error_report_format_path(const char *text,
     return result;
 }
 
-void mano_error_report_show(mano_game_t *game, const char *title,
+void mano_error_report_show(const mano_game_t *game, const char *title,
                             size_t title_size, const char *message,
                             size_t message_size) {
     mano_game_show_error(game, title, title_size, message, message_size);
 }
 
-void mano_error_report_pump_file_failures(mano_game_t *game) {
+void mano_error_report_pump_file_failures(const mano_game_t *game) {
     const mano_locale_t *locale = mano_locale_instance();
     mano_file_failure_queue_t *queue = mano_file_failure_queue_instance();
     mano_file_failure_record_t record = {0};

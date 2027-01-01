@@ -57,9 +57,9 @@ bool mano_cards_key_equal(const char *left, size_t left_size, const char *right,
 /// @return The borrowed identity a list tracks `card` by across reordering:
 /// its `key` when present, else its `name`, else a placeholder for `index`
 /// written into `buffer`.
-const char *mano_cards_identity(const mano_card_view_t *card, char *buffer,
-                                size_t capacity, size_t index,
-                                size_t *out_size);
+const char *mano_cards_identity(const mano_card_view_t *card,
+                                const char *buffer, size_t capacity,
+                                size_t index, size_t *out_size);
 
 /// Progress of a card timer over `duration` seconds, clamped and eased with a
 /// smoothstep so a fade or a scale starts and settles gently; a zero or
@@ -85,24 +85,23 @@ mano_rect_t mano_cards_loading_box(mano_rect_t area, float line_height);
 
 /// Draws the localized loading caption centered at the top of the content
 /// `area`, inside the space the scrollbar gutter may later shorten.
-void mano_cards_draw_loading(mano_frame_t *frame, mano_rect_t area);
+void mano_cards_draw_loading(const mano_frame_t *frame, mano_rect_t area);
 
 /// Draws the deletion confirmation dialog for a card.
-mano_card_dialog_action_t mano_cards_draw_delete_modal(mano_frame_t *frame,
-                                                       float opacity,
-                                                       bool interactive,
-                                                       const char *text,
-                                                       size_t text_size);
+mano_card_dialog_action_t
+mano_cards_draw_delete_modal(const mano_frame_t *frame, float opacity,
+                             bool interactive, const char *text,
+                             size_t text_size);
 
 /// Draws the dialog of an import that is waiting for its answer.
 mano_card_dialog_action_t mano_cards_draw_package_modal(
-    mano_frame_t *frame, float opacity, bool interactive, const char *title,
-    size_t title_size, const char *text, size_t text_size, const char *confirm,
-    size_t confirm_size, bool cancel, bool danger);
+    const mano_frame_t *frame, float opacity, bool interactive,
+    const char *title, size_t title_size, const char *text, size_t text_size,
+    const char *confirm, size_t confirm_size, bool cancel, bool danger);
 
 /// Draws a one-button message dialog.
 mano_card_dialog_action_t mano_cards_draw_message_modal(
-    mano_frame_t *frame, float opacity, bool interactive, const char *title,
-    size_t title_size, const char *text, size_t text_size);
+    const mano_frame_t *frame, float opacity, bool interactive,
+    const char *title, size_t title_size, const char *text, size_t text_size);
 
 #endif // MANO_GAME_UI_CARDS_H

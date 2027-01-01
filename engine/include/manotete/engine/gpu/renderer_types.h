@@ -7,19 +7,21 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
+
 /// A renderer-side texture id; `MANO_TEXTURE_NONE` means no
 /// texture.
 typedef uint32_t mano_texture_id_t;
 
 /// Pixel layout of a sampled texture: premultiplied color, or the single
 /// coverage channel a glyph distance field is stored in.
-typedef enum mano_texture_format {
+typedef enum {
     MANO_TEXTURE_FORMAT_RGBA8 = 0,
     MANO_TEXTURE_FORMAT_R8,
 } mano_texture_format_t;
 
 /// Pipelines shared by the UI layers; the backend resolves each to shaders.
-typedef enum mano_pipeline {
+typedef enum {
     MANO_PIPELINE_NONE = 0,
     MANO_PIPELINE_UI,
 } mano_pipeline_t;
@@ -40,7 +42,7 @@ typedef enum mano_pipeline {
 
 /// One interface vertex. The shape fields carry the rounded rectangle a pixel
 /// is masked against; they stay zero for text and for plain quads.
-typedef struct mano_vertex {
+typedef struct {
     float x;
     float y;
     float u;
@@ -56,21 +58,21 @@ _Static_assert(sizeof(mano_vertex_t) == 56U,
 
 /// A framebuffer's size in device pixels; packed because two bare adjacent
 /// ints invite a caller to hand the width where the height belongs.
-typedef struct mano_pixel_size {
+typedef struct {
     int width;
     int height;
 } mano_pixel_size_t;
 
 /// What a renderer is created with: the window it draws into and whether a
 /// present waits for vertical sync.
-typedef struct mano_renderer_config {
+typedef struct {
     SDL_Window *window;
     bool vsync;
 } mano_renderer_config_t;
 
 /// The sub-rectangle of a texture an update writes its tightly packed pixels
 /// into.
-typedef struct mano_texture_rect {
+typedef struct {
     int x;
     int y;
     uint32_t width;
@@ -78,7 +80,7 @@ typedef struct mano_texture_rect {
 } mano_texture_rect_t;
 
 /// One shader warm-up pass: the steps done and the steps the pass holds.
-typedef struct mano_shader_cache_status {
+typedef struct {
     uint32_t step;
     uint32_t total;
 } mano_shader_cache_status_t;

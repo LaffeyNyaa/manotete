@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -53,23 +54,27 @@ mano_server_find_script_generation(mano_server_state_t *state,
     return NULL;
 }
 
-bool mano_server_script_add(mano_server_state_t *state, const char *name,
-                            size_t name_size) {
+mano_status_t mano_server_script_add(mano_server_state_t *state,
+                                     const char *name, size_t name_size) {
     if (state == NULL || name == NULL || name_size == 0U ||
         name_size >= MANO_NET_NAME_CAPACITY) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     if (mano_server_find_script(state, name, name_size) != NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
-    return mano_script_host_add(state, name, name_size, NULL, 0U, 0U, 0U) ==
-           MANO_OK;
+    if (mano_script_host_add(state, name, name_size, NULL, 0U, 0U, 0U) ==
+        MANO_OK) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_ALLOC;
 }
 
-bool mano_server_script_remove(mano_server_state_t *state, const char *name,
-                               size_t name_size) {
+mano_status_t mano_server_script_remove(mano_server_state_t *state,
+                                        const char *name, size_t name_size) {
     return mano_script_host_remove(state, name, name_size);
 }
 
@@ -153,7 +158,7 @@ void mano_server_script_result(mano_server_state_t *state, uint32_t peer_id,
     const mano_server_peer_t *peer =
         mano_server_peer_by_id(mano_server_state_data(state), peer_id);
 
-    if (peer == NULL || peer->enet_peer == NULL) {
+    if (peer == NULL || peer->net_peer == NULL) {
         return;
     }
 
@@ -170,7 +175,7 @@ void mano_server_script_result(mano_server_state_t *state, uint32_t peer_id,
         mano_wire_writer_destroy(writer);
     }
 
-    (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_SCRIPT_RESULT,
+    (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_SCRIPT_RESULT,
                                      &message, sizeof(message), true);
 }
 

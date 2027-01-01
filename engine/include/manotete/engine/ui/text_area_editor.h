@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/ui/text_area_session.h"
 #include "manotete/engine/ui/text_layout_types.h"
 #include "manotete/engine/ui/widget_common.h"
@@ -48,8 +49,10 @@ void mano_text_area_editor_record(mano_text_area_editor_t *editor);
 
 /// Applies an insertion on a copy, so a refused edit records no undo step and
 /// leaves the buffer and the selection bit for bit untouched.
-bool mano_text_area_editor_insert(mano_text_area_editor_t *editor,
-                                  const char *incoming, size_t incoming_size);
+/// @return OK, or the refusal / allocation failure of the underlying insert.
+mano_status_t mano_text_area_editor_insert(mano_text_area_editor_t *editor,
+                                           const char *incoming,
+                                           size_t incoming_size);
 
 /// @return True when Cutting, Backspace, or Delete replaced the selection.
 bool mano_text_area_editor_erase_selection(mano_text_area_editor_t *editor);

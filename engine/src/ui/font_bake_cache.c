@@ -104,16 +104,16 @@ bool mano_font_bake_cache_wants(const mano_font_bake_cache_t *cache,
     return at < cache->wanted_count && cache->wanted[at] == key;
 }
 
-bool mano_font_bake_cache_mark_wanted(mano_font_bake_cache_t *cache,
-                                      uint64_t key) {
+mano_status_t mano_font_bake_cache_mark_wanted(mano_font_bake_cache_t *cache,
+                                               uint64_t key) {
     if (cache == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t at = wanted_lower_bound(cache, key);
 
     if (at < cache->wanted_count && cache->wanted[at] == key) {
-        return false;
+        return MANO_OK;
     }
 
     if (cache->wanted_count >= cache->wanted_capacity) {
@@ -124,7 +124,7 @@ bool mano_font_bake_cache_mark_wanted(mano_font_bake_cache_t *cache,
             (uint64_t *)realloc(cache->wanted, grown * sizeof(uint64_t));
 
         if (block == NULL) {
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         cache->wanted = block;
@@ -139,7 +139,7 @@ bool mano_font_bake_cache_mark_wanted(mano_font_bake_cache_t *cache,
     cache->wanted[at] = key;
     cache->wanted_count += 1U;
 
-    return true;
+    return MANO_OK;
 }
 
 void mano_font_bake_cache_clear_wanted(mano_font_bake_cache_t *cache) {

@@ -6,9 +6,9 @@
 #include "manotete/engine/ui/widget_base.h"
 #include "manotete/engine/ui/widget_common.h"
 
-mano_row_paint_t mano_list_row_paint(mano_frame_t *frame, mano_widget_id_t id,
-                                     mano_rect_t box, mano_row_look_t look,
-                                     float opacity) {
+mano_row_paint_t mano_list_row_paint(const mano_frame_t *frame,
+                                     mano_widget_id_t id, mano_rect_t box,
+                                     mano_row_look_t look, float opacity) {
     mano_widget_state_t *widget = mano_frame_state(frame, id);
 
     const bool pressed =

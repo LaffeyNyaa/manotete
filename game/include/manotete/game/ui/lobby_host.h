@@ -33,7 +33,7 @@ void mano_lobby_host_confirm_role_modal(const mano_lobby_host_t *host);
 /// Advances the fades, polls voice operations and draws the dialogs over the
 /// screen; `voices_screen` tags this screen's voice operations.
 void mano_lobby_host_draw(const mano_lobby_host_t *host,
-                          mano_online_api_state_t *state,
+                          const mano_online_api_state_t *state,
                           const char *voices_screen, size_t voices_screen_size);
 
 /// Draws the new-game screen.
@@ -50,12 +50,12 @@ void mano_lobby_host_draw_role_select(const mano_lobby_host_t *host);
 
 /// Draws the online API config and cloned voice modals of the new-game screen.
 void mano_lobby_host_draw_online_modals(const mano_lobby_host_t *host,
-                                        mano_new_game_state_t *state);
+                                        const mano_new_game_state_t *state);
 
 /// Draws the host role list modal while it is open or still fading out.
 void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
-                                     mano_frame_t *frame,
-                                     mano_new_game_state_t *state);
+                                     const mano_frame_t *frame,
+                                     const mano_new_game_state_t *state);
 
 /// Draws the saved-server list and toolbar on the join screen.
 void mano_lobby_host_draw_server_list(const mano_lobby_host_t *host,
@@ -63,18 +63,18 @@ void mano_lobby_host_draw_server_list(const mano_lobby_host_t *host,
 
 /// Draws the scrollable saved-server rows inside `list_area`.
 void mano_lobby_host_draw_server_rows(const mano_lobby_host_t *host,
-                                      mano_frame_t *frame,
+                                      const mano_frame_t *frame,
                                       mano_rect_t list_area, float opacity,
                                       bool interactive);
 
 /// Draws the dialog that adds a server address to the saved list.
 void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
-                                            mano_frame_t *frame, float opacity,
-                                            bool interactive);
+                                            const mano_frame_t *frame,
+                                            float opacity, bool interactive);
 
 /// Draws the confirmation dialog that removes a saved server.
 void mano_lobby_host_draw_server_delete_dialog(const mano_lobby_host_t *host,
-                                               mano_frame_t *frame,
+                                               const mano_frame_t *frame,
                                                float opacity, bool interactive);
 
 /// Enters the recording manager, resetting its state and starting a scan.
@@ -89,12 +89,12 @@ void mano_lobby_host_clamp_selection(const mano_lobby_host_t *host,
 
 /// Opens the online API config modal of `dialog`, refilled from settings.
 void mano_lobby_host_open_online_config(const mano_lobby_host_t *host,
-                                        mano_new_game_state_t *state,
+                                        const mano_new_game_state_t *state,
                                         mano_online_config_dialog_t dialog);
 
 /// Opens the configuration modal of `dialog` with a draft filled from settings.
 void mano_lobby_host_open_config(const mano_lobby_host_t *host,
-                                 mano_online_api_state_t *state,
+                                 const mano_online_api_state_t *state,
                                  mano_online_config_dialog_t dialog);
 
 /// Opens the host role list, snapshotting the prepared roles.

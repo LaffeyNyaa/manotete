@@ -21,8 +21,7 @@ enum {
 /// it.
 /// @param encoder Handle the platform call runs against.
 /// @param error Failure to record when none is recorded yet.
-/// @return Always false, for use in return statements.
-bool mano_encoder_record_error(mano_encoder_t *encoder,
+void mano_encoder_record_error(mano_encoder_t *encoder,
                                mano_encoder_failure_t error);
 
 /// @return Presentation timestamp of the next audio sample, in the platform's

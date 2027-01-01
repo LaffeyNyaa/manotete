@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/item/item_image.h"
@@ -18,7 +19,7 @@ static void check_limits(void) {
     MANO_CHECK_EQ_UINT(102400U, MANO_ITEM_IMAGE_LIMIT);
     MANO_CHECK_EQ_UINT(32U, MANO_ITEM_HASH_SIZE);
     MANO_CHECK_EQ_UINT(sizeof(mano_sha256_digest_t), MANO_ITEM_HASH_SIZE);
-    MANO_CHECK(!mano_item_prepare_image("", 0U, "out.webp", 8U));
+    MANO_CHECK(mano_item_prepare_image("", 0U, "out.webp", 8U) != MANO_OK);
 }
 
 static void check_locations_and_holding(void) {

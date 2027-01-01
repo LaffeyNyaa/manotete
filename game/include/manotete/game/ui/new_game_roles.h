@@ -16,8 +16,8 @@ void mano_new_game_roles_close_role_add_modal(mano_new_game_state_t *state);
 
 /// Draws the role add dialog above the role list while it is open or still
 /// fading out.
-void mano_new_game_roles_draw_role_add_modal(mano_frame_t *frame,
-                                             mano_game_t *game,
+void mano_new_game_roles_draw_role_add_modal(const mano_frame_t *frame,
+                                             const mano_game_t *game,
                                              mano_new_game_state_t *state);
 
 /// Draws the host role list modal while it is open or still fading out.

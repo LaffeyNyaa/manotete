@@ -23,7 +23,7 @@
 /// A table must fill every entry: the renderer checks the table for gaps when
 /// it is created and reports ERR_UNSUPPORTED instead of calling a NULL slot,
 /// so a backend cannot be half-implemented by accident.
-typedef struct mano_backend_ops {
+typedef struct {
     /// Allocates the platform state; returns NULL when it cannot allocate.
     void *(*create)(void);
 
@@ -48,10 +48,11 @@ typedef struct mano_backend_ops {
 
     /// Writes tightly packed pixels into `region` of `handle`, in the same
     /// format the texture was created with.
-    /// @return False when the handle or region is invalid.
-    bool (*texture_update)(void *state, uintptr_t handle,
-                           mano_texture_format_t format,
-                           mano_texture_rect_t region, const uint8_t *pixels);
+    /// @return OK, or ERR_STATE when the handle or region is invalid.
+    mano_status_t (*texture_update)(void *state, uintptr_t handle,
+                                    mano_texture_format_t format,
+                                    mano_texture_rect_t region,
+                                    const uint8_t *pixels);
 
     /// Clears the frame and sets up rendering state.
     void (*begin_frame)(void *state, mano_pixel_size_t surface);
@@ -63,10 +64,11 @@ typedef struct mano_backend_ops {
     /// Allocates the offscreen RGBA8 target frames bracketed by
     /// `capture_frame_begin` draw into instead of the window; drawing to the
     /// window continues unchanged.
-    bool (*capture_begin)(void *state, mano_pixel_size_t surface);
+    /// @return OK, or ERR_STATE when the target cannot be allocated.
+    mano_status_t (*capture_begin)(void *state, mano_pixel_size_t surface);
 
-    /// @return False when no capture target exists.
-    bool (*capture_frame_begin)(void *state);
+    /// @return OK, or ERR_STATE when no capture target exists.
+    mano_status_t (*capture_frame_begin)(void *state);
 
     /// Closes the offscreen frame opened by `capture_frame_begin`; cheap and
     /// safe to call repeatedly.
@@ -85,10 +87,10 @@ typedef struct mano_backend_ops {
     void (*capture_end)(void *state);
 
     /// Uploads interleaved vertex and index stream data for one frame.
-    /// @return False when the stream cannot be uploaded.
-    bool (*upload_stream)(void *state, const void *vertices,
-                          size_t vertex_bytes, const void *indices,
-                          size_t index_bytes);
+    /// @return OK, or ERR_STATE when the stream cannot be uploaded.
+    mano_status_t (*upload_stream)(void *state, const void *vertices,
+                                   size_t vertex_bytes, const void *indices,
+                                   size_t index_bytes);
 
     /// Selects the pipeline and its per-frame screen size.
     void (*use_pipeline)(void *state, mano_pipeline_t kind,
@@ -124,8 +126,8 @@ typedef struct mano_backend_ops {
     /// Executes one warm-up step so pipelines compile without drawing.
     void (*warmup_step)(void *state, uint32_t step);
 
-    /// @return False when no usable shader cache exists.
-    bool (*cache_load)(void *state);
+    /// @return OK when a usable shader cache exists, an error code otherwise.
+    mano_status_t (*cache_load)(void *state);
 
     /// Writes the shader cache after a completed warm-up.
     void (*cache_store)(void *state);

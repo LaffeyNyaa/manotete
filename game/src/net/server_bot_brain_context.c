@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/bot_context_trim.h"
 #include "manotete/game/net/bot_reply_transcript.h"
@@ -53,7 +54,7 @@ static void flush_lines(mano_server_bot_t *bot, char **lines) {
     *lines = NULL;
 }
 
-static bool append_line(char **lines, const char *line) {
+static mano_status_t append_line(char **lines, const char *line) {
     const size_t line_size = strlen(line);
     const size_t old_size = *lines != NULL ? strlen(*lines) : 0U;
 
@@ -61,7 +62,7 @@ static bool append_line(char **lines, const char *line) {
         realloc(*lines, old_size + (old_size != 0U ? 1U : 0U) + line_size + 1U);
 
     if (joined == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     if (old_size != 0U) {
@@ -72,7 +73,7 @@ static bool append_line(char **lines, const char *line) {
            line_size + 1U);
 
     *lines = joined;
-    return true;
+    return MANO_OK;
 }
 
 void mano_bot_fold_entries(mano_server_bot_t *bot) {

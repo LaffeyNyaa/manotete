@@ -83,7 +83,7 @@ static char *play_items_location_label(const mano_item_location_t *where,
 }
 
 mano_texture_id_t
-mano_play_items_admin_item_texture(mano_game_t *game,
+mano_play_items_admin_item_texture(const mano_game_t *game,
                                    const mano_play_driver_t *driver,
                                    const mano_item_definition_t *entry) {
     if (!entry->has_image) {
@@ -177,8 +177,8 @@ play_items_row_layout(mano_rect_t row, float location_width, float edit_width) {
 }
 
 bool mano_play_items_admin_draw_items_header(
-    mano_frame_t *frame, mano_items_admin_state_t *state, mano_rect_t header,
-    bool ready, mano_play_items_header_paint_t paint) {
+    const mano_frame_t *frame, const mano_items_admin_state_t *state,
+    mano_rect_t header, bool ready, mano_play_items_header_paint_t paint) {
     const char *add_label = mano_play_tr("commonAdd");
     const size_t add_size = strlen(add_label);
 
@@ -217,10 +217,10 @@ bool mano_play_items_admin_draw_items_header(
 }
 
 mano_play_items_row_action_t mano_play_items_admin_draw_items_row(
-    mano_game_t *game, mano_frame_t *frame, const mano_play_driver_t *driver,
-    const mano_play_room_t *room, const mano_item_definition_t *entry,
-    size_t index, mano_rect_t box, bool ready,
-    mano_play_items_row_paint_t paint) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_play_driver_t *driver, const mano_play_room_t *room,
+    const mano_item_definition_t *entry, size_t index, mano_rect_t box,
+    bool ready, mano_play_items_row_paint_t paint) {
     const float location_width =
         fmaxf(1.0F, box.w * MANO_PLAY_ITEMS_LOCATION_SHARE);
 
@@ -339,8 +339,9 @@ void mano_play_items_admin_open_remove(mano_items_admin_state_t *state,
     state->remove_open = true;
 }
 
-void mano_play_view_draw_items_window(mano_play_view_t *view, mano_game_t *game,
-                                      mano_frame_t *frame, bool open) {
+void mano_play_view_draw_items_window(mano_play_view_t *view,
+                                      const mano_game_t *game,
+                                      const mano_frame_t *frame, bool open) {
     mano_play_view_state_t *play_state = mano_play_view_state(view);
     mano_items_admin_state_t *items = &play_state->items_admin;
     const float opacity = mano_fade_alpha(&items->items);
@@ -536,8 +537,9 @@ void mano_play_view_draw_items_window(mano_play_view_t *view, mano_game_t *game,
     mano_dialog_window_destroy(shell);
 }
 
-void mano_play_view_draw_items_remove(mano_play_view_t *view, mano_game_t *game,
-                                      mano_frame_t *frame, bool open) {
+void mano_play_view_draw_items_remove(mano_play_view_t *view,
+                                      const mano_game_t *game,
+                                      const mano_frame_t *frame, bool open) {
     (void)game;
     mano_items_admin_state_t *items = &mano_play_view_state(view)->items_admin;
     const float opacity = mano_fade_alpha(&items->remove);

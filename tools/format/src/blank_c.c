@@ -26,14 +26,14 @@ static const char *const MANO_CONTINUATION_TOKENS[] = {
     "&&", "||", "->", "+", "-", "*", "/", "%", "=", "?", "&", "|", "^"};
 
 // Masking states.
-typedef enum c_mask_state_t {
+typedef enum {
     C_MASK_CODE,
     C_MASK_BLOCK,
     C_MASK_STRING,
     C_MASK_CHAR
 } c_mask_state_t;
 
-typedef struct c_cursor_t {
+typedef struct {
     char *delims; // '(' '[' '{' 'E' (expression brace) 'L' (list brace)
     size_t *delim_lines;
     size_t delim_count;
@@ -232,8 +232,9 @@ static int c_enter_construct(const char *line, size_t index,
     return C_MASK_CODE;
 }
 
-static mano_status_t mask_code_lines(char **lines, size_t count, char **codes,
-                                     bool *frozen, bool *open_ends) {
+static mano_status_t mask_code_lines(char *const *lines, size_t count,
+                                     char **codes, bool *frozen,
+                                     bool *open_ends) {
     int state = C_MASK_CODE;
     mano_status_t status = MANO_OK;
     mano_blank_line_buffer_t buffer;

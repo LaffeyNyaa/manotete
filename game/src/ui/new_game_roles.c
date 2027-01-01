@@ -347,8 +347,8 @@ static void draw_role_list_header(mano_frame_t *frame,
 }
 
 void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
-                                     mano_frame_t *frame,
-                                     mano_new_game_state_t *state) {
+                                     const mano_frame_t *frame,
+                                     const mano_new_game_state_t *state) {
     mano_game_t *game = mano_lobby_host_owner(host);
     mano_lobby_state_t *lobby = mano_lobby_form_state(mano_game_lobby(game));
 
@@ -506,8 +506,8 @@ void mano_lobby_host_draw_role_modal(const mano_lobby_host_t *host,
     }
 }
 
-void mano_new_game_roles_draw_role_add_modal(mano_frame_t *frame,
-                                             mano_game_t *game,
+void mano_new_game_roles_draw_role_add_modal(const mano_frame_t *frame,
+                                             const mano_game_t *game,
                                              mano_new_game_state_t *state) {
     mano_screen_advance_fade(frame, &state->role_add_modal);
 

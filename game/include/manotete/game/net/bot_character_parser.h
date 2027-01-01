@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/server_bots_types.h"
 
 /// Parses a published `character.json` into the data one bot needs before it
@@ -12,8 +13,8 @@
 /// @param text Borrowed UTF-8 document text.
 /// @param size Byte count of `text`.
 /// @return Whether `text` was a character document at all.
-bool mano_bot_parse_character(mano_bot_character_data_t *parsed,
-                              const char *text, size_t size);
+mano_status_t mano_bot_parse_character(mano_bot_character_data_t *parsed,
+                                       const char *text, size_t size);
 
 /// Releases the owned texts and lists of `parsed`.
 void mano_bot_character_data_destroy(mano_bot_character_data_t *parsed);

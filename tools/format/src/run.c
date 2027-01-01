@@ -198,7 +198,7 @@ static void free_string_array(char **items, size_t count) {
 // State shared by every batch job. ``outcomes`` and ``first_error`` are only
 // touched under ``mutex``; ``tool_failed`` needs no lock because every text
 // index belongs to exactly one batch job.
-typedef struct batch_shared_t {
+typedef struct {
     mano_outcome_list_t *outcomes;
     mano_pool_mutex_t *mutex;
     const mano_targets_t *targets;
@@ -208,7 +208,7 @@ typedef struct batch_shared_t {
 } batch_shared_t;
 
 // One (group, batch) work unit; its file index range is exclusive to it.
-typedef struct batch_job_t {
+typedef struct {
     mano_format_group_t group;
     command_builder_t builder;
     const char *tool_path;
@@ -381,7 +381,7 @@ static mano_status_t run_batch_job(void *argument) {
 // One per-file work unit. The result counters and ``changed`` are written only
 // by this job, because every text index belongs to exactly one of them; the
 // main thread aggregates the counters once the pool is drained.
-typedef struct final_job_t {
+typedef struct {
     size_t index;
     const char *path;
     mano_outcome_list_t *outcomes;

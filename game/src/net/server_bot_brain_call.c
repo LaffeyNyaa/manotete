@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/data/tone.h"
 #include "manotete/game/item/item.h"
@@ -194,16 +195,16 @@ static void add_borrowed(mano_bot_string_list_t *list, const char *text) {
     }
 }
 
-bool mano_bot_note_situation(mano_server_bots_t *controller,
-                             mano_server_bot_t *bot) {
+mano_status_t mano_bot_note_situation(mano_server_bots_t *controller,
+                                      mano_server_bot_t *bot) {
     if (controller == NULL || bot == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_server_data_t *data = mano_server_bots_private_data(controller);
 
     if (data == NULL || data->room == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_bot_situation_t situation;
@@ -364,7 +365,7 @@ bool mano_bot_note_situation(mano_server_bots_t *controller,
     mano_bot_situation_destroy(&situation);
 
     if (prompt == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t before = bot->context.count;
@@ -373,5 +374,9 @@ bool mano_bot_note_situation(mano_server_bots_t *controller,
                           strlen(prompt));
 
     free(prompt);
-    return bot->context.count > before;
+    if (bot->context.count > before) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }

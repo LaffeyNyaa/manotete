@@ -8,9 +8,9 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/script_editor_host.h"
 
-static void
-mano_script_cast_note_character(mano_script_character_choice_list_t *choices,
-                                const mano_character_t *entry) {
+static void mano_script_cast_note_character(
+    const mano_script_character_choice_list_t *choices,
+    const mano_character_t *entry) {
     if (entry == NULL || entry->id == NULL) {
         return;
     }
@@ -64,7 +64,7 @@ mano_script_character_choice_list_t mano_script_editor_host_character_choices(
     return choices;
 }
 
-static void mano_script_cast_note_expression(mano_text_list_t *names,
+static void mano_script_cast_note_expression(const mano_text_list_t *names,
                                              const char *name) {
     if (name == NULL) {
         return;

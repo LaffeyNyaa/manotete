@@ -4,7 +4,7 @@
 /// Window size, scale and frame time a frame lays itself out in, handed to
 /// `mano_frame_metrics_reset` as one value so the dp and pixel
 /// extents can never trade places.
-typedef struct mano_metrics_values {
+typedef struct {
     float scale;
     float dt;
     int dp_width;

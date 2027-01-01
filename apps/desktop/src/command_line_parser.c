@@ -24,7 +24,8 @@ void mano_command_line_clear(mano_command_line_t *command_line) {
     command_line->clear_cache = false;
 }
 
-static bool option_value(int argc, char *argv[], int index, const char **out) {
+static bool option_value(int argc, char *const argv[], int index,
+                         const char **out) {
     if (index + 1 < argc) {
         const char *next = argv[index + 1];
 
@@ -89,7 +90,7 @@ void mano_command_line_parser_destroy(mano_command_line_parser_t *parser) {
 }
 
 mano_status_t mano_command_line_parser_parse(mano_command_line_parser_t *parser,
-                                             int argc, char *argv[],
+                                             int argc, char *const argv[],
                                              mano_command_line_t *out) {
     if (parser == NULL || out == NULL || (argc > 0 && argv == NULL)) {
         return MANO_ERR_INVALID;

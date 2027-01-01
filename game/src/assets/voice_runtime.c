@@ -407,7 +407,7 @@ mano_asset_voice_runtime_inference(const mano_asset_voice_runtime_t *runtime) {
 }
 
 void mano_asset_voice_runtime_set_inference(mano_asset_voice_runtime_t *runtime,
-                                            mano_bridge_t *bridge) {
+                                            const mano_bridge_t *bridge) {
     if (runtime != NULL) {
         mano_bridge_destroy(runtime->inference);
         runtime->inference = bridge;
@@ -550,8 +550,9 @@ void mano_asset_voice_runtime_clear_prepares(
     runtime->prepares.count = 0U;
 }
 
-bool mano_asset_voice_runtime_push_result(mano_asset_voice_runtime_t *runtime,
-                                          mano_asset_voice_chunk_t *chunk) {
+bool mano_asset_voice_runtime_push_result(
+    mano_asset_voice_runtime_t *runtime,
+    const mano_asset_voice_chunk_t *chunk) {
     if (runtime == NULL || chunk == NULL) {
         return false;
     }

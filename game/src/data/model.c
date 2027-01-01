@@ -9,7 +9,8 @@
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/data/store.h"
 
-bool mano_store_expression_delete(mano_store_t *store, mano_character_t *target,
+bool mano_store_expression_delete(mano_store_t *store,
+                                  const mano_character_t *target,
                                   size_t index) {
     if (store == NULL || target == NULL || index >= target->expressions.count) {
         return false;

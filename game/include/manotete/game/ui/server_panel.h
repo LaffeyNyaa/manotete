@@ -20,23 +20,24 @@ typedef struct mano_play_room_driver mano_play_room_driver_t;
 
 /// Draws the room's map thumbnail, or the loading placeholder while the
 /// texture is not available locally.
-void mano_server_panel_draw_server_thumb(mano_game_t *game, mano_frame_t *frame,
+void mano_server_panel_draw_server_thumb(const mano_game_t *game,
+                                         const mano_frame_t *frame,
                                          mano_rect_t box, float opacity);
 
 /// Draws the room's name, map name and people count beside the thumbnail.
-void mano_server_panel_draw_server_summary(mano_game_t *game,
-                                           mano_frame_t *frame,
+void mano_server_panel_draw_server_summary(const mano_game_t *game,
+                                           const mano_frame_t *frame,
                                            mano_rect_t body, float opacity);
 
 /// Draws the common admin entries and returns the top edge for optional ones.
 float mano_server_panel_draw_common_admin_buttons(
-    mano_frame_t *frame, mano_play_view_state_t *state,
+    const mano_frame_t *frame, mano_play_view_state_t *state,
     const mano_play_room_t *room, mano_rect_t body,
     mano_play_admin_column_metrics_t metrics);
 
 /// Draws the script and bots entries when the room offers them.
 void mano_server_panel_draw_optional_admin_buttons(
-    mano_frame_t *frame, mano_play_view_state_t *state,
+    const mano_frame_t *frame, mano_play_view_state_t *state,
     const mano_play_room_t *room, const mano_play_room_driver_t *driver,
     mano_rect_t body, mano_play_admin_column_metrics_t metrics, float next_y);
 

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/data/model_json.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -17,7 +18,7 @@ static void mano_session_map_push_scene(mano_session_t *session,
     mano_scene_t parsed;
     memset(&parsed, 0, sizeof(parsed));
 
-    if (!mano_model_json_scene_from_json(item, &parsed)) {
+    if (mano_model_json_scene_from_json(item, &parsed) != MANO_OK) {
         return;
     }
 
@@ -60,7 +61,7 @@ static void mano_session_map_push_music(mano_session_t *session,
     mano_music_track_t parsed;
     memset(&parsed, 0, sizeof(parsed));
 
-    if (!mano_model_json_music_from_json(item, &parsed)) {
+    if (mano_model_json_music_from_json(item, &parsed) != MANO_OK) {
         return;
     }
 
@@ -182,29 +183,29 @@ void mano_session_load_map_musics(mano_session_t *session, const char *text,
     mano_json_destroy(root);
 }
 
-bool mano_session_map_load(mano_session_t *session) {
+mano_status_t mano_session_map_load(mano_session_t *session) {
     if (session == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     mano_play_room_t *room = mano_session_room(session);
 
     if (room == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     if (room->map_loaded) {
-        return true;
+        return MANO_OK;
     }
 
     if (room->map_id == NULL || room->map_id[0] == '\0') {
-        return false;
+        return MANO_ERR_IO;
     }
 
     char *rel = mano_map_json_rel(room->map_id, strlen(room->map_id));
 
     if (rel == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     const mano_text_result_t text =
@@ -214,16 +215,17 @@ bool mano_session_map_load(mano_session_t *session) {
 
     if (text.status != MANO_OK || text.text == NULL) {
         free(text.text);
-        return false;
+        return MANO_ERR_IO;
     }
 
     const bool loaded =
-        mano_session_load_parse_map(text.text, strlen(text.text), &room->map);
+        mano_session_load_parse_map(text.text, strlen(text.text), &room->map) ==
+        MANO_OK;
 
     free(text.text);
 
     if (!loaded) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     char *id_copy = room->map_id != NULL
@@ -252,5 +254,5 @@ bool mano_session_map_load(mano_session_t *session) {
     }
 
     room->map_loaded = true;
-    return true;
+    return MANO_OK;
 }

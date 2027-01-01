@@ -1,9 +1,10 @@
 #ifndef MANO_INFERENCE_GPU_GL_API_H
 #define MANO_INFERENCE_GPU_GL_API_H
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#include "manotete/inference/status.h"
 
 /// OpenGL scalar types, matching the GL 4.4 core ABI.
 typedef unsigned int mano_infer_gl_enum_t;
@@ -23,8 +24,9 @@ typedef unsigned char mano_infer_gl_ubyte_t;
 typedef struct mano_infer_gl_api mano_infer_gl_api_t;
 
 /// Resolves the entry points against the currently bound EGL context.
-/// @return True when every required entry point is available.
-bool mano_infer_gl_api_load_procs(void);
+/// @return OK when every required entry point is available, ERR_STATE
+/// otherwise.
+mano_status_t mano_infer_gl_api_load_procs(void);
 
 mano_infer_gl_uint_t mano_infer_gl_api_create_shader(mano_infer_gl_enum_t type);
 

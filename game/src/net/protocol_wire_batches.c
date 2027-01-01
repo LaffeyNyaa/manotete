@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/protocol_item.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/protocol_wire_tlv.h"
@@ -18,8 +19,8 @@ mano_status_t mano_protocol_wire_encode_catalog_batch(
 
     mano_wire_tlv_writer_t writer = {packet};
 
-    if (!mano_wire_tlv_head(&writer, MANO_WIRE_TAG_BATCH, 0U) ||
-        !mano_wire_tlv_small(&writer, (uint16_t)count)) {
+    if (mano_wire_tlv_head(&writer, MANO_WIRE_TAG_BATCH, 0U) != MANO_OK ||
+        mano_wire_tlv_small(&writer, (uint16_t)count) != MANO_OK) {
         return MANO_ERR_ALLOC;
     }
 
@@ -29,13 +30,14 @@ mano_status_t mano_protocol_wire_encode_catalog_batch(
     for (size_t index = 0U; index < count; ++index) {
         const mano_message_catalog_entry_t *entry = &entries[index];
 
-        if (!mano_wire_tlv_push(&writer, entry->hash, MANO_HASH_SIZE) ||
-            !mano_wire_tlv_number(&writer, entry->size) ||
-            !mano_wire_tlv_number(&writer, entry->owner) ||
-            !mano_wire_tlv_byte(&writer, entry->kind) ||
-            !mano_wire_tlv_byte(&writer, entry->available) ||
-            !mano_wire_tlv_prefixed_wide(&writer, entry->rel,
-                                         MANO_NET_REL_CAPACITY)) {
+        if (mano_wire_tlv_push(&writer, entry->hash, MANO_HASH_SIZE) !=
+                MANO_OK ||
+            mano_wire_tlv_number(&writer, entry->size) != MANO_OK ||
+            mano_wire_tlv_number(&writer, entry->owner) != MANO_OK ||
+            mano_wire_tlv_byte(&writer, entry->kind) != MANO_OK ||
+            mano_wire_tlv_byte(&writer, entry->available) != MANO_OK ||
+            mano_wire_tlv_prefixed_wide(&writer, entry->rel,
+                                        MANO_NET_REL_CAPACITY) != MANO_OK) {
             return MANO_ERR_ALLOC;
         }
     }
@@ -52,45 +54,45 @@ mano_status_t mano_protocol_wire_encode_catalog_batch(
     return MANO_OK;
 }
 
-static bool read_catalog_row(mano_wire_tlv_reader_t *value,
-                             mano_message_catalog_entry_t *entry) {
+static mano_status_t read_catalog_row(mano_wire_tlv_reader_t *value,
+                                      mano_message_catalog_entry_t *entry) {
     const uint8_t *hash = NULL;
 
-    if (!mano_wire_tlv_read_raw(value, MANO_HASH_SIZE, &hash)) {
-        return false;
+    if (mano_wire_tlv_read_raw(value, MANO_HASH_SIZE, &hash) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     memcpy(entry->hash, hash, MANO_HASH_SIZE);
 
     return mano_wire_tlv_read_number(value, &entry->size) &&
-           mano_wire_tlv_read_number(value, &entry->owner) &&
-           mano_wire_tlv_read_byte(value, &entry->kind) &&
-           mano_wire_tlv_read_byte(value, &entry->available) &&
+           mano_wire_tlv_read_number(value, &entry->owner) == MANO_OK &&
+           mano_wire_tlv_read_byte(value, &entry->kind) == MANO_OK &&
+           mano_wire_tlv_read_byte(value, &entry->available) == MANO_OK &&
            mano_wire_tlv_read_prefixed_wide(value, entry->rel,
                                             MANO_NET_REL_CAPACITY);
 }
 
-static bool read_catalog_entries(mano_wire_tlv_reader_t *value,
-                                 mano_catalog_entry_list_t *rows) {
+static mano_status_t read_catalog_entries(mano_wire_tlv_reader_t *value,
+                                          mano_catalog_entry_list_t *rows) {
     uint16_t count = 0U;
 
-    if (!mano_wire_tlv_read_small(value, &count) ||
+    if (mano_wire_tlv_read_small(value, &count) != MANO_OK ||
         count > MANO_CATALOG_BATCH_LIMIT) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     mano_message_catalog_entry_t *items = malloc(count * sizeof(*items));
 
     if (items == NULL && count != 0U) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     for (uint16_t index = 0U; index < count; ++index) {
         memset(&items[index], 0, sizeof(items[index]));
 
-        if (!read_catalog_row(value, &items[index])) {
+        if (read_catalog_row(value, &items[index]) != MANO_OK) {
             free(items);
-            return false;
+            return MANO_ERR_IO;
         }
     }
 
@@ -98,29 +100,31 @@ static bool read_catalog_entries(mano_wire_tlv_reader_t *value,
     rows->items = items;
     rows->count = count;
     rows->capacity = count;
-    return true;
+    return MANO_OK;
 }
 
-static bool read_cooldown_rows(mano_wire_tlv_reader_t *value,
-                               mano_cooldown_list_t *rows) {
+static mano_status_t read_cooldown_rows(mano_wire_tlv_reader_t *value,
+                                        mano_cooldown_list_t *rows) {
     uint16_t count = 0U;
 
-    if (!mano_wire_tlv_read_small(value, &count) || count > MANO_MAX_SCENES) {
-        return false;
+    if (mano_wire_tlv_read_small(value, &count) != MANO_OK ||
+        count > MANO_MAX_SCENES) {
+        return MANO_ERR_IO;
     }
 
     mano_message_cooldown_t *items = malloc(count * sizeof(*items));
 
     if (items == NULL && count != 0U) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     for (uint16_t index = 0U; index < count; ++index) {
-        if (!mano_wire_tlv_read_number(value,
-                                       (uint32_t *)&items[index].scene) ||
-            !mano_wire_tlv_read_number(value, &items[index].remaining_ms)) {
+        if (mano_wire_tlv_read_number(value, (uint32_t *)&items[index].scene) !=
+                MANO_OK ||
+            mano_wire_tlv_read_number(value, &items[index].remaining_ms) !=
+                MANO_OK) {
             free(items);
-            return false;
+            return MANO_ERR_IO;
         }
     }
 
@@ -128,14 +132,15 @@ static bool read_cooldown_rows(mano_wire_tlv_reader_t *value,
     rows->items = items;
     rows->count = count;
     rows->capacity = count;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_protocol_wire_decode_catalog_batch(
-    const uint8_t *packet, size_t packet_size,
-    mano_catalog_entry_list_t *entries) {
+mano_status_t
+mano_protocol_wire_decode_catalog_batch(const uint8_t *packet,
+                                        size_t packet_size,
+                                        mano_catalog_entry_list_t *entries) {
     if (entries == NULL) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     free(entries->items);
@@ -151,7 +156,7 @@ bool mano_protocol_wire_decode_catalog_batch(
         mano_wire_tlv_reader_t value;
 
         if (!mano_wire_tlv_next_field(&scan, &tag, &value)) {
-            return false;
+            return MANO_ERR_PARSE;
         }
 
         if (tag == MANO_WIRE_TAG_BATCH) {
@@ -160,7 +165,7 @@ bool mano_protocol_wire_decode_catalog_batch(
         }
     }
 
-    return false;
+    return MANO_ERR_PARSE;
 }
 
 mano_status_t mano_protocol_wire_encode_cooldown_batch(
@@ -173,8 +178,8 @@ mano_status_t mano_protocol_wire_encode_cooldown_batch(
 
     mano_wire_tlv_writer_t writer = {packet};
 
-    if (!mano_wire_tlv_head(&writer, MANO_WIRE_TAG_BATCH, 0U) ||
-        !mano_wire_tlv_small(&writer, (uint16_t)count)) {
+    if (mano_wire_tlv_head(&writer, MANO_WIRE_TAG_BATCH, 0U) != MANO_OK ||
+        mano_wire_tlv_small(&writer, (uint16_t)count) != MANO_OK) {
         return MANO_ERR_ALLOC;
     }
 
@@ -182,8 +187,10 @@ mano_status_t mano_protocol_wire_encode_cooldown_batch(
     const size_t body_start = packet->count;
 
     for (size_t index = 0U; index < count; ++index) {
-        if (!mano_wire_tlv_number(&writer, (uint32_t)cooldowns[index].scene) ||
-            !mano_wire_tlv_number(&writer, cooldowns[index].remaining_ms)) {
+        if (mano_wire_tlv_number(&writer, (uint32_t)cooldowns[index].scene) !=
+                MANO_OK ||
+            mano_wire_tlv_number(&writer, cooldowns[index].remaining_ms) !=
+                MANO_OK) {
             return MANO_ERR_ALLOC;
         }
     }
@@ -200,11 +207,12 @@ mano_status_t mano_protocol_wire_encode_cooldown_batch(
     return MANO_OK;
 }
 
-bool mano_protocol_wire_decode_cooldown_batch(const uint8_t *packet,
-                                              size_t packet_size,
-                                              mano_cooldown_list_t *cooldowns) {
+mano_status_t
+mano_protocol_wire_decode_cooldown_batch(const uint8_t *packet,
+                                         size_t packet_size,
+                                         mano_cooldown_list_t *cooldowns) {
     if (cooldowns == NULL) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     free(cooldowns->items);
@@ -220,7 +228,7 @@ bool mano_protocol_wire_decode_cooldown_batch(const uint8_t *packet,
         mano_wire_tlv_reader_t value;
 
         if (!mano_wire_tlv_next_field(&scan, &tag, &value)) {
-            return false;
+            return MANO_ERR_PARSE;
         }
 
         if (tag == MANO_WIRE_TAG_BATCH) {
@@ -229,7 +237,7 @@ bool mano_protocol_wire_decode_cooldown_batch(const uint8_t *packet,
         }
     }
 
-    return false;
+    return MANO_ERR_PARSE;
 }
 
 mano_status_t
@@ -258,13 +266,13 @@ mano_protocol_wire_encode_item_list(const mano_message_item_list_t *header,
     return MANO_OK;
 }
 
-bool mano_protocol_wire_decode_item_list(const uint8_t *packet,
-                                         size_t packet_size,
-                                         mano_message_item_list_t *header,
-                                         mano_item_record_list_t *records) {
+mano_status_t
+mano_protocol_wire_decode_item_list(const uint8_t *packet, size_t packet_size,
+                                    mano_message_item_list_t *header,
+                                    mano_item_record_list_t *records) {
     if (header == NULL || records == NULL || packet == NULL ||
         packet_size < sizeof(*header)) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     free(records->items);
@@ -276,19 +284,19 @@ bool mano_protocol_wire_decode_item_list(const uint8_t *packet,
     memcpy(&wire, packet, sizeof(wire));
 
     if (wire.count > MANO_ITEM_MAX_ITEMS) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     const size_t body = (size_t)wire.count * sizeof(mano_message_item_record_t);
 
     if (body > packet_size - sizeof(wire)) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     mano_message_item_record_t *items = malloc(body);
 
     if (body != 0U && items == NULL) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     memcpy(items, packet + sizeof(wire), body);
@@ -296,7 +304,7 @@ bool mano_protocol_wire_decode_item_list(const uint8_t *packet,
     for (size_t index = 0U; index < wire.count; ++index) {
         if (!mano_item_record_valid(&items[index])) {
             free(items);
-            return false;
+            return MANO_ERR_PARSE;
         }
     }
 
@@ -304,5 +312,5 @@ bool mano_protocol_wire_decode_item_list(const uint8_t *packet,
     records->items = items;
     records->count = wire.count;
     records->capacity = wire.count;
-    return true;
+    return MANO_OK;
 }

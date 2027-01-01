@@ -15,8 +15,9 @@
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-void mano_map_music_draw_modal(mano_game_t *game, mano_frame_t *frame,
-                               mano_map_state_t *view) {
+void mano_map_music_draw_modal(const mano_game_t *game,
+                               const mano_frame_t *frame,
+                               const mano_map_state_t *view) {
     mano_map_t *map_data = mano_game_current_map(game);
 
     if (map_data == NULL) {

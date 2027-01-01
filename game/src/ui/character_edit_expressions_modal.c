@@ -22,7 +22,7 @@
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 #define CHECKBOX_SIZE 24.0F
 
-void mano_character_edit_expression_modal_open(mano_game_t *game,
+void mano_character_edit_expression_modal_open(const mano_game_t *game,
                                                mano_character_state_t *view,
                                                bool is_new, size_t index) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
@@ -59,11 +59,11 @@ void mano_character_edit_expression_modal_open(mano_game_t *game,
     view->tts_open = false;
 }
 
-void mano_character_edit_expression_modal_close(mano_game_t *game) {
+void mano_character_edit_expression_modal_close(const mano_game_t *game) {
     mano_game_character_editor(game)->expression_modal_open = false;
 }
 
-void mano_character_edit_expression_modal_apply(mano_game_t *game) {
+void mano_character_edit_expression_modal_apply(const mano_game_t *game) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
     mano_character_t *entry = mano_game_current_character(game);
 
@@ -126,7 +126,7 @@ void mano_character_edit_expression_modal_apply(mano_game_t *game) {
 }
 
 mano_character_expression_modal_layout_t
-mano_character_edit_expression_modal_measure(mano_frame_t *frame,
+mano_character_edit_expression_modal_measure(const mano_frame_t *frame,
                                              bool has_message) {
     mano_character_expression_modal_layout_t metrics = {0};
 
@@ -161,7 +161,7 @@ mano_character_edit_expression_modal_measure(mano_frame_t *frame,
 }
 
 void mano_character_edit_expression_modal_draw_name_and_preview(
-    mano_game_t *game, mano_frame_t *frame, mano_rect_t content,
+    const mano_game_t *game, const mano_frame_t *frame, mano_rect_t content,
     const mano_character_name_preview_row_t *row, float alpha) {
     const char *label = TR("expressionName");
 
@@ -222,7 +222,7 @@ void mano_character_edit_expression_modal_draw_name_and_preview(
 }
 
 void mano_character_edit_expression_modal_draw_controls(
-    mano_game_t *game, mano_frame_t *frame, mano_rect_t content,
+    const mano_game_t *game, const mano_frame_t *frame, mano_rect_t content,
     float track_width, float preview_bottom,
     const mano_character_expression_modal_layout_t *metrics, float alpha) {
     const mano_rect_t track = {content.x, content.y, track_width, content.h};
@@ -296,8 +296,8 @@ void mano_character_edit_expression_modal_draw_controls(
     }
 }
 
-void mano_character_edit_expression_modal_draw_footer(mano_game_t *game,
-                                                      mano_frame_t *frame,
+void mano_character_edit_expression_modal_draw_footer(const mano_game_t *game,
+                                                      const mano_frame_t *frame,
                                                       mano_rect_t content,
                                                       float footer_top,
                                                       float alpha, bool ready) {

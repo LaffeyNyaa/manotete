@@ -1,4 +1,4 @@
-#include "manotete/game/data/entity_paths.h"
+﻿#include "manotete/game/data/entity_paths.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -14,23 +14,24 @@
 
 #define MANO_FOLDER_PREFIX_CAPACITY 128U
 
-static bool rewrite_member(char **member, mano_path_prefix_pair_t prefixes) {
+static mano_status_t rewrite_member(char **member,
+                                    mano_path_prefix_pair_t prefixes) {
     if (*member == NULL) {
-        return true;
+        return MANO_OK;
     }
 
     const mano_text_result_t rewritten =
         mano_rewrite_path_prefix(*member, strlen(*member), prefixes);
 
     if (rewritten.status != MANO_OK) {
-        return false;
+        return rewritten.status;
     }
 
     const mano_status_t status =
         mano_text_assign(member, rewritten.text, strlen(rewritten.text));
 
     free(rewritten.text);
-    return status == MANO_OK;
+    return status;
 }
 
 static bool make_prefixes(const char *category, const mano_id_pair_t *rename,
@@ -69,7 +70,7 @@ static const char *mapped_id(const char *current,
 }
 
 void mano_entity_paths_rewrite_character_paths_prefix(
-    mano_character_t *target, mano_path_prefix_pair_t prefixes) {
+    const mano_character_t *target, mano_path_prefix_pair_t prefixes) {
     if (target == NULL) {
         return;
     }
@@ -102,7 +103,7 @@ void mano_entity_paths_rewrite_character_paths(mano_character_t *target,
 }
 
 void mano_entity_paths_rewrite_map_paths_prefix(
-    mano_map_t *target, mano_path_prefix_pair_t prefixes) {
+    const mano_map_t *target, mano_path_prefix_pair_t prefixes) {
     if (target == NULL) {
         return;
     }
@@ -134,7 +135,7 @@ void mano_entity_paths_rewrite_map_paths(mano_map_t *target,
 }
 
 void mano_entity_paths_rewrite_script_voice_paths(
-    mano_script_document_t *target, const mano_id_pair_t *rename) {
+    const mano_script_document_t *target, const mano_id_pair_t *rename) {
     char from[MANO_FOLDER_PREFIX_CAPACITY];
     char to[MANO_FOLDER_PREFIX_CAPACITY];
 
@@ -183,7 +184,7 @@ static bool reassign_member(char **member, const mano_id_pair_list_t *pairs) {
 }
 
 bool mano_entity_paths_rewrite_script_references(
-    mano_script_document_t *target, const mano_id_pair_list_t *characters,
+    const mano_script_document_t *target, const mano_id_pair_list_t *characters,
     const mano_id_pair_list_t *maps) {
     if (target == NULL) {
         return false;

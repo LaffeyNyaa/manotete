@@ -106,7 +106,7 @@ mano_rect_t mano_script_edit_editor_right_column(const mano_frame_t *frame) {
     return result;
 }
 
-bool mano_script_edit_close_dropdowns(mano_script_state_t *state,
+bool mano_script_edit_close_dropdowns(const mano_script_state_t *state,
                                       const bool *keep) {
     bool closed = false;
 
@@ -144,8 +144,8 @@ bool mano_script_edit_close_dropdowns(mano_script_state_t *state,
     return closed;
 }
 
-void mano_script_edit_reset_column_scroll(mano_script_state_t *state,
-                                          mano_frame_t *frame) {
+void mano_script_edit_reset_column_scroll(const mano_script_state_t *state,
+                                          const mano_frame_t *frame) {
     (void)state;
     mano_scroll_widget_t *scrolling = mano_frame_scrolling(frame);
 
@@ -160,8 +160,9 @@ void mano_script_edit_reset_column_scroll(mano_script_state_t *state,
                         sizeof(MANO_SCRIPT_EDIT_RIGHT_SCROLL_NAME) - 1U));
 }
 
-void mano_script_edit_draw_panels(mano_game_t *game, mano_script_state_t *state,
-                                  mano_frame_t *frame) {
+void mano_script_edit_draw_panels(const mano_game_t *game,
+                                  const mano_script_state_t *state,
+                                  const mano_frame_t *frame) {
     const mano_rect_t block_area = mano_script_state_dropdown_area(state);
     const mano_rect_t empty = {0.0F, 0.0F, 0.0F, 0.0F};
     mano_script_state_set_dropdown_area(state, empty);

@@ -6,7 +6,7 @@
 /// A straight alpha color; only straight colors are stored, uploads
 /// premultiply. The arithmetic below is pure, which is what lets the theme
 /// hold its colours as plain constants.
-typedef struct mano_color {
+typedef struct {
     uint8_t r;
     uint8_t g;
     uint8_t b;

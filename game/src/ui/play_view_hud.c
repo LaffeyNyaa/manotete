@@ -104,8 +104,8 @@ static void play_hud_action_specs(bool observer, bool items_shown,
     }
 }
 
-void mano_play_view_measure_hud(mano_play_view_t *view, mano_game_t *game,
-                                mano_frame_t *frame) {
+void mano_play_view_measure_hud(mano_play_view_t *view, const mano_game_t *game,
+                                const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
 
     if (state->stage.hud_measured) {
@@ -456,7 +456,8 @@ play_draw_replay_clock(mano_play_view_t *view, mano_game_t *game,
 }
 
 void mano_play_view_draw_replay_timeline(mano_play_view_t *view,
-                                         mano_game_t *game, mano_frame_t *frame,
+                                         const mano_game_t *game,
+                                         const mano_frame_t *frame,
                                          mano_rect_t dialog_box,
                                          float actions_top) {
     const mano_recording_flow_t *recordings = mano_game_recordings(game);
@@ -617,8 +618,8 @@ static void play_draw_hud_action_buttons(
     }
 }
 
-void mano_play_view_draw_hud(mano_play_view_t *view, mano_game_t *game,
-                             mano_frame_t *frame) {
+void mano_play_view_draw_hud(mano_play_view_t *view, const mano_game_t *game,
+                             const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_recording_flow_t *recordings = mano_game_recordings(game);
 

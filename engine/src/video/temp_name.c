@@ -46,7 +46,7 @@ void mano_temp_name_destroy(mano_temp_name_t *counter) { free(counter); }
 // claim the same name even when they start in the same clock tick. This is the
 // C equivalent of the original `instance()` singleton: the process owns it for
 // its whole life.
-typedef struct mano_temp_name_slot {
+typedef struct {
     once_flag once;
     mano_temp_name_t *value;
 } mano_temp_name_slot_t;
@@ -68,14 +68,14 @@ mano_temp_name_t *mano_temp_name_instance(void) {
 
 // The name keeps the second and nanosecond halves of SDL's tick reading apart
 // so a path stays readable while sorting by time.
-static bool format_name(uint64_t ticks, unsigned serial, char *out,
-                        size_t out_size) {
+static mano_status_t format_name(uint64_t ticks, unsigned serial, char *out,
+                                 size_t out_size) {
     const int written = snprintf(
         out, out_size, "video-%llu-%09llu-%u.mp4",
         (unsigned long long)(ticks / TEMP_NAME_NANOS_PER_SECOND),
         (unsigned long long)(ticks % TEMP_NAME_NANOS_PER_SECOND), serial);
 
-    return written > 0 && (size_t)written < out_size;
+    return written > 0 && (size_t)written < out_size ? MANO_OK : MANO_ERR_RANGE;
 }
 
 // Joins the generated name onto the directory, reporting a failed join as the
@@ -120,7 +120,7 @@ mano_text_result_t mano_temp_name_make(mano_temp_name_t *counter) {
 
     mano_text_result_t result = {MANO_ERR_ALLOC, NULL};
 
-    if (format_name(ticks, serial, name, sizeof(name))) {
+    if (format_name(ticks, serial, name, sizeof(name)) == MANO_OK) {
         result = join_name(directory.text, name);
     }
 

@@ -19,12 +19,12 @@
 #include "manotete/engine/media/audio_state.h"
 #include "manotete/engine/media/state_guard.h"
 
-typedef struct music_player_stereo_frame {
+typedef struct {
     float left;
     float right;
 } music_player_stereo_frame;
 
-typedef struct music_player_playback {
+typedef struct {
     mano_music_ring_t *stream;
     char *path;
     size_t path_size;
@@ -33,7 +33,7 @@ typedef struct music_player_playback {
     bool finished;
 } music_player_playback;
 
-typedef struct music_player_request {
+typedef struct {
     mano_music_ring_t *stream;
     char *path;
     size_t path_size;
@@ -41,19 +41,19 @@ typedef struct music_player_request {
     float fade_seconds;
 } music_player_request;
 
-typedef struct music_player_fade {
+typedef struct {
     float gain;
     float target;
     float step;
 } music_player_fade;
 
-typedef enum music_player_action {
+typedef enum {
     MUSIC_PLAYER_ACTION_KEEP = 0,
     MUSIC_PLAYER_ACTION_RESUME,
     MUSIC_PLAYER_ACTION_SWITCH
 } music_player_action;
 
-typedef struct music_player_decode_job {
+typedef struct {
     mano_music_ring_t *ring;
     char *path;
     size_t path_size;
@@ -210,20 +210,21 @@ static void music_player_decode_run(void *context) {
 
 // Starts the decode worker of `stream`; on failure the ring is marked failed
 // and ended, matching the C++ behaviour of a refused thread start.
-static bool music_player_start_decoder(mano_music_player_t *player,
-                                       mano_music_ring_t *stream,
-                                       const char *path, size_t path_size) {
+static mano_status_t music_player_start_decoder(mano_music_player_t *player,
+                                                mano_music_ring_t *stream,
+                                                const char *path,
+                                                size_t path_size) {
     music_player_decode_job *job = calloc(1U, sizeof(*job));
 
     if (job == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     job->path = music_player_copy_path(path, path_size, &job->path_size);
 
     if (job->path == NULL) {
         free(job);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     job->ring = stream;
@@ -239,10 +240,10 @@ static bool music_player_start_decoder(mano_music_player_t *player,
         mano_music_ring_release(stream);
         free(job->path);
         free(job);
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 static void music_player_mark_decoder_failed(mano_music_ring_t *stream) {
@@ -302,7 +303,8 @@ static mano_status_t music_player_launch(mano_music_player_t *player,
 
     mano_music_ring_set_loop(stream, loop);
 
-    if (!music_player_start_decoder(player, stream, path, path_size)) {
+    if (music_player_start_decoder(player, stream, path, path_size) !=
+        MANO_OK) {
         music_player_mark_decoder_failed(stream);
         mano_music_ring_release(stream);
         music_player_request_dispose(out);

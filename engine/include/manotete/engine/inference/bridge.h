@@ -32,11 +32,11 @@ void mano_bridge_destroy(mano_bridge_t *bridge);
 /// @param bridge Session handle.
 /// @param cancelled Polled while the model loads; may be NULL.
 /// @param cancelled_user Passed back unchanged to `cancelled`.
-/// @return True when the model is loaded; false when cancelled, on failure or
-/// for a NULL bridge.
-bool mano_bridge_load_translation(mano_bridge_t *bridge,
-                                  mano_cancelled_fn_t cancelled,
-                                  void *cancelled_user);
+/// @return OK when the model is loaded; ERR_INVALID for a NULL bridge;
+/// ERR_STATE on failure or cancellation.
+mano_status_t mano_bridge_load_translation(mano_bridge_t *bridge,
+                                           mano_cancelled_fn_t cancelled,
+                                           void *cancelled_user);
 
 /// @return True when the translation model is loaded.
 bool mano_bridge_translation_ready(const mano_bridge_t *bridge);

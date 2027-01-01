@@ -2,7 +2,7 @@
 #define MANO_TOOLS_FORMAT_STATUS_H
 
 /// The one shared error enum for the whole tools module.
-typedef enum mano_status_t {
+typedef enum {
     MANO_OK = 0,
     MANO_ERROR_INVALID_ARGUMENT,
     MANO_ERROR_NOT_FOUND,

@@ -50,22 +50,22 @@ static char *read_reasoning(const mano_json_t *message) {
 
 // Reads a count member as an unsigned 32-bit word truncated toward zero; the
 // caller keeps its previous value when this returns false.
-static bool read_u32(const mano_json_t *object, const char *key,
-                     uint32_t *out) {
+static mano_status_t read_u32(const mano_json_t *object, const char *key,
+                              uint32_t *out) {
     const mano_json_t *value = find_member(object, key);
 
     if (value == NULL || value->kind != MANO_JSON_NUMBER) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     const double raw = value->value.number;
 
     if (!(raw >= 0.0) || !(raw <= 4294967295.0)) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     *out = (uint32_t)raw;
-    return true;
+    return MANO_OK;
 }
 
 // Appends " (<body bytes> bytes): <sanitized preview>" to `out`; a body that
@@ -242,15 +242,15 @@ static mano_status_t read_tool_calls(const mano_json_t *message,
 static void apply_usage(const mano_json_t *usage, mano_chat_usage_t *out) {
     uint32_t value = 0U;
 
-    if (read_u32(usage, "prompt_tokens", &value)) {
+    if (read_u32(usage, "prompt_tokens", &value) == MANO_OK) {
         out->prompt_tokens = value;
     }
 
-    if (read_u32(usage, "completion_tokens", &value)) {
+    if (read_u32(usage, "completion_tokens", &value) == MANO_OK) {
         out->completion_tokens = value;
     }
 
-    if (read_u32(usage, "total_tokens", &value)) {
+    if (read_u32(usage, "total_tokens", &value) == MANO_OK) {
         out->total_tokens = value;
     }
 
@@ -259,11 +259,12 @@ static void apply_usage(const mano_json_t *usage, mano_chat_usage_t *out) {
     const mano_json_t *details = find_member(usage, "prompt_tokens_details");
 
     if (details != NULL && details->kind == MANO_JSON_OBJECT) {
-        has_cached = read_u32(details, "cached_tokens", &cached);
+        has_cached = read_u32(details, "cached_tokens", &cached) == MANO_OK;
     }
 
     if (!has_cached && !out->has_cached_tokens) {
-        has_cached = read_u32(usage, "prompt_cache_hit_tokens", &cached);
+        has_cached =
+            read_u32(usage, "prompt_cache_hit_tokens", &cached) == MANO_OK;
     }
 
     if (has_cached) {

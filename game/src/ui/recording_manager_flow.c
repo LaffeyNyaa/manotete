@@ -93,7 +93,7 @@ void mano_recording_manager_update_details(
 }
 
 void mano_recording_manager_report_result(
-    mano_game_t *game, mano_recording_manager_state_t *state) {
+    const mano_game_t *game, mano_recording_manager_state_t *state) {
     const mano_recording_flow_t *flow = mano_game_recordings(game);
 
     mano_library_t *library =
@@ -126,8 +126,8 @@ void mano_recording_manager_report_result(
 }
 
 void mano_recording_manager_sync_details_thumbnail(
-    mano_game_t *game, const mano_recording_info_list_t *entries,
-    mano_recording_manager_state_t *state) {
+    const mano_game_t *game, const mano_recording_info_list_t *entries,
+    const mano_recording_manager_state_t *state) {
     const mano_recording_info_t *shown = NULL;
 
     for (size_t i = 0U; i < entries->count; ++i) {

@@ -19,7 +19,7 @@
 /// Result of loading the cached program: on OK `program` is a linked GL
 /// program handle. The cache is keyed on the shader sources and the GL
 /// strings, so a driver or shader change invalidates it.
-typedef struct mano_gl_program_cache_load_result {
+typedef struct {
     mano_status_t status;
     uint32_t program;
 } mano_gl_program_cache_load_result_t;

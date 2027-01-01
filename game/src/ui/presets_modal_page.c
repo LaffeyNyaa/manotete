@@ -35,7 +35,8 @@ void mano_presets_modal_page_clamp_index(const mano_preset_list_t *presets,
 }
 
 mano_presets_modal_metrics_t
-mano_presets_modal_page_measure_modal(mano_frame_t *frame, float ceiling) {
+mano_presets_modal_page_measure_modal(const mano_frame_t *frame,
+                                      float ceiling) {
     const mano_text_style_t body_style =
         mano_make_text_style(MANO_THEME_BODY_SIZE, mano_theme_body_text,
                              MANO_TEXT_ALIGN_LEFT, 0.0F, MANO_FONT_FACE_BODY);
@@ -85,8 +86,8 @@ mano_presets_modal_page_measure_modal(mano_frame_t *frame, float ceiling) {
 }
 
 void mano_presets_modal_page_draw_body(
-    mano_frame_t *frame, const mano_preset_list_t *presets,
-    size_t *selected_index, mano_rect_t content, float body_top,
+    const mano_frame_t *frame, const mano_preset_list_t *presets,
+    const size_t *selected_index, mano_rect_t content, float body_top,
     float body_bottom, float alpha, bool ready, bool detail_room,
     const mano_presets_modal_callbacks_t *callbacks) {
     const float list_width = content.w * MANO_PRESETS_LIST_SHARE;
@@ -123,11 +124,10 @@ void mano_presets_modal_page_draw_body(
     }
 }
 
-mano_presets_modal_action_t
-mano_presets_modal_page_draw_footer(mano_frame_t *frame, const char *message,
-                                    size_t message_size, mano_rect_t content,
-                                    const mano_preset_footer_place_t *place,
-                                    float alpha, bool ready) {
+mano_presets_modal_action_t mano_presets_modal_page_draw_footer(
+    const mano_frame_t *frame, const char *message, size_t message_size,
+    mano_rect_t content, const mano_preset_footer_place_t *place, float alpha,
+    bool ready) {
     if (message != NULL && message_size > 0) {
         const mano_text_style_t style = mano_make_text_style(
             MANO_THEME_BODY_SIZE,

@@ -11,7 +11,7 @@
 /// paint the same track, fill and percentage label. A caller fills it from
 /// `mano_progress_bar_style_default` and overrides what it cares
 /// about, because C has no default arguments.
-typedef struct mano_progress_bar_style {
+typedef struct {
     mano_corners_t radius;
 
     /// The empty track behind the fill.

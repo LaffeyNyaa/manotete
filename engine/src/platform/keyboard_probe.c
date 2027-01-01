@@ -227,7 +227,7 @@ void mano_keyboard_probe_destroy(mano_keyboard_probe_t *probe) {
 
 // The process-wide probe, created once behind a gate so the Java-layer cache is
 // shared by every caller rather than duplicated per frame.
-typedef struct mano_keyboard_probe_slot {
+typedef struct {
     once_flag once;
     mano_keyboard_probe_t *value;
 } mano_keyboard_probe_slot_t;

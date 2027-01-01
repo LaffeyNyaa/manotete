@@ -3,8 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <enet/enet.h>
-
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -113,8 +112,8 @@ bool mano_transfer_recent_match(const mano_server_sent_transfer_t *sent,
         return false;
     }
 
-    return mano_net_hash_equal(sent->hash, hash) && now >= sent->ticks &&
-           now - sent->ticks < MANO_SERVER_NEED_GRACE_MS;
+    return mano_net_hash_equal(sent->hash, hash) == MANO_OK &&
+           now >= sent->ticks && now - sent->ticks < MANO_SERVER_NEED_GRACE_MS;
 }
 
 bool mano_holds_slot(const mano_server_peer_t *peer) {
@@ -132,7 +131,7 @@ void mano_server_reject_peer(mano_server_state_t *state, uint32_t peer_id,
     mano_server_data_t *data = mano_server_state_data(state);
     mano_server_peer_t *peer = mano_server_peer_by_id(data, peer_id);
 
-    if (peer == NULL || peer->enet_peer == NULL) {
+    if (peer == NULL || peer->net_peer == NULL) {
         return;
     }
 
@@ -147,7 +146,7 @@ void mano_server_reject_peer(mano_server_state_t *state, uint32_t peer_id,
         mano_wire_writer_destroy(writer);
     }
 
-    (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_REJECT, &reject,
+    (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_REJECT, &reject,
                                      sizeof(reject), true);
 
     peer->disconnect_at = mano_net_ticks() + MANO_SERVER_KICK_DELAY_MS;

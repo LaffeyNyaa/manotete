@@ -9,7 +9,7 @@
 /// stored form and the two per-head norms are already single precision. The
 /// owner of the block owns every pointer inside it, so a block copied by value
 /// would alias them.
-typedef struct mano_transformer_block {
+typedef struct {
     mano_packed_weight_t *attn_norm;
     mano_packed_weight_t *attn_q;
     mano_packed_weight_t *attn_k;

@@ -141,7 +141,7 @@ static bool capture_buffer_assign(mano_video_export_job_state_t *state,
 }
 
 bool mano_video_export_job_render_frame(mano_video_export_job_state_t *state,
-                                        mano_game_t *game) {
+                                        const mano_game_t *game) {
     if (state == NULL || game == NULL || state->gpu == NULL ||
         !mano_renderer_capture_frame_begin(state->gpu)) {
         return false;

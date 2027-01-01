@@ -2,7 +2,7 @@
 #define MANO_ENGINE_VIDEO_MF_MEDIA_TYPE_TYPES_H
 
 /// Frame geometry and rate an encoder negotiates into a media type.
-typedef struct mano_mf_video_mode {
+typedef struct {
     int width;
     int height;
     int frame_rate;

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 
 /// One registered test case; the runner invokes it by name.
-typedef struct mano_tests_case {
+typedef struct {
     const char *name;
     void (*run)(void);
 } mano_tests_case_t;

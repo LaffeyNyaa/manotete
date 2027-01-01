@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/protocol_wire_tlv.h"
 
 #define MANO_WIRE_TAG_ROOM_NAME 1U
@@ -28,8 +29,8 @@
 
 #define MANO_WIRE_LIMIT_SMALL 65535U
 
-static bool write_player(mano_wire_tlv_writer_t *writer,
-                         const mano_message_player_t *player) {
+static mano_status_t write_player(mano_wire_tlv_writer_t *writer,
+                                  const mano_message_player_t *player) {
     uint8_t flags = 0U;
 
     if (player->in_game) {
@@ -57,41 +58,44 @@ static bool write_player(mano_wire_tlv_writer_t *writer,
     }
 
     return mano_wire_tlv_number(writer, player->id) &&
-           mano_wire_tlv_number(writer, player->resource_owner) &&
-           mano_wire_tlv_number(writer, player->stand) &&
-           mano_wire_tlv_number(writer, player->expression) &&
-           mano_wire_tlv_number(writer, (uint32_t)player->scene) &&
-           mano_wire_tlv_small(writer, player->ping) &&
-           mano_wire_tlv_byte(writer, flags) &&
-           mano_wire_tlv_push(writer, player->color, sizeof(player->color)) &&
+           mano_wire_tlv_number(writer, player->resource_owner) == MANO_OK &&
+           mano_wire_tlv_number(writer, player->stand) == MANO_OK &&
+           mano_wire_tlv_number(writer, player->expression) == MANO_OK &&
+           mano_wire_tlv_number(writer, (uint32_t)player->scene) == MANO_OK &&
+           mano_wire_tlv_small(writer, player->ping) == MANO_OK &&
+           mano_wire_tlv_byte(writer, flags) == MANO_OK &&
+           mano_wire_tlv_push(writer, player->color, sizeof(player->color)) ==
+               MANO_OK &&
            mano_wire_tlv_prefixed(writer, player->nickname,
-                                  MANO_NET_NAME_CAPACITY) &&
+                                  MANO_NET_NAME_CAPACITY) == MANO_OK &&
            mano_wire_tlv_prefixed(writer, player->character_id,
-                                  MANO_NET_ID_CAPACITY) &&
+                                  MANO_NET_ID_CAPACITY) == MANO_OK &&
            mano_wire_tlv_prefixed(writer, player->character_name,
                                   MANO_NET_NAME_CAPACITY);
 }
 
-static bool read_player(mano_wire_tlv_reader_t *reader,
-                        mano_message_player_t *player) {
+static mano_status_t read_player(mano_wire_tlv_reader_t *reader,
+                                 mano_message_player_t *player) {
     uint8_t flags = 0U;
     const uint8_t *color = NULL;
 
-    if (!mano_wire_tlv_read_number(reader, &player->id) ||
-        !mano_wire_tlv_read_number(reader, &player->resource_owner) ||
-        !mano_wire_tlv_read_number(reader, &player->stand) ||
-        !mano_wire_tlv_read_number(reader, &player->expression) ||
-        !mano_wire_tlv_read_number(reader, (uint32_t *)&player->scene) ||
-        !mano_wire_tlv_read_small(reader, &player->ping) ||
-        !mano_wire_tlv_read_byte(reader, &flags) ||
-        !mano_wire_tlv_read_raw(reader, sizeof(player->color), &color) ||
-        !mano_wire_tlv_read_prefixed(reader, player->nickname,
-                                     MANO_NET_NAME_CAPACITY) ||
-        !mano_wire_tlv_read_prefixed(reader, player->character_id,
-                                     MANO_NET_ID_CAPACITY) ||
-        !mano_wire_tlv_read_prefixed(reader, player->character_name,
-                                     MANO_NET_NAME_CAPACITY)) {
-        return false;
+    if (mano_wire_tlv_read_number(reader, &player->id) != MANO_OK ||
+        mano_wire_tlv_read_number(reader, &player->resource_owner) != MANO_OK ||
+        mano_wire_tlv_read_number(reader, &player->stand) != MANO_OK ||
+        mano_wire_tlv_read_number(reader, &player->expression) != MANO_OK ||
+        mano_wire_tlv_read_number(reader, (uint32_t *)&player->scene) !=
+            MANO_OK ||
+        mano_wire_tlv_read_small(reader, &player->ping) != MANO_OK ||
+        mano_wire_tlv_read_byte(reader, &flags) != MANO_OK ||
+        mano_wire_tlv_read_raw(reader, sizeof(player->color), &color) !=
+            MANO_OK ||
+        mano_wire_tlv_read_prefixed(reader, player->nickname,
+                                    MANO_NET_NAME_CAPACITY) != MANO_OK ||
+        mano_wire_tlv_read_prefixed(reader, player->character_id,
+                                    MANO_NET_ID_CAPACITY) != MANO_OK ||
+        mano_wire_tlv_read_prefixed(reader, player->character_name,
+                                    MANO_NET_NAME_CAPACITY) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     player->in_game = (flags & MANO_WIRE_PLAYER_FLAG_IN_GAME) != 0U;
@@ -101,7 +105,7 @@ static bool read_player(mano_wire_tlv_reader_t *reader,
     player->observer = (flags & MANO_WIRE_PLAYER_FLAG_OBSERVER) != 0U;
     player->bot = (flags & MANO_WIRE_PLAYER_FLAG_BOT) != 0U;
     memcpy(player->color, color, sizeof(player->color));
-    return true;
+    return MANO_OK;
 }
 
 mano_status_t
@@ -141,19 +145,22 @@ mano_protocol_wire_encode_room_state(const mano_message_room_state_t *room,
     const uint32_t count =
         room->count <= MANO_MAX_PLAYERS ? room->count : MANO_MAX_PLAYERS;
 
-    if (!mano_wire_tlv_field_text(&writer, MANO_WIRE_TAG_ROOM_NAME,
-                                  room->room_name, MANO_NET_NAME_CAPACITY) ||
-        !mano_wire_tlv_field_text(&writer, MANO_WIRE_TAG_MAP_ID, room->map_id,
-                                  MANO_NET_ID_CAPACITY) ||
-        !mano_wire_tlv_field_text(&writer, MANO_WIRE_TAG_MAP_NAME,
-                                  room->map_name, MANO_NET_NAME_CAPACITY) ||
-        !mano_wire_tlv_field_number(&writer, MANO_WIRE_TAG_ROOM_CAPACITY,
-                                    room->capacity) ||
-        !mano_wire_tlv_field_byte(&writer, MANO_WIRE_TAG_ROOM_FLAGS, flags) ||
-        !mano_wire_tlv_field_number(&writer, MANO_WIRE_TAG_GLOBAL_MUSIC,
-                                    room->global_music_index) ||
-        !mano_wire_tlv_head(&writer, MANO_WIRE_TAG_PLAYERS, 0U) ||
-        !mano_wire_tlv_small(&writer, (uint16_t)count)) {
+    if (mano_wire_tlv_field_text(&writer, MANO_WIRE_TAG_ROOM_NAME,
+                                 room->room_name,
+                                 MANO_NET_NAME_CAPACITY) != MANO_OK ||
+        mano_wire_tlv_field_text(&writer, MANO_WIRE_TAG_MAP_ID, room->map_id,
+                                 MANO_NET_ID_CAPACITY) != MANO_OK ||
+        mano_wire_tlv_field_text(&writer, MANO_WIRE_TAG_MAP_NAME,
+                                 room->map_name,
+                                 MANO_NET_NAME_CAPACITY) != MANO_OK ||
+        mano_wire_tlv_field_number(&writer, MANO_WIRE_TAG_ROOM_CAPACITY,
+                                   room->capacity) != MANO_OK ||
+        mano_wire_tlv_field_byte(&writer, MANO_WIRE_TAG_ROOM_FLAGS, flags) !=
+            MANO_OK ||
+        mano_wire_tlv_field_number(&writer, MANO_WIRE_TAG_GLOBAL_MUSIC,
+                                   room->global_music_index) != MANO_OK ||
+        mano_wire_tlv_head(&writer, MANO_WIRE_TAG_PLAYERS, 0U) != MANO_OK ||
+        mano_wire_tlv_small(&writer, (uint16_t)count) != MANO_OK) {
         return MANO_ERR_ALLOC;
     }
 
@@ -161,7 +168,7 @@ mano_protocol_wire_encode_room_state(const mano_message_room_state_t *room,
     const size_t body_start = packet->count;
 
     for (uint32_t index = 0U; index < count; ++index) {
-        if (!write_player(&writer, &room->players[index])) {
+        if (write_player(&writer, &room->players[index]) != MANO_OK) {
             return MANO_ERR_ALLOC;
         }
     }
@@ -178,12 +185,12 @@ mano_protocol_wire_encode_room_state(const mano_message_room_state_t *room,
     return MANO_OK;
 }
 
-static bool read_room_flags(mano_wire_tlv_reader_t *value,
-                            mano_message_room_state_t *parsed) {
+static mano_status_t read_room_flags(mano_wire_tlv_reader_t *value,
+                                     mano_message_room_state_t *parsed) {
     uint8_t flags = 0U;
 
-    if (!mano_wire_tlv_read_byte(value, &flags)) {
-        return false;
+    if (mano_wire_tlv_read_byte(value, &flags) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     parsed->voice_synthesis =
@@ -196,32 +203,33 @@ static bool read_room_flags(mano_wire_tlv_reader_t *value,
     parsed->mt_online = (flags & MANO_WIRE_ROOM_FLAG_MT_ONLINE) != 0U;
     parsed->voice_fish = (flags & MANO_WIRE_ROOM_FLAG_VOICE_FISH) != 0U;
     parsed->voice_tone = (flags & MANO_WIRE_ROOM_FLAG_VOICE_TONE) != 0U;
-    return true;
+    return MANO_OK;
 }
 
-static bool read_room_players(mano_wire_tlv_reader_t *value,
-                              mano_message_room_state_t *parsed) {
+static mano_status_t read_room_players(mano_wire_tlv_reader_t *value,
+                                       mano_message_room_state_t *parsed) {
     uint16_t count = 0U;
 
-    if (!mano_wire_tlv_read_small(value, &count) || count > MANO_MAX_PLAYERS) {
-        return false;
+    if (mano_wire_tlv_read_small(value, &count) != MANO_OK ||
+        count > MANO_MAX_PLAYERS) {
+        return MANO_ERR_IO;
     }
 
     for (uint16_t index = 0U; index < count; ++index) {
-        if (!read_player(value, &parsed->players[index])) {
-            return false;
+        if (read_player(value, &parsed->players[index]) != MANO_OK) {
+            return MANO_ERR_IO;
         }
     }
 
     parsed->count = count;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_protocol_wire_decode_room_state(const uint8_t *packet,
-                                          size_t packet_size,
-                                          mano_message_room_state_t *room) {
+mano_status_t
+mano_protocol_wire_decode_room_state(const uint8_t *packet, size_t packet_size,
+                                     mano_message_room_state_t *room) {
     if (room == NULL) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     mano_message_room_state_t parsed;
@@ -234,59 +242,60 @@ bool mano_protocol_wire_decode_room_state(const uint8_t *packet,
         mano_wire_tlv_reader_t value;
 
         if (!mano_wire_tlv_next_field(&scan, &tag, &value)) {
-            return false;
+            return MANO_ERR_PARSE;
         }
 
         switch (tag) {
         case MANO_WIRE_TAG_ROOM_NAME:
-            if (!mano_wire_tlv_read_whole(&value, parsed.room_name,
-                                          MANO_NET_NAME_CAPACITY)) {
-                return false;
+            if (mano_wire_tlv_read_whole(&value, parsed.room_name,
+                                         MANO_NET_NAME_CAPACITY) != MANO_OK) {
+                return MANO_ERR_PARSE;
             }
 
             break;
 
         case MANO_WIRE_TAG_MAP_ID:
-            if (!mano_wire_tlv_read_whole(&value, parsed.map_id,
-                                          MANO_NET_ID_CAPACITY)) {
-                return false;
+            if (mano_wire_tlv_read_whole(&value, parsed.map_id,
+                                         MANO_NET_ID_CAPACITY) != MANO_OK) {
+                return MANO_ERR_PARSE;
             }
 
             break;
 
         case MANO_WIRE_TAG_MAP_NAME:
-            if (!mano_wire_tlv_read_whole(&value, parsed.map_name,
-                                          MANO_NET_NAME_CAPACITY)) {
-                return false;
+            if (mano_wire_tlv_read_whole(&value, parsed.map_name,
+                                         MANO_NET_NAME_CAPACITY) != MANO_OK) {
+                return MANO_ERR_PARSE;
             }
 
             break;
 
         case MANO_WIRE_TAG_ROOM_CAPACITY:
-            if (!mano_wire_tlv_read_number(&value, &parsed.capacity)) {
-                return false;
+            if (mano_wire_tlv_read_number(&value, &parsed.capacity) !=
+                MANO_OK) {
+                return MANO_ERR_PARSE;
             }
 
             break;
 
         case MANO_WIRE_TAG_ROOM_FLAGS:
-            if (!read_room_flags(&value, &parsed)) {
-                return false;
+            if (read_room_flags(&value, &parsed) != MANO_OK) {
+                return MANO_ERR_PARSE;
             }
 
             break;
 
         case MANO_WIRE_TAG_GLOBAL_MUSIC:
-            if (!mano_wire_tlv_read_number(&value,
-                                           &parsed.global_music_index)) {
-                return false;
+            if (mano_wire_tlv_read_number(&value, &parsed.global_music_index) !=
+                MANO_OK) {
+                return MANO_ERR_PARSE;
             }
 
             break;
 
         case MANO_WIRE_TAG_PLAYERS:
-            if (!read_room_players(&value, &parsed)) {
-                return false;
+            if (read_room_players(&value, &parsed) != MANO_OK) {
+                return MANO_ERR_PARSE;
             }
 
             break;
@@ -297,9 +306,9 @@ bool mano_protocol_wire_decode_room_state(const uint8_t *packet,
     }
 
     if (scan.failed) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     *room = parsed;
-    return true;
+    return MANO_OK;
 }

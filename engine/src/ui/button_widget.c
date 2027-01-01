@@ -28,7 +28,7 @@ static const float SLIDER_THUMB_SIZE = 18.0F;
 // U+221A SQUARE ROOT is the check mark the checkbox paints.
 static const char CHECK_MARK[] = "\xE2\x88\x9A";
 
-typedef struct slider_geometry {
+typedef struct {
     mano_rect_t track;
     float thumb_x;
     float thumb_y;

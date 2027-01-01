@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -12,23 +13,28 @@
 #include "manotete/game/net/server_resources.h"
 #include "manotete/game/net/server_state_accessors.h"
 
-bool mano_server_read_submit(mano_server_state_t *state, uint32_t peer_id,
-                             const uint8_t hash[MANO_HASH_SIZE],
-                             const char *rel, size_t rel_size, const char *path,
-                             size_t path_size) {
+mano_status_t mano_server_read_submit(mano_server_state_t *state,
+                                      uint32_t peer_id,
+                                      const uint8_t hash[MANO_HASH_SIZE],
+                                      const char *rel, size_t rel_size,
+                                      const char *path, size_t path_size) {
     if (state == NULL || hash == NULL || path == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     mano_server_data_t *data = mano_server_state_data(state);
     mano_server_resource_t *resource = mano_server_resource_find(data, hash);
 
     if (resource == NULL || resource->available) {
-        return resource != NULL && resource->available;
+        if (resource != NULL && resource->available) {
+            return MANO_OK;
+        }
+
+        return MANO_ERR_IO;
     }
 
     if (data->reads.count >= MANO_SERVER_READS_IN_FLIGHT_LIMIT) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     size_t peer_reads = 0U;
@@ -40,12 +46,13 @@ bool mano_server_read_submit(mano_server_state_t *state, uint32_t peer_id,
     }
 
     if (peer_reads >= MANO_SERVER_READS_PER_PEER_LIMIT) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     for (size_t index = 0U; index < data->reads.count; ++index) {
-        if (mano_net_hash_equal(data->reads.items[index].hash, hash)) {
-            return true;
+        if (mano_net_hash_equal(data->reads.items[index].hash, hash) ==
+            MANO_OK) {
+            return MANO_OK;
         }
     }
 
@@ -63,7 +70,7 @@ bool mano_server_read_submit(mano_server_state_t *state, uint32_t peer_id,
                                                : sizeof(read->path) - 1U);
 
     ++data->reads_in_flight;
-    return true;
+    return MANO_OK;
 }
 
 void mano_server_read_collect(mano_server_state_t *state) {
@@ -110,9 +117,9 @@ void mano_server_read_collect(mano_server_state_t *state) {
                 const mano_server_peer_t *peer =
                     mano_server_peer_by_id(data, read->peer);
 
-                if (peer != NULL && peer->enet_peer != NULL) {
+                if (peer != NULL && peer->net_peer != NULL) {
                     (void)mano_server_packet_enqueue(
-                        peer->enet_peer, MANO_MSG_RESOURCE_READY, read->hash,
+                        peer->net_peer, MANO_MSG_RESOURCE_READY, read->hash,
                         MANO_HASH_SIZE, true);
                 }
             }

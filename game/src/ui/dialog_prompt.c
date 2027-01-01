@@ -29,7 +29,7 @@ static mano_text_style_t dialog_text_style(void) {
     return style;
 }
 
-float mano_dialog_prompt_height(mano_frame_t *frame, const char *text,
+float mano_dialog_prompt_height(const mano_frame_t *frame, const char *text,
                                 size_t text_size) {
     const float content_width = DIALOG_PANEL_WIDTH - (DIALOG_INSET * 2.0F);
     const mano_text_style_t style = dialog_text_style();
@@ -87,7 +87,7 @@ static void draw_prompt_body(mano_frame_t *frame, mano_rect_t view,
 }
 
 mano_dialog_action_t
-mano_dialog_prompt_draw(mano_frame_t *frame, float opacity, bool ready,
+mano_dialog_prompt_draw(const mano_frame_t *frame, float opacity, bool ready,
                         const mano_dialog_prompt_t *prompt) {
     if (frame == NULL || prompt == NULL) {
         return MANO_DIALOG_ACTION_NONE;

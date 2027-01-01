@@ -70,7 +70,7 @@ const char *const *mano_recording_list_column_action_labels(size_t *count) {
 }
 
 bool mano_recording_list_column_draw_list_row(
-    mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
+    const mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
     const mano_recording_info_t *entry, bool selected) {
     const mano_row_paint_t paint = mano_list_row_paint(
         frame, id, box,
@@ -150,7 +150,7 @@ bool mano_recording_list_column_draw_list_row(
 }
 
 void mano_recording_list_column_draw_actions(
-    mano_game_t *game, mano_frame_t *frame,
+    const mano_game_t *game, const mano_frame_t *frame,
     mano_recording_manager_state_t *state, const mano_action_group_t *group,
     mano_point_t origin, float opacity) {
     size_t count = 0U;

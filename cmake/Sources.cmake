@@ -61,6 +61,7 @@ set(MANO_ENGINE_SOURCES
     engine/src/media/ogg_encoder.c
     engine/src/media/ogg_reader.c
     engine/src/media/ogg_stream.c
+    engine/src/media/resampler.c
     engine/src/media/resampler_state.c
     engine/src/media/state_guard.c
     engine/src/media/stereo_clip.c
@@ -69,6 +70,10 @@ set(MANO_ENGINE_SOURCES
     engine/src/media/wav.c
     engine/src/media/wav_decoder.c
     engine/src/network/host.c
+    engine/src/network/reliable.c
+    engine/src/network/socket.c
+    engine/src/network/stack.c
+    engine/src/network/wire.c
     engine/src/online/base64.c
     engine/src/online/chat.c
     engine/src/online/chat_client.c

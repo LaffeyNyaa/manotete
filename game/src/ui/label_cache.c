@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/hash.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/game/ui/ui_text.h"
 
 struct mano_label_cache {
@@ -49,7 +50,7 @@ mano_status_t mano_label_cache_store(mano_label_cache_t *cache, uint64_t key,
         return MANO_ERR_INVALID;
     }
 
-    if (!mano_ui_text_replace(&cache->text, text, size)) {
+    if (mano_ui_text_replace(&cache->text, text, size) != MANO_OK) {
         return MANO_ERR_ALLOC;
     }
 

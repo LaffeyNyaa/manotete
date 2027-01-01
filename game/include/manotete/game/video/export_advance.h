@@ -8,6 +8,6 @@
 /// one frame.
 mano_video_export_phase_t
 mano_video_export_job_advance(mano_video_export_job_state_t *state,
-                              mano_game_t *game);
+                              const mano_game_t *game);
 
 #endif // MANO_GAME_VIDEO_EXPORT_ADVANCE_H

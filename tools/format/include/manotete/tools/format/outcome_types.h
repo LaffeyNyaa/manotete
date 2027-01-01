@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 /// Aggregated counters of one format run, reported at the end.
-typedef struct mano_counts_t {
+typedef struct {
     size_t skipped;
     size_t formatted;
     size_t unchanged;

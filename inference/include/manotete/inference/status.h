@@ -6,7 +6,7 @@
 /// enumeration instead of reaching into the engine: the members and their
 /// order match the engine's, with cancellation appended because a load the
 /// player abandoned is not a failure of the module.
-typedef enum mano_status {
+typedef enum {
     MANO_OK = 0,
     MANO_ERR_ALLOC,
     MANO_ERR_INVALID,

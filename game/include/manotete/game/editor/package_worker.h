@@ -14,26 +14,26 @@ typedef struct mano_package_flow mano_package_flow_t;
 
 /// @param flow Flow holding the shared jobs and busy flags.
 /// @param owner Game whose store and editors the jobs touch.
-void mano_package_worker_close_modal(mano_package_flow_t *flow,
-                                     mano_game_t *owner);
+void mano_package_worker_close_modal(const mano_package_flow_t *flow,
+                                     const mano_game_t *owner);
 
-void mano_package_worker_confirm_overwrite(mano_package_flow_t *flow,
-                                           mano_game_t *owner);
+void mano_package_worker_confirm_overwrite(const mano_package_flow_t *flow,
+                                           const mano_game_t *owner);
 
-void mano_package_worker_start_import(mano_package_flow_t *flow,
-                                      mano_game_t *owner, const char *path,
-                                      size_t path_size,
+void mano_package_worker_start_import(const mano_package_flow_t *flow,
+                                      const mano_game_t *owner,
+                                      const char *path, size_t path_size,
                                       mano_dialog_kind_t kind);
 
-void mano_package_worker_poll_import(mano_package_flow_t *flow,
-                                     mano_game_t *owner);
+void mano_package_worker_poll_import(const mano_package_flow_t *flow,
+                                     const mano_game_t *owner);
 
-void mano_package_worker_poll_export(mano_package_flow_t *flow,
-                                     mano_game_t *owner);
+void mano_package_worker_poll_export(const mano_package_flow_t *flow,
+                                     const mano_game_t *owner);
 
-void mano_package_worker_export_package(mano_package_flow_t *flow,
-                                        mano_game_t *owner, const char *path,
-                                        size_t path_size,
+void mano_package_worker_export_package(const mano_package_flow_t *flow,
+                                        const mano_game_t *owner,
+                                        const char *path, size_t path_size,
                                         mano_dialog_kind_t kind);
 
 #endif // MANO_GAME_EDITOR_PACKAGE_WORKER_H

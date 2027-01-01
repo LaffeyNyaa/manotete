@@ -26,11 +26,29 @@ add_executable(
     src/test_inference_bridge.c
     src/test_text_layout.c
     src/test_font_bake.c
-    src/test_game_ui.c)
+    src/test_game_ui.c
+    src/test_resampler_compare.c
+    src/test_net_stack.c)
 
 target_include_directories(
     mano_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
                        ${PROJECT_SOURCE_DIR}/inference/include)
+
+# The comparison case drives the speex resampler directly, which stays an
+# optional dependency: when speexdsp is not installed the case compiles as a
+# skip and the rest of the suite is unaffected. A previous REQUIRED find may
+# have left stale cache entries behind; re-check the libraries on every
+# configure so removal is picked up too.
+unset(MANO_SPEEXDSP_INCLUDE_DIR CACHE)
+unset(MANO_SPEEXDSP_LIBRARY CACHE)
+find_path(MANO_SPEEXDSP_INCLUDE_DIR NAMES speex/speex_resampler.h)
+find_library(MANO_SPEEXDSP_LIBRARY NAMES speexdsp)
+
+if(MANO_SPEEXDSP_INCLUDE_DIR AND MANO_SPEEXDSP_LIBRARY)
+    target_compile_definitions(mano_tests PRIVATE MANO_HAVE_SPEEXDSP=1)
+    target_include_directories(mano_tests PRIVATE ${MANO_SPEEXDSP_INCLUDE_DIR})
+    target_link_libraries(mano_tests PRIVATE ${MANO_SPEEXDSP_LIBRARY})
+endif()
 
 target_link_libraries(mano_tests PRIVATE mano_core mano_engine mano_game)
 
@@ -65,7 +83,14 @@ set(MANO_TEST_CASES
     inference_bridge
     text_layout
     font_bake
-    game_ui)
+    game_ui
+    resampler_compare
+    net_wire
+    net_fragment_reassembly
+    net_retransmit
+    net_out_of_order
+    net_backpressure
+    net_unreliable)
 
 foreach(test_case ${MANO_TEST_CASES})
     add_test(NAME mano_${test_case} COMMAND mano_tests ${test_case})

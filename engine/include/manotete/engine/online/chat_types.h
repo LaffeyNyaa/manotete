@@ -10,7 +10,7 @@
 /// One tool the model may call; `parameters_json` holds the JSON schema object
 /// text sent with the request. Every text is borrowed for the call that builds
 /// the request.
-typedef struct mano_chat_tool {
+typedef struct {
     const char *name;
     size_t name_size;
     const char *description;
@@ -22,7 +22,7 @@ typedef struct mano_chat_tool {
 /// One tool call the model made, or one an assistant message reports back in a
 /// later turn. Each text is owned and NUL-terminated, and a NULL field reads as
 /// an empty string, so a zeroed value is a valid empty call.
-typedef struct mano_chat_tool_call {
+typedef struct {
     char *id;
     char *name;
     char *arguments;
@@ -31,7 +31,7 @@ typedef struct mano_chat_tool_call {
 /// A growable run of tool calls, used while parsing and inside a completion.
 /// `items` is allocated by the callee and released by the caller together with
 /// the object that owns it.
-typedef struct mano_chat_tool_call_list {
+typedef struct {
     mano_chat_tool_call_t *items;
     size_t count;
     size_t capacity;
@@ -42,7 +42,7 @@ typedef struct mano_chat_tool_call_list {
 /// that builds the request; `tool_calls` holds `tool_call_count` calls the
 /// caller keeps alive for that call, and is read only for an "assistant"
 /// message.
-typedef struct mano_chat_message {
+typedef struct {
     const char *role;
     size_t role_size;
     const char *content;
@@ -55,7 +55,7 @@ typedef struct mano_chat_message {
 
 /// The token accounting of one completed call, taken verbatim from the
 /// provider's usage object.
-typedef struct mano_chat_usage {
+typedef struct {
     uint32_t prompt_tokens;
     uint32_t completion_tokens;
     uint32_t total_tokens;
@@ -67,7 +67,7 @@ typedef struct mano_chat_usage {
 /// `finish_reason` are owned texts; `tool_calls` is an owned run of calls whose
 /// entries own their own texts. Release the whole value with
 /// `mano_chat_completion_destroy`.
-typedef struct mano_chat_completion {
+typedef struct {
     char *content;
     char *reasoning;
     mano_chat_tool_call_list_t tool_calls;
@@ -79,7 +79,7 @@ typedef struct mano_chat_completion {
 /// NULL; on failure `completion` is zeroed and `error` holds the technical
 /// detail, or NULL when nothing was recorded. Release it with
 /// `mano_chat_parse_result_destroy`.
-typedef struct mano_chat_parse_result {
+typedef struct {
     mano_status_t status;
     mano_chat_completion_t completion;
     char *error;
@@ -91,7 +91,7 @@ typedef struct mano_chat_parse_result {
 /// the thinking enable flag; `thinking_budget` greater than zero is sent as the
 /// thinking budget and zero omits it. All three texts are borrowed for the
 /// call.
-typedef struct mano_chat_options {
+typedef struct {
     const char *provider;
     size_t provider_size;
     const char *model;

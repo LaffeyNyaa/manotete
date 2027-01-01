@@ -109,7 +109,7 @@ mano_asset_voice_runtime_inference(const mano_asset_voice_runtime_t *runtime);
 
 /// Replaces the local bridge, taking ownership of `bridge`.
 void mano_asset_voice_runtime_set_inference(mano_asset_voice_runtime_t *runtime,
-                                            mano_bridge_t *bridge);
+                                            const mano_bridge_t *bridge);
 
 /// @return Borrowed voice id cache.
 mano_asset_voice_id_map_t *
@@ -158,8 +158,8 @@ void mano_asset_voice_runtime_clear_prepares(
 
 /// Takes ownership of `chunk` and appends it; caller holds the runtime lock.
 /// @return True on success, false on allocation failure.
-bool mano_asset_voice_runtime_push_result(mano_asset_voice_runtime_t *runtime,
-                                          mano_asset_voice_chunk_t *chunk);
+bool mano_asset_voice_runtime_push_result(
+    mano_asset_voice_runtime_t *runtime, const mano_asset_voice_chunk_t *chunk);
 
 /// Moves the first result into `out`; caller holds the runtime lock.
 bool mano_asset_voice_runtime_pop_result(mano_asset_voice_runtime_t *runtime,

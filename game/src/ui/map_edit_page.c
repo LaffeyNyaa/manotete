@@ -102,8 +102,9 @@ mano_map_layout_t mano_map_edit_measure_layout(const mano_frame_t *frame) {
     return layout;
 }
 
-bool mano_map_edit_advance_modals(mano_game_t *game, mano_frame_t *frame,
-                                  mano_map_state_t *view) {
+bool mano_map_edit_advance_modals(const mano_game_t *game,
+                                  const mano_frame_t *frame,
+                                  const mano_map_state_t *view) {
     const bool delete_open = *mano_game_delete_confirm_open(game);
 
     const bool message_open =
@@ -130,7 +131,8 @@ bool mano_map_edit_advance_modals(mano_game_t *game, mano_frame_t *frame,
            mano_fade_visible(&view->package_message_modal);
 }
 
-void mano_map_edit_handle_escape(mano_game_t *game, mano_frame_t *frame,
+void mano_map_edit_handle_escape(const mano_game_t *game,
+                                 const mano_frame_t *frame,
                                  mano_map_state_t *view,
                                  mano_map_editor_state_t *editor,
                                  bool blocking) {
@@ -169,7 +171,8 @@ void mano_map_edit_handle_escape(mano_game_t *game, mano_frame_t *frame,
     }
 }
 
-bool mano_map_edit_apply_canvas_input(mano_game_t *game, mano_frame_t *frame,
+bool mano_map_edit_apply_canvas_input(const mano_game_t *game,
+                                      const mano_frame_t *frame,
                                       mano_map_state_t *view,
                                       const mano_map_layout_t *layout,
                                       const mano_canvas_camera_t *camera,

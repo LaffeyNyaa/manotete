@@ -5,7 +5,7 @@
 
 /// What the initialized backend reports to the renderer: its texture size
 /// ceiling and whether the shader cache still needs a warm-up pass.
-typedef struct mano_backend_capabilities {
+typedef struct {
     bool created;
     int max_texture_size;
     bool shader_cache_pending;

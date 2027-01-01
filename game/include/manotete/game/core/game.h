@@ -208,7 +208,7 @@ mano_context_t *mano_game_ui(const mano_game_t *game);
 mano_audio_t *mano_game_audio(const mano_game_t *game);
 mano_asset_cache_t *mano_game_assets(const mano_game_t *game);
 mano_store_t *mano_game_data(const mano_game_t *game);
-void mano_game_set_data(mano_game_t *game, mano_store_t *store);
+void mano_game_set_data(mano_game_t *game, const mano_store_t *store);
 mano_task_pool_t *mano_game_tasks(const mano_game_t *game);
 mano_task_pool_t *mano_game_online_tasks(const mano_game_t *game);
 
@@ -217,11 +217,11 @@ mano_game_music_arbitrator(const mano_game_t *game);
 
 mano_play_music_director_t *mano_game_music(const mano_game_t *game);
 
-void mano_game_set_music_arbitrator(mano_game_t *game,
-                                    mano_play_music_arbitrator_t *arbitrator);
+void mano_game_set_music_arbitrator(
+    mano_game_t *game, const mano_play_music_arbitrator_t *arbitrator);
 
 void mano_game_set_music_director(mano_game_t *game,
-                                  mano_play_music_director_t *director);
+                                  const mano_play_music_director_t *director);
 
 mano_session_t *mano_game_session(const mano_game_t *game);
 void mano_game_set_session(mano_game_t *game, mano_session_t *session);
@@ -237,16 +237,18 @@ mano_editor_host_t *mano_game_editors_ui(mano_game_t *game);
 mano_script_editor_host_t *mano_game_script_ui(mano_game_t *game);
 mano_script_work_host_t *mano_game_script_work_ui(mano_game_t *game);
 mano_lobby_host_t *mano_game_lobby_ui(mano_game_t *game);
-void mano_game_set_screens_ui(mano_game_t *game, mano_screen_host_t *host);
-void mano_game_set_editors_ui(mano_game_t *game, mano_editor_host_t *host);
+void mano_game_set_screens_ui(mano_game_t *game,
+                              const mano_screen_host_t *host);
+void mano_game_set_editors_ui(mano_game_t *game,
+                              const mano_editor_host_t *host);
 
 void mano_game_set_script_ui(mano_game_t *game,
-                             mano_script_editor_host_t *host);
+                             const mano_script_editor_host_t *host);
 
 void mano_game_set_script_work_ui(mano_game_t *game,
-                                  mano_script_work_host_t *host);
+                                  const mano_script_work_host_t *host);
 
-void mano_game_set_lobby_ui(mano_game_t *game, mano_lobby_host_t *host);
+void mano_game_set_lobby_ui(mano_game_t *game, const mano_lobby_host_t *host);
 
 /// UI view states and their ownership slots.
 mano_settings_state_t **mano_game_settings_view_slot(mano_game_t *game);
@@ -274,9 +276,10 @@ mano_character_state_t *mano_game_character_view(const mano_game_t *game);
 mano_map_state_t *mano_game_map_view(const mano_game_t *game);
 mano_scene_state_t *mano_game_scene_view(const mano_game_t *game);
 mano_script_state_t *mano_game_script_view(const mano_game_t *game);
-void mano_game_set_script_view(mano_game_t *game, mano_script_state_t *view);
+void mano_game_set_script_view(mano_game_t *game,
+                               const mano_script_state_t *view);
 mano_play_view_t *mano_game_play_view(const mano_game_t *game);
-void mano_game_set_play_view(mano_game_t *game, mano_play_view_t *view);
+void mano_game_set_play_view(mano_game_t *game, const mano_play_view_t *view);
 mano_overlay_state_t *mano_game_overlays(const mano_game_t *game);
 
 mano_recording_manager_state_t *

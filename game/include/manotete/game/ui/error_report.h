@@ -25,12 +25,12 @@ mano_error_report_failure_message_key(mano_file_operation_t operation);
 /// Shows the shared error dialog under the admission rules: a visible dialog
 /// keeps its text, one fading out queues the message, and anything beyond the
 /// capacity is dropped.
-void mano_error_report_show(mano_game_t *game, const char *title,
+void mano_error_report_show(const mano_game_t *game, const char *title,
                             size_t title_size, const char *message,
                             size_t message_size);
 
 /// Drains the engine's asynchronous file-failure queue into the error dialog.
-void mano_error_report_pump_file_failures(mano_game_t *game);
+void mano_error_report_pump_file_failures(const mano_game_t *game);
 
 /// Pumps asynchronous file-operation failures into the screen host's error
 /// dialog.

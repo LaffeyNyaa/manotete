@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /// One code point decoded from UTF-8 plus the number of bytes it consumed.
-typedef struct mano_utf8_codepoint {
+typedef struct {
     uint32_t code;
     size_t length;
 } mano_utf8_codepoint_t;

@@ -8,7 +8,7 @@
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/data/store.h"
 
-void mano_screen_asset_lifecycle_append_texture(mano_text_list_t *paths,
+void mano_screen_asset_lifecycle_append_texture(const mano_text_list_t *paths,
                                                 const char *relative,
                                                 size_t relative_size) {
     if (relative == NULL || relative_size == 0U) {
@@ -19,7 +19,7 @@ void mano_screen_asset_lifecycle_append_texture(mano_text_list_t *paths,
 }
 
 mano_text_list_t
-mano_screen_asset_lifecycle_screen_textures(mano_game_t *game,
+mano_screen_asset_lifecycle_screen_textures(const mano_game_t *game,
                                             mano_screen_t target) {
     mano_text_list_t paths;
     mano_text_list_init(&paths);
@@ -121,7 +121,7 @@ mano_screen_asset_lifecycle_screen_textures(mano_game_t *game,
     return paths;
 }
 
-void mano_screen_asset_lifecycle_reset_screen_view(mano_game_t *game,
+void mano_screen_asset_lifecycle_reset_screen_view(const mano_game_t *game,
                                                    mano_screen_t from) {
     if (from == MANO_SCREEN_NEW_GAME) {
         mano_lobby_form_t *lobby = mano_game_lobby(game);

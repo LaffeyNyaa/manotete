@@ -28,7 +28,7 @@ static bool listed(const char *const *allowed, size_t count,
 }
 
 void mano_settings_reset_unknown_provider(
-    char *provider, size_t capacity, const char *const *allowed,
+    const char *provider, size_t capacity, const char *const *allowed,
     size_t allowed_count, mano_settings_provider_reset_t reset) {
     if (provider == NULL || *provider == '\0' ||
         listed(allowed, allowed_count, provider)) {
@@ -146,21 +146,21 @@ static bool has_key(const mano_json_t *root, const char *key) {
 }
 
 void mano_settings_load_int(const mano_json_t *root, const char *key,
-                            int *target) {
+                            const int *target) {
     if (target != NULL && has_key(root, key)) {
         (void)mano_json_fields_read_int(root, key, strlen(key), target);
     }
 }
 
 void mano_settings_load_float(const mano_json_t *root, const char *key,
-                              float *target) {
+                              const float *target) {
     if (target != NULL && has_key(root, key)) {
         (void)mano_json_fields_read_number(root, key, strlen(key), target);
     }
 }
 
 void mano_settings_load_bool(const mano_json_t *root, const char *key,
-                             bool *target) {
+                             const bool *target) {
     if (target != NULL && has_key(root, key)) {
         (void)mano_json_fields_read_boolean(root, key, strlen(key), target);
     }

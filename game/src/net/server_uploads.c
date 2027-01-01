@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -42,9 +43,10 @@ static bool mano_upload_still_running(mano_server_state_t *state,
     return false;
 }
 
-static bool mano_request_peer_upload(mano_server_state_t *state,
-                                     mano_server_peer_t *peer, uint64_t now,
-                                     bool *waiting_on_other) {
+static mano_status_t mano_request_peer_upload(mano_server_state_t *state,
+                                              mano_server_peer_t *peer,
+                                              uint64_t now,
+                                              bool *waiting_on_other) {
     mano_server_data_t *data = mano_server_state_data(state);
 
     for (size_t index = 0U; index < data->catalog.count; ++index) {
@@ -77,7 +79,7 @@ static bool mano_request_peer_upload(mano_server_state_t *state,
         memset(&request, 0, sizeof(request));
         memcpy(request.hash, entry->hash, sizeof(request.hash));
 
-        (void)mano_server_packet_enqueue(peer->enet_peer,
+        (void)mano_server_packet_enqueue(peer->net_peer,
                                          MANO_MSG_UPLOAD_REQUEST, &request,
                                          sizeof(request), true);
 
@@ -88,10 +90,10 @@ static bool mano_request_peer_upload(mano_server_state_t *state,
         peer->upload_ticks = now;
         peer->upload_progress_ticks = now;
         resource->uploading_peer = peer->id;
-        return true;
+        return MANO_OK;
     }
 
-    return false;
+    return MANO_ERR_IO;
 }
 
 void mano_server_service_uploads(mano_server_state_t *state) {
@@ -116,7 +118,8 @@ void mano_server_service_uploads(mano_server_state_t *state) {
 
         bool waiting_on_other = false;
 
-        if (mano_request_peer_upload(state, peer, now, &waiting_on_other)) {
+        if (mano_request_peer_upload(state, peer, now, &waiting_on_other) ==
+            MANO_OK) {
             continue;
         }
 
@@ -124,7 +127,7 @@ void mano_server_service_uploads(mano_server_state_t *state) {
             peer->uploads_complete = true;
             const uint32_t empty = 0U;
 
-            (void)mano_server_packet_enqueue(peer->enet_peer,
+            (void)mano_server_packet_enqueue(peer->net_peer,
                                              MANO_MSG_UPLOAD_DONE, &empty,
                                              sizeof(empty), true);
         }
@@ -150,7 +153,7 @@ void mano_server_handle_upload_part(mano_server_state_t *state,
     mano_message_resource_part_t part;
     memcpy(&part, raw, sizeof(part));
 
-    if (!mano_net_hash_equal(part.hash, peer->uploading_hash) ||
+    if (mano_net_hash_equal(part.hash, peer->uploading_hash) != MANO_OK ||
         part.chunk_count == 0U || part.total_size == 0U ||
         part.chunk_index >= part.chunk_count) {
         return;
@@ -215,7 +218,7 @@ void mano_server_handle_upload_part(mano_server_state_t *state,
         const bool valid = memcmp(digest.bytes, part.hash, MANO_HASH_SIZE) == 0;
 
         (void)mano_server_packet_enqueue(
-            peer->enet_peer, MANO_MSG_UPLOAD_DONE, &resource->incoming_chunks,
+            peer->net_peer, MANO_MSG_UPLOAD_DONE, &resource->incoming_chunks,
             sizeof(resource->incoming_chunks), true);
 
         mano_server_resource_drop_incoming(resource);
@@ -281,7 +284,8 @@ void mano_server_handle_resource_need(mano_server_state_t *state,
     }
 
     for (size_t index = 0U; index < peer->transfers.count; ++index) {
-        if (mano_net_hash_equal(peer->transfers.items[index].hash, hash)) {
+        if (mano_net_hash_equal(peer->transfers.items[index].hash, hash) ==
+            MANO_OK) {
             return;
         }
     }

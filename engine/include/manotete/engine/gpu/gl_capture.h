@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/gpu/gl_api_types.h"
 #include "manotete/engine/gpu/gl_capture_types.h"
@@ -29,10 +30,10 @@ void mano_gl_capture_surface_destroy(mano_gl_capture_surface_t *surface);
 /// @param surface Capture surface handle.
 /// @param api Entry points of the current context.
 /// @param request Driver texture limit and the pixel size to allocate.
-/// @return False when the size is out of range or a step fails.
-bool mano_gl_capture_surface_begin(mano_gl_capture_surface_t *surface,
-                                   const mano_gl_api_t *api,
-                                   mano_gl_capture_request_t request);
+/// @return OK, or ERR_STATE when the size is out of range or a step fails.
+mano_status_t mano_gl_capture_surface_begin(mano_gl_capture_surface_t *surface,
+                                            const mano_gl_api_t *api,
+                                            mano_gl_capture_request_t request);
 
 /// Releases the framebuffer and the texture and clears the surface flags; safe
 /// when nothing was allocated.
@@ -71,8 +72,9 @@ mano_gl_capture_surface_size(const mano_gl_capture_surface_t *surface);
 
 /// Marks the frames drawn next as capture frames, so the backend binds this
 /// framebuffer.
-/// @return False when no capture target exists.
-bool mano_gl_capture_surface_frame_begin(mano_gl_capture_surface_t *surface);
+/// @return OK, or ERR_STATE when no capture target exists.
+mano_status_t
+mano_gl_capture_surface_frame_begin(mano_gl_capture_surface_t *surface);
 
 /// Closes the offscreen frame opened by `frame_begin`; safe to call
 /// repeatedly.

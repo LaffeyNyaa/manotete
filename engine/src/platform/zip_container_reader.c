@@ -67,8 +67,10 @@ static bool read_at(const mano_zip_reader_t *source, uint64_t offset,
         return false;
     }
 
-    return mano_zip_reader_seek((mano_zip_reader_t *)source, offset) &&
-           mano_zip_reader_read((mano_zip_reader_t *)source, data, size);
+    return mano_zip_reader_seek((mano_zip_reader_t *)source, offset) ==
+               MANO_OK &&
+           mano_zip_reader_read((mano_zip_reader_t *)source, data, size) ==
+               MANO_OK;
 }
 
 // Finds the end record by scanning back no further than the longest legal

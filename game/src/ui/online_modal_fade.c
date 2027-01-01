@@ -5,14 +5,14 @@
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/ui/fade.h"
 
-void mano_online_modal_fade_advance_config(mano_online_config_modal_t *modal,
-                                           float delta) {
+void mano_online_modal_fade_advance_config(
+    const mano_online_config_modal_t *modal, float delta) {
     mano_fade_sync(&modal->fade, modal->open && !modal->closing);
     mano_fade_advance(&modal->fade, delta);
 }
 
-void mano_online_modal_fade_advance_voices(mano_online_voices_modal_t *modal,
-                                           float delta) {
+void mano_online_modal_fade_advance_voices(
+    const mano_online_voices_modal_t *modal, float delta) {
     mano_fade_sync(&modal->fade, modal->open && !modal->closing);
     mano_fade_advance(&modal->fade, delta);
     mano_fade_sync(&modal->confirm_fade, modal->confirm_open);
@@ -28,7 +28,8 @@ void mano_online_modal_fade_release_config(mano_online_config_modal_t *modal) {
     modal->focus_request = false;
 }
 
-void mano_online_modal_fade_cancel_jobs(mano_online_voices_modal_t *modal) {
+void mano_online_modal_fade_cancel_jobs(
+    const mano_online_voices_modal_t *modal) {
     for (size_t index = 0U; index < modal->jobs.count; ++index) {
         modal->jobs.items[index].wanted = false;
     }

@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/server_bots.h"
 
 /// @return True when `owner`'s catalog row `rel` points at an available file.
@@ -37,8 +38,9 @@ void mano_bot_publish_character(mano_server_data_t *data,
 void mano_collect_bot_publishes(mano_server_data_t *data);
 
 /// Reads `bot`'s published character document and lets it enter the room.
-/// @return True once the bot is in the room.
-bool mano_bot_enter(mano_server_bots_t *controller, mano_server_bot_t *bot);
+/// @return OK once the bot is in the room.
+mano_status_t mano_bot_enter(mano_server_bots_t *controller,
+                             mano_server_bot_t *bot);
 
 /// Synchronizes bot voice waits and provider presence with the peer list.
 void mano_server_bots_sync(mano_server_bots_t *controller,

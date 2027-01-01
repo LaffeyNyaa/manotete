@@ -15,7 +15,7 @@
 /// Private to the model layer: it lets `gguf.c` assemble the metadata and
 /// tensor directories while `gguf_state.c` owns the decoding primitives and
 /// their bounds.
-typedef struct mano_gguf_reader {
+typedef struct {
     FILE *file;
     uint64_t remaining;
     mano_status_t status;
@@ -43,10 +43,8 @@ uint64_t mano_gguf_reader_u64(mano_gguf_reader_t *reader);
 void mano_gguf_reader_text(mano_gguf_reader_t *reader, char **text,
                            size_t *size);
 
-/// Reads one metadata value type tag.
-/// @param out Receives the type when this returns true.
-/// @return False when the tag is out of range or reading failed.
-bool mano_gguf_reader_type(mano_gguf_reader_t *reader, mano_gguf_type_t *out);
+/// Reads one metadata value type tag; a failure lands in the reader's status.
+void mano_gguf_reader_type(mano_gguf_reader_t *reader, mano_gguf_type_t *out);
 
 /// Decodes one metadata value of `type` into a zeroed value struct.
 /// @param depth Current array nesting, bounded by the reader's limit.

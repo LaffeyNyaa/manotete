@@ -18,7 +18,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_name_dialog.h"
 
-void mano_script_list_modals_request_create(mano_script_state_t *state) {
+void mano_script_list_modals_request_create(const mano_script_state_t *state) {
     mano_script_state_set_create_name(state, "", 0);
     mano_script_state_set_create_map_index(state, 0);
     mano_script_state_set_create_map_open(state, false);
@@ -28,8 +28,8 @@ void mano_script_list_modals_request_create(mano_script_state_t *state) {
 }
 
 void mano_script_editor_host_draw_create(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame,
-                                         mano_script_state_t *state,
+                                         const mano_frame_t *frame,
+                                         const mano_script_state_t *state,
                                          float opacity, bool interactive) {
     mano_game_t *game = mano_script_editor_host_owner(host);
     const mano_map_list_t *maps = mano_store_maps(mano_game_data(game));
@@ -109,8 +109,8 @@ void mano_script_editor_host_draw_create(const mano_script_editor_host_t *host,
 }
 
 void mano_script_editor_host_draw_delete(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame,
-                                         mano_script_state_t *state,
+                                         const mano_frame_t *frame,
+                                         const mano_script_state_t *state,
                                          bool interactive) {
     mano_game_t *game = mano_script_editor_host_owner(host);
     mano_fade_t *modal = mano_script_state_delete_modal(state);
@@ -153,7 +153,7 @@ void mano_script_editor_host_draw_delete(const mano_script_editor_host_t *host,
 }
 
 void mano_script_editor_host_request_rename(
-    const mano_script_editor_host_t *host, mano_script_state_t *state) {
+    const mano_script_editor_host_t *host, const mano_script_state_t *state) {
     mano_game_t *game = mano_script_editor_host_owner(host);
     const size_t index = mano_game_script_editor(game)->script_index;
 
@@ -176,8 +176,8 @@ void mano_script_editor_host_request_rename(
 }
 
 void mano_script_editor_host_draw_rename(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame,
-                                         mano_script_state_t *state,
+                                         const mano_frame_t *frame,
+                                         const mano_script_state_t *state,
                                          float opacity, bool interactive) {
     const float alpha = mano_modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0F;

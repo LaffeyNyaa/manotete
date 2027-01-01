@@ -20,11 +20,11 @@ typedef struct mano_play_room_driver mano_play_room_driver_t;
 /// Opens the editor on an empty item, rebuilding the location options from the
 /// room's scenes, unique roles and connected players.
 void mano_play_items_admin_open_add(mano_items_admin_state_t *state,
-                                    mano_game_t *game);
+                                    const mano_game_t *game);
 
 /// Opens the editor on an existing item, keeping its id and image.
 void mano_play_items_admin_open_edit(mano_items_admin_state_t *state,
-                                     mano_game_t *game,
+                                     const mano_game_t *game,
                                      const mano_item_definition_t *entry);
 
 /// Asks for confirmation before removing `entry`.
@@ -40,29 +40,29 @@ const char *mano_play_items_admin_image_file_name(const char *rel,
                                                   size_t *size);
 
 mano_texture_id_t
-mano_play_items_admin_item_texture(mano_game_t *game,
+mano_play_items_admin_item_texture(const mano_game_t *game,
                                    const mano_play_driver_t *driver,
                                    const mano_item_definition_t *entry);
 
 bool mano_play_items_admin_draw_items_header(
-    mano_frame_t *frame, mano_items_admin_state_t *state, mano_rect_t header,
-    bool ready, mano_play_items_header_paint_t paint);
+    const mano_frame_t *frame, const mano_items_admin_state_t *state,
+    mano_rect_t header, bool ready, mano_play_items_header_paint_t paint);
 
 mano_play_items_row_action_t mano_play_items_admin_draw_items_row(
-    mano_game_t *game, mano_frame_t *frame, const mano_play_driver_t *driver,
-    const mano_play_room_t *room, const mano_item_definition_t *entry,
-    size_t index, mano_rect_t box, bool ready,
-    mano_play_items_row_paint_t paint);
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_play_driver_t *driver, const mano_play_room_t *room,
+    const mano_item_definition_t *entry, size_t index, mano_rect_t box,
+    bool ready, mano_play_items_row_paint_t paint);
 
 void mano_play_items_admin_snapshot_image_sequence(
-    mano_items_admin_state_t *state, mano_game_t *game);
+    mano_items_admin_state_t *state, const mano_game_t *game);
 
 void mano_play_items_admin_build_location_options(
-    mano_items_admin_state_t *state, mano_game_t *game,
+    mano_items_admin_state_t *state, const mano_game_t *game,
     const mano_item_definition_t *existing);
 
-void mano_play_items_admin_draw_image_row(mano_game_t *game,
-                                          mano_frame_t *frame,
+void mano_play_items_admin_draw_image_row(const mano_game_t *game,
+                                          const mano_frame_t *frame,
                                           mano_items_admin_state_t *state,
                                           const mano_play_room_driver_t *driver,
                                           mano_row_boxes_t row, bool ready,

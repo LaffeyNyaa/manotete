@@ -1,9 +1,10 @@
 #ifndef MANO_INFERENCE_TEXT_TOKENIZER_STATE_H
 #define MANO_INFERENCE_TEXT_TOKENIZER_STATE_H
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#include "manotete/inference/status.h"
 
 /// Unicode class bits the pretokenizer tests while it splits a word.
 #define MANO_TEXT_UNICODE_FLAG_UNDEFINED 0x0001U
@@ -17,7 +18,7 @@
 #define MANO_TEXT_UNICODE_FLAG_WHITESPACE 0x0100U
 
 /// The pretokenizer split a model's metadata names.
-typedef enum mano_text_pre {
+typedef enum {
     MANO_TEXT_PRE_QWEN2 = 0,
     MANO_TEXT_PRE_HUNYUAN_DENSE = 1
 } mano_text_pre_t;
@@ -35,18 +36,19 @@ uint32_t mano_text_unicode_byte_to_cpt(uint8_t byte);
 
 /// Decodes one UTF-8 sequence at `*offset` inside `text`, which is bounded by
 /// `text_size`, and advances the offset past it.
-/// @param out Receives the code point when this returns true.
-/// @return False when the sequence is truncated or malformed, leaving the
-/// offset untouched.
-bool mano_text_unicode_cpt_from_utf8(const char *text, size_t text_size,
-                                     size_t *offset, uint32_t *out);
+/// @param out Receives the code point when this returns OK.
+/// @return OK, or ERR_PARSE when the sequence is truncated or malformed,
+/// leaving the offset untouched.
+mano_status_t mano_text_unicode_cpt_from_utf8(const char *text,
+                                              size_t text_size, size_t *offset,
+                                              uint32_t *out);
 
 /// Encodes one code point as UTF-8 into `out`, which holds four bytes.
 /// @return How many bytes were written.
 size_t mano_text_unicode_cpt_to_utf8(uint32_t cpt, char *out);
 
 /// @param out Receives the raw byte the code point stands for.
-/// @return False when the code point is outside the byte alphabet.
-bool mano_text_unicode_cpt_to_byte(uint32_t cpt, uint8_t *out);
+/// @return OK, or ERR_RANGE when the code point is outside the byte alphabet.
+mano_status_t mano_text_unicode_cpt_to_byte(uint32_t cpt, uint8_t *out);
 
 #endif // MANO_INFERENCE_TEXT_TOKENIZER_STATE_H

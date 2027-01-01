@@ -161,7 +161,8 @@ static void parse_script_scene(const mano_json_t *scene_item,
     }
 }
 
-bool mano_script_parser_parse_script(mano_store_t *data, const char *directory,
+bool mano_script_parser_parse_script(const mano_store_t *data,
+                                     const char *directory,
                                      size_t directory_size, const char *name,
                                      size_t name_size) {
     if (data == NULL || directory == NULL || name == NULL) {

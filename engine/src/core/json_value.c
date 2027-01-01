@@ -186,10 +186,10 @@ mano_status_t mano_json_array_push(mano_json_t *array, mano_json_t *child) {
     return MANO_OK;
 }
 
-bool mano_json_set_owned(mano_json_t *object, const char *key,
-                         mano_json_t *child) {
+mano_status_t mano_json_set_owned(mano_json_t *object, const char *key,
+                                  mano_json_t *child) {
     if (child == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (key == NULL ||
@@ -198,39 +198,42 @@ bool mano_json_set_owned(mano_json_t *object, const char *key,
             mano_json_destroy(child);
         }
 
-        return false;
+        return key == NULL ? MANO_ERR_INVALID : MANO_ERR_ALLOC;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-bool mano_json_set_string(mano_json_t *object, const char *key,
-                          const char *text) {
+mano_status_t mano_json_set_string(mano_json_t *object, const char *key,
+                                   const char *text) {
     const char *value = text != NULL ? text : "";
 
     return mano_json_set_owned(object, key,
                                mano_json_create_string(value, strlen(value)));
 }
 
-bool mano_json_set_number(mano_json_t *object, const char *key, double value) {
+mano_status_t mano_json_set_number(mano_json_t *object, const char *key,
+                                   double value) {
     return mano_json_set_owned(object, key, mano_json_create_number(value));
 }
 
-bool mano_json_set_bool(mano_json_t *object, const char *key, bool value) {
+mano_status_t mano_json_set_bool(mano_json_t *object, const char *key,
+                                 bool value) {
     return mano_json_set_owned(object, key, mano_json_create_bool(value));
 }
 
-bool mano_json_array_push_owned(mano_json_t *array, mano_json_t *child) {
+mano_status_t mano_json_array_push_owned(mano_json_t *array,
+                                         mano_json_t *child) {
     if (child == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (mano_json_array_push(array, child) != MANO_OK) {
         mano_json_destroy(child);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 // The decimal separator of the active C locale, so a document written under a

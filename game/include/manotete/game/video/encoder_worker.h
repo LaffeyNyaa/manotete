@@ -37,7 +37,7 @@ bool mano_video_encoder_worker_can_push(
 /// @return True when the frame was queued; false leaves `rgba` owned by the
 /// caller.
 bool mano_video_encoder_worker_push(mano_video_encoder_worker_t *worker,
-                                    uint8_t *rgba, size_t size);
+                                    const uint8_t *rgba, size_t size);
 
 /// Stops capturing; the worker drains the queue, writes the remaining audio
 /// and finishes the file.

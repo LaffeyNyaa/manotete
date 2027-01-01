@@ -18,10 +18,10 @@
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
 
-void mano_lobby_host_draw_details_column(const mano_lobby_host_t *host,
-                                         mano_frame_t *frame,
-                                         mano_recording_manager_state_t *state,
-                                         const mano_column_boxes_t *boxes) {
+void mano_lobby_host_draw_details_column(
+    const mano_lobby_host_t *host, const mano_frame_t *frame,
+    const mano_recording_manager_state_t *state,
+    const mano_column_boxes_t *boxes) {
     mano_game_t *game = mano_lobby_host_owner(host);
 
     const mano_panel_look_t panel = {

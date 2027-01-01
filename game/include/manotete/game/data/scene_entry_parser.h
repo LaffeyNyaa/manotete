@@ -25,7 +25,7 @@ typedef struct mano_scene_adjacency_edge_list {
 /// @param map_data Map the scene is added to, modified in place.
 /// @param edges Collected adjacency edges, appended to; must not be NULL.
 void mano_scene_entry_parser_parse(const mano_json_t *item,
-                                   mano_map_t *map_data,
+                                   const mano_map_t *map_data,
                                    mano_scene_adjacency_edge_list_t *edges);
 
 #endif // MANO_GAME_DATA_SCENE_ENTRY_PARSER_H

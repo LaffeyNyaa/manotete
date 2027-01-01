@@ -109,9 +109,9 @@ mano_text_result_t mano_package_archive_temporary_path(const char *prefix,
     return temporary;
 }
 
-bool mano_package_archive_add_file_entry(mano_archive_entry_list_t *entries,
-                                         const char *name, size_t name_size,
-                                         const char *path, size_t path_size) {
+bool mano_package_archive_add_file_entry(
+    const mano_archive_entry_list_t *entries, const char *name,
+    size_t name_size, const char *path, size_t path_size) {
     if (entries == NULL || name == NULL || path == NULL) {
         return false;
     }
@@ -294,7 +294,7 @@ static bool add_directory_entries(mano_archive_entry_list_t *entries,
 }
 
 bool mano_package_archive_add_directory_entries(
-    mano_archive_entry_list_t *entries, const char *directory,
+    const mano_archive_entry_list_t *entries, const char *directory,
     size_t directory_size, const char *base, size_t base_size) {
     return add_directory_entries(entries, directory, directory_size, base,
                                  base_size);
@@ -324,7 +324,7 @@ void mano_package_extract_result_destroy(
 }
 
 bool mano_package_archive_read_import_entries(
-    const char *source, size_t source_size, mano_temp_file_t *temporary,
+    const char *source, size_t source_size, const mano_temp_file_t *temporary,
     mano_archive_entry_list_t **entries, mano_package_entry_result_t *result) {
     if (result == NULL || entries == NULL) {
         return false;

@@ -10,7 +10,7 @@
 /// The pinch a finger set currently describes: the anchor its two lowest
 /// fingers straddle, their separation and the scale a caller folds into the
 /// running zoom.
-typedef struct mano_pinch {
+typedef struct {
     mano_point_t anchor;
     float separation;
     float scale;

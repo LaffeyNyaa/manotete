@@ -10,7 +10,7 @@
 /// owned by the caller and released with `mano_json_destroy`;
 /// it is NULL when the call was cancelled, failed or was rejected as a provider
 /// failure.
-typedef struct mano_response_json_result {
+typedef struct {
     mano_status_t status;
     mano_json_t *body;
 } mano_response_json_result_t;
@@ -18,7 +18,7 @@ typedef struct mano_response_json_result {
 /// Result of reading translated text out of a response: `text` is owned and
 /// non-NULL when `found` is true; it is NULL when `found` is false or `status`
 /// is not OK. Release it with `free`.
-typedef struct mano_response_text_result {
+typedef struct {
     mano_status_t status;
     bool found;
     char *text;

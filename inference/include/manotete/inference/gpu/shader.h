@@ -7,7 +7,7 @@
 /// One embedded compute shader: `name` is the source file stem, `data` and
 /// `size` its platform payload. The name and the bytes are borrowed from the
 /// static table the embedding step generated, so they live for the process.
-typedef struct mano_gpu_shader {
+typedef struct {
     const char *name;
     size_t name_size;
     const void *data;

@@ -390,7 +390,7 @@ static void draw_document_body(mano_frame_t *frame, mano_rect_t box,
                                 alpha);
 }
 
-void mano_about_page_draw_license_list(mano_frame_t *frame,
+void mano_about_page_draw_license_list(const mano_frame_t *frame,
                                        mano_about_state_t *state,
                                        mano_rect_t area, const char *version,
                                        size_t version_size) {
@@ -459,8 +459,8 @@ void mano_about_page_draw_license_list(mano_frame_t *frame,
         version, version_size);
 }
 
-void mano_about_page_draw_document(mano_frame_t *frame,
-                                   mano_about_state_t *state,
+void mano_about_page_draw_document(const mano_frame_t *frame,
+                                   const mano_about_state_t *state,
                                    mano_rect_t area) {
     mano_screen_advance_fade(frame, &state->document_fade);
     update_document(state);

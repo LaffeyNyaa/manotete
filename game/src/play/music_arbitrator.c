@@ -44,7 +44,7 @@ void mano_play_music_arbitrator_release(
 }
 
 void mano_play_music_arbitrator_release_music(
-    mano_play_music_arbitrator_t *arbitrator, mano_audio_t *audio,
+    mano_play_music_arbitrator_t *arbitrator, const mano_audio_t *audio,
     const void *candidate) {
     if (!mano_play_music_arbitrator_owned_by(arbitrator, candidate)) {
         return;

@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -12,22 +13,22 @@
 #include "manotete/game/net/server_peers.h"
 #include "manotete/game/net/server_state_accessors.h"
 
-bool mano_server_catalog_add(mano_server_state_t *state,
-                             const mano_message_upload_offer_t *offer,
-                             uint32_t provider) {
+mano_status_t mano_server_catalog_add(mano_server_state_t *state,
+                                      const mano_message_upload_offer_t *offer,
+                                      uint32_t provider) {
     if (state == NULL || offer == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     mano_server_data_t *data = mano_server_state_data(state);
 
     if (data == NULL || data->catalog.count >= MANO_SERVER_CATALOG_LIMIT) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     if (!mano_server_peer_offer_due(mano_server_peer_by_id(data, offer->owner),
                                     mano_net_ticks())) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     size_t owner_rows = 0U;
@@ -37,13 +38,14 @@ bool mano_server_catalog_add(mano_server_state_t *state,
             ++owner_rows;
         }
 
-        if (mano_net_hash_equal(data->catalog.items[index].hash, offer->hash)) {
-            return true;
+        if (mano_net_hash_equal(data->catalog.items[index].hash, offer->hash) ==
+            MANO_OK) {
+            return MANO_OK;
         }
     }
 
     if (owner_rows >= MANO_SERVER_CATALOG_LIMIT_PER_PEER) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     mano_server_catalog_entry_t *entry = mano_server_catalog_find(
@@ -78,7 +80,7 @@ bool mano_server_catalog_add(mano_server_state_t *state,
     }
 
     ++data->catalog_seq;
-    return true;
+    return MANO_OK;
 }
 
 void mano_server_catalog_remove_owner(mano_server_state_t *state,

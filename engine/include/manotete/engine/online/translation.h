@@ -9,7 +9,7 @@
 /// builds a valid request and silently translates the API key or sends the text
 /// to another language. Every text is borrowed and must stay valid for the
 /// duration of the call.
-typedef struct mano_translation_call {
+typedef struct {
     const char *api_key;
     size_t api_key_size;
     const char *model;

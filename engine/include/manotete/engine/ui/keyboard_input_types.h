@@ -10,7 +10,7 @@
 /// into the frame, so the blocks stay allocated across frames; the three
 /// blocks are owned by the caller and freed with
 /// `mano_keyboard_values_release`.
-typedef struct mano_keyboard_values {
+typedef struct {
     mano_key_event_t *keys;
     size_t keys_count;
     size_t keys_capacity;

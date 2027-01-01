@@ -9,7 +9,7 @@
 
 #define THREAD_TEST_WAIT_MS 3000ULL
 
-typedef struct thread_test_shared {
+typedef struct {
     atomic_int completed;
     atomic_int executed;
     atomic_int discarded;

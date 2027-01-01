@@ -16,20 +16,20 @@ static const char KV_TOKEN_TYPE[] = "tokenizer.ggml.token_type";
 static const char KV_MERGES[] = "tokenizer.ggml.merges";
 static const uint32_t MERGE_OFFSET_INVALID = 0xFFFFFFFFU;
 
-typedef struct token_entry {
+typedef struct {
     const char *text;
     size_t text_size;
     uint32_t id;
 } token_entry_t;
 
-typedef struct merge_pair {
+typedef struct {
     const char *left;
     size_t left_size;
     const char *right;
     size_t right_size;
 } merge_pair_t;
 
-typedef struct special_sort_entry {
+typedef struct {
     uint32_t id;
     uint32_t text_size;
 } special_sort_entry_t;
@@ -192,14 +192,15 @@ static bool vocab_table_find(const mano_text_vocab_state_t *state,
     return false;
 }
 
-static bool merge_arena_append(mano_text_vocab_state_t *state,
-                               const merge_pair_t *pair, uint32_t *out_offset) {
+static mano_status_t merge_arena_append(mano_text_vocab_state_t *state,
+                                        const merge_pair_t *pair,
+                                        uint32_t *out_offset) {
     const size_t total = pair->left_size + 1U + pair->right_size + 1U;
 
     if (total < pair->left_size ||
         (uint64_t)state->merge_arena_size + (uint64_t)total >
             (uint64_t)UINT32_MAX) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     if (state->merge_arena_size + total > state->merge_arena_capacity) {
@@ -219,7 +220,7 @@ static bool merge_arena_append(mano_text_vocab_state_t *state,
         char *arena = (char *)realloc(state->merge_arena, capacity);
 
         if (arena == NULL) {
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         state->merge_arena = arena;
@@ -242,15 +243,16 @@ static bool merge_arena_append(mano_text_vocab_state_t *state,
     dst[pair->left_size + 1U + pair->right_size] = '\0';
     state->merge_arena_size += total;
     *out_offset = offset;
-    return true;
+    return MANO_OK;
 }
 
-static bool merge_table_insert(mano_text_vocab_state_t *state,
-                               const merge_pair_t *pair, int32_t rank) {
+static mano_status_t merge_table_insert(mano_text_vocab_state_t *state,
+                                        const merge_pair_t *pair,
+                                        int32_t rank) {
     uint32_t offset = MERGE_OFFSET_INVALID;
 
-    if (!merge_arena_append(state, pair, &offset)) {
-        return false;
+    if (merge_arena_append(state, pair, &offset) != MANO_OK) {
+        return MANO_ERR_ALLOC;
     }
 
     const size_t total = pair->left_size + 1U + pair->right_size;
@@ -268,18 +270,18 @@ static bool merge_table_insert(mano_text_vocab_state_t *state,
     state->merge_table[index].hash = hash;
     state->merge_table[index].text_offset = offset;
     state->merge_table[index].rank = rank;
-    return true;
+    return MANO_OK;
 }
 
-static bool load_tokens(mano_text_vocab_state_t *state,
-                        const mano_gguf_value_t *first,
-                        const unsigned char *scores,
-                        const unsigned char *types) {
+static mano_status_t load_tokens(mano_text_vocab_state_t *state,
+                                 const mano_gguf_value_t *first,
+                                 const unsigned char *scores,
+                                 const unsigned char *types) {
     const uint64_t capacity = table_capacity_for((uint64_t)state->vocab_size);
 
     if (capacity == 0U ||
         capacity > SIZE_MAX / sizeof(mano_text_vocab_entry_t)) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     state->tokens = (mano_text_token_data_t *)calloc(
@@ -292,7 +294,7 @@ static bool load_tokens(mano_text_vocab_state_t *state,
 
     if ((state->vocab_size != 0U && state->tokens == NULL) ||
         state->vocab_table == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     for (size_t i = 0U; i < state->table_capacity; ++i) {
@@ -306,25 +308,25 @@ static bool load_tokens(mano_text_vocab_state_t *state,
         mano_text_token_data_t *token = &state->tokens[i];
 
         if (node == NULL) {
-            return false;
+            return MANO_ERR_PARSE;
         }
 
         if (node->text_size == 0U) {
             const int written = snprintf(NULL, 0, "[EMPTY_%u]", i);
 
             if (written < 0) {
-                return false;
+                return MANO_ERR_PARSE;
             }
 
             const size_t text_size = (size_t)written;
             token->text = (char *)malloc(text_size + 1U);
 
             if (token->text == NULL) {
-                return false;
+                return MANO_ERR_ALLOC;
             }
 
             if (snprintf(token->text, text_size + 1U, "[EMPTY_%u]", i) < 0) {
-                return false;
+                return MANO_ERR_PARSE;
             }
 
             token->text_size = text_size;
@@ -332,7 +334,7 @@ static bool load_tokens(mano_text_vocab_state_t *state,
             token->text = copy_token_text(node->text, node->text_size);
 
             if (token->text == NULL) {
-                return false;
+                return MANO_ERR_ALLOC;
             }
 
             token->text_size = node->text_size;
@@ -356,24 +358,24 @@ static bool load_tokens(mano_text_vocab_state_t *state,
         node = node->elements;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool load_merges(mano_text_vocab_state_t *state,
-                        const mano_gguf_value_t *first) {
+static mano_status_t load_merges(mano_text_vocab_state_t *state,
+                                 const mano_gguf_value_t *first) {
     const size_t count = string_chain_count(first);
     const uint64_t capacity = table_capacity_for((uint64_t)count);
 
     if (capacity == 0U ||
         capacity > SIZE_MAX / sizeof(mano_text_merge_entry_t)) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     state->merge_table = (mano_text_merge_entry_t *)malloc(
         (size_t)capacity * sizeof(mano_text_merge_entry_t));
 
     if (state->merge_table == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     state->merge_table_capacity = (size_t)capacity;
@@ -413,20 +415,20 @@ static bool load_merges(mano_text_vocab_state_t *state,
                 node->text_size - (size_t)(separator - node->text) - 1U,
         };
 
-        if (!merge_table_insert(state, &pair, (int32_t)rank)) {
-            return false;
+        if (merge_table_insert(state, &pair, (int32_t)rank) != MANO_OK) {
+            return MANO_ERR_ALLOC;
         }
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool collect_specials(mano_text_vocab_state_t *state) {
+static mano_status_t collect_specials(mano_text_vocab_state_t *state) {
     special_sort_entry_t *entries = (special_sort_entry_t *)malloc(
         state->vocab_size * sizeof(special_sort_entry_t));
 
     if (state->vocab_size != 0U && entries == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     for (uint32_t i = 0U; i < state->vocab_size; ++i) {
@@ -455,7 +457,7 @@ static bool collect_specials(mano_text_vocab_state_t *state) {
 
         if (state->special_ids == NULL) {
             free(entries);
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         for (size_t i = 0U; i < state->special_count; ++i) {
@@ -464,7 +466,7 @@ static bool collect_specials(mano_text_vocab_state_t *state) {
     }
 
     free(entries);
-    return true;
+    return MANO_OK;
 }
 
 mano_text_vocab_state_t *mano_text_vocab_state_create(const mano_gguf_t *gguf) {
@@ -535,8 +537,9 @@ mano_text_vocab_state_t *mano_text_vocab_state_create(const mano_gguf_t *gguf) {
 
     state->vocab_size = (uint32_t)token_count;
 
-    if (!load_tokens(state, token_first, scores, types) ||
-        !load_merges(state, merge_first) || !collect_specials(state)) {
+    if (load_tokens(state, token_first, scores, types) != MANO_OK ||
+        load_merges(state, merge_first) != MANO_OK ||
+        collect_specials(state) != MANO_OK) {
         mano_text_vocab_state_destroy(state);
         return NULL;
     }

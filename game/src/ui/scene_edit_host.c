@@ -20,7 +20,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 
-void mano_scene_edit_host_draw(mano_game_t *game) {
+void mano_scene_edit_host_draw(const mano_game_t *game) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
     mano_map_t *map_data = mano_game_current_map(game);

@@ -8,7 +8,7 @@
 
 /// Names one utterance of one speaker; the two ids share a type and always
 /// arrive together, so one swapped pair would silently re-route a voice.
-typedef struct mano_voice_identity {
+typedef struct {
     uint32_t speaker;
     uint32_t utterance;
 } mano_voice_identity_t;

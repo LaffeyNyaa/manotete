@@ -10,7 +10,7 @@
 #include "manotete/game/ui/script_modal.h"
 #include "manotete/game/ui/script_work_host.h"
 
-void mano_script_enter_list(mano_game_t *game) {
+void mano_script_enter_list(const mano_game_t *game) {
     if (mano_game_script_view(game) == NULL) {
         mano_script_state_t *view = calloc(1U, sizeof(*view));
 
@@ -25,7 +25,7 @@ void mano_script_enter_list(mano_game_t *game) {
     mano_game_set_screen(game, MANO_SCREEN_SCRIPT_LIST);
 }
 
-void mano_script_enter_edit(mano_game_t *game, size_t index) {
+void mano_script_enter_edit(const mano_game_t *game, size_t index) {
     mano_game_script_editor(game)->script_index = index;
 
     mano_script_state_t *view = mano_game_script_view(game);
@@ -56,7 +56,7 @@ void mano_script_enter_edit(mano_game_t *game, size_t index) {
     mano_script_prefetch(game, transition);
 }
 
-bool mano_script_escape(mano_game_t *game) {
+bool mano_script_escape(const mano_game_t *game) {
     if (mano_game_current_screen(game) == MANO_SCREEN_SCRIPT_EDIT) {
         mano_script_state_t *state = mano_game_script_view(game);
 

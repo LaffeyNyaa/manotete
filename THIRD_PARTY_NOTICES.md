@@ -50,16 +50,16 @@ joined with a single blank line between parts, each part verbatim:
   every other consumer of `licenses/` keep the upstream characters.
 - The About page also re-flows each text into paragraphs for display. The stored files keep
   the upstream line breaks. The embedder folds CRLF endings to LF when it prepares a text for
-  the binary, so `licenses/miniz.txt` — the one stored file upstream publishes with CRLF — reaches
-  the About page with LF endings. The stored bytes keep their CRLF.
+  the binary, so a text published upstream with CRLF reaches the About page with LF endings.
+  The stored bytes keep their CRLF.
 
 ## Distribution summary
 
 - Linked into the shipped binaries: on Windows the libraries are static (triplet
   `x64-windows-static-md`), on Linux they are static too (`x64-linux-static`), and on Android
   they are dynamic, from a custom triplet. The set is SDL 3,
-  FreeType, zlib, miniz, libWebP, dr_mp3 (vendored header), libvorbis, libogg, SpeexDSP,
-  ENet, libcurl, stb, plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside Windows and Android.
+  FreeType, zlib, libWebP, dr_mp3 (vendored header), libvorbis, libogg, libcurl,
+  stb (vendored headers), plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside Windows and Android.
 - Every one of them has its own text in `licenses/`, and each binary compiles the texts of the components that actually ship inside it on its
   platform — never a build-time tool's, a test executable's, a TLS library another platform links, or a component whose license needs no
   notice in a binary distribution (dr_mp3) — stored deflate-compressed and shown
@@ -157,23 +157,6 @@ joined with a single blank line between parts, each part verbatim:
 
   > `(C) 1995-2026 Jean-loup Gailly and Mark Adler`
 
-## miniz 3.1.2 — direct dependency
-
-- Upstream: <https://github.com/richgel999/miniz>
-- SPDX: `MIT`
-- License file: [licenses/miniz.txt](licenses/miniz.txt) — 1184 bytes, SHA-256
-  `0115478D567121238CF6CC1C0C361926CF07A49D9E4C9E66DA97FAC6A01646B3`, from
-  <https://raw.githubusercontent.com/richgel999/miniz/3.1.2/LICENSE> (tag `3.1.2`); identical to
-  the resolved tree in vcpkg's build tree. The file keeps the CRLF line endings upstream stores
-  it with, rather than being normalised.
-- Copyright lines, as they appear in `LICENSE`:
-
-  > `Copyright 2013-2014 RAD Game Tools and Valve Software`
-  > `Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC`
-
-- Used for: in-memory deflate compression and decompression (`tinfl`/`tdefl`), alongside zlib,
-  which keeps serving the ZIP container and the general-purpose streams.
-
 ## libWebP 1.6.0 — direct dependency
 
 - Upstream: <https://github.com/webmproject/libwebp>
@@ -265,43 +248,6 @@ joined with a single blank line between parts, each part verbatim:
 
 - Used for: the Ogg container layer that carries the Vorbis audio packets.
 
-## SpeexDSP 1.2.1 — direct dependency
-
-- Upstream: <https://speex.org> / <https://github.com/xiph/speexdsp>
-- SPDX: `BSD-3-Clause`
-- License file: [licenses/speexdsp.txt](licenses/speexdsp.txt) — 1773 bytes, SHA-256
-  `2654A4264B2BFE298DEDC508748D140111840C315CC8EB646A3A68C13FA75B01`, the `COPYING` of
-  SpeexDSP 1.2.1 from
-  <https://raw.githubusercontent.com/xiph/speexdsp/SpeexDSP-1.2.1/COPYING> (tag `SpeexDSP-1.2.1`);
-  identical to the resolved tarball in vcpkg's build tree, whose only patch touches the jitter
-  buffer.
-- Copyright lines, as they appear in `COPYING`:
-
-  > `Copyright 2002-2008 Xiph.org Foundation`
-  > `Copyright 2002-2008 Jean-Marc Valin`
-  > `Copyright 2005-2007 Analog Devices Inc.`
-  > `Copyright 2005-2008 Commonwealth Scientific and Industrial Research Organisation (CSIRO)`
-  > `Copyright 1993, 2002, 2006 David Rowe`
-  > `Copyright 2003 EpicGames`
-  > `Copyright 1992-1994 Jutta Degener, Carsten Bormann`
-
-- Used for: sample-rate conversion of played and exported voice audio, so a decoded utterance
-  reaches the mixer at the device rate without a hand-written resampler.
-
-## ENet 1.3.18 — direct dependency
-
-- Upstream: <https://github.com/lsalzman/enet>
-- SPDX: `MIT`
-- License file: [licenses/enet.txt](licenses/enet.txt) — 1060 bytes, SHA-256
-  `a29cd246638974da7c6edf423a0a69d4a6f7d759940b7cfa9a2bc3442ac3834c`, from
-  <https://raw.githubusercontent.com/lsalzman/enet/v1.3.18/LICENSE> (tag `v1.3.18`); identical
-  to the resolved tree in vcpkg's build tree.
-- Copyright line, as it appears in `LICENSE`:
-
-  > `Copyright (c) 2002-2024 Lee Salzman`
-
-- Used for: reliable UDP transport for the multiplayer session.
-
 ## curl 8.23.0 (libcurl) — direct dependency
 
 - Upstream: <https://curl.se>
@@ -324,27 +270,31 @@ joined with a single blank line between parts, each part verbatim:
 - Used for: HTTPS transport for the online speech synthesis, translation and voice
   enrollment services.
 
-## stb (vcpkg port, upstream commit `2c980bb`) — direct dependency
+## stb (vendored) — direct dependency
 
 - Upstream: <https://github.com/nothings/stb>
-- The `stb` vcpkg port installs the headers from commit
+- Vendored verbatim as
+  [third_party/stb/stb_image.h](third_party/stb/stb_image.h) — 283010 bytes, SHA-256
+  `594C2FE35D49488B4382DBFAEC8F98366DEFCA819D916AC95BECF3E75F4200B3` (v2.30) — and
+  [third_party/stb/stb_image_resize2.h](third_party/stb/stb_image_resize2.h) — 457839 bytes,
+  SHA-256 `173E654634F6CCAAD98F603E686EA212EEC1FE8EA6D2A5E5E8056EFA10AE3880` (v2.18) — both from
+  upstream commit
   [`2c980bb59875b0d32144a71867fbdebb2f77cd20`](https://github.com/nothings/stb/commit/2c980bb59875b0d32144a71867fbdebb2f77cd20)
-  (2026-08-02), whose `LICENSE` is the file stored here.
+  (2026-08-02). They are header-only libraries: the implementations are compiled exactly once,
+  from `engine/src/media/image_stb.c`, the only file that defines
+  `STB_IMAGE_IMPLEMENTATION` and `STB_IMAGE_RESIZE2_IMPLEMENTATION`.
 - SPDX: dual licensed, "`MIT License OR Unlicense`" — the user may choose either.
 - License file: [licenses/stb.txt](licenses/stb.txt) — 2510 bytes, SHA-256
-  `bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63`, from
-  <https://raw.githubusercontent.com/nothings/stb/2c980bb59875b0d32144a71867fbdebb2f77cd20/LICENSE>;
-  identical to the resolved tree in vcpkg's build tree. Both alternatives are in this one file.
+  `bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63`, the upstream `LICENSE` of
+  the same commit; identical to the tree the headers were taken from. Both alternatives are in
+  this one file.
 - Notice lines, as they appear in upstream `LICENSE` ("This software is available under 2
   licenses -- choose whichever you prefer."):
   > `ALTERNATIVE A - MIT License`
   > `Copyright (c) 2017 Sean Barrett`
   > `ALTERNATIVE B - Public Domain (www.unlicense.org)`
-- Note: the vcpkg port metadata records the second alternative as `CC-PDDC`; the upstream file
-  resolved for this version labels it the Unlicense / public domain, and both descriptions are
-  reproduced above rather than reconciled.
-- Used for: image decoding and writing for imported art, thumbnails and atlases
-  (`stb_image`, `stb_image_write`).
+- Used for: image decoding and resizing for imported art, thumbnails and atlases
+  (`stb_image`, `stb_image_resize2`).
 
 ## Mbed TLS 3.6.5 — Android only, transitive (via `curl[mbedtls]`)
 
@@ -580,8 +530,7 @@ reserved.`
 - `SPIRV-Headers`: not Apache-2.0 in the resolved tree, contrary to the shorthand; recorded as
   `MIT` + `CC-BY-4.0` + the Khronos free-use wording (section 2).
 - `glslang`: not a single dual license; a composite per-directory license document (section 2).
-- `stb`: the upstream `LICENSE` says MIT or Unlicense, while vcpkg's port metadata says
-  `MIT OR CC-PDDC` (section 1).
+- `stb`: the two headers are dual licensed, MIT or Unlicense (section 1).
 - `SDL3`: the `MIT` and `Apache-2.0` parts of the port's identifier come from bundled Khronos
   headers and bundled controller code, not from SDL's own `LICENSE.txt`; the tree also links
   `BSD-3-Clause` YUV conversion code and Sun `fdlibm` code, whose notices are stored as well

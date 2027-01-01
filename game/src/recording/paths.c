@@ -448,7 +448,7 @@ void mano_sweep_trash(const char *root, size_t root_size) {
     free(trash.text);
 }
 
-const char *mano_activity_owner_token(size_t *token_size) {
+const char *mano_activity_owner_token(const size_t *token_size) {
     return mano_activity_identity_token(token_size);
 }
 

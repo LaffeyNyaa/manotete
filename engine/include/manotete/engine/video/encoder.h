@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/video/encoder_types.h"
 
 /// Writes an MP4 with H.264 video and AAC audio through the platform encoder
@@ -28,30 +29,35 @@ void mano_encoder_destroy(mano_encoder_t *encoder);
 /// @param encoder Handle created by `create`.
 /// @param settings Output path and frame geometry; the path is borrowed for
 /// the call only.
-/// @return True when the output is open and ready for samples. A handle
-/// without a platform encoder, an already open handle, an empty path or a
-/// non-positive dimension or frame rate returns false with the error latched.
-bool mano_encoder_open(mano_encoder_t *encoder,
-                       const mano_encoder_config_t *settings);
+/// @return OK once the output is open and ready for samples, ERR_UNSUPPORTED
+/// without a platform encoder, ERR_STATE when the handle is already open,
+/// ERR_INVALID for an empty path or a non-positive dimension or frame rate, or
+/// ERR_IO when the platform encoder rejects the configuration. Every failure
+/// is also latched and readable through `mano_encoder_error`.
+mano_status_t mano_encoder_open(mano_encoder_t *encoder,
+                                const mano_encoder_config_t *settings);
 
 /// Encodes one frame, timed from the frame index and rate.
 /// @param rgba Tightly packed top-left RGBA8 rows, `width * height` pixels.
-/// @return False when the handle is closed, cancelled, finished or the encoder
-/// rejects the frame.
-bool mano_encoder_write_video(mano_encoder_t *encoder, const uint8_t *rgba);
+/// @return OK, ERR_STATE when the handle is closed, cancelled or finished,
+/// ERR_INVALID for a NULL frame, or ERR_IO when the encoder rejects the frame.
+mano_status_t mano_encoder_write_video(mano_encoder_t *encoder,
+                                       const uint8_t *rgba);
 
 /// Encodes interleaved 48 kHz stereo 16-bit samples, split into chunks the
 /// platform encoder accepts.
 /// @param pcm Interleaved samples.
 /// @param frames Number of stereo frames in `pcm`; zero succeeds untouched.
-/// @return False when the handle is closed, cancelled, finished or the encoder
-/// rejects the samples.
-bool mano_encoder_write_audio(mano_encoder_t *encoder, const int16_t *pcm,
-                              size_t frames);
+/// @return OK, ERR_STATE when the handle is closed, cancelled or finished,
+/// ERR_INVALID for a NULL buffer, or ERR_IO when the encoder rejects the
+/// samples.
+mano_status_t mano_encoder_write_audio(mano_encoder_t *encoder,
+                                       const int16_t *pcm, size_t frames);
 
 /// Flushes the encoders and closes the file.
-/// @return True when the output was finalized without any recorded failure.
-bool mano_encoder_finish(mano_encoder_t *encoder);
+/// @return OK, ERR_STATE when the handle is not open, cancelled or already
+/// finished, or ERR_IO when the output could not be finalized.
+mano_status_t mano_encoder_finish(mano_encoder_t *encoder);
 
 /// Stops encoding and removes the partial output; a finished or already
 /// cancelled handle is untouched, and NULL is a no-op.

@@ -51,7 +51,7 @@ static bool glob_matches(const char *pattern, size_t pattern_size,
 
 // One collected entry: the name and the kind the enumeration already probed, so
 // the scan never stats an entry twice.
-typedef struct entry_item {
+typedef struct {
     char *name;
     size_t name_size;
     bool is_directory;
@@ -59,7 +59,7 @@ typedef struct entry_item {
 
 // One scan's entries; sorting the names is what keeps ids in one order on every
 // filesystem.
-typedef struct entry_list {
+typedef struct {
     entry_item *items;
     size_t count;
     size_t capacity;
@@ -110,7 +110,7 @@ static int compare_entries(const void *left, const void *right) {
     return strcmp(left_item->name, right_item->name);
 }
 
-typedef struct collect_state {
+typedef struct {
     mano_file_entry_filter_t filter;
     entry_list entries;
     bool allocation_failed;

@@ -21,7 +21,7 @@
 // has to fit inside it.
 #define MANO_CONSOLE_SHUTDOWN_GRACE_MS 1500U
 
-typedef struct mano_console_state {
+typedef struct {
     _Atomic(bool) exit_requested;
     HANDLE shutdown_completed;
 } mano_console_state_t;

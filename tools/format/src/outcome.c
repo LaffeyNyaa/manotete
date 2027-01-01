@@ -8,7 +8,7 @@
 // Report entries are keyed (phase, group, batch, file, seq) and emitted in
 // sorted order; a negative batch marks a preflight message that precedes the
 // batches.
-typedef struct outcome_t {
+typedef struct {
     long long key_phase;
     long long key_group;
     long long key_batch;

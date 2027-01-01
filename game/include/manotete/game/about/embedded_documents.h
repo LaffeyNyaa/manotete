@@ -56,6 +56,6 @@ mano_about_embedded_documents_text(mano_about_embedded_documents_t *documents,
 /// or NULL when this build ships no such document.
 const char *mano_about_embedded_documents_license_text(const char *file,
                                                        size_t file_size,
-                                                       size_t *size);
+                                                       const size_t *size);
 
 #endif // MANO_GAME_ABOUT_EMBEDDED_DOCUMENTS_H

@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server_state.h"
 
@@ -19,13 +20,13 @@ mano_server_find_script_generation(mano_server_state_t *state,
                                    uint32_t generation);
 
 /// Adds a script from the host's own library under `name`.
-/// @return True when accepted; on refusal the room is unchanged.
-bool mano_server_script_add(mano_server_state_t *state, const char *name,
-                            size_t name_size);
+/// @return OK when accepted; on refusal the room is unchanged.
+mano_status_t mano_server_script_add(mano_server_state_t *state,
+                                     const char *name, size_t name_size);
 
 /// Removes `name`, stopping its playback first when active.
-bool mano_server_script_remove(mano_server_state_t *state, const char *name,
-                               size_t name_size);
+mano_status_t mano_server_script_remove(mano_server_state_t *state,
+                                        const char *name, size_t name_size);
 
 /// Publishes the files of a prepared snapshot script into the room catalog.
 void mano_server_script_publish(mano_server_state_t *state,
@@ -64,7 +65,7 @@ void mano_server_script_playback_update(mano_server_state_t *state);
 mano_message_script_state_t
 mano_server_script_state_message(const mano_server_state_t *state);
 
-bool mano_server_script_line_message(const mano_server_state_t *state,
-                                     mano_message_script_line_t *out);
+mano_status_t mano_server_script_line_message(const mano_server_state_t *state,
+                                              mano_message_script_line_t *out);
 
 #endif // MANO_GAME_NET_SERVER_SCRIPTS_H

@@ -16,7 +16,7 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/data/store_types.h"
 
-bool mano_rename_transaction_save_script_renames(mano_store_t *data,
+bool mano_rename_transaction_save_script_renames(const mano_store_t *data,
                                                  const mano_id_pair_t *rename,
                                                  bool characters) {
     if (data == NULL || rename == NULL) {
@@ -82,7 +82,7 @@ bool mano_rename_transaction_save_script_renames(mano_store_t *data,
 }
 
 void mano_rename_transaction_restore_scripts(
-    mano_store_t *data, const mano_script_list_t *scripts) {
+    const mano_store_t *data, const mano_script_list_t *scripts) {
     if (data == NULL || scripts == NULL) {
         return;
     }

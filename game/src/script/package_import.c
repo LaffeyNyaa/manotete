@@ -53,8 +53,9 @@ static char *mano_import_staging_name(const char *user_dir,
     return result;
 }
 
-static void mano_import_drop_payload_at(mano_package_payload_list_t *payloads,
-                                        size_t index) {
+static void
+mano_import_drop_payload_at(const mano_package_payload_list_t *payloads,
+                            size_t index) {
     mano_package_payload_destroy(&payloads->items[index]);
 
     mano_list_remove_at(payloads->items, &payloads->count, index,
@@ -278,7 +279,7 @@ cleanup:
 }
 
 mano_script_package_result_t
-mano_script_package_import(mano_store_t *data, const char *package_path,
+mano_script_package_import(const mano_store_t *data, const char *package_path,
                            size_t package_path_size, char **imported_id) {
     if (data == NULL || imported_id == NULL) {
         return mano_script_package_fail(

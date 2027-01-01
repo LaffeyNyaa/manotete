@@ -10,7 +10,7 @@
 #define MANO_REPLAY_SCRIPT_UTTERANCE_BASE 0xC0000000U
 
 void mano_playback_output_append_timeline_voice(
-    mano_audio_t *audio, const mano_play_room_t *room,
+    const mano_audio_t *audio, const mano_play_room_t *room,
     const mano_recording_voice_event_t *voice, const mano_clip_t *clip,
     uint64_t offset_ms, const void *owner) {
     if (audio == NULL || voice == NULL || clip == NULL) {
@@ -72,7 +72,7 @@ void mano_playback_output_append_timeline_voice(
     mano_clip_destroy(trimmed);
 }
 
-bool mano_playback_output_append_history_voice(mano_audio_t *audio,
+bool mano_playback_output_append_history_voice(const mano_audio_t *audio,
                                                const mano_clip_t *clip,
                                                const void *owner) {
     if (audio == NULL || clip == NULL || mano_clip_sample_count(clip) == 0U ||
@@ -83,7 +83,7 @@ bool mano_playback_output_append_history_voice(mano_audio_t *audio,
     return mano_audio_append_dry_voice(audio, clip, owner) == MANO_OK;
 }
 
-void mano_playback_output_stop_owner_voices(mano_audio_t *audio,
+void mano_playback_output_stop_owner_voices(const mano_audio_t *audio,
                                             const void *owner) {
     if (audio != NULL) {
         mano_audio_stop_voices(audio, owner);

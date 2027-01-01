@@ -79,7 +79,7 @@ void mano_server_handle_admin_login(mano_server_state_t *state,
 
     peer->admin = accepted;
 
-    (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_ADMIN_RESULT,
+    (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_ADMIN_RESULT,
                                      &result, sizeof(result), true);
 
     if (accepted) {
@@ -112,8 +112,8 @@ void mano_server_handle_kick(mano_server_state_t *state, uint32_t peer_id,
         return;
     }
 
-    /* A bot has no ENet peer to disconnect; dropping it from the bot list
-       announces the removal to every admin window. */
+    /* A bot has no transport peer to disconnect; dropping it from the bot
+       list announces the removal to every admin window. */
     if (target >= MANO_BOT_PLAYER_ID_BASE) {
         return;
     }
@@ -127,8 +127,8 @@ void mano_server_handle_kick(mano_server_state_t *state, uint32_t peer_id,
     mano_message_kicked_t kicked;
     memset(&kicked, 0, sizeof(kicked));
 
-    (void)mano_server_packet_enqueue(victim->enet_peer, MANO_MSG_KICKED,
-                                     &kicked, sizeof(kicked), true);
+    (void)mano_server_packet_enqueue(victim->net_peer, MANO_MSG_KICKED, &kicked,
+                                     sizeof(kicked), true);
 
     victim->disconnect_at = mano_net_ticks() + MANO_SERVER_KICK_DELAY_MS;
 }

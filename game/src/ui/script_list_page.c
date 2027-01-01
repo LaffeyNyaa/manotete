@@ -21,7 +21,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_list_modals.h"
 
-bool mano_script_list_page_draw_script_row(mano_frame_t *frame,
+bool mano_script_list_page_draw_script_row(const mano_frame_t *frame,
                                            mano_widget_id_t id, mano_rect_t box,
                                            const char *text, bool selected) {
     const mano_row_look_t look = {selected, true};
@@ -48,7 +48,7 @@ bool mano_script_list_page_draw_script_row(mano_frame_t *frame,
     return paint.pressed;
 }
 
-void mano_script_list_page_clamp_selection(mano_game_t *game) {
+void mano_script_list_page_clamp_selection(const mano_game_t *game) {
     const mano_script_list_t *scripts =
         mano_store_scripts(mano_game_data(game));
 
@@ -64,7 +64,7 @@ void mano_script_list_page_clamp_selection(mano_game_t *game) {
     }
 }
 
-void mano_script_list_page_duplicate_script(mano_game_t *game) {
+void mano_script_list_page_duplicate_script(const mano_game_t *game) {
     mano_store_t *data = mano_game_data(game);
     const mano_script_list_t *scripts = mano_store_scripts(data);
     const size_t index = mano_game_script_editor(game)->script_index;
@@ -185,7 +185,7 @@ void mano_script_list_page_duplicate_script(mano_game_t *game) {
         after->count > 0 ? after->count - 1U : 0;
 }
 
-void mano_script_list_page_open_script(mano_game_t *game) {
+void mano_script_list_page_open_script(const mano_game_t *game) {
     const size_t index = mano_game_script_editor(game)->script_index;
 
     const mano_script_list_t *scripts =
@@ -196,8 +196,9 @@ void mano_script_list_page_open_script(mano_game_t *game) {
     }
 }
 
-void mano_script_list_page_draw_actions(mano_game_t *game, mano_frame_t *frame,
-                                        mano_script_state_t *state) {
+void mano_script_list_page_draw_actions(const mano_game_t *game,
+                                        const mano_frame_t *frame,
+                                        const mano_script_state_t *state) {
     const mano_rect_t area = mano_screen_page_area(frame);
     const float total = MANO_SCRIPT_LIST_ACTIONS_HEIGHT;
     const mano_locale_t *locale = mano_locale_instance();

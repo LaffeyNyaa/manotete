@@ -12,20 +12,20 @@
 void mano_play_notice_stack_advance(mano_play_ui_notice_t *notice, float dt);
 
 /// Hands the oldest live notices beyond the count limit to their fade out.
-void mano_play_notice_stack_limit(mano_play_ui_notice_list_t *notices);
+void mano_play_notice_stack_limit(const mano_play_ui_notice_list_t *notices);
 
 /// Measures every notice once, so placing them later reuses their boxes.
 mano_play_notice_measure_list_t
-mano_play_notice_stack_measure(mano_frame_t *frame,
+mano_play_notice_stack_measure(const mano_frame_t *frame,
                                const mano_play_ui_notice_list_t *notices);
 
 /// Hands the lines that fall out of the height budget to their fade out.
 void mano_play_notice_stack_trim(
-    mano_play_ui_notice_list_t *notices,
+    const mano_play_ui_notice_list_t *notices,
     const mano_play_notice_measure_list_t *measures, float budget);
 
 /// Places one notice under the ones above it and paints it.
-void mano_play_notice_stack_layout(mano_frame_t *frame,
+void mano_play_notice_stack_layout(const mano_frame_t *frame,
                                    mano_play_ui_notice_t *notice,
                                    const mano_play_notice_measure_t *measure,
                                    float *next_y);

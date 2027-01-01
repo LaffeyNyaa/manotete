@@ -17,25 +17,26 @@ size_t mano_drag_list_slot(const mano_reorder_list_view_t *view, size_t index) {
     return mano_reorder_list_slot(view, index);
 }
 
-void mano_drag_list_begin(mano_reorder_list_view_t *view, size_t index,
+void mano_drag_list_begin(const mano_reorder_list_view_t *view, size_t index,
                           mano_point_t at, mano_rect_t slot) {
     mano_reorder_list_begin(view, index, at, slot);
 }
 
-void mano_drag_list_begin_touch(mano_reorder_list_view_t *view, size_t index,
-                                mano_rect_t slot) {
+void mano_drag_list_begin_touch(const mano_reorder_list_view_t *view,
+                                size_t index, mano_rect_t slot) {
     mano_reorder_list_begin_touch(view, index, slot);
 }
 
-void mano_drag_list_hover(mano_reorder_list_view_t *view, size_t slot) {
+void mano_drag_list_hover(const mano_reorder_list_view_t *view, size_t slot) {
     mano_reorder_list_hover(view, slot);
 }
 
-void mano_drag_list_animate(mano_reorder_list_view_t *view, float delta,
+void mano_drag_list_animate(const mano_reorder_list_view_t *view, float delta,
                             const mano_rect_t *cells, size_t count) {
     mano_reorder_list_animate(view, delta, cells, count);
 }
 
-bool mano_drag_list_end(mano_reorder_list_view_t *view, size_t *clicked) {
+bool mano_drag_list_end(const mano_reorder_list_view_t *view,
+                        const size_t *clicked) {
     return mano_reorder_list_end(view, clicked);
 }

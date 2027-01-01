@@ -8,7 +8,7 @@
 
 /// Button transitions of one frame, bundled so a flag can never land in
 /// another flag's slot.
-typedef struct mano_mouse_flags {
+typedef struct {
     bool down;
     bool pressed;
     bool released;
@@ -19,13 +19,13 @@ typedef struct mano_mouse_flags {
 
 /// One frame's wheel motion: the notches accumulated this frame and whether a
 /// scrolling surface already claimed them.
-typedef struct mano_wheel_state {
+typedef struct {
     float step;
     bool used;
 } mano_wheel_state_t;
 
 /// Everything the pointer and touch contribute to one frame.
-typedef struct mano_pointer_values {
+typedef struct {
     mano_point_t mouse;
     mano_mouse_flags_t buttons;
     mano_wheel_state_t wheel;

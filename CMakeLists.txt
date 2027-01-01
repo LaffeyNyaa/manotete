@@ -113,7 +113,6 @@ set(MANO_LICENSE_GENERATED_SOURCE
 
 set(MANO_LICENSE_TEXTS
     "${PROJECT_SOURCE_DIR}/licenses/dr_mp3.txt"
-    "${PROJECT_SOURCE_DIR}/licenses/enet.txt"
     "${PROJECT_SOURCE_DIR}/licenses/freetype.txt"
     "${PROJECT_SOURCE_DIR}/licenses/glslang.txt"
     "${PROJECT_SOURCE_DIR}/licenses/gradle.txt"
@@ -123,11 +122,9 @@ set(MANO_LICENSE_TEXTS
     "${PROJECT_SOURCE_DIR}/licenses/libvorbis.txt"
     "${PROJECT_SOURCE_DIR}/licenses/libwebp.txt"
     "${PROJECT_SOURCE_DIR}/licenses/mbedtls.txt"
-    "${PROJECT_SOURCE_DIR}/licenses/miniz.txt"
     "${PROJECT_SOURCE_DIR}/licenses/octicons.txt"
     "${PROJECT_SOURCE_DIR}/licenses/openssl.txt"
     "${PROJECT_SOURCE_DIR}/licenses/sdl.txt"
-    "${PROJECT_SOURCE_DIR}/licenses/speexdsp.txt"
     "${PROJECT_SOURCE_DIR}/licenses/spirv-cross.txt"
     "${PROJECT_SOURCE_DIR}/licenses/spirv-headers.txt"
     "${PROJECT_SOURCE_DIR}/licenses/stb.txt"
@@ -204,16 +201,6 @@ find_package(freetype CONFIG REQUIRED)
 find_package(WebP CONFIG REQUIRED)
 find_package(CURL CONFIG REQUIRED)
 find_package(Vorbis CONFIG REQUIRED)
-find_package(unofficial-enet CONFIG REQUIRED)
-find_package(miniz CONFIG REQUIRED)
-
-# speexdsp publishes no CMake package, only headers and the library itself.
-find_path(MANO_SPEEXDSP_INCLUDE_DIR NAMES speex/speex_resampler.h REQUIRED)
-find_library(MANO_SPEEXDSP_LIBRARY NAMES speexdsp REQUIRED)
-
-# stb is an implementation-only dependency: its headers are included with angle
-# brackets and none of its symbols leave a translation unit.
-find_path(MANO_STB_INCLUDE_DIR NAMES stb_image.h REQUIRED)
 
 add_library(mano_core STATIC ${MANO_CORE_SOURCES})
 
@@ -238,22 +225,12 @@ target_include_directories(
 target_link_libraries(
     mano_engine
     PUBLIC mano_core SDL3::SDL3
-    PRIVATE ZLIB::ZLIB
-            unofficial::enet::enet
-            Vorbis::vorbisfile
-            Vorbis::vorbisenc
-            ${MANO_SPEEXDSP_LIBRARY}
-            WebP::webp
-            Freetype::Freetype
-            CURL::libcurl
-            miniz::miniz)
-
-target_include_directories(mano_engine PRIVATE ${MANO_SPEEXDSP_INCLUDE_DIR})
+    PRIVATE ZLIB::ZLIB Vorbis::vorbisfile Vorbis::vorbisenc WebP::webp
+            Freetype::Freetype CURL::libcurl)
 
 # Vendored upstream headers stay verbatim, so they compile as system includes.
-target_include_directories(
-    mano_engine SYSTEM PRIVATE ${MANO_STB_INCLUDE_DIR}
-                               ${PROJECT_SOURCE_DIR}/third_party)
+target_include_directories(mano_engine SYSTEM
+                           PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 
 if(WIN32 AND NOT ANDROID)
     # Media Foundation and the D3D11/DXGI platform layer of the engine.
@@ -285,7 +262,7 @@ target_link_libraries(
     mano_game
     PUBLIC mano_engine SDL3::SDL3
     PRIVATE WebP::webp Freetype::Freetype CURL::libcurl Vorbis::vorbisfile
-            Vorbis::vorbisenc unofficial::enet::enet)
+            Vorbis::vorbisenc)
 
 mano_configure_target(mano_game)
 

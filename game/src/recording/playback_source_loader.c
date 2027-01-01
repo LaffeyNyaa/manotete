@@ -30,7 +30,7 @@ static void source_loader_fail(mano_replay_derive_result_t *result,
 }
 
 bool mano_playback_source_loader_read_manifest(
-    const char *directory, size_t directory_size, mano_manifest_t *loaded,
+    const char *directory, size_t directory_size, const mano_manifest_t *loaded,
     mano_replay_derive_result_t *result) {
     char *error = NULL;
     char *manifest_path = NULL;

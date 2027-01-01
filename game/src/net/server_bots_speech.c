@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/core/utf8.h"
 #include "manotete/game/data/model_types.h"
@@ -108,14 +109,18 @@ bool mano_bot_utterance_perceived(const mano_server_bot_t *bot,
     return true;
 }
 
-bool mano_bot_speech_synthesized(const mano_server_bot_t *bot,
-                                 const mano_server_data_t *data) {
+mano_status_t mano_bot_speech_synthesized(const mano_server_bot_t *bot,
+                                          const mano_server_data_t *data) {
     if (bot == NULL || data == NULL || !data->voice_synthesis) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
-    return data->voice_online || data->voice_fish ||
-           bot->character.voice != NULL;
+    if (data->voice_online || data->voice_fish ||
+        bot->character.voice != NULL) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
 void mano_bot_resolve_voice_waits(mano_server_bot_t *bot,
@@ -420,22 +425,22 @@ void mano_bot_observe_leave(mano_server_state_t *state, const char *name,
     observe_presence(state, name, name_size, exclude_id, "left");
 }
 
-static bool scene_adjacent(const mano_play_map_t *map, int32_t from,
-                           int32_t to) {
+static mano_status_t scene_adjacent(const mano_play_map_t *map, int32_t from,
+                                    int32_t to) {
     if (map == NULL || from < 0 || to < 0 ||
         (size_t)from >= map->scenes.count || (size_t)to >= map->scenes.count) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_scene_index_list_t *adjacent = &map->scenes.items[from].adjacent;
 
     for (size_t index = 0U; index < adjacent->count; ++index) {
         if (adjacent->items[index] == to) {
-            return true;
+            return MANO_OK;
         }
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }
 
 static void mirror_role(mano_server_data_t *data,
@@ -463,7 +468,7 @@ void mano_bot_move(mano_server_bots_t *controller, mano_server_bot_t *bot,
         data->room == NULL || scene < 0 ||
         (size_t)scene >= data->room->map.scenes.count ||
         scene == bot->info.scene ||
-        !scene_adjacent(&data->room->map, bot->info.scene, scene)) {
+        scene_adjacent(&data->room->map, bot->info.scene, scene) != MANO_OK) {
         return;
     }
 

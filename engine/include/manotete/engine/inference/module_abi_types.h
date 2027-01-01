@@ -31,7 +31,7 @@ struct mano_inference;
 /// Stage of one diagnostic record; the engine maps it to the localized
 /// sentence it prints. The numeric values are the module's C ABI, so appended
 /// stages keep every earlier code's meaning.
-typedef enum mano_log_stage {
+typedef enum {
     MANO_LOG_STAGE_MODEL_PATH_MISSING = 0,
     MANO_LOG_STAGE_GGUF_PARSED,
     MANO_LOG_STAGE_TRANSLATION_LOADING,
@@ -54,7 +54,7 @@ typedef enum mano_log_stage {
 /// One glossary entry in the module's C ABI; the fixed arrays keep the struct
 /// free of allocation so it crosses the library boundary unchanged. Both
 /// arrays are NUL-terminated C strings.
-typedef struct mano_term {
+typedef struct {
     char source[256];
     char target[256];
 } mano_term_t;
@@ -76,7 +76,7 @@ typedef void (*mano_log_callback_t)(void *userdata, mano_log_level_t level,
 /// Adapter between the engine's cancellation probe and the module's callback:
 /// it lives on the caller's stack for the duration of the module call, because
 /// the module only polls it while that call runs.
-typedef struct mano_cancel_gate {
+typedef struct {
     mano_cancelled_fn_t cancelled;
     void *user;
 } mano_cancel_gate_t;

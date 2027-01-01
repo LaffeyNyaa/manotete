@@ -44,17 +44,15 @@ static const mano_platform_encoder_ops_t *select_platform_ops(void) {
 #endif
 }
 
-bool mano_encoder_record_error(mano_encoder_t *encoder,
+void mano_encoder_record_error(mano_encoder_t *encoder,
                                mano_encoder_failure_t error) {
     if (encoder == NULL) {
-        return false;
+        return;
     }
 
     if (encoder->failure == MANO_ENCODER_FAILURE_NONE) {
         encoder->failure = error;
     }
-
-    return false;
 }
 
 int64_t mano_encoder_audio_timestamp(const mano_encoder_t *encoder) {
@@ -114,56 +112,55 @@ static bool config_is_valid(const mano_encoder_config_t *settings) {
            settings->height > 0 && settings->frame_rate > 0;
 }
 
-bool mano_encoder_open(mano_encoder_t *encoder,
-                       const mano_encoder_config_t *settings) {
-    if (encoder == NULL) {
-        return false;
-    }
-
-    if (encoder->ops == NULL) {
-        return mano_encoder_record_error(encoder,
-                                         MANO_ENCODER_FAILURE_UNSUPPORTED);
+mano_status_t mano_encoder_open(mano_encoder_t *encoder,
+                                const mano_encoder_config_t *settings) {
+    if (encoder == NULL || encoder->ops == NULL) {
+        mano_encoder_record_error(encoder, MANO_ENCODER_FAILURE_UNSUPPORTED);
+        return MANO_ERR_UNSUPPORTED;
     }
 
     // One handle owns one output, so a second open would leak the first one's
     // file and streams.
     if (encoder->open || !config_is_valid(settings)) {
-        return mano_encoder_record_error(encoder,
-                                         MANO_ENCODER_FAILURE_OPEN_FAILED);
+        mano_encoder_record_error(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_INVALID;
     }
 
     encoder->platform = encoder->ops->create();
 
     if (encoder->platform == NULL) {
-        return mano_encoder_record_error(encoder,
-                                         MANO_ENCODER_FAILURE_OPEN_FAILED);
+        mano_encoder_record_error(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_IO;
     }
 
     encoder->frame_rate = settings->frame_rate;
 
-    if (!encoder->ops->do_open(encoder, encoder->platform, settings) &&
-        encoder->failure == MANO_ENCODER_FAILURE_NONE) {
-        return mano_encoder_record_error(encoder,
-                                         MANO_ENCODER_FAILURE_OPEN_FAILED);
-    }
+    const mano_status_t status =
+        encoder->ops->do_open(encoder, encoder->platform, settings);
 
-    if (encoder->failure != MANO_ENCODER_FAILURE_NONE) {
-        return false;
+    if (status != MANO_OK) {
+        if (encoder->failure == MANO_ENCODER_FAILURE_NONE) {
+            mano_encoder_record_error(encoder,
+                                      MANO_ENCODER_FAILURE_OPEN_FAILED);
+        }
+
+        return status;
     }
 
     encoder->open = true;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_encoder_write_video(mano_encoder_t *encoder, const uint8_t *rgba) {
+mano_status_t mano_encoder_write_video(mano_encoder_t *encoder,
+                                       const uint8_t *rgba) {
     if (encoder == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (!encoder->open || encoder->cancelled || encoder->finished ||
         rgba == NULL) {
-        return mano_encoder_record_error(encoder,
-                                         MANO_ENCODER_FAILURE_VIDEO_FAILED);
+        mano_encoder_record_error(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+        return MANO_ERR_STATE;
     }
 
     const int64_t base = encoder->ops->time_base();
@@ -174,39 +171,38 @@ bool mano_encoder_write_video(mano_encoder_t *encoder, const uint8_t *rgba) {
         base / encoder->frame_rate,
     };
 
-    if (!encoder->ops->do_write_video(encoder, encoder->platform, &frame)) {
+    const mano_status_t status =
+        encoder->ops->do_write_video(encoder, encoder->platform, &frame);
+
+    if (status != MANO_OK) {
         if (encoder->failure == MANO_ENCODER_FAILURE_NONE) {
-            return mano_encoder_record_error(encoder,
-                                             MANO_ENCODER_FAILURE_VIDEO_FAILED);
+            mano_encoder_record_error(encoder,
+                                      MANO_ENCODER_FAILURE_VIDEO_FAILED);
         }
 
-        return false;
+        return status;
     }
 
     ++encoder->frame_index;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_encoder_write_audio(mano_encoder_t *encoder, const int16_t *pcm,
-                              size_t frames) {
+mano_status_t mano_encoder_write_audio(mano_encoder_t *encoder,
+                                       const int16_t *pcm, size_t frames) {
     if (encoder == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
-    if (!encoder->open) {
-        return mano_encoder_record_error(encoder,
-                                         MANO_ENCODER_FAILURE_AUDIO_FAILED);
+    if (!encoder->open || encoder->cancelled || encoder->finished ||
+        pcm == NULL) {
+        mano_encoder_record_error(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+        return MANO_ERR_STATE;
     }
 
     // An empty block succeeds whatever else the handle is doing, the same
     // short-circuit the original base class took.
     if (frames == 0U) {
-        return true;
-    }
-
-    if (encoder->cancelled || encoder->finished || pcm == NULL) {
-        return mano_encoder_record_error(encoder,
-                                         MANO_ENCODER_FAILURE_AUDIO_FAILED);
+        return MANO_OK;
     }
 
     size_t offset = 0U;
@@ -218,43 +214,45 @@ bool mano_encoder_write_audio(mano_encoder_t *encoder, const int16_t *pcm,
                                  ? remaining
                                  : MANO_AUDIO_CHUNK_FRAMES;
 
-        if (!encoder->ops->do_write_audio(encoder, encoder->platform,
-                                          pcm + offset * MANO_AUDIO_CHANNELS,
-                                          chunk)) {
+        const mano_status_t status = encoder->ops->do_write_audio(
+            encoder, encoder->platform, pcm + offset * MANO_AUDIO_CHANNELS,
+            chunk);
+
+        if (status != MANO_OK) {
             if (encoder->failure == MANO_ENCODER_FAILURE_NONE) {
-                return mano_encoder_record_error(
-                    encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+                mano_encoder_record_error(encoder,
+                                          MANO_ENCODER_FAILURE_AUDIO_FAILED);
             }
 
-            return false;
+            return status;
         }
 
         offset += chunk;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-bool mano_encoder_finish(mano_encoder_t *encoder) {
+mano_status_t mano_encoder_finish(mano_encoder_t *encoder) {
     if (encoder == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (!encoder->open || encoder->cancelled || encoder->finished) {
-        return mano_encoder_record_error(encoder,
-                                         MANO_ENCODER_FAILURE_FINISH_FAILED);
+        mano_encoder_record_error(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+        return MANO_ERR_STATE;
     }
 
-    const bool finalized = encoder->ops->do_finish(encoder, encoder->platform);
+    const mano_status_t status =
+        encoder->ops->do_finish(encoder, encoder->platform);
 
-    if (finalized) {
+    if (status == MANO_OK) {
         encoder->finished = true;
     } else if (encoder->failure == MANO_ENCODER_FAILURE_NONE) {
-        (void)mano_encoder_record_error(encoder,
-                                        MANO_ENCODER_FAILURE_FINISH_FAILED);
+        mano_encoder_record_error(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
     }
 
-    return finalized && encoder->failure == MANO_ENCODER_FAILURE_NONE;
+    return status;
 }
 
 void mano_encoder_cancel(mano_encoder_t *encoder) {

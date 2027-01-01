@@ -74,7 +74,7 @@ mano_script_bar_enabled_ops(bool out[MANO_SCRIPT_BAR_OPS], size_t index,
 }
 
 mano_script_bar_row_layout_t mano_script_bar_controls_measure_bar_row(
-    mano_frame_t *frame, const mano_text_style_t *readout_style,
+    const mano_frame_t *frame, const mano_text_style_t *readout_style,
     const char *readout, size_t readout_size) {
     mano_script_bar_row_layout_t layout;
     memset(&layout, 0, sizeof(layout));
@@ -113,8 +113,8 @@ mano_script_bar_row_layout_t mano_script_bar_controls_measure_bar_row(
     return layout;
 }
 
-void mano_script_bar_controls_apply_nav_prev(mano_game_t *game,
-                                             mano_script_state_t *state,
+void mano_script_bar_controls_apply_nav_prev(const mano_game_t *game,
+                                             const mano_script_state_t *state,
                                              bool scene_row) {
     if (scene_row) {
         size_t index = mano_script_state_scene_index(state);
@@ -140,8 +140,8 @@ void mano_script_bar_controls_apply_nav_prev(mano_game_t *game,
     mano_script_editor_host_reset_column_scroll(mano_game_script_ui(game));
 }
 
-void mano_script_bar_controls_apply_nav_next(mano_game_t *game,
-                                             mano_script_state_t *state,
+void mano_script_bar_controls_apply_nav_next(const mano_game_t *game,
+                                             const mano_script_state_t *state,
                                              bool scene_row) {
     if (scene_row) {
         mano_script_state_set_scene_index(
@@ -222,8 +222,8 @@ void mano_script_bar_controls_draw_bar_ops(
 }
 
 mano_script_top_bar_layout_t mano_script_bar_controls_measure_top_bar(
-    mano_frame_t *frame, mano_game_t *game, const mano_script_state_t *state,
-    mano_script_top_bar_geometry_t geometry) {
+    const mano_frame_t *frame, const mano_game_t *game,
+    const mano_script_state_t *state, mano_script_top_bar_geometry_t geometry) {
     const float right_edge = geometry.right_edge;
     const float saved_width = geometry.saved_width;
     const float width = geometry.width;
@@ -307,7 +307,7 @@ mano_script_top_bar_layout_t mano_script_bar_controls_measure_top_bar(
 }
 
 void mano_script_bar_controls_draw_top_buttons(
-    mano_game_t *game, mano_frame_t *frame, float alpha,
+    const mano_game_t *game, const mano_frame_t *frame, float alpha,
     const mano_script_top_bar_layout_t *layout) {
     const char *preview_scene = mano_script_tr("scriptPreviewScene");
     const char *preview_script = mano_script_tr("scriptPreviewScript");
@@ -407,8 +407,8 @@ void mano_script_bar_controls_draw_top_buttons(
     }
 }
 
-void mano_script_bar_controls_draw_back_and_title(mano_game_t *game,
-                                                  mano_frame_t *frame,
+void mano_script_bar_controls_draw_back_and_title(const mano_game_t *game,
+                                                  const mano_frame_t *frame,
                                                   float alpha,
                                                   float *right_edge) {
     const float back_width = mano_script_back_button_width(frame);
@@ -462,9 +462,9 @@ void mano_script_bar_controls_draw_back_and_title(mano_game_t *game,
     *right_edge = title_left + 13.0F + title_width;
 }
 
-void mano_script_bar_controls_draw_bar_row(mano_game_t *game,
-                                           mano_frame_t *frame,
-                                           mano_script_state_t *state,
+void mano_script_bar_controls_draw_bar_row(const mano_game_t *game,
+                                           const mano_frame_t *frame,
+                                           const mano_script_state_t *state,
                                            float alpha, float y,
                                            bool scene_row) {
     const mano_script_editor_host_t *host = mano_game_script_ui(game);

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/character_json.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/protocol_core.h"
@@ -41,18 +42,18 @@ void mano_bot_character_data_destroy(mano_bot_character_data_t *parsed) {
     parsed->sprite_rels.capacity = 0U;
 }
 
-bool mano_bot_parse_character(mano_bot_character_data_t *parsed,
-                              const char *text, size_t size) {
+mano_status_t mano_bot_parse_character(mano_bot_character_data_t *parsed,
+                                       const char *text, size_t size) {
     if (parsed == NULL || text == NULL) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     mano_character_json_t source;
     memset(&source, 0, sizeof(source));
 
-    if (!mano_parse_character_json(text, size, &source)) {
+    if (mano_parse_character_json(text, size, &source) != MANO_OK) {
         mano_character_json_destroy(&source);
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     mano_bot_character_data_destroy(parsed);
@@ -150,5 +151,5 @@ bool mano_bot_parse_character(mano_bot_character_data_t *parsed,
     }
 
     mano_character_json_destroy(&source);
-    return true;
+    return MANO_OK;
 }

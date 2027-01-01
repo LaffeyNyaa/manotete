@@ -80,31 +80,34 @@ mano_status_t mano_json_array_push(mano_json_t *array, mano_json_t *child);
 /// Adds or replaces the member named by the NUL-terminated `key` with `child`.
 /// @param child Ownership passes to `object` on success; on failure the node is
 /// destroyed unless it is `object` itself.
-/// @return True on success; false on allocation failure or an invalid argument.
-bool mano_json_set_owned(mano_json_t *object, const char *key,
-                         mano_json_t *child);
+/// @return OK, ERR_INVALID for an invalid argument, or ERR_ALLOC.
+mano_status_t mano_json_set_owned(mano_json_t *object, const char *key,
+                                  mano_json_t *child);
 
 /// Adds or replaces the member named by the NUL-terminated `key` with a copy
 /// of the NUL-terminated `text`; NULL `text` stores the empty string.
-/// @return True on success; false on allocation failure or an invalid argument.
-bool mano_json_set_string(mano_json_t *object, const char *key,
-                          const char *text);
+/// @return OK, ERR_INVALID for an invalid argument, or ERR_ALLOC.
+mano_status_t mano_json_set_string(mano_json_t *object, const char *key,
+                                   const char *text);
 
 /// Adds or replaces the member named by the NUL-terminated `key` with
 /// `value`.
-/// @return True on success; false on allocation failure or an invalid argument.
-bool mano_json_set_number(mano_json_t *object, const char *key, double value);
+/// @return OK, ERR_INVALID for an invalid argument, or ERR_ALLOC.
+mano_status_t mano_json_set_number(mano_json_t *object, const char *key,
+                                   double value);
 
 /// Adds or replaces the member named by the NUL-terminated `key` with
 /// `value`.
-/// @return True on success; false on allocation failure or an invalid argument.
-bool mano_json_set_bool(mano_json_t *object, const char *key, bool value);
+/// @return OK, ERR_INVALID for an invalid argument, or ERR_ALLOC.
+mano_status_t mano_json_set_bool(mano_json_t *object, const char *key,
+                                 bool value);
 
 /// Appends `child` as the last element of `array`, destroying `child` when the
 /// push fails.
 /// @param child Ownership passes to `array` on success.
-/// @return True on success; false on an invalid argument or allocation failure.
-bool mano_json_array_push_owned(mano_json_t *array, mano_json_t *child);
+/// @return OK, ERR_INVALID for an invalid argument, or ERR_ALLOC.
+mano_status_t mano_json_array_push_owned(mano_json_t *array,
+                                         mano_json_t *child);
 
 /// Reads the JSON number spelled by `size` bytes at `text`, independent of the
 /// C locale's decimal separator.

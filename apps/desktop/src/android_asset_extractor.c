@@ -70,8 +70,8 @@ write_asset_marker(const mano_android_asset_extractor_t *extractor) {
     free(marker.text);
 }
 
-static bool extract_asset(const char *base, size_t base_size, const char *name,
-                          size_t name_size) {
+static mano_status_t extract_asset(const char *base, size_t base_size,
+                                   const char *name, size_t name_size) {
     mano_text_result_t source = mano_file_join("assets", 6U, name, name_size);
 
     mano_text_result_t assets_dir =
@@ -89,28 +89,33 @@ static bool extract_asset(const char *base, size_t base_size, const char *name,
         parent = mano_file_parent_path(target.text, strlen(target.text));
     }
 
-    bool ok = false;
+    mano_status_t status = MANO_ERR_IO;
 
     if (parent.status == MANO_OK) {
-        ok = parent.text[0] == '\0' ||
-             mano_file_io_make_dir(parent.text, strlen(parent.text)) == MANO_OK;
+        status = parent.text[0] == '\0' ||
+                         mano_file_io_make_dir(parent.text,
+                                               strlen(parent.text)) == MANO_OK
+                     ? MANO_OK
+                     : MANO_ERR_IO;
     }
 
-    if (ok) {
+    if (status == MANO_OK) {
         if (source.status == MANO_OK) {
             const mano_bytes_result_t data =
                 mano_file_io_read(source.text, strlen(source.text));
 
             if (data.status == MANO_OK) {
-                ok = mano_file_io_write(target.text, strlen(target.text),
-                                        data.data, data.size) == MANO_OK;
+                status = mano_file_io_write(target.text, strlen(target.text),
+                                            data.data, data.size) == MANO_OK
+                             ? MANO_OK
+                             : MANO_ERR_IO;
 
                 free(data.data);
             } else {
-                ok = false;
+                status = data.status;
             }
         } else {
-            ok = false;
+            status = source.status;
         }
     }
 
@@ -118,7 +123,7 @@ static bool extract_asset(const char *base, size_t base_size, const char *name,
     free(target.text);
     free(assets_dir.text);
     free(source.text);
-    return ok;
+    return status;
 }
 
 mano_android_asset_extractor_t *mano_android_asset_extractor_create(void) {
@@ -221,7 +226,8 @@ void mano_android_asset_extractor_extract(
             memcpy(name, list.text + cursor, name_size);
             name[name_size] = '\0';
 
-            if (!extract_asset(extractor->base, base_size, name, name_size)) {
+            if (extract_asset(extractor->base, base_size, name, name_size) !=
+                MANO_OK) {
                 mano_log_message_args(MANO_LOG_LEVEL_ERROR,
                                       "logAssetExtractFailed", name);
 

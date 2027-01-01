@@ -33,7 +33,7 @@ void mano_video_pcm_block_reader_destroy(
 }
 
 size_t mano_video_pcm_block_reader_read(mano_video_pcm_block_reader_t *reader,
-                                        int16_t *buffer, size_t frames) {
+                                        const int16_t *buffer, size_t frames) {
     if (reader == NULL || buffer == NULL) {
         return 0U;
     }

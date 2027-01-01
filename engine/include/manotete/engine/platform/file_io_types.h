@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /// The kind of filesystem change whose failure the game reports to the player.
-typedef enum mano_file_operation {
+typedef enum {
     MANO_FILE_OPERATION_WRITE = 0,
     MANO_FILE_OPERATION_REMOVE,
     MANO_FILE_OPERATION_MAKE_DIR,
@@ -15,14 +15,14 @@ typedef enum mano_file_operation {
 
 /// Which directory entries a scan reports; the libraries hold both packages and
 /// folders, and every caller needs one kind only.
-typedef enum mano_file_entry_filter {
+typedef enum {
     MANO_FILE_ENTRY_FILTER_ALL = 0,
     MANO_FILE_ENTRY_FILTER_FILES,
     MANO_FILE_ENTRY_FILTER_DIRECTORIES
 } mano_file_entry_filter_t;
 
 /// What a path names; `MISSING` covers every path that cannot be inspected.
-typedef enum mano_file_kind {
+typedef enum {
     MANO_FILE_KIND_MISSING = 0,
     MANO_FILE_KIND_FILE,
     MANO_FILE_KIND_DIRECTORY,
@@ -32,7 +32,7 @@ typedef enum mano_file_kind {
 /// One path's inspected state. `size` is zero for a directory and `modified` is
 /// seconds since the Unix epoch, meaningful only compared with an earlier
 /// reading of the same path.
-typedef struct mano_file_info {
+typedef struct {
     mano_file_kind_t kind;
     uint64_t size;
     int64_t modified;
@@ -42,7 +42,7 @@ typedef struct mano_file_info {
 /// is the point: a reversed pair overwrites the source instead of failing. Both
 /// paths are borrowed byte ranges the callee only reads and need not be
 /// NUL-terminated.
-typedef struct mano_file_path_pair {
+typedef struct {
     const char *source;
     size_t source_size;
     const char *destination;
@@ -53,7 +53,7 @@ typedef struct mano_file_path_pair {
 /// `detail` carries the platform error text for the log and never reaches the
 /// dialog, whose body stays localized. Both byte ranges are borrowed and stay
 /// valid only for the duration of the reporting call.
-typedef struct mano_file_failure {
+typedef struct {
     mano_file_operation_t operation;
     const char *path;
     size_t path_size;

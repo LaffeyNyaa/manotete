@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/game/core/game.h"
@@ -232,19 +233,19 @@ bool mano_headless_server_open(mano_headless_server_t *server,
     return true;
 }
 
-bool mano_headless_server_tick(mano_headless_server_t *server) {
+mano_status_t mano_headless_server_tick(mano_headless_server_t *server) {
     mano_session_t *session;
     mano_session_context_t *context;
     SDL_Event event;
 
     if (server == NULL || server->game == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     session = mano_game_session(server->game);
 
     if (session == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_session_update(session);
@@ -266,7 +267,7 @@ bool mano_headless_server_tick(mano_headless_server_t *server) {
         if (event.type == SDL_EVENT_QUIT) {
             mano_game_set_session(server->game, NULL);
             mano_session_destroy(session);
-            return false;
+            return MANO_ERR_INVALID;
         }
     }
 
@@ -274,10 +275,10 @@ bool mano_headless_server_tick(mano_headless_server_t *server) {
         server->failed = context->error != NULL && context->error[0] != '\0';
         mano_game_set_session(server->game, NULL);
         mano_session_destroy(session);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 bool mano_headless_server_failed(const mano_headless_server_t *server) {

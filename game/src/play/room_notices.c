@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"

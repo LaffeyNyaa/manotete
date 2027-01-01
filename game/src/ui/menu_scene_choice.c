@@ -53,8 +53,8 @@ static bool random_scene(const mano_play_room_t *room, bool has_exclude,
 }
 
 bool mano_menu_scene_choose(const mano_play_room_t *room,
-                            mano_camera_scene_choice_t choice, uint32_t *seed,
-                            int *out_scene) {
+                            mano_camera_scene_choice_t choice,
+                            const uint32_t *seed, int *out_scene) {
     if (choice.has_speaking &&
         (size_t)choice.speaking < room->map.scenes.count) {
         *out_scene = choice.speaking;

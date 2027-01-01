@@ -254,12 +254,12 @@ void mano_play_view_layer_close(mano_play_view_t *view, size_t index) {
     }
 }
 
-void mano_play_view_close_return_menu_confirmation(mano_game_t *game) {
+void mano_play_view_close_return_menu_confirmation(const mano_game_t *game) {
     *mano_game_return_menu_confirm_open(game) = false;
     *mano_game_return_menu_confirm_alpha(game) = 0.0F;
 }
 
-void mano_play_view_draw_play_loading(mano_frame_t *frame) {
+void mano_play_view_draw_play_loading(const mano_frame_t *frame) {
     const mano_frame_metrics_t *metrics = mano_frame_metrics_of(frame);
     const float dp_height = (float)mano_frame_metrics_dp_height(metrics);
     const float dp_width = (float)mano_frame_metrics_dp_width(metrics);

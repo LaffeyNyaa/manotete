@@ -25,7 +25,7 @@ void mano_command_line_parser_destroy(mano_command_line_parser_t *parser);
 /// @return OK when accepted, ERR_PARSE when the arguments were refused,
 ///         ERR_INVALID for a NULL argument, or ERR_ALLOC.
 mano_status_t mano_command_line_parser_parse(mano_command_line_parser_t *parser,
-                                             int argc, char *argv[],
+                                             int argc, char *const argv[],
                                              mano_command_line_t *out);
 
 #endif // MANO_APPS_COMMAND_LINE_PARSER_H

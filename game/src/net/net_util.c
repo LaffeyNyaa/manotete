@@ -6,20 +6,25 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/hash.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/utf8.h"
 #include "manotete/game/net/wire_writer.h"
 #include "manotete/game/text/utf8.h"
 
-bool mano_net_bytes_equal(const uint8_t *left, const uint8_t *right,
-                          size_t size) {
+mano_status_t mano_net_bytes_equal(const uint8_t *left, const uint8_t *right,
+                                   size_t size) {
     if (size == 0U) {
-        return true;
+        return MANO_OK;
     }
 
-    return left != NULL && right != NULL && memcmp(left, right, size) == 0;
+    if (left != NULL && right != NULL && memcmp(left, right, size) == 0) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
-bool mano_net_hash_equal(const uint8_t *left, const uint8_t *right) {
+mano_status_t mano_net_hash_equal(const uint8_t *left, const uint8_t *right) {
     return mano_net_bytes_equal(left, right, MANO_HASH_SIZE);
 }
 
@@ -142,9 +147,9 @@ static int hex_digit(char character) {
     return -1;
 }
 
-bool mano_net_hash_from_hex(const char *hex, uint8_t *out) {
+mano_status_t mano_net_hash_from_hex(const char *hex, uint8_t *out) {
     if (hex == NULL || out == NULL) {
-        return false;
+        return MANO_ERR_NOT_FOUND;
     }
 
     for (size_t index = 0U; index < MANO_HASH_SIZE; ++index) {
@@ -152,13 +157,17 @@ bool mano_net_hash_from_hex(const char *hex, uint8_t *out) {
         const int low = hex_digit(hex[index * 2U + 1U]);
 
         if (high < 0 || low < 0) {
-            return false;
+            return MANO_ERR_NOT_FOUND;
         }
 
         out[index] = (uint8_t)((high << 4) | low);
     }
 
-    return hex[MANO_HASH_SIZE * 2U] == '\0';
+    if (hex[MANO_HASH_SIZE * 2U] == '\0') {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_NOT_FOUND;
 }
 
 void mano_net_field_copy(char *field, size_t capacity, const char *text,

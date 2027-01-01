@@ -11,7 +11,7 @@
 #include "manotete/engine/ui/types.h"
 
 /// Which end of an overlong single line `mano_text_engine_elide` keeps.
-typedef enum mano_text_elide_side {
+typedef enum {
     MANO_TEXT_ELIDE_END = 0,
     MANO_TEXT_ELIDE_START
 } mano_text_elide_side_t;

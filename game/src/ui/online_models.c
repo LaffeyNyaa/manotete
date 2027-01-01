@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/online/online_providers.h"

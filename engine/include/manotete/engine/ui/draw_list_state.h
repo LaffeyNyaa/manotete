@@ -38,9 +38,10 @@ void mano_draw_list_state_gather_chunk(mano_draw_list_state_t *state);
 
 /// Rebases the chunk's indices onto its first vertex and uploads them with the
 /// vertices they address.
-/// @return True when the upload succeeded.
-bool mano_draw_list_state_upload_chunk(mano_draw_list_state_t *state,
-                                       mano_renderer_t *gpu);
+/// @return OK, ERR_INVALID for a NULL argument or an empty chunk, or the
+/// upload's own failure.
+mano_status_t mano_draw_list_state_upload_chunk(mano_draw_list_state_t *state,
+                                                mano_renderer_t *gpu);
 
 /// Draws every part of the chunk gathered last, each with its own clip, text
 /// mode, texture and cross-fade.

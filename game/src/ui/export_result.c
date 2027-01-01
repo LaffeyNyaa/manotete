@@ -25,7 +25,7 @@ static const char *export_reason_key(mano_video_export_error_t error) {
     }
 }
 
-void mano_export_result_report(mano_game_t *game) {
+void mano_export_result_report(const mano_game_t *game) {
     mano_script_state_t *state = mano_game_script_view(game);
 
     if (state == NULL) {

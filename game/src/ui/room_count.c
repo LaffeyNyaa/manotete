@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "manotete/engine/core/status.h"
+
 mano_text_result_t mano_format_room_count(unsigned present, unsigned limit) {
     char *text = malloc(32U);
 

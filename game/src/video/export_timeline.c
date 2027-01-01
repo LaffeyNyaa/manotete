@@ -3,21 +3,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/play/room_runtime.h"
 #include "manotete/game/video/export_timeline_walk.h"
 #include "manotete/game/video/timeline.h"
 
-static bool grow(void **items, size_t *capacity, size_t element_size) {
+static mano_status_t grow(void **items, size_t *capacity, size_t element_size) {
     const size_t next = *capacity == 0U ? 4U : *capacity * 2U;
     void *block = realloc(*items, next * element_size);
 
     if (block == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     *items = block;
     *capacity = next;
-    return true;
+    return MANO_OK;
 }
 
 mano_status_t
@@ -28,8 +29,8 @@ mano_video_export_line_list_push(mano_video_export_line_list_t *list,
     }
 
     if (list->count == list->capacity &&
-        !grow((void **)&list->items, &list->capacity,
-              sizeof(mano_video_export_line_t))) {
+        grow((void **)&list->items, &list->capacity,
+             sizeof(mano_video_export_line_t)) != MANO_OK) {
         return MANO_ERR_ALLOC;
     }
 
@@ -62,8 +63,8 @@ mano_video_timeline_line_list_push(mano_video_timeline_line_list_t *list,
     }
 
     if (list->count == list->capacity &&
-        !grow((void **)&list->items, &list->capacity,
-              sizeof(mano_video_timeline_line_t))) {
+        grow((void **)&list->items, &list->capacity,
+             sizeof(mano_video_timeline_line_t)) != MANO_OK) {
         return MANO_ERR_ALLOC;
     }
 
@@ -78,7 +79,8 @@ mano_status_t mano_video_double_list_push(mano_video_double_list_t *list,
     }
 
     if (list->count == list->capacity &&
-        !grow((void **)&list->items, &list->capacity, sizeof(double))) {
+        grow((void **)&list->items, &list->capacity, sizeof(double)) !=
+            MANO_OK) {
         return MANO_ERR_ALLOC;
     }
 

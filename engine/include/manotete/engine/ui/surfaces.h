@@ -10,7 +10,7 @@
 /// border framing it. Bundled because a fill and a border handed over as two
 /// adjacent colours can silently trade places and paint a framed fill with a
 /// coloured frame.
-typedef struct mano_panel_look {
+typedef struct {
     mano_color_t face;
     mano_color_t line;
 

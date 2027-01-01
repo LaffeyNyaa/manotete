@@ -67,8 +67,9 @@ float mano_script_edit_add_actor_band_height(void) {
 }
 
 void mano_script_editor_host_draw_actors(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame, mano_rect_t view,
-                                         mano_script_state_t *state,
+                                         const mano_frame_t *frame,
+                                         mano_rect_t view,
+                                         const mano_script_state_t *state,
                                          float alpha, mano_rect_t content,
                                          float *y) {
     const mano_game_t *game = mano_script_editor_host_owner(host);
@@ -179,8 +180,8 @@ static bool mano_script_edit_actor_list_push(mano_script_actor_list_t *list) {
 }
 
 void mano_script_editor_host_draw_add_actor(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, float alpha,
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, float alpha,
     mano_script_edit_add_actor_place_t place) {
     const mano_game_t *game = mano_script_editor_host_owner(host);
     mano_script_line_t *line = mano_script_editor_host_selected_line(host);

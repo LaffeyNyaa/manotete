@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_export_dialog.h"
+﻿#include "manotete/game/ui/script_export_dialog.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +46,7 @@ static bool mano_script_export_target_exists(const char *path) {
     return status == MANO_OK && exists;
 }
 
-static void mano_script_export_start(mano_game_t *game,
+static void mano_script_export_start(const mano_game_t *game,
                                      mano_video_export_session_t *session) {
     const int resolution =
         session->resolution < 0
@@ -91,9 +91,10 @@ static void mano_script_export_choice_pick(int index, void *user) {
 }
 
 static void mano_script_export_draw_choice_row(
-    mano_frame_t *frame, mano_panel_block_t *block, mano_rect_t control,
-    const char *const *options, size_t count, mano_widget_id_t id,
-    mano_dropdown_state_t *state, int *selected, float opacity) {
+    const mano_frame_t *frame, const mano_panel_block_t *block,
+    mano_rect_t control, const char *const *options, size_t count,
+    mano_widget_id_t id, mano_dropdown_state_t *state, int *selected,
+    float opacity) {
     if (count == 0) {
         return;
     }
@@ -118,8 +119,8 @@ static void mano_script_export_draw_choice_row(
 }
 
 static void mano_script_export_draw_path_row(
-    mano_frame_t *frame, mano_game_t *game, mano_rect_t control,
-    mano_video_export_session_t *session, float opacity) {
+    const mano_frame_t *frame, const mano_game_t *game, mano_rect_t control,
+    const mano_video_export_session_t *session, float opacity) {
     const char *browse = mano_script_tr("videoExportBrowse");
 
     const float measured_browse = mano_screen_button_width(
@@ -208,7 +209,7 @@ static void mano_script_export_draw_path_row(
 }
 
 void mano_script_export_dialog_advance(mano_video_export_session_t *session,
-                                       mano_frame_t *frame) {
+                                       const mano_frame_t *frame) {
     const float delta = mano_frame_metrics_dt(mano_frame_metrics_of(frame));
 
     if (!session->settings_open) {
@@ -225,8 +226,8 @@ void mano_script_export_dialog_advance(mano_video_export_session_t *session,
 }
 
 void mano_script_export_dialog_draw_setting_rows(
-    mano_frame_t *frame, mano_game_t *game,
-    mano_video_export_session_t *session, mano_panel_block_t *block,
+    const mano_frame_t *frame, const mano_game_t *game,
+    const mano_video_export_session_t *session, const mano_panel_block_t *block,
     mano_rect_t content, float opacity) {
     const mano_row_share_t share = {0.34F};
     float top = content.y + MANO_FORM_ROW_GAP;
@@ -316,8 +317,8 @@ void mano_script_export_dialog_draw_setting_rows(
 }
 
 void mano_script_export_dialog_draw_settings_footer(
-    mano_game_t *game, mano_video_export_session_t *session,
-    mano_frame_t *frame, mano_rect_t content, float opacity) {
+    const mano_game_t *game, mano_video_export_session_t *session,
+    const mano_frame_t *frame, mano_rect_t content, float opacity) {
     const mano_rect_t footer = {
         content.x,
         content.y + content.h - MANO_THEME_MODAL_FOOTER_HEIGHT,
@@ -361,8 +362,8 @@ void mano_script_export_dialog_draw_settings_footer(
 }
 
 void mano_script_export_dialog_draw_overwrite_prompt(
-    mano_game_t *game, mano_video_export_session_t *session,
-    mano_frame_t *frame) {
+    const mano_game_t *game, mano_video_export_session_t *session,
+    const mano_frame_t *frame) {
     if (!session->overwrite_pending &&
         !mano_fade_visible(&session->overwrite)) {
         return;

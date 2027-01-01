@@ -24,14 +24,15 @@ void mano_video_export_job_destroy(mano_video_export_job_t *job);
 /// Snapshots the script data and starts the audio worker and the offscreen
 /// preview; call once when the user confirms the settings.
 void mano_video_export_job_start(mano_video_export_job_t *job,
-                                 mano_game_t *game,
+                                 const mano_game_t *game,
                                  const mano_video_export_settings_t *chosen);
 
 /// Advances preparation, renders a bounded number of offscreen frames and
 /// polls the encoder; call every frame while the job is alive.
 /// @return The phase after this update.
 mano_video_export_phase_t
-mano_video_export_job_update(mano_video_export_job_t *job, mano_game_t *game);
+mano_video_export_job_update(mano_video_export_job_t *job,
+                             const mano_game_t *game);
 
 /// Requests cancellation; updates stop the capture at once and join the
 /// workers once their current block lets go.

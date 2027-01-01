@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/net/net_collections.h"
@@ -93,21 +94,25 @@ void mano_server_handle_item_list_request(mano_server_state_t *state,
 
         if (mano_protocol_wire_encode_item_list(
                 &header, records.items, records.count, buffer) == MANO_OK) {
-            (void)mano_server_packet_enqueue(peer->enet_peer,
-                                             MANO_MSG_ITEM_LIST, buffer->items,
-                                             buffer->count, true);
+            (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_ITEM_LIST,
+                                             buffer->items, buffer->count,
+                                             true);
         }
     }
 
     MANO_NET_LIST_DESTROY(&records);
 }
 
-static bool mano_item_admin_guard(mano_server_state_t *state,
-                                  uint32_t peer_id) {
+static mano_status_t mano_item_admin_guard(mano_server_state_t *state,
+                                           uint32_t peer_id) {
     const mano_server_peer_t *peer =
         mano_server_peer_by_id(mano_server_state_data(state), peer_id);
 
-    return peer != NULL && peer->admin && peer->ingame;
+    if (peer != NULL && peer->admin && peer->ingame) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
 static void mano_item_send_result(mano_server_state_t *state, uint32_t peer_id,
@@ -115,7 +120,7 @@ static void mano_item_send_result(mano_server_state_t *state, uint32_t peer_id,
     const mano_server_peer_t *peer =
         mano_server_peer_by_id(mano_server_state_data(state), peer_id);
 
-    if (peer == NULL || peer->enet_peer == NULL) {
+    if (peer == NULL || peer->net_peer == NULL) {
         return;
     }
 
@@ -126,7 +131,7 @@ static void mano_item_send_result(mano_server_state_t *state, uint32_t peer_id,
     result.reason = reason;
     result.item_id = id;
 
-    (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_ITEM_RESULT,
+    (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_ITEM_RESULT,
                                      &result, sizeof(result), true);
 }
 
@@ -145,7 +150,7 @@ void mano_server_handle_item_create(mano_server_state_t *state,
                                     size_t size) {
     if (state == NULL || data == NULL ||
         size < sizeof(mano_message_item_record_t) ||
-        !mano_item_admin_guard(state, peer_id)) {
+        mano_item_admin_guard(state, peer_id) != MANO_OK) {
         return;
     }
 
@@ -224,7 +229,7 @@ void mano_server_handle_item_update(mano_server_state_t *state,
                                     size_t size) {
     if (state == NULL || data == NULL ||
         size < sizeof(mano_message_item_record_t) ||
-        !mano_item_admin_guard(state, peer_id)) {
+        mano_item_admin_guard(state, peer_id) != MANO_OK) {
         return;
     }
 
@@ -283,7 +288,7 @@ void mano_server_handle_item_update(mano_server_state_t *state,
 
 void mano_server_handle_item_delete(mano_server_state_t *state,
                                     uint32_t peer_id, uint32_t id) {
-    if (!mano_item_admin_guard(state, peer_id)) {
+    if (mano_item_admin_guard(state, peer_id) != MANO_OK) {
         return;
     }
 

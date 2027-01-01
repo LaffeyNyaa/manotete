@@ -30,22 +30,23 @@ void mano_script_edit_stage_flow_sync_preview_target(
     bool preview, mano_script_edit_stage_target_t *target);
 
 void mano_script_edit_stage_flow_begin_stage_fade_if_changed(
-    mano_script_state_t *state, bool preview,
+    const mano_script_state_t *state, bool preview,
     const mano_script_edit_stage_target_t *target, const char *background);
 
-void mano_script_edit_stage_flow_advance_stage_fade(mano_script_state_t *state,
-                                                    float dt);
+void mano_script_edit_stage_flow_advance_stage_fade(
+    const mano_script_state_t *state, float dt);
 
 void mano_script_edit_stage_flow_commit_shown_stage(
-    mano_script_state_t *state, bool preview,
+    const mano_script_state_t *state, bool preview,
     const mano_script_edit_stage_target_t *target, const char *background);
 
 void mano_script_edit_stage_flow_reset_dialogue_scroll(
-    mano_frame_t *frame, mano_script_state_t *state, bool fade_active,
-    const mano_script_edit_stage_target_t *target);
+    const mano_frame_t *frame, const mano_script_state_t *state,
+    bool fade_active, const mano_script_edit_stage_target_t *target);
 
 void mano_script_edit_stage_flow_run_preview_flow(
-    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
-    const mano_map_t *map, const mano_script_edit_stage_target_t *target);
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_map_t *map,
+    const mano_script_edit_stage_target_t *target);
 
 #endif // MANO_GAME_UI_SCRIPT_EDIT_STAGE_FLOW_H

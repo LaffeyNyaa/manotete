@@ -27,6 +27,13 @@ void mano_tests_inference_bridge(void);
 void mano_tests_text_layout(void);
 void mano_tests_font_bake(void);
 void mano_tests_game_ui(void);
+void mano_tests_resampler_compare(void);
+void mano_tests_net_wire(void);
+void mano_tests_net_fragment_reassembly(void);
+void mano_tests_net_retransmit(void);
+void mano_tests_net_out_of_order(void);
+void mano_tests_net_backpressure(void);
+void mano_tests_net_unreliable(void);
 
 const mano_tests_case_t mano_tests_cases[] = {
     {"bytes_round_trip", mano_tests_bytes_round_trip},
@@ -54,6 +61,13 @@ const mano_tests_case_t mano_tests_cases[] = {
     {"text_layout", mano_tests_text_layout},
     {"font_bake", mano_tests_font_bake},
     {"game_ui", mano_tests_game_ui},
+    {"resampler_compare", mano_tests_resampler_compare},
+    {"net_wire", mano_tests_net_wire},
+    {"net_fragment_reassembly", mano_tests_net_fragment_reassembly},
+    {"net_retransmit", mano_tests_net_retransmit},
+    {"net_out_of_order", mano_tests_net_out_of_order},
+    {"net_backpressure", mano_tests_net_backpressure},
+    {"net_unreliable", mano_tests_net_unreliable},
 };
 
 const size_t mano_tests_case_count =

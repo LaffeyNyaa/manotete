@@ -4,7 +4,7 @@
 /// The codes a launch reports: a launch that never started and one that was
 /// interrupted keep their own code, so a supervisor can tell either from a
 /// plain success or failure.
-typedef enum mano_exit_code {
+typedef enum {
     MANO_EXIT_CODE_COMPLETED = 0,
     MANO_EXIT_CODE_FAILED = 1,
     MANO_EXIT_CODE_INTERRUPTED = 2,

@@ -45,7 +45,7 @@ mano_rect_t mano_card_cross_slot(mano_card_geometry_t card) {
     return value;
 }
 
-void mano_card_surface_draw_face(mano_frame_t *frame,
+void mano_card_surface_draw_face(const mano_frame_t *frame,
                                  const mano_card_geometry_t *card,
                                  const mano_card_face_look_t *look) {
     const mano_corners_t outer = mano_uniform_corners(card->radius);
@@ -88,7 +88,7 @@ void mano_card_surface_draw_face(mano_frame_t *frame,
     }
 }
 
-void mano_card_surface_draw_feedback(mano_frame_t *frame,
+void mano_card_surface_draw_feedback(const mano_frame_t *frame,
                                      const mano_card_geometry_t *card,
                                      const mano_card_feedback_t *feedback) {
     const mano_corners_t inner = face_corners(card->radius);
@@ -118,7 +118,7 @@ void mano_card_surface_draw_feedback(mano_frame_t *frame,
     }
 }
 
-void mano_card_surface_draw_bar(mano_frame_t *frame,
+void mano_card_surface_draw_bar(const mano_frame_t *frame,
                                 const mano_card_geometry_t *card,
                                 const mano_card_bar_look_t *bar) {
     if (bar->name == NULL || bar->name_size == 0) {
@@ -175,8 +175,9 @@ void mano_card_surface_draw_bar(mano_frame_t *frame,
     }
 }
 
-void mano_card_surface_draw_cross(mano_frame_t *frame, mano_widget_id_t id,
-                                  mano_widget_state_t *state,
+void mano_card_surface_draw_cross(const mano_frame_t *frame,
+                                  mano_widget_id_t id,
+                                  const mano_widget_state_t *state,
                                   const mano_card_geometry_t *card,
                                   bool enabled, float opacity) {
     const mano_rect_t box = mano_card_cross_slot(*card);
@@ -215,7 +216,7 @@ void mano_card_surface_draw_cross(mano_frame_t *frame, mano_widget_id_t id,
         mano_color_scaled_alpha(mano_theme_on_danger, opacity));
 }
 
-void mano_card_surface_draw_plus_mark(mano_frame_t *frame,
+void mano_card_surface_draw_plus_mark(const mano_frame_t *frame,
                                       const mano_card_geometry_t *card,
                                       float opacity) {
     const mano_text_style_t style = mano_make_text_style(

@@ -8,7 +8,7 @@
 #include "manotete/game/play/stage_motion.h"
 #include "manotete/game/ui/play_shared.h"
 
-void mano_play_stage_advance_script_actors(mano_play_stage_state_t *state,
+void mano_play_stage_advance_script_actors(const mano_play_stage_state_t *state,
                                            float dt) {
     if (state == NULL) {
         return;

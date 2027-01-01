@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -57,7 +58,7 @@ void mano_session_commands_send_chat(mano_session_t *session, const char *text,
     mano_wire_writer_destroy(writer);
 
     if (mano_session_client_send(session, MANO_MSG_CHAT, &message,
-                                 sizeof(message))) {
+                                 sizeof(message)) == MANO_OK) {
         mano_session_context_t *ctx = mano_session_context(session);
         ctx->chat_sent_ticks = mano_net_ticks();
     }

@@ -20,7 +20,7 @@
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-float mano_character_edit_persona_box_height(mano_frame_t *frame) {
+float mano_character_edit_persona_box_height(const mano_frame_t *frame) {
     const mano_text_style_t style =
         mano_make_text_style(MANO_THEME_BODY_SIZE, mano_theme_body_text,
                              MANO_TEXT_ALIGN_LEFT, 0.0F, MANO_FONT_FACE_BODY);
@@ -34,9 +34,9 @@ float mano_character_edit_persona_box_height(mano_frame_t *frame) {
 }
 
 void mano_character_edit_draw_persona_field(
-    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t content,
-    const mano_character_edit_metrics_t *metrics) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_character_state_t *view, mano_character_t *entry,
+    mano_rect_t content, const mano_character_edit_metrics_t *metrics) {
     const char *label = TR("characterPersona");
 
     const mano_form_field_row_t row_spec = {
@@ -72,7 +72,7 @@ void mano_character_edit_draw_persona_field(
     }
 }
 
-bool mano_character_edit_dialog_blocking(mano_game_t *game,
+bool mano_character_edit_dialog_blocking(const mano_game_t *game,
                                          const mano_character_state_t *view) {
     const bool fading = mano_fade_visible(&view->expression_modal) ||
                         mano_fade_visible(&view->terms_modal) ||
@@ -92,7 +92,7 @@ bool mano_character_edit_dialog_blocking(mano_game_t *game,
            fading;
 }
 
-void mano_character_edit_handle_escape(mano_frame_t *frame,
+void mano_character_edit_handle_escape(const mano_frame_t *frame,
                                        mano_character_state_t *view) {
     if (!mano_focus_state_interactive(mano_frame_focus(frame)) ||
         !mano_screen_escape_pressed(frame)) {
@@ -112,8 +112,8 @@ void mano_character_edit_handle_escape(mano_frame_t *frame,
     }
 }
 
-void mano_character_edit_latch_modal_targets(mano_game_t *game,
-                                             mano_character_state_t *view) {
+void mano_character_edit_latch_modal_targets(
+    const mano_game_t *game, const mano_character_state_t *view) {
     const mano_character_editor_state_t *editor =
         mano_game_character_editor(game);
 
@@ -128,8 +128,8 @@ void mano_character_edit_latch_modal_targets(mano_game_t *game,
                        MANO_PACKAGE_MODAL_MESSAGE);
 }
 
-void mano_character_edit_advance_modals(mano_frame_t *frame,
-                                        mano_character_state_t *view) {
+void mano_character_edit_advance_modals(const mano_frame_t *frame,
+                                        const mano_character_state_t *view) {
     mano_screen_advance_fade(frame, &view->expression_modal);
     mano_screen_advance_fade(frame, &view->terms_modal);
     mano_screen_advance_fade(frame, &view->presets_modal);

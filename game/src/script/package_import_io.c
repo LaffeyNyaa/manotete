@@ -425,7 +425,7 @@ void mano_package_import_io_read_map_ids(const mano_json_t *map_root,
 
 bool mano_package_import_io_collect_import_assets(
     const mano_json_t *assets_root, const mano_archive_entry_list_t *entries,
-    mano_package_payload_list_t *payloads) {
+    const mano_package_payload_list_t *payloads) {
     if (assets_root == NULL || assets_root->kind != MANO_JSON_ARRAY ||
         entries == NULL || payloads == NULL) {
         return false;
@@ -505,7 +505,7 @@ bool mano_package_import_io_collect_import_assets(
 
 bool mano_package_import_io_collect_tree_payloads(
     const mano_archive_entry_list_t *entries,
-    mano_package_payload_list_t *payloads) {
+    const mano_package_payload_list_t *payloads) {
     if (entries == NULL || payloads == NULL) {
         return false;
     }

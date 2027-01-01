@@ -17,8 +17,8 @@
 
 #include "locales_embedded.h"
 
-static bool mano_pkg_json_put(mano_json_t *object, const char *key,
-                              mano_json_t *child) {
+static bool mano_pkg_json_put(const mano_json_t *object, const char *key,
+                              const mano_json_t *child) {
     if (child == NULL) {
         return false;
     }
@@ -27,7 +27,7 @@ static bool mano_pkg_json_put(mano_json_t *object, const char *key,
     return mano_json_set(object, key, strlen(key), child) == MANO_OK;
 }
 
-static bool mano_pkg_json_put_text(mano_json_t *object, const char *key,
+static bool mano_pkg_json_put_text(const mano_json_t *object, const char *key,
                                    const char *value) {
     return mano_pkg_json_put(
         object, key,
@@ -35,17 +35,18 @@ static bool mano_pkg_json_put_text(mano_json_t *object, const char *key,
                                 value != NULL ? strlen(value) : 0U));
 }
 
-static bool mano_pkg_json_put_int(mano_json_t *object, const char *key,
+static bool mano_pkg_json_put_int(const mano_json_t *object, const char *key,
                                   double value) {
     return mano_pkg_json_put(object, key, mano_json_create_number(value));
 }
 
-static bool mano_pkg_json_put_bool(mano_json_t *object, const char *key,
+static bool mano_pkg_json_put_bool(const mano_json_t *object, const char *key,
                                    bool value) {
     return mano_pkg_json_put(object, key, mano_json_create_bool(value));
 }
 
-static bool mano_pkg_json_append(mano_json_t *array, mano_json_t *child) {
+static bool mano_pkg_json_append(const mano_json_t *array,
+                                 const mano_json_t *child) {
     if (child == NULL) {
         return false;
     }

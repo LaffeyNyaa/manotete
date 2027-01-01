@@ -402,7 +402,7 @@ void mano_link_row_collect_pair_stats(const mano_link_card_t *cards,
                                       const mano_link_request_t *requests,
                                       size_t request_count,
                                       const mano_link_row_layout_t *layout,
-                                      mano_link_pair_stats_t *stats) {
+                                      const mano_link_pair_stats_t *stats) {
     if (layout == NULL || stats == NULL) {
         return;
     }
@@ -517,7 +517,7 @@ mano_link_route_t
 mano_link_row_cross_row_route(const mano_link_card_t *cards, size_t card_count,
                               const mano_link_request_t *request,
                               const mano_link_row_layout_t *layout,
-                              mano_link_pair_stats_t *stats) {
+                              const mano_link_pair_stats_t *stats) {
     (void)card_count;
     const mano_link_card_t *from = &cards[request->from];
     const mano_link_card_t *to = &cards[request->to];

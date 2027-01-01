@@ -35,7 +35,7 @@
 #define MANO_ROLE_OBSERVER_BUTTON_GAP 12.0F
 
 /// Draws the room name, map name and player count line above the grid.
-void mano_role_select_page_draw_summary(mano_frame_t *frame,
+void mano_role_select_page_draw_summary(const mano_frame_t *frame,
                                         const char *room_name,
                                         const char *map_name, unsigned present,
                                         unsigned limit, mano_point_t at);
@@ -46,23 +46,25 @@ void mano_role_select_page_draw_summary(mano_frame_t *frame,
 /// @param roles Borrowed role catalog.
 /// @param actions Callbacks taking the claim or observer action.
 /// @param leaving True while the screen is fading out.
-void mano_role_select_page_draw_cards(mano_game_t *game, mano_frame_t *frame,
-                                      mano_role_grid_cache_t *cache,
+void mano_role_select_page_draw_cards(const mano_game_t *game,
+                                      const mano_frame_t *frame,
+                                      const mano_role_grid_cache_t *cache,
                                       const mano_playable_role_list_t *roles,
                                       const mano_role_select_boxes_t *boxes,
                                       const mano_role_select_actions_t *actions,
                                       bool leaving);
 
 /// Draws the role grid alone inside the scroll region.
-void mano_role_select_page_draw_grid(mano_game_t *game, mano_frame_t *frame,
-                                     mano_role_grid_cache_t *cache,
+void mano_role_select_page_draw_grid(const mano_game_t *game,
+                                     const mano_frame_t *frame,
+                                     const mano_role_grid_cache_t *cache,
                                      const mano_playable_role_list_t *roles,
                                      const mano_role_select_boxes_t *boxes,
                                      const mano_role_select_actions_t *actions);
 
 /// Draws the bottom-right `Enter as Observer` button.
 void mano_role_select_page_draw_observer_button(
-    mano_game_t *game, mano_frame_t *frame,
+    const mano_game_t *game, const mano_frame_t *frame,
     const mano_role_select_boxes_t *boxes,
     const mano_role_select_actions_t *actions, bool leaving);
 

@@ -14,8 +14,9 @@
 #define MANO_PLAY_NOTICE_HEIGHT_SHARE 0.30F
 #define MANO_PLAY_NOTICE_TOP_MARGIN 12.0F
 
-void mano_play_view_draw_play_notices(mano_play_view_t *view, mano_game_t *game,
-                                      mano_frame_t *frame) {
+void mano_play_view_draw_play_notices(mano_play_view_t *view,
+                                      const mano_game_t *game,
+                                      const mano_frame_t *frame) {
     if (view == NULL || mano_game_active_play_room_const(game) == NULL) {
         return;
     }

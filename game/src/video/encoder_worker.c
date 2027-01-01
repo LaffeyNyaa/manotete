@@ -370,7 +370,7 @@ bool mano_video_encoder_worker_can_push(
 }
 
 bool mano_video_encoder_worker_push(mano_video_encoder_worker_t *worker,
-                                    uint8_t *rgba, size_t size) {
+                                    const uint8_t *rgba, size_t size) {
     if (worker == NULL || rgba == NULL) {
         return false;
     }

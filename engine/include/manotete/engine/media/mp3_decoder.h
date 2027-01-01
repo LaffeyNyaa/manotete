@@ -6,7 +6,7 @@
 #include "manotete/engine/core/status.h"
 
 /// Interleaved left/right floats and the rate those samples were decoded at.
-typedef struct mano_mp3_frames {
+typedef struct {
     float *samples;
     size_t frame_count;
     int rate;

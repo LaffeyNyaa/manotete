@@ -17,7 +17,7 @@
 #include "locales_embedded.h"
 
 void mano_scene_entry_parser_parse(const mano_json_t *item,
-                                   mano_map_t *map_data,
+                                   const mano_map_t *map_data,
                                    mano_scene_adjacency_edge_list_t *edges) {
     if (item == NULL || item->kind != MANO_JSON_OBJECT || map_data == NULL ||
         edges == NULL) {

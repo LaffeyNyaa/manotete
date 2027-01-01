@@ -9,7 +9,7 @@
 #include "manotete/game/ui/ui_text.h"
 
 void mano_play_notices_view_refresh(mano_play_notices_view_state_t *view,
-                                    mano_game_t *game) {
+                                    const mano_game_t *game) {
     if (view == NULL) {
         return;
     }

@@ -64,10 +64,10 @@ static void playback_audio_collect(mano_playback_audio_t *audio,
     mano_voice_decode_result_list_destroy(&results);
 }
 
-mano_playback_audio_t *mano_playback_audio_create(mano_task_pool_t *workers,
-                                                  mano_audio_t *device,
-                                                  const char *directory,
-                                                  size_t directory_size) {
+mano_playback_audio_t *
+mano_playback_audio_create(const mano_task_pool_t *workers,
+                           mano_audio_t *device, const char *directory,
+                           size_t directory_size) {
     if (workers == NULL) {
         return NULL;
     }

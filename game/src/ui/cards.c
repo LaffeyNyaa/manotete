@@ -73,9 +73,9 @@ bool mano_cards_key_equal(const char *left, size_t left_size, const char *right,
            left_size == right_size && memcmp(left, right, left_size) == 0;
 }
 
-const char *mano_cards_identity(const mano_card_view_t *card, char *buffer,
-                                size_t capacity, size_t index,
-                                size_t *out_size) {
+const char *mano_cards_identity(const mano_card_view_t *card,
+                                const char *buffer, size_t capacity,
+                                size_t index, size_t *out_size) {
     if (card->key != NULL && card->key_size > 0U) {
         *out_size = card->key_size;
         return card->key;
@@ -138,7 +138,7 @@ mano_rect_t mano_cards_loading_box(mano_rect_t area, float line_height) {
     };
 }
 
-void mano_cards_draw_loading(mano_frame_t *frame, mano_rect_t area) {
+void mano_cards_draw_loading(const mano_frame_t *frame, mano_rect_t area) {
     const char *label =
         mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
 
@@ -171,11 +171,10 @@ static mano_card_dialog_action_t card_action_of(mano_dialog_action_t action) {
     }
 }
 
-mano_card_dialog_action_t mano_cards_draw_delete_modal(mano_frame_t *frame,
-                                                       float opacity,
-                                                       bool interactive,
-                                                       const char *text,
-                                                       size_t text_size) {
+mano_card_dialog_action_t
+mano_cards_draw_delete_modal(const mano_frame_t *frame, float opacity,
+                             bool interactive, const char *text,
+                             size_t text_size) {
     const char *title =
         mano_locale_tr(mano_locale_instance(), "dialogDeleteTitle", 17);
 
@@ -198,9 +197,9 @@ mano_card_dialog_action_t mano_cards_draw_delete_modal(mano_frame_t *frame,
 }
 
 mano_card_dialog_action_t mano_cards_draw_package_modal(
-    mano_frame_t *frame, float opacity, bool interactive, const char *title,
-    size_t title_size, const char *text, size_t text_size, const char *confirm,
-    size_t confirm_size, bool cancel, bool danger) {
+    const mano_frame_t *frame, float opacity, bool interactive,
+    const char *title, size_t title_size, const char *text, size_t text_size,
+    const char *confirm, size_t confirm_size, bool cancel, bool danger) {
     const mano_dialog_prompt_t prompt = {
         .title = title,
         .title_size = title_size,
@@ -217,8 +216,8 @@ mano_card_dialog_action_t mano_cards_draw_package_modal(
 }
 
 mano_card_dialog_action_t mano_cards_draw_message_modal(
-    mano_frame_t *frame, float opacity, bool interactive, const char *title,
-    size_t title_size, const char *text, size_t text_size) {
+    const mano_frame_t *frame, float opacity, bool interactive,
+    const char *title, size_t title_size, const char *text, size_t text_size) {
     const char *confirm = mano_locale_tr(mano_locale_instance(), "commonOk", 8);
 
     const mano_dialog_prompt_t prompt = {

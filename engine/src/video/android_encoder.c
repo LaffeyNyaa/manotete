@@ -12,6 +12,7 @@
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaFormat.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/video/android_muxer.h"
 #include "manotete/engine/video/codec_input_layout.h"
 #include "manotete/engine/video/codec_input_layout_types.h"
@@ -40,12 +41,12 @@ static const int64_t ENCODER_TIME_BASE = 1000000;
 
 // One interleaved audio range the shared chunker handed down, split again to
 // the codec's own input-buffer capacity.
-typedef struct audio_chunk_range {
+typedef struct {
     size_t frames;
     size_t offset;
 } audio_chunk_range;
 
-typedef struct android_encoder_state {
+typedef struct {
     mano_android_muxer_t *muxer;
     AMediaCodec *video_codec;
     AMediaCodec *audio_codec;
@@ -69,8 +70,8 @@ static int64_t now_ms(void) { return (int64_t)SDL_GetTicks(); }
 // between drains before it can accept an input buffer again.
 static void sleep_one_ms(void) { SDL_Delay(1U); }
 
-static bool fail(mano_encoder_t *encoder, mano_encoder_failure_t failure) {
-    return mano_encoder_record_error(encoder, failure);
+static void fail(mano_encoder_t *encoder, mano_encoder_failure_t failure) {
+    mano_encoder_record_error(encoder, failure);
 }
 
 static mano_encoder_failure_t codec_failure(bool video) {
@@ -101,32 +102,38 @@ static void teardown(android_encoder_state *state) {
     mano_android_muxer_abort(state->muxer);
 }
 
-static bool add_track(mano_encoder_t *encoder, android_encoder_state *state,
-                      bool video) {
+static mano_status_t add_track(mano_encoder_t *encoder,
+                               android_encoder_state *state, bool video) {
     if (mano_android_muxer_has_track(state->muxer, video)) {
-        return true;
+        return MANO_OK;
     }
 
     AMediaFormat *format = AMediaCodec_getOutputFormat(codec_for(state, video));
 
     if (format == NULL) {
-        return fail(encoder, codec_failure(video));
+        fail(encoder, codec_failure(video));
+        return MANO_ERR_STATE;
     }
 
-    if (!mano_android_muxer_add_track(state->muxer, video, format)) {
-        return fail(encoder, codec_failure(video));
+    if (mano_android_muxer_add_track(state->muxer, video, format) != MANO_OK) {
+        fail(encoder, codec_failure(video));
+        return MANO_ERR_STATE;
     }
 
-    return mano_android_muxer_ensure_started(state->muxer, true)
-               ? true
-               : fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+    if (mano_android_muxer_ensure_started(state->muxer, true) != MANO_OK) {
+        fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+        return MANO_ERR_STATE;
+    }
+
+    return MANO_OK;
 }
 
-static bool handle_output(mano_encoder_t *encoder, android_encoder_state *state,
-                          bool video, size_t index,
-                          const AMediaCodecBufferInfo *info) {
+static mano_status_t handle_output(mano_encoder_t *encoder,
+                                   android_encoder_state *state, bool video,
+                                   size_t index,
+                                   const AMediaCodecBufferInfo *info) {
     AMediaCodec *const codec = codec_for(state, video);
-    bool ok = true;
+    mano_status_t status = MANO_OK;
 
     const bool skip =
         info->size <= 0 ||
@@ -139,32 +146,36 @@ static bool handle_output(mano_encoder_t *encoder, android_encoder_state *state,
             AMediaCodec_getOutputBuffer(codec, index, &capacity);
 
         if (buffer == NULL) {
-            ok = fail(encoder, codec_failure(video));
+            fail(encoder, codec_failure(video));
+            status = MANO_ERR_STATE;
         } else {
             AMediaCodecBufferInfo payload = *info;
 
             payload.offset = 0;
 
-            if (!mano_android_muxer_write(state->muxer, video,
-                                          buffer + info->offset, &payload)) {
-                ok = fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+            if (mano_android_muxer_write(state->muxer, video,
+                                         buffer + info->offset,
+                                         &payload) != MANO_OK) {
+                fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+                status = MANO_ERR_STATE;
             }
         }
     }
 
     if (AMediaCodec_releaseOutputBuffer(codec, index, false) != AMEDIA_OK) {
-        ok = fail(encoder, codec_failure(video));
+        fail(encoder, codec_failure(video));
+        status = MANO_ERR_STATE;
     }
 
     return ok;
 }
 
-static bool drain(mano_encoder_t *encoder, android_encoder_state *state,
-                  bool video) {
+static mano_status_t drain(mano_encoder_t *encoder,
+                           android_encoder_state *state, bool video) {
     AMediaCodec *const codec = codec_for(state, video);
 
     if (codec == NULL) {
-        return true;
+        return MANO_OK;
     }
 
     for (;;) {
@@ -173,12 +184,12 @@ static bool drain(mano_encoder_t *encoder, android_encoder_state *state,
         const ssize_t index = AMediaCodec_dequeueOutputBuffer(codec, &info, 0);
 
         if (index == AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
-            return true;
+            return MANO_OK;
         }
 
         if (index == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
-            if (!add_track(encoder, state, video)) {
-                return false;
+            if (add_track(encoder, state, video) != MANO_OK) {
+                return MANO_ERR_STATE;
             }
 
             continue;
@@ -189,10 +200,11 @@ static bool drain(mano_encoder_t *encoder, android_encoder_state *state,
         }
 
         if (index < 0) {
-            return fail(encoder, codec_failure(video));
+            fail(encoder, codec_failure(video));
+            return MANO_ERR_STATE;
         }
 
-        const bool ok =
+        const mano_status_t status =
             handle_output(encoder, state, video, (size_t)index, &info);
 
         if ((info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0U) {
@@ -202,28 +214,29 @@ static bool drain(mano_encoder_t *encoder, android_encoder_state *state,
                 state->audio_eos = true;
             }
 
-            return ok;
+            return status;
         }
 
-        if (!ok) {
-            return false;
+        if (status != MANO_OK) {
+            return MANO_ERR_STATE;
         }
     }
 }
 
-static bool queue_eos(mano_encoder_t *encoder, android_encoder_state *state,
-                      bool video) {
+static mano_status_t queue_eos(mano_encoder_t *encoder,
+                               android_encoder_state *state, bool video) {
     AMediaCodec *const codec = codec_for(state, video);
 
     if (codec == NULL) {
-        return true;
+        return MANO_OK;
     }
 
     const int64_t deadline = now_ms() + INPUT_DEADLINE_MS;
 
     for (;;) {
         if (now_ms() >= deadline) {
-            return fail(encoder, codec_failure(video));
+            fail(encoder, codec_failure(video));
+            return MANO_ERR_STATE;
         }
 
         const ssize_t index =
@@ -233,25 +246,29 @@ static bool queue_eos(mano_encoder_t *encoder, android_encoder_state *state,
             if (AMediaCodec_queueInputBuffer(
                     codec, (size_t)index, 0, 0U, 0U,
                     AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != AMEDIA_OK) {
-                return fail(encoder, codec_failure(video));
+                fail(encoder, codec_failure(video));
+                return MANO_ERR_STATE;
             }
 
-            return true;
+            return MANO_OK;
         }
 
         if (index != AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
-            return fail(encoder, codec_failure(video));
+            fail(encoder, codec_failure(video));
+            return MANO_ERR_STATE;
         }
 
-        if (!drain(encoder, state, true) || !drain(encoder, state, false)) {
-            return false;
+        if (drain(encoder, state, true) != MANO_OK ||
+            drain(encoder, state, false) != MANO_OK) {
+            return MANO_ERR_STATE;
         }
     }
 }
 
-static bool queue_video_frame(mano_encoder_t *encoder,
-                              android_encoder_state *state, const uint8_t *rgba,
-                              size_t rgba_size, int64_t time) {
+static mano_status_t queue_video_frame(mano_encoder_t *encoder,
+                                       android_encoder_state *state,
+                                       const uint8_t *rgba, size_t rgba_size,
+                                       int64_t time) {
     const int64_t deadline = now_ms() + INPUT_DEADLINE_MS;
 
     const mano_yuv420_layout_t layout = {state->width, state->height,
@@ -262,7 +279,8 @@ static bool queue_video_frame(mano_encoder_t *encoder,
 
     for (;;) {
         if (now_ms() >= deadline) {
-            return fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+            fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+            return MANO_ERR_STATE;
         }
 
         const ssize_t index = AMediaCodec_dequeueInputBuffer(
@@ -279,7 +297,8 @@ static bool queue_video_frame(mano_encoder_t *encoder,
                                                    (size_t)index, 0, 0U,
                                                    (uint64_t)time, 0U);
 
-                return fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+                fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+                return MANO_ERR_STATE;
             }
 
             mano_yuv420_convert(buffer, needed, rgba, rgba_size, layout,
@@ -288,31 +307,35 @@ static bool queue_video_frame(mano_encoder_t *encoder,
             if (AMediaCodec_queueInputBuffer(state->video_codec, (size_t)index,
                                              0, needed, (uint64_t)time,
                                              0U) != AMEDIA_OK) {
-                return fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+                fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+                return MANO_ERR_STATE;
             }
 
-            return true;
+            return MANO_OK;
         }
 
         if (index != AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
-            return fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+            fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+            return MANO_ERR_STATE;
         }
 
-        if (!drain(encoder, state, true) || !drain(encoder, state, false)) {
-            return false;
+        if (drain(encoder, state, true) != MANO_OK ||
+            drain(encoder, state, false) != MANO_OK) {
+            return MANO_ERR_STATE;
         }
     }
 }
 
-static bool configure_video(mano_encoder_t *encoder,
-                            android_encoder_state *state) {
+static mano_status_t configure_video(mano_encoder_t *encoder,
+                                     android_encoder_state *state) {
     const int32_t color_formats[] = {
         COLOR_FORMAT_SEMI_PLANAR, COLOR_FORMAT_PLANAR, COLOR_FORMAT_FLEXIBLE};
 
     AMediaFormat *format = AMediaFormat_new();
 
     if (format == NULL) {
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_STATE;
     }
 
     const mano_profile_t profile = {state->width, state->height,
@@ -363,7 +386,8 @@ static bool configure_video(mano_encoder_t *encoder,
     (void)AMediaFormat_delete(format);
 
     if (!configured) {
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_STATE;
     }
 
     const mano_codec_frame_size_t frame = {state->width, state->height};
@@ -375,24 +399,27 @@ static bool configure_video(mano_encoder_t *encoder,
     state->video_slice_height = layout.slice_height;
 
     if (AMediaCodec_start(state->video_codec) != AMEDIA_OK) {
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_STATE;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool configure_audio(mano_encoder_t *encoder,
-                            android_encoder_state *state) {
+static mano_status_t configure_audio(mano_encoder_t *encoder,
+                                     android_encoder_state *state) {
     state->audio_codec = AMediaCodec_createEncoderByType("audio/mp4a-latm");
 
     if (state->audio_codec == NULL) {
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_STATE;
     }
 
     AMediaFormat *format = AMediaFormat_new();
 
     if (format == NULL) {
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_STATE;
     }
 
     AMediaFormat_setString(format, AMEDIAFORMAT_KEY_MIME, "audio/mp4a-latm");
@@ -416,24 +443,29 @@ static bool configure_audio(mano_encoder_t *encoder,
     (void)AMediaFormat_delete(format);
 
     if (configured != AMEDIA_OK) {
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_STATE;
     }
 
     if (AMediaCodec_start(state->audio_codec) != AMEDIA_OK) {
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_STATE;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool queue_audio_chunk(mano_encoder_t *encoder,
-                              android_encoder_state *state, const int16_t *pcm,
-                              audio_chunk_range range, size_t *chunk_out) {
+static mano_status_t queue_audio_chunk(mano_encoder_t *encoder,
+                                       android_encoder_state *state,
+                                       const int16_t *pcm,
+                                       audio_chunk_range range,
+                                       size_t *chunk_out) {
     const int64_t deadline = now_ms() + INPUT_DEADLINE_MS;
 
     for (;;) {
         if (now_ms() >= deadline) {
-            return fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+            fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+            return MANO_ERR_STATE;
         }
 
         const ssize_t index = AMediaCodec_dequeueInputBuffer(
@@ -452,7 +484,8 @@ static bool queue_audio_chunk(mano_encoder_t *encoder,
                 (void)AMediaCodec_queueInputBuffer(
                     state->audio_codec, (size_t)index, 0, 0U, 0U, 0U);
 
-                return fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+                fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+                return MANO_ERR_STATE;
             }
 
             const size_t remaining = range.frames - range.offset;
@@ -474,19 +507,22 @@ static bool queue_audio_chunk(mano_encoder_t *encoder,
             if (AMediaCodec_queueInputBuffer(state->audio_codec, (size_t)index,
                                              0, byte_count, (uint64_t)time,
                                              0U) != AMEDIA_OK) {
-                return fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+                fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+                return MANO_ERR_STATE;
             }
 
             *chunk_out = chunk;
-            return true;
+            return MANO_OK;
         }
 
         if (index != AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
-            return fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+            fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+            return MANO_ERR_STATE;
         }
 
-        if (!drain(encoder, state, true) || !drain(encoder, state, false)) {
-            return false;
+        if (drain(encoder, state, true) != MANO_OK ||
+            drain(encoder, state, false) != MANO_OK) {
+            return MANO_ERR_STATE;
         }
     }
 }
@@ -503,7 +539,8 @@ static void drain_until_eos(mano_encoder_t *encoder,
             return;
         }
 
-        if (!drain(encoder, state, video) || !drain(encoder, state, !video)) {
+        if (drain(encoder, state, video) != MANO_OK ||
+            drain(encoder, state, !video) != MANO_OK) {
             return;
         }
 
@@ -542,65 +579,77 @@ static void android_destroy(void *platform) {
 
 static int64_t android_time_base(void) { return ENCODER_TIME_BASE; }
 
-static bool android_do_open(mano_encoder_t *encoder, void *platform,
-                            const mano_encoder_config_t *settings) {
+static mano_status_t android_do_open(mano_encoder_t *encoder, void *platform,
+                                     const mano_encoder_config_t *settings) {
     android_encoder_state *state = platform;
 
     if ((settings->width % 2) != 0 || (settings->height % 2) != 0) {
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_INVALID;
     }
 
     state->width = settings->width;
     state->height = settings->height;
     state->frame_rate = settings->frame_rate;
 
-    if (!mano_android_muxer_open(state->muxer, settings->path,
-                                 strlen(settings->path))) {
+    if (mano_android_muxer_open(state->muxer, settings->path,
+                                strlen(settings->path)) != MANO_OK) {
         teardown(state);
-        return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
+        return MANO_ERR_IO;
     }
 
-    if (!configure_video(encoder, state)) {
+    if (configure_video(encoder, state) != MANO_OK) {
         teardown(state);
-        return false;
+        return MANO_ERR_IO;
     }
 
-    if (!configure_audio(encoder, state)) {
+    if (configure_audio(encoder, state) != MANO_OK) {
         teardown(state);
-        return false;
+        return MANO_ERR_IO;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool android_do_write_video(mano_encoder_t *encoder, void *platform,
-                                   const mano_frame_request_t *frame) {
+static mano_status_t android_do_write_video(mano_encoder_t *encoder,
+                                            void *platform,
+                                            const mano_frame_request_t *frame) {
     android_encoder_state *state = platform;
 
     if (state->video_codec == NULL) {
-        return fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+        return MANO_ERR_STATE;
     }
 
     const size_t pixel_count = (size_t)state->width * (size_t)state->height;
 
     if (pixel_count > (SIZE_MAX / 4U)) {
-        return fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
+        return MANO_ERR_RANGE;
     }
 
-    if (!queue_video_frame(encoder, state, frame->rgba, pixel_count * 4U,
-                           frame->timestamp)) {
-        return false;
+    if (queue_video_frame(encoder, state, frame->rgba, pixel_count * 4U,
+                          frame->timestamp) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
-    return drain(encoder, state, false) && drain(encoder, state, true);
+    if (drain(encoder, state, false) != MANO_OK ||
+        drain(encoder, state, true) != MANO_OK) {
+        return MANO_ERR_IO;
+    }
+
+    return MANO_OK;
 }
 
-static bool android_do_write_audio(mano_encoder_t *encoder, void *platform,
-                                   const int16_t *pcm, size_t frames) {
+static mano_status_t android_do_write_audio(mano_encoder_t *encoder,
+                                            void *platform, const int16_t *pcm,
+                                            size_t frames) {
     android_encoder_state *state = platform;
 
     if (state->audio_codec == NULL) {
-        return fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
+        return MANO_ERR_STATE;
     }
 
     size_t offset = 0U;
@@ -610,21 +659,28 @@ static bool android_do_write_audio(mano_encoder_t *encoder, void *platform,
 
         const audio_chunk_range range = {frames, offset};
 
-        if (!queue_audio_chunk(encoder, state, pcm, range, &chunk)) {
-            return false;
+        if (queue_audio_chunk(encoder, state, pcm, range, &chunk) != MANO_OK) {
+            return MANO_ERR_IO;
         }
 
         offset += chunk;
     }
 
-    return drain(encoder, state, false) && drain(encoder, state, true);
+    if (drain(encoder, state, false) != MANO_OK ||
+        drain(encoder, state, true) != MANO_OK) {
+        return MANO_ERR_IO;
+    }
+
+    return MANO_OK;
 }
 
-static bool android_do_finish(mano_encoder_t *encoder, void *platform) {
+static mano_status_t android_do_finish(mano_encoder_t *encoder,
+                                       void *platform) {
     android_encoder_state *state = platform;
 
     if (state->video_codec == NULL && state->audio_codec == NULL) {
-        return fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+        return MANO_ERR_STATE;
     }
 
     const bool has_video = mano_encoder_has_video(encoder);
@@ -632,11 +688,11 @@ static bool android_do_finish(mano_encoder_t *encoder, void *platform) {
 
     bool eos_queued = true;
 
-    if (has_video && !queue_eos(encoder, state, true)) {
+    if (has_video && queue_eos(encoder, state, true) != MANO_OK) {
         eos_queued = false;
     }
 
-    if (has_audio && !queue_eos(encoder, state, false)) {
+    if (has_audio && queue_eos(encoder, state, false) != MANO_OK) {
         eos_queued = false;
     }
 
@@ -652,24 +708,26 @@ static bool android_do_finish(mano_encoder_t *encoder, void *platform) {
         }
     }
 
-    if (!mano_android_muxer_ensure_started(state->muxer, false) ||
+    if (mano_android_muxer_ensure_started(state->muxer, false) != MANO_OK ||
         !mano_android_muxer_started(state->muxer)) {
         teardown(state);
-        return fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+        return MANO_ERR_IO;
     }
 
     if (mano_encoder_error(encoder) != MANO_ENCODER_FAILURE_NONE) {
         teardown(state);
-        return false;
+        return MANO_ERR_IO;
     }
 
-    if (!mano_android_muxer_finish(state->muxer)) {
+    if (mano_android_muxer_finish(state->muxer) != MANO_OK) {
         release_codecs(state);
-        return fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+        fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
+        return MANO_ERR_IO;
     }
 
     release_codecs(state);
-    return true;
+    return MANO_OK;
 }
 
 static void android_do_cancel(mano_encoder_t *encoder, void *platform) {

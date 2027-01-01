@@ -30,18 +30,21 @@ mano_map_layout_t mano_map_edit_measure_layout(const mano_frame_t *frame);
 
 /// Begins a reorder or press gesture on the canvas and reports whether a scene
 /// card was pressed.
-bool mano_map_edit_apply_canvas_input(mano_game_t *game, mano_frame_t *frame,
+bool mano_map_edit_apply_canvas_input(const mano_game_t *game,
+                                      const mano_frame_t *frame,
                                       mano_map_state_t *view,
                                       const mano_map_layout_t *layout,
                                       const mano_canvas_camera_t *camera,
                                       bool has_hovered, size_t hovered);
 
 /// Advances the canvas and modal fades and reports whether input is blocked.
-bool mano_map_edit_advance_modals(mano_game_t *game, mano_frame_t *frame,
-                                  mano_map_state_t *view);
+bool mano_map_edit_advance_modals(const mano_game_t *game,
+                                  const mano_frame_t *frame,
+                                  const mano_map_state_t *view);
 
 /// Handles Escape and the page header navigation.
-void mano_map_edit_handle_escape(mano_game_t *game, mano_frame_t *frame,
+void mano_map_edit_handle_escape(const mano_game_t *game,
+                                 const mano_frame_t *frame,
                                  mano_map_state_t *view,
                                  mano_map_editor_state_t *editor,
                                  bool blocking);

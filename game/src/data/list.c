@@ -35,7 +35,7 @@ mano_status_t mano_list_reserve(void **items, size_t *capacity, size_t needed,
     return MANO_OK;
 }
 
-void mano_list_remove_at(void *items, size_t *count, size_t index,
+void mano_list_remove_at(const void *items, size_t *count, size_t index,
                          size_t element_size) {
     if (items == NULL || count == NULL || element_size == 0U ||
         index >= *count) {

@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /// One instant split into Gregorian calendar fields.
-typedef struct mano_calendar {
+typedef struct {
     int year;
     int month;
     int day;

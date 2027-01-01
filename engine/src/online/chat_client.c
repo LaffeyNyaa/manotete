@@ -118,7 +118,7 @@ static char *make_refusal_error(long status, const char *body,
     return mano_online_text_buffer_take(&error);
 }
 
-typedef struct chat_collect_context {
+typedef struct {
     mano_cancelled_fn_t cancelled;
     void *user;
     mano_online_text_buffer_t body;

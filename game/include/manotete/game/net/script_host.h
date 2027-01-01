@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/script_host_types.h"
 #include "manotete/game/net/server_state.h"
 
@@ -37,7 +38,7 @@ mano_status_t mano_script_host_add(mano_server_state_t *state, const char *name,
                                    uint32_t lines);
 
 /// Removes `name` from `state`, stopping playback when it is the active script.
-bool mano_script_host_remove(mano_server_state_t *state, const char *name,
-                             size_t name_size);
+mano_status_t mano_script_host_remove(mano_server_state_t *state,
+                                      const char *name, size_t name_size);
 
 #endif // MANO_GAME_NET_SCRIPT_HOST_H

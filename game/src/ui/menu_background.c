@@ -554,7 +554,7 @@ static void draw_watched_sprites(const mano_menu_background_t *bg,
 }
 
 void mano_menu_background_draw(const mano_menu_background_t *bg,
-                               mano_frame_t *frame) {
+                               const mano_frame_t *frame) {
     mano_draw_list_t *draw =
         mano_surface_painter_draw(mano_frame_surfaces(frame));
 

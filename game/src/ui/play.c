@@ -50,7 +50,8 @@ static void play_confirmation_popup(void *userdata) {
                                                   args->interactive);
 }
 
-void mano_play_view_send_play_chat(mano_play_view_t *view, mano_game_t *game) {
+void mano_play_view_send_play_chat(mano_play_view_t *view,
+                                   const mano_game_t *game) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_driver_t *driver = mano_game_active_play_driver_const(game);
 
@@ -198,7 +199,7 @@ static void play_draw_frame_layers(mano_play_view_t *view, mano_game_t *game,
     }
 }
 
-void mano_play_view_draw(mano_play_view_t *view, mano_game_t *game) {
+void mano_play_view_draw(mano_play_view_t *view, const mano_game_t *game) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_room_t *room = mano_game_active_play_room_const(game);

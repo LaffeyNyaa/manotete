@@ -30,7 +30,7 @@ typedef struct mano_play_history_notices {
 
 /// Re-measures only the lines a revision, an id or a source hash says changed.
 void mano_play_history_measure_refresh(
-    const mano_play_room_t *room, mano_frame_t *frame,
+    const mano_play_room_t *room, const mano_frame_t *frame,
     mano_play_history_layout_view_t *layout,
     const mano_text_style_t *body_style, const mano_text_style_t *small_style,
     float text_width, const char *language, size_t language_size,
@@ -38,11 +38,12 @@ void mano_play_history_measure_refresh(
 
 /// Measures one history row: its blocks, annotation and wrapped heights.
 mano_play_history_layout_entry_t mano_play_history_measure_entry(
-    const mano_play_history_line_t *entry, mano_frame_t *frame,
+    const mano_play_history_line_t *entry, const mano_frame_t *frame,
     const mano_text_style_t *body_style, const mano_text_style_t *small_style,
     float text_width, const mano_play_history_notices_t *notices);
 
 /// Releases the strings owned by one measured layout.
-void mano_play_history_layout_release(mano_play_history_layout_view_t *layout);
+void mano_play_history_layout_release(
+    const mano_play_history_layout_view_t *layout);
 
 #endif // MANO_GAME_UI_PLAY_HISTORY_MEASURE_H

@@ -36,7 +36,7 @@ typedef struct mano_import_voice_rules {
     bool check_rate;
 } mano_import_voice_rules_t;
 
-static void mano_import_fail(mano_import_job_t *job, const char *key) {
+static void mano_import_fail(const mano_import_job_t *job, const char *key) {
     (void)mano_text_assign(&job->failure, key, strlen(key));
 }
 
@@ -102,7 +102,8 @@ static void mano_import_image(mano_import_job_t *job) {
     job->ok = true;
 }
 
-static void mano_import_encode_voice(mano_import_job_t *job, mano_clip_t *clip,
+static void mano_import_encode_voice(mano_import_job_t *job,
+                                     const mano_clip_t *clip,
                                      const mano_import_voice_rules_t *rules) {
     const int sample_rate = mano_clip_sample_rate(clip);
 
@@ -194,7 +195,7 @@ static bool mano_import_decode_voice(const mano_import_job_t *job,
     return true;
 }
 
-static void mano_import_voice(mano_import_job_t *job) {
+static void mano_import_voice(const mano_import_job_t *job) {
     mano_clip_t *clip = NULL;
 
     if (!mano_import_decode_voice(job, &clip)) {
@@ -207,7 +208,7 @@ static void mano_import_voice(mano_import_job_t *job) {
     mano_clip_destroy(clip);
 }
 
-static void mano_import_voice_custom(mano_import_job_t *job) {
+static void mano_import_voice_custom(const mano_import_job_t *job) {
     const bool preset_voice =
         job->kind == MANO_DIALOG_KIND_CHARACTER_PRESET_VOICE;
 

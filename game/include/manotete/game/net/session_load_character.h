@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/character_json_types.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room_types.h"
@@ -19,10 +20,10 @@ void mano_session_apply_character_parts(mano_play_player_t *player,
                                         const mano_character_json_t *parsed);
 
 /// Parses `text` as a character.json document and loads its assets.
-/// @return True when the character was loaded and ready for play.
-bool mano_session_character_load(mano_session_t *session,
-                                 mano_play_player_t *player, const char *text,
-                                 size_t size);
+/// @return OK when the character was loaded and ready for play.
+mano_status_t mano_session_character_load(mano_session_t *session,
+                                          mano_play_player_t *player,
+                                          const char *text, size_t size);
 
 /// Resolves every sprite, voice and preset voice path for `player` from the
 /// resource catalog, updating its progress.

@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_voice_batch.h"
+﻿#include "manotete/game/ui/script_voice_batch.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -121,13 +121,13 @@ mano_script_voice_batch_copy_terms(const mano_script_voice_speech_plan_t *plan,
 }
 
 mano_script_voice_job_manager_t *
-mano_script_voice_batch_find(mano_game_t *game) {
+mano_script_voice_batch_find(const mano_game_t *game) {
     return mano_script_work_host_find_voice_jobs(
         mano_game_script_work_ui(game));
 }
 
 mano_script_voice_job_manager_t *
-mano_script_voice_batch_state(mano_game_t *game) {
+mano_script_voice_batch_state(const mano_game_t *game) {
     return mano_script_work_host_voice_jobs(mano_game_script_work_ui(game));
 }
 
@@ -136,8 +136,8 @@ mano_task_pool_t *mano_script_voice_batch_pool(const mano_game_t *game) {
 }
 
 mano_script_voice_job_t *mano_script_voice_batch_make_job(
-    mano_game_t *game, const mano_script_document_t *script, size_t scene_index,
-    size_t line_index, atomic_bool *cancelled) {
+    const mano_game_t *game, const mano_script_document_t *script,
+    size_t scene_index, size_t line_index, atomic_bool *cancelled) {
     if (script == NULL || scene_index >= script->scenes.count ||
         line_index >= script->scenes.items[scene_index].lines.count) {
         return NULL;
@@ -266,7 +266,7 @@ static void mano_script_voice_pool_discard(void *context) { free(context); }
 
 static void
 mano_script_voice_batch_finish(mano_script_voice_job_manager_t *manager,
-                               mano_script_voice_job_t *job) {
+                               const mano_script_voice_job_t *job) {
     for (size_t i = 0; i < manager->running_count; ++i) {
         if (manager->running[i] == job) {
             manager->running[i] = manager->running[manager->running_count - 1U];
@@ -294,7 +294,7 @@ mano_script_voice_batch_finish(mano_script_voice_job_manager_t *manager,
     manager->done[manager->done_count++] = job;
 }
 
-void mano_script_voice_batch_submit(mano_game_t *game,
+void mano_script_voice_batch_submit(const mano_game_t *game,
                                     mano_script_voice_job_manager_t *manager,
                                     mano_script_voice_job_t *job) {
     if (manager == NULL || job == NULL) {
@@ -342,7 +342,7 @@ void mano_script_voice_batch_submit(mano_game_t *game,
     }
 }
 
-void mano_script_voice_batch_poll_pool(mano_game_t *game) {
+void mano_script_voice_batch_poll_pool(const mano_game_t *game) {
     mano_task_pool_t *pool = mano_script_voice_batch_pool(game);
 
     if (pool != NULL) {
@@ -351,7 +351,8 @@ void mano_script_voice_batch_poll_pool(mano_game_t *game) {
 }
 
 void mano_script_voice_batch_begin(mano_script_voice_job_manager_t *manager,
-                                   mano_script_state_t *view, size_t total) {
+                                   const mano_script_state_t *view,
+                                   size_t total) {
     atomic_store(&manager->cancelled, false);
     manager->failed = 0;
     manager->asset_failed = 0;
@@ -368,7 +369,7 @@ void mano_script_voice_batch_begin(mano_script_voice_job_manager_t *manager,
 }
 
 void mano_script_voice_batch_set_stage_status(
-    mano_script_voice_job_manager_t *manager, mano_script_state_t *view,
+    mano_script_voice_job_manager_t *manager, const mano_script_state_t *view,
     mano_script_voice_phase_t value, size_t line, size_t total) {
     const int step = (int)value;
 
@@ -399,7 +400,7 @@ void mano_script_voice_batch_set_stage_status(
 }
 
 static bool mano_script_voice_batch_store_finished_line(
-    mano_script_document_t *script, const mano_script_voice_job_t *job) {
+    const mano_script_document_t *script, const mano_script_voice_job_t *job) {
     if (script == NULL || script->id == NULL || job->script_id == NULL ||
         strcmp(script->id, job->script_id) != 0 ||
         job->scene_index >= script->scenes.count ||
@@ -426,8 +427,8 @@ static bool mano_script_voice_batch_store_finished_line(
 }
 
 void mano_script_voice_batch_collect_finished(
-    mano_game_t *game, mano_script_voice_job_manager_t *manager,
-    mano_script_state_t *view, bool running) {
+    const mano_game_t *game, mano_script_voice_job_manager_t *manager,
+    const mano_script_state_t *view, bool running) {
     const size_t index = mano_script_voice_current_script(game);
 
     const mano_script_list_t *scripts =
@@ -478,7 +479,7 @@ void mano_script_voice_batch_collect_finished(
     }
 }
 
-void mano_script_voice_batch_generate(mano_game_t *game,
+void mano_script_voice_batch_generate(const mano_game_t *game,
                                       mano_script_voice_line_target_t target) {
     mano_script_voice_job_manager_t *manager =
         mano_script_voice_batch_state(game);
@@ -509,7 +510,7 @@ void mano_script_voice_batch_generate(mano_game_t *game,
     }
 }
 
-void mano_script_voice_batch_generate_all(mano_game_t *game) {
+void mano_script_voice_batch_generate_all(const mano_game_t *game) {
     mano_script_voice_job_manager_t *manager =
         mano_script_voice_batch_state(game);
 
@@ -566,7 +567,7 @@ void mano_script_voice_batch_generate_all(mano_game_t *game) {
     }
 }
 
-void mano_script_voice_batch_remove(mano_game_t *game,
+void mano_script_voice_batch_remove(const mano_game_t *game,
                                     mano_script_voice_line_target_t target) {
     const size_t index = mano_script_voice_current_script(game);
 
@@ -612,7 +613,7 @@ void mano_script_voice_batch_remove(mano_game_t *game,
     free(voice);
 }
 
-void mano_script_voice_batch_update(mano_game_t *game) {
+void mano_script_voice_batch_update(const mano_game_t *game) {
     mano_script_voice_job_manager_t *manager =
         mano_script_voice_batch_find(game);
 
@@ -646,7 +647,7 @@ void mano_script_voice_batch_update(mano_game_t *game) {
     }
 }
 
-void mano_script_voice_batch_cancel(mano_game_t *game) {
+void mano_script_voice_batch_cancel(const mano_game_t *game) {
     mano_script_voice_job_manager_t *manager =
         mano_script_voice_batch_find(game);
 

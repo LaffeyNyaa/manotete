@@ -5,7 +5,7 @@
 
 /// Holds one audio lock for the lifetime of the value. A null mutex skips
 /// locking because the device never opened and no callback can race.
-typedef struct mano_state_guard {
+typedef struct {
     SDL_Mutex *lock;
 } mano_state_guard_t;
 

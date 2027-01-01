@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/protocol_room_types.h"
 #include "manotete/game/net/session.h"
 
@@ -31,8 +32,9 @@ void mano_session_room_restore_history(mano_session_t *session,
                                        const void *data, size_t size);
 
 /// Repairs inbound chat text that cannot be decoded as UTF-8.
-bool mano_session_room_repair_text(mano_session_t *session, uint32_t speaker,
-                                   char *text, size_t capacity);
+mano_status_t mano_session_room_repair_text(mano_session_t *session,
+                                            uint32_t speaker, char *text,
+                                            size_t capacity);
 
 /// Applies a chat rejection reason key to the room's moderation notice.
 void mano_session_room_chat_rejected(mano_session_t *session, uint32_t reason);

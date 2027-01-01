@@ -41,9 +41,9 @@ typedef EGLDisplay (*PFNEGLGETPLATFORMDISPLAYEXTPROC)(
 #define MANO_INFER_GL_DEDICATED_VIDMEM_NVX 0x9047U
 #define MANO_INFER_GL_NO_ERROR 0U
 
-struct mano_infer_gl_buffer {
+typedef struct {
     mano_infer_gl_uint_t name;
-};
+} mano_infer_gl_buffer_t;
 
 struct mano_infer_gl_backend {
     EGLDisplay display;
@@ -57,11 +57,12 @@ struct mano_infer_gl_backend {
     char adapter_renderer[160];
 };
 
-static bool gl_make_current(struct mano_infer_gl_backend *gl, EGLConfig config,
-                            EGLDisplay display, EGLContext context) {
+static mano_status_t gl_make_current(struct mano_infer_gl_backend *gl,
+                                     EGLConfig config, EGLDisplay display,
+                                     EGLContext context) {
     if (eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context) ==
         EGL_TRUE) {
-        return true;
+        return MANO_OK;
     }
 
     const EGLint surface_attribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
@@ -69,11 +70,13 @@ static bool gl_make_current(struct mano_infer_gl_backend *gl, EGLConfig config,
     gl->surface = eglCreatePbufferSurface(display, config, surface_attribs);
 
     if (gl->surface == EGL_NO_SURFACE) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     return eglMakeCurrent(display, gl->surface, gl->surface, context) ==
-           EGL_TRUE;
+                   EGL_TRUE
+               ? MANO_OK
+               : MANO_ERR_STATE;
 }
 
 static void gl_release_display(struct mano_infer_gl_backend *gl) {
@@ -100,7 +103,7 @@ static void gl_release_display(struct mano_infer_gl_backend *gl) {
     gl->display = EGL_NO_DISPLAY;
 }
 
-static bool gl_init_display(struct mano_infer_gl_backend *gl) {
+static mano_status_t gl_init_display(struct mano_infer_gl_backend *gl) {
     static const EGLint config_attribs[] = {EGL_SURFACE_TYPE,
                                             EGL_PBUFFER_BIT,
                                             EGL_RENDERABLE_TYPE,
@@ -140,12 +143,18 @@ static bool gl_init_display(struct mano_infer_gl_backend *gl) {
         gl->display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     }
 
-    if (gl->display == EGL_NO_DISPLAY ||
-        !mano_infer_egl_display_registry_acquire(
-            mano_infer_egl_display_registry_instance(), gl->display) ||
-        eglBindAPI(EGL_OPENGL_API) != EGL_TRUE) {
+    mano_status_t status = MANO_OK;
+
+    if (gl->display == EGL_NO_DISPLAY) {
+        status = MANO_ERR_STATE;
+    } else {
+        status = mano_infer_egl_display_registry_acquire(
+            mano_infer_egl_display_registry_instance(), gl->display);
+    }
+
+    if (status != MANO_OK || eglBindAPI(EGL_OPENGL_API) != EGL_TRUE) {
         gl_release_display(gl);
-        return false;
+        return status != MANO_OK ? status : MANO_ERR_STATE;
     }
 
     EGLConfig config = NULL;
@@ -161,21 +170,33 @@ static bool gl_init_display(struct mano_infer_gl_backend *gl) {
                             &count) != EGL_TRUE ||
             count != 1) {
             gl_release_display(gl);
-            return false;
+            return MANO_ERR_STATE;
         }
     }
 
     gl->context =
         eglCreateContext(gl->display, config, EGL_NO_CONTEXT, context_attribs);
 
-    if (gl->context == EGL_NO_CONTEXT ||
-        !gl_make_current(gl, config, gl->display, gl->context) ||
-        !mano_infer_gl_api_load_procs()) {
+    if (gl->context == EGL_NO_CONTEXT) {
         gl_release_display(gl);
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    return true;
+    status = gl_make_current(gl, config, gl->display, gl->context);
+
+    if (status != MANO_OK) {
+        gl_release_display(gl);
+        return status;
+    }
+
+    status = mano_infer_gl_api_load_procs();
+
+    if (status != MANO_OK) {
+        gl_release_display(gl);
+        return status;
+    }
+
+    return MANO_OK;
 }
 
 static bool gl_has_extension(const char *name) {
@@ -238,13 +259,13 @@ static mano_infer_gl_uint_t gl_program_name(void *kernel) {
     return (mano_infer_gl_uint_t)(uintptr_t)kernel;
 }
 
-static bool gl_ensure_current(struct mano_infer_gl_backend *gl) {
+static mano_status_t gl_ensure_current(struct mano_infer_gl_backend *gl) {
     if (gl == NULL || gl->context == EGL_NO_CONTEXT) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (eglGetCurrentContext() == gl->context) {
-        return true;
+        return MANO_OK;
     }
 
     (void)eglMakeCurrent(gl->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
@@ -252,12 +273,12 @@ static bool gl_ensure_current(struct mano_infer_gl_backend *gl) {
 
     if (eglMakeCurrent(gl->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
                        gl->context) == EGL_TRUE) {
-        return true;
+        return MANO_OK;
     }
 
     if (eglMakeCurrent(gl->display, gl->surface, gl->surface, gl->context) ==
         EGL_TRUE) {
-        return true;
+        return MANO_OK;
     }
 
     const EGLint error = eglGetError();
@@ -266,18 +287,18 @@ static bool gl_ensure_current(struct mano_infer_gl_backend *gl) {
         gl->context_lost = true;
     }
 
-    return false;
+    return MANO_ERR_STATE;
 }
 
-bool mano_infer_gl_backend_create(mano_infer_backend_state_t *state) {
+mano_status_t mano_infer_gl_backend_create(mano_infer_backend_state_t *state) {
     if (state == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     struct mano_infer_gl_backend *gl = calloc(1U, sizeof(*gl));
 
     if (gl == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     gl->display = EGL_NO_DISPLAY;
@@ -285,9 +306,11 @@ bool mano_infer_gl_backend_create(mano_infer_backend_state_t *state) {
     gl->surface = EGL_NO_SURFACE;
     state->platform = gl;
 
-    if (!gl_init_display(gl)) {
+    const mano_status_t status = gl_init_display(gl);
+
+    if (status != MANO_OK) {
         mano_infer_gl_backend_destroy(state);
-        return false;
+        return status;
     }
 
     mano_infer_gl_api_gen_vertex_arrays(1, &gl->vao);
@@ -303,11 +326,11 @@ bool mano_infer_gl_backend_create(mano_infer_backend_state_t *state) {
 
     if (mano_infer_gl_api_get_error() != MANO_INFER_GL_NO_ERROR) {
         mano_infer_gl_backend_destroy(state);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     gl_query_adapter(gl);
-    return true;
+    return MANO_OK;
 }
 
 void mano_infer_gl_backend_destroy(mano_infer_backend_state_t *state) {
@@ -321,7 +344,7 @@ void mano_infer_gl_backend_destroy(mano_infer_backend_state_t *state) {
         return;
     }
 
-    if (gl_ensure_current(gl)) {
+    if (gl_ensure_current(gl) == MANO_OK) {
         if (gl->params != 0U) {
             mano_infer_gl_api_delete_buffers(1, &gl->params);
         }
@@ -374,17 +397,18 @@ void mano_infer_gl_backend_fingerprint(const mano_infer_backend_state_t *state,
         &gl->adapter_total, sizeof(gl->adapter_total), *out_hash});
 }
 
-bool mano_infer_gl_backend_buffer_create(mano_infer_backend_state_t *state,
-                                         mano_infer_buffer_t *record) {
+mano_status_t
+mano_infer_gl_backend_buffer_create(mano_infer_backend_state_t *state,
+                                    mano_infer_buffer_t *record) {
     if (state == NULL || record == NULL ||
-        !gl_ensure_current(state->platform)) {
-        return false;
+        gl_ensure_current(state->platform) != MANO_OK) {
+        return MANO_ERR_INVALID;
     }
 
-    struct mano_infer_gl_buffer *buffer = calloc(1U, sizeof(*buffer));
+    mano_infer_gl_buffer_t *buffer = calloc(1U, sizeof(*buffer));
 
     if (buffer == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     mano_infer_gl_api_gen_buffers(1, &buffer->name);
@@ -403,11 +427,11 @@ bool mano_infer_gl_backend_buffer_create(mano_infer_backend_state_t *state,
     if (mano_infer_gl_api_get_error() != MANO_INFER_GL_NO_ERROR) {
         mano_infer_gl_api_delete_buffers(1, &buffer->name);
         free(buffer);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     record->backend = buffer;
-    return true;
+    return MANO_OK;
 }
 
 void mano_infer_gl_backend_buffer_destroy(mano_infer_backend_state_t *state,
@@ -416,7 +440,7 @@ void mano_infer_gl_backend_buffer_destroy(mano_infer_backend_state_t *state,
         return;
     }
 
-    struct mano_infer_gl_buffer *buffer = record->backend;
+    mano_infer_gl_buffer_t *buffer = record->backend;
 
     if (buffer == NULL) {
         return;
@@ -430,19 +454,18 @@ void mano_infer_gl_backend_buffer_destroy(mano_infer_backend_state_t *state,
     record->backend = NULL;
 }
 
-bool mano_infer_gl_backend_buffer_upload(mano_infer_backend_state_t *state,
-                                         const mano_infer_buffer_t *record,
-                                         const uint8_t *data, size_t size,
-                                         size_t offset) {
+mano_status_t mano_infer_gl_backend_buffer_upload(
+    mano_infer_backend_state_t *state, const mano_infer_buffer_t *record,
+    const uint8_t *data, size_t size, size_t offset) {
     if (state == NULL || record == NULL || data == NULL || size == 0U ||
-        !gl_ensure_current(state->platform)) {
-        return false;
+        gl_ensure_current(state->platform) != MANO_OK) {
+        return MANO_ERR_INVALID;
     }
 
-    const struct mano_infer_gl_buffer *buffer = record->backend;
+    const mano_infer_gl_buffer_t *buffer = record->backend;
 
     if (buffer == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_infer_gl_api_bind_buffer(MANO_INFER_GL_SHADER_STORAGE_BUFFER,
@@ -453,22 +476,23 @@ bool mano_infer_gl_backend_buffer_upload(mano_infer_backend_state_t *state,
                                       (mano_infer_gl_sizeiptr_t)size, data);
 
     mano_infer_gl_api_bind_buffer(MANO_INFER_GL_SHADER_STORAGE_BUFFER, 0);
-    return mano_infer_gl_api_get_error() == MANO_INFER_GL_NO_ERROR;
+    return mano_infer_gl_api_get_error() == MANO_INFER_GL_NO_ERROR
+               ? MANO_OK
+               : MANO_ERR_STATE;
 }
 
-bool mano_infer_gl_backend_buffer_download(mano_infer_backend_state_t *state,
-                                           const mano_infer_buffer_t *record,
-                                           uint8_t *data, size_t size,
-                                           size_t offset) {
+mano_status_t mano_infer_gl_backend_buffer_download(
+    mano_infer_backend_state_t *state, const mano_infer_buffer_t *record,
+    uint8_t *data, size_t size, size_t offset) {
     if (state == NULL || record == NULL || data == NULL || size == 0U ||
-        !gl_ensure_current(state->platform)) {
-        return false;
+        gl_ensure_current(state->platform) != MANO_OK) {
+        return MANO_ERR_INVALID;
     }
 
-    const struct mano_infer_gl_buffer *buffer = record->backend;
+    const mano_infer_gl_buffer_t *buffer = record->backend;
 
     if (buffer == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_infer_gl_intptr_t aligned_start =
@@ -489,7 +513,7 @@ bool mano_infer_gl_backend_buffer_download(mano_infer_backend_state_t *state,
 
     if (mapped == NULL) {
         mano_infer_gl_api_bind_buffer(MANO_INFER_GL_SHADER_STORAGE_BUFFER, 0);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     memcpy(data, (const uint8_t *)mapped + (offset - (size_t)aligned_start),
@@ -501,15 +525,18 @@ bool mano_infer_gl_backend_buffer_download(mano_infer_backend_state_t *state,
     mano_infer_gl_api_bind_buffer(MANO_INFER_GL_SHADER_STORAGE_BUFFER, 0);
 
     return unmapped != 0 &&
-           mano_infer_gl_api_get_error() == MANO_INFER_GL_NO_ERROR;
+                   mano_infer_gl_api_get_error() == MANO_INFER_GL_NO_ERROR
+               ? MANO_OK
+               : MANO_ERR_STATE;
 }
 
-bool mano_infer_gl_backend_kernel_compile(mano_infer_backend_state_t *state,
-                                          const void *code, size_t size,
-                                          void **out_kernel) {
+mano_status_t
+mano_infer_gl_backend_kernel_compile(mano_infer_backend_state_t *state,
+                                     const void *code, size_t size,
+                                     void **out_kernel) {
     if (state == NULL || code == NULL || out_kernel == NULL ||
-        !gl_ensure_current(state->platform)) {
-        return false;
+        gl_ensure_current(state->platform) != MANO_OK) {
+        return MANO_ERR_INVALID;
     }
 
     const mano_infer_gl_uint_t shader =
@@ -528,7 +555,7 @@ bool mano_infer_gl_backend_kernel_compile(mano_infer_backend_state_t *state,
 
     if (status == 0) {
         mano_infer_gl_api_delete_shader(shader);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     const mano_infer_gl_uint_t program = mano_infer_gl_api_create_program();
@@ -541,30 +568,30 @@ bool mano_infer_gl_backend_kernel_compile(mano_infer_backend_state_t *state,
 
     if (status == 0) {
         mano_infer_gl_api_delete_program(program);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     *out_kernel = gl_kernel_handle(program);
-    return true;
+    return MANO_OK;
 }
 
 void mano_infer_gl_backend_kernel_destroy(mano_infer_backend_state_t *state,
                                           void *kernel) {
     if (state == NULL || kernel == NULL ||
-        !gl_ensure_current(state->platform)) {
+        gl_ensure_current(state->platform) != MANO_OK) {
         return;
     }
 
     mano_infer_gl_api_delete_program(gl_program_name(kernel));
 }
 
-bool mano_infer_gl_backend_kernel_binary_export(
+mano_status_t mano_infer_gl_backend_kernel_binary_export(
     mano_infer_backend_state_t *state, void *kernel, void **out_data,
     size_t *out_size, uint32_t *out_format) {
     if (state == NULL || kernel == NULL || out_data == NULL ||
         out_size == NULL || out_format == NULL ||
-        !gl_ensure_current(state->platform)) {
-        return false;
+        gl_ensure_current(state->platform) != MANO_OK) {
+        return MANO_ERR_INVALID;
     }
 
     const mano_infer_gl_uint_t program = gl_program_name(kernel);
@@ -574,7 +601,7 @@ bool mano_infer_gl_backend_kernel_binary_export(
         program, MANO_INFER_GL_NUM_PROGRAM_BINARY_FORMATS, &formats);
 
     if (formats <= 0) {
-        return false;
+        return MANO_ERR_UNSUPPORTED;
     }
 
     mano_infer_gl_int_t length = 0;
@@ -583,13 +610,13 @@ bool mano_infer_gl_backend_kernel_binary_export(
         program, MANO_INFER_GL_PROGRAM_BINARY_LENGTH, &length);
 
     if (length <= 0) {
-        return false;
+        return MANO_ERR_UNSUPPORTED;
     }
 
     uint8_t *blob = malloc((size_t)length);
 
     if (blob == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     mano_infer_gl_enum_t format = 0;
@@ -600,27 +627,28 @@ bool mano_infer_gl_backend_kernel_binary_export(
 
     if (written <= 0 || format == 0U) {
         free(blob);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     *out_data = blob;
     *out_size = (size_t)written;
     *out_format = (uint32_t)format;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_infer_gl_backend_kernel_binary_import(
-    mano_infer_backend_state_t *state, uint32_t format, const void *data,
-    size_t size, void **out_kernel) {
+mano_status_t
+mano_infer_gl_backend_kernel_binary_import(mano_infer_backend_state_t *state,
+                                           uint32_t format, const void *data,
+                                           size_t size, void **out_kernel) {
     if (state == NULL || data == NULL || out_kernel == NULL ||
-        !gl_ensure_current(state->platform)) {
-        return false;
+        gl_ensure_current(state->platform) != MANO_OK) {
+        return MANO_ERR_INVALID;
     }
 
     const mano_infer_gl_uint_t program = mano_infer_gl_api_create_program();
 
     if (program == 0U) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     mano_infer_gl_api_program_binary(program, (mano_infer_gl_enum_t)format,
@@ -633,22 +661,20 @@ bool mano_infer_gl_backend_kernel_binary_import(
 
     if (status == 0) {
         mano_infer_gl_api_delete_program(program);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     *out_kernel = gl_kernel_handle(program);
-    return true;
+    return MANO_OK;
 }
 
-bool mano_infer_gl_backend_dispatch(mano_infer_backend_state_t *state,
-                                    void *kernel, uint32_t gx, uint32_t gy,
-                                    uint32_t gz,
-                                    const mano_param_block_t *params,
-                                    const mano_infer_binding_ref_t *bindings,
-                                    size_t binding_count) {
+mano_status_t mano_infer_gl_backend_dispatch(
+    mano_infer_backend_state_t *state, void *kernel, uint32_t gx, uint32_t gy,
+    uint32_t gz, const mano_param_block_t *params,
+    const mano_infer_binding_ref_t *bindings, size_t binding_count) {
     if (state == NULL || kernel == NULL || params == NULL ||
-        !gl_ensure_current(state->platform)) {
-        return false;
+        gl_ensure_current(state->platform) != MANO_OK) {
+        return MANO_ERR_INVALID;
     }
 
     struct mano_infer_gl_backend *gl = state->platform;
@@ -664,7 +690,7 @@ bool mano_infer_gl_backend_dispatch(mano_infer_backend_state_t *state,
                                        gl->params);
 
     for (size_t i = 0U; i < binding_count; ++i) {
-        const struct mano_infer_gl_buffer *buffer = bindings[i].buffer->backend;
+        const mano_infer_gl_buffer_t *buffer = bindings[i].buffer->backend;
 
         mano_infer_gl_api_bind_buffer_base(MANO_INFER_GL_SHADER_STORAGE_BUFFER,
                                            bindings[i].slot, buffer->name);
@@ -681,5 +707,7 @@ bool mano_infer_gl_backend_dispatch(mano_infer_backend_state_t *state,
     }
 
     mano_infer_gl_api_bind_buffer(MANO_INFER_GL_UNIFORM_BUFFER, 0U);
-    return mano_infer_gl_api_get_error() == MANO_INFER_GL_NO_ERROR;
+    return mano_infer_gl_api_get_error() == MANO_INFER_GL_NO_ERROR
+               ? MANO_OK
+               : MANO_ERR_STATE;
 }

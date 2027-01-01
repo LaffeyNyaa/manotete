@@ -387,7 +387,7 @@ void mano_replay_state_apply_event(mano_play_room_t *target,
     }
 }
 
-void mano_replay_state_apply_events_up_to(mano_play_room_t *target,
+void mano_replay_state_apply_events_up_to(const mano_play_room_t *target,
                                           const mano_replay_source_t *source,
                                           uint64_t time_ms,
                                           mano_replay_cursor_t *cursor) {

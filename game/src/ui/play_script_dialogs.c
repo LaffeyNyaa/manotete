@@ -217,13 +217,15 @@ static void play_draw_script_delete_modal(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_script_add_modal(mano_play_view_t *view,
-                                          mano_game_t *game,
-                                          mano_frame_t *frame, bool open) {
+                                          const mano_game_t *game,
+                                          const mano_frame_t *frame,
+                                          bool open) {
     play_draw_script_add_modal(view, game, frame, open);
 }
 
 void mano_play_view_draw_script_delete_modal(mano_play_view_t *view,
-                                             mano_game_t *game,
-                                             mano_frame_t *frame, bool open) {
+                                             const mano_game_t *game,
+                                             const mano_frame_t *frame,
+                                             bool open) {
     play_draw_script_delete_modal(view, game, frame, open);
 }

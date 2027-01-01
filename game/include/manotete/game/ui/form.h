@@ -41,7 +41,7 @@ mano_text_result_t mano_form_rename_error_text(const char *reason,
                                                size_t name_size);
 
 /// Reports a rejected rename under `title_key` through the game's error dialog.
-void mano_form_report_name_error(mano_game_t *game, const char *title_key,
+void mano_form_report_name_error(const mano_game_t *game, const char *title_key,
                                  size_t title_key_size, const char *reason,
                                  size_t reason_size, const char *name,
                                  size_t name_size);
@@ -49,7 +49,7 @@ void mano_form_report_name_error(mano_game_t *game, const char *title_key,
 /// Validates and commits a rename field; reports rejections through the error
 /// dialog and restores the stored name in the buffer on failure.
 /// @return True when a rename succeeded.
-bool mano_form_commit_rename_field(mano_game_t *game,
+bool mano_form_commit_rename_field(const mano_game_t *game,
                                    const mano_rename_commit_t *commit);
 
 /// Splits the row starting at `top`; `share` is the label's width share.
@@ -62,57 +62,56 @@ mano_rect_t mano_form_contain_box(mano_rect_t box, float aspect);
 /// Draws the row and reports whether a press flipped its value. Compatibility
 /// wrapper over `mano_form_check_row`: the whole band toggles and hover/press
 /// animate the box, keyed by `look.box_id`; `look.row_id` is unused.
-bool mano_form_toggle_row(mano_frame_t *frame, mano_row_boxes_t row,
+bool mano_form_toggle_row(const mano_frame_t *frame, mano_row_boxes_t row,
                           mano_toggle_row_look_t look);
 
 /// Draws one section heading at `top`.
-void mano_form_section_title(mano_frame_t *frame, mano_rect_t area, float top,
-                             const char *text, size_t text_size);
+void mano_form_section_title(const mano_frame_t *frame, mano_rect_t area,
+                             float top, const char *text, size_t text_size);
 
 /// Draws one line of text vertically centered in `box`, eliding overflow.
-void mano_form_elided_label(mano_frame_t *frame, mano_rect_t box,
+void mano_form_elided_label(const mano_frame_t *frame, mano_rect_t box,
                             const char *text, size_t text_size, int size,
                             mano_color_t tint, mano_text_align_t align);
 
 /// Draws a password text field and reports what it consumed.
 mano_text_input_result_t
-mano_form_password_field(mano_frame_t *frame, mano_widget_id_t id,
-                         mano_rect_t box, mano_text_buffer_t *text,
+mano_form_password_field(const mano_frame_t *frame, mano_widget_id_t id,
+                         mano_rect_t box, const mano_text_buffer_t *text,
                          size_t max_length, float opacity);
 
 /// Advances the open animation of a dropdown and returns the reveal in [0, 1].
-float mano_form_dropdown_reveal(mano_frame_t *frame, mano_widget_id_t id,
+float mano_form_dropdown_reveal(const mano_frame_t *frame, mano_widget_id_t id,
                                 bool open);
 
 /// Runs a dropdown's open animation and queues its option panel from a borrowed
 /// list of `count` NUL-terminated option strings.
 /// @return Picked index, or -1 while nothing was picked.
-int mano_form_dropdown_animated(mano_frame_t *frame, mano_widget_id_t id,
+int mano_form_dropdown_animated(const mano_frame_t *frame, mano_widget_id_t id,
                                 mano_rect_t value_box,
                                 const char *const *options, size_t count,
-                                mano_dropdown_state_t *state, float opacity);
+                                const mano_dropdown_state_t *state,
+                                float opacity);
 
 /// Draws a dropdown field whose option list lives for the whole frame. The
 /// panel queues as a deferred popup, closes on an outside press that it
 /// consumes, clamps and flips above the box near the bottom edge, picks only
 /// once fully open and keeps its rows clear of the scrollbar gutter.
 /// Thin wrapper over `mano_dropdown_field_draw`.
-void mano_form_dropdown_field(mano_frame_t *frame, mano_widget_id_t id,
+void mano_form_dropdown_field(const mano_frame_t *frame, mano_widget_id_t id,
                               mano_rect_t value_box, const char *const *options,
                               size_t count, mano_dropdown_state_t *state,
-                              mano_dropdown_pick_fn on_pick, void *user,
+                              mano_dropdown_pick_fn on_pick, const void *user,
                               bool enabled, float opacity);
 
 /// Draws the full dropdown field with a panel input cover, a custom label
 /// hook and the full presentation. Thin wrapper over
 /// `mano_dropdown_field_draw`.
-void mano_form_dropdown_field_covered(mano_frame_t *frame, mano_widget_id_t id,
-                                      mano_rect_t value_box,
-                                      const char *const *options, size_t count,
-                                      mano_dropdown_state_t *state,
-                                      mano_dropdown_pick_fn on_pick, void *user,
-                                      mano_panel_block_t *covered,
-                                      mano_dropdown_look_t look);
+void mano_form_dropdown_field_covered(
+    const mano_frame_t *frame, mano_widget_id_t id, mano_rect_t value_box,
+    const char *const *options, size_t count, mano_dropdown_state_t *state,
+    mano_dropdown_pick_fn on_pick, const void *user,
+    mano_panel_block_t *covered, mano_dropdown_look_t look);
 
 /// Queues an owned copy of `options` as a dropdown option panel popup.
 /// @return True when the popup was queued; false on allocation failure.
@@ -124,14 +123,14 @@ bool mano_form_queue_option_popup(mano_frame_t *frame, mano_widget_id_t id,
 
 /// Draws a modal panel with its title bar and divider; returns the content
 /// area.
-mano_rect_t mano_form_dialog_panel(mano_frame_t *frame, mano_rect_t box,
+mano_rect_t mano_form_dialog_panel(const mano_frame_t *frame, mano_rect_t box,
                                    const char *title, size_t title_size,
                                    float opacity);
 
 /// Draws the Confirm and Cancel buttons of a dialog footer, confirm first and
 /// both sharing `area` with the 8 dp gap between them. A NULL or empty
 /// `labels.cancel` draws only the confirm button across the whole footer.
-mano_dialog_action_t mano_form_dialog_footer(mano_frame_t *frame,
+mano_dialog_action_t mano_form_dialog_footer(const mano_frame_t *frame,
                                              mano_rect_t area,
                                              mano_dialog_labels_t labels,
                                              mano_dialog_look_t look,
@@ -139,9 +138,9 @@ mano_dialog_action_t mano_form_dialog_footer(mano_frame_t *frame,
                                              mano_widget_id_t cancel_id);
 
 /// @return True when `confirm_button` or Enter resolved the dialog.
-bool mano_form_dialog_confirmed(mano_frame_t *frame, bool confirm_button);
+bool mano_form_dialog_confirmed(const mano_frame_t *frame, bool confirm_button);
 
 /// @return True when `cancel_button`, Escape or Android Back resolved it.
-bool mano_form_dialog_cancelled(mano_frame_t *frame, bool cancel_button);
+bool mano_form_dialog_cancelled(const mano_frame_t *frame, bool cancel_button);
 
 #endif // MANO_GAME_UI_FORM_H

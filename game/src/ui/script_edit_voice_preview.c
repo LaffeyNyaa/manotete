@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_edit_voice_preview.h"
+﻿#include "manotete/game/ui/script_edit_voice_preview.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -71,7 +71,7 @@ mano_script_editor_host_scene_of(const mano_script_editor_host_t *host,
 }
 
 uint64_t mano_script_editor_host_request_voice_preview(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     const char *relative, mano_script_edit_voice_scene_t scene) {
     if (host == NULL || state == NULL || relative == NULL ||
         relative[0] == '\0') {
@@ -159,7 +159,7 @@ uint64_t mano_script_editor_host_request_voice_preview(
 }
 
 void mano_script_editor_host_update_voice_preview(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     float delta) {
     if (host == NULL || state == NULL) {
         return;
@@ -275,7 +275,7 @@ void mano_script_editor_host_update_voice_preview(
 }
 
 void mano_script_editor_host_stop_voice_preview(
-    const mano_script_editor_host_t *host, mano_script_state_t *state) {
+    const mano_script_editor_host_t *host, const mano_script_state_t *state) {
     if (host == NULL || state == NULL) {
         return;
     }

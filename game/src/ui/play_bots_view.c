@@ -67,7 +67,7 @@ static bool play_appear_add(mano_bot_appear_list_t *appear, uint32_t ordinal) {
 }
 
 mano_bot_window_view_t *
-mano_play_bots_view_find(mano_play_bots_view_state_t *view,
+mano_play_bots_view_find(const mano_play_bots_view_state_t *view,
                          uint32_t player_id) {
     for (size_t index = 0U; index < view->views.count; ++index) {
         if (view->views.items[index].player_id == player_id) {
@@ -99,9 +99,9 @@ mano_play_bots_view_at(mano_play_bots_view_state_t *view, uint32_t player_id) {
     return &entry->view;
 }
 
-void mano_play_bots_view_merge_bot_lines(mano_play_bots_view_state_t *view,
-                                         const mano_session_context_t *context,
-                                         uint32_t player_id, bool ready) {
+void mano_play_bots_view_merge_bot_lines(
+    const mano_play_bots_view_state_t *view,
+    const mano_session_context_t *context, uint32_t player_id, bool ready) {
     if (context == NULL) {
         return;
     }
@@ -213,8 +213,8 @@ void mano_play_bots_view_merge_bot_lines(mano_play_bots_view_state_t *view,
     }
 }
 
-void mano_play_bots_view_advance_entry_ages(mano_play_bots_view_state_t *view,
-                                            float dt) {
+void mano_play_bots_view_advance_entry_ages(
+    const mano_play_bots_view_state_t *view, float dt) {
     for (size_t index = 0U; index < view->views.count; ++index) {
         mano_bot_window_view_t *bot = &view->views.items[index].view;
         size_t out = 0U;
@@ -293,9 +293,9 @@ mano_play_bots_view_select_bot(mano_play_bots_view_state_t *view,
     return &context->bots.items[found];
 }
 
-void mano_play_bots_view_load_newest_page(mano_play_bots_view_state_t *view,
-                                          const mano_play_room_driver_t *driver,
-                                          mano_bot_info_t *bot) {
+void mano_play_bots_view_load_newest_page(
+    const mano_play_bots_view_state_t *view,
+    const mano_play_room_driver_t *driver, mano_bot_info_t *bot) {
     if (bot == NULL) {
         return;
     }

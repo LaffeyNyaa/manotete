@@ -69,9 +69,9 @@ static void sync_preview(void *user, size_t selected_index, bool ready) {
                                             ready);
 }
 
-void mano_character_edit_draw_presets_modal(mano_game_t *game,
-                                            mano_frame_t *frame, float opacity,
-                                            bool interactive) {
+void mano_character_edit_draw_presets_modal(const mano_game_t *game,
+                                            const mano_frame_t *frame,
+                                            float opacity, bool interactive) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
     mano_character_t *entry = mano_game_current_character(game);
     mano_character_state_t *view = mano_game_character_view(game);

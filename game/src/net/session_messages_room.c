@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -149,8 +150,8 @@ void mano_session_apply_room_state_packet(mano_session_t *session,
     mano_message_room_state_t state;
     memset(&state, 0, sizeof(state));
 
-    if (!mano_protocol_wire_decode_room_state((const uint8_t *)data, size,
-                                              &state)) {
+    if (mano_protocol_wire_decode_room_state((const uint8_t *)data, size,
+                                             &state) != MANO_OK) {
         return;
     }
 
@@ -282,8 +283,8 @@ void mano_session_apply_cooldown_batch(mano_session_t *session,
     mano_cooldown_list_t batch;
     memset(&batch, 0, sizeof(batch));
 
-    if (!mano_protocol_wire_decode_cooldown_batch((const uint8_t *)data, size,
-                                                  &batch)) {
+    if (mano_protocol_wire_decode_cooldown_batch((const uint8_t *)data, size,
+                                                 &batch) != MANO_OK) {
         return;
     }
 

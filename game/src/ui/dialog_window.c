@@ -16,7 +16,7 @@ struct mano_dialog_window {
     mano_rect_t content;
 };
 
-mano_dialog_window_t *mano_dialog_window_create(mano_frame_t *frame,
+mano_dialog_window_t *mano_dialog_window_create(const mano_frame_t *frame,
                                                 mano_dialog_shape_t shape,
                                                 const char *title,
                                                 size_t title_size,

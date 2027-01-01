@@ -16,7 +16,7 @@
 void mano_package_json_reader_read_line(const mano_json_t *line_item,
                                         mano_script_document_t *result,
                                         int scene_index,
-                                        mano_script_scene_entry_t *entry);
+                                        const mano_script_scene_entry_t *entry);
 
 /// Appends every scene the manifest lists, each named by its stored name or
 /// the localized default.

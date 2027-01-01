@@ -43,7 +43,7 @@ char *mano_replay_resolve_asset(const char *directory, const char *rel) {
     return path.status == MANO_OK ? path.text : NULL;
 }
 
-static void mano_replay_play_map_destroy(mano_play_map_t *map) {
+static void mano_replay_play_map_destroy(const mano_play_map_t *map) {
     free(map->id);
     free(map->name);
     free(map->thumbnail);
@@ -68,7 +68,8 @@ static void mano_replay_play_map_destroy(mano_play_map_t *map) {
     memset(map, 0, sizeof(*map));
 }
 
-void mano_replay_play_character_destroy(mano_play_character_t *character) {
+void mano_replay_play_character_destroy(
+    const mano_play_character_t *character) {
     free(character->id);
     free(character->name);
 
@@ -571,7 +572,7 @@ cleanup:
 }
 
 void mano_replay_state_pair_legacy_voice_utterances(
-    mano_recording_event_t *events, size_t count) {
+    const mano_recording_event_t *events, size_t count) {
     for (size_t i = 0U; i < count; ++i) {
         mano_recording_event_t *chat = &events[i];
 

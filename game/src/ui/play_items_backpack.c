@@ -133,7 +133,7 @@ void mano_play_items_backpack_advance_detail(
 }
 
 void mano_play_items_backpack_advance_strip(
-    mano_play_items_backpack_state_t *state, mano_frame_t *frame,
+    mano_play_items_backpack_state_t *state, const mano_frame_t *frame,
     mano_rect_t strip, float content_width) {
     const float maximum = fmaxf(0.0F, content_width - strip.w);
 
@@ -175,8 +175,8 @@ void mano_play_items_backpack_advance_strip(
 }
 
 void mano_play_items_backpack_draw_detail(
-    mano_play_items_backpack_state_t *state, mano_frame_t *frame,
-    mano_play_room_driver_t *driver, const mano_item_definition_t *item,
+    mano_play_items_backpack_state_t *state, const mano_frame_t *frame,
+    const mano_play_room_driver_t *driver, const mano_item_definition_t *item,
     mano_play_items_picture_t picture, mano_rect_t pane, bool ready,
     float opacity) {
     const float side =
@@ -245,8 +245,8 @@ void mano_play_items_backpack_draw_detail(
 }
 
 void mano_play_items_backpack_draw_give_targets(
-    mano_play_items_backpack_state_t *state, mano_frame_t *frame,
-    mano_play_room_driver_t *driver, mano_rect_t list,
+    const mano_play_items_backpack_state_t *state, const mano_frame_t *frame,
+    const mano_play_room_driver_t *driver, mano_rect_t list,
     const mano_play_player_t *const *targets, size_t target_count,
     float rows_height, bool ready, float alpha) {
     if (target_count == 0U) {
@@ -436,8 +436,9 @@ void mano_play_view_draw_items_backpack(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_items_give_window(mano_play_view_t *view,
-                                           mano_game_t *game,
-                                           mano_frame_t *frame, bool open) {
+                                           const mano_game_t *game,
+                                           const mano_frame_t *frame,
+                                           bool open) {
     (void)open;
 
     mano_play_items_backpack_state_t *backpack =

@@ -14,7 +14,7 @@
 
 /// One request header name/value pair. Both texts are owned by the request that
 /// holds the pair and are released when that request is destroyed.
-typedef struct mano_http_header {
+typedef struct {
     char *name;
     char *value;
 } mano_http_header_t;
@@ -23,7 +23,7 @@ typedef struct mano_http_header {
 /// owned by the struct: build one with
 /// `mano_http_request_default` and the setters, and release
 /// it with `mano_http_request_destroy`.
-typedef struct mano_http_request {
+typedef struct {
     /// Request URL; NULL until set and treated as empty.
     char *url;
 
@@ -53,7 +53,7 @@ typedef struct mano_http_request {
 /// Headers known before any response body is delivered. `content_type` is
 /// borrowed from the transport and stays valid only for the callback that
 /// receives the response.
-typedef struct mano_http_response {
+typedef struct {
     long status;
     const char *content_type;
     size_t content_type_size;
@@ -66,7 +66,7 @@ typedef struct mano_http_response {
 /// `http_status` is the HTTP response code when `completed` holds and zero
 /// otherwise; `error` is owned and NULL when no error text applies. Release the
 /// error with `mano_http_result_destroy`.
-typedef struct mano_http_result {
+typedef struct {
     mano_status_t status;
     bool completed;
     bool cancelled;
@@ -77,7 +77,7 @@ typedef struct mano_http_result {
 /// Result of building a request: `request` is owned by the caller on OK and
 /// zeroed otherwise. Release it with
 /// `mano_http_request_destroy`.
-typedef struct mano_http_request_result {
+typedef struct {
     mano_status_t status;
     mano_http_request_t request;
 } mano_http_request_result_t;

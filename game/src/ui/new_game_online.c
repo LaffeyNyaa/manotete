@@ -69,20 +69,20 @@ void mano_lobby_host_toggle_voice_online(const mano_lobby_host_t *host,
 }
 
 void mano_lobby_host_open_online_config(const mano_lobby_host_t *host,
-                                        mano_new_game_state_t *state,
+                                        const mano_new_game_state_t *state,
                                         mano_online_config_dialog_t dialog) {
     mano_lobby_host_open_config(host, &state->online, dialog);
 }
 
 void mano_lobby_host_draw_online_modals(const mano_lobby_host_t *host,
-                                        mano_new_game_state_t *state) {
+                                        const mano_new_game_state_t *state) {
     mano_lobby_host_draw(host, &state->online,
                          MANO_ONLINE_API_NEW_GAME_VOICES_SCREEN,
                          sizeof(MANO_ONLINE_API_NEW_GAME_VOICES_SCREEN) - 1U);
 }
 
 void mano_new_game_online_close_voices(const mano_lobby_host_t *host,
-                                       mano_new_game_state_t *state) {
+                                       const mano_new_game_state_t *state) {
     (void)host;
     mano_online_api_cancel(&state->online);
 }

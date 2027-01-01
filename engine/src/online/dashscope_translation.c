@@ -78,7 +78,7 @@ static mano_status_t build_term_list(const mano_glossary_term_t *terms,
     return MANO_OK;
 }
 
-typedef struct translation_body_parts {
+typedef struct {
     mano_json_t *message;
     mano_json_t *message_list;
     mano_json_t *options;

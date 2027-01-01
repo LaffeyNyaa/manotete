@@ -141,7 +141,7 @@ static bool mano_path_clears_cards(const mano_link_anchor_t *points,
     return true;
 }
 
-void mano_link_detour_append_anchor(mano_link_route_t *route,
+void mano_link_detour_append_anchor(const mano_link_route_t *route,
                                     mano_link_anchor_t point) {
     if (route->point_count == 0) {
         mano_link_detour_append_detour(route, &point, 1U);
@@ -383,7 +383,7 @@ static bool mano_early_turn(mano_link_anchor_t start, mano_link_anchor_t end,
     return found;
 }
 
-bool mano_link_detour_apply_hop(mano_link_route_t *route,
+bool mano_link_detour_apply_hop(const mano_link_route_t *route,
                                 mano_link_anchor_t *original,
                                 size_t original_count, size_t i,
                                 mano_link_anchor_t start,
@@ -410,7 +410,7 @@ bool mano_link_detour_apply_hop(mano_link_route_t *route,
 }
 
 bool mano_link_detour_corner_route(
-    mano_link_route_t *route, const mano_link_anchor_t *original,
+    const mano_link_route_t *route, const mano_link_anchor_t *original,
     size_t original_count, size_t i, mano_link_anchor_t start,
     mano_link_anchor_t end, const mano_link_card_t *hit, size_t hit_count,
     const mano_link_card_t *obstacles, size_t obstacle_count) {

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/utf8.h"
 
 // Compiled word buckets and link heuristics mirror the host's review rules:
@@ -270,7 +271,7 @@ static bool matches_any(const char *compact, const char *collapsed,
     return false;
 }
 
-static bool looks_like_phone(const char *text) {
+static mano_status_t looks_like_phone(const char *text) {
     const size_t size = strlen(text);
 
     for (size_t start = 0U; start < size; ++start) {
@@ -301,16 +302,16 @@ static bool looks_like_phone(const char *text) {
 
         if (digits == 11U && text[start] == '1' && second >= '3' &&
             second <= '9') {
-            return true;
+            return MANO_OK;
         }
 
         start = index > start ? index - 1U : start;
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }
 
-static bool looks_like_email(const char *text) {
+static mano_status_t looks_like_email(const char *text) {
     for (const char *at = strchr(text, '@'); at != NULL;
          at = strchr(at + 1U, '@')) {
         size_t left = (size_t)(at - text);
@@ -348,18 +349,18 @@ static bool looks_like_email(const char *text) {
         }
 
         if (letters >= 2U) {
-            return true;
+            return MANO_OK;
         }
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }
 
-static bool looks_like_domain(const char *text) {
+static mano_status_t looks_like_domain(const char *text) {
     if (strstr(text, "http://") != NULL || strstr(text, "https://") != NULL ||
         strstr(text, "www.") != NULL || strstr(text, "t.me/") != NULL ||
         strstr(text, "wa.me/") != NULL) {
-        return true;
+        return MANO_OK;
     }
 
     for (const char *dot = strchr(text, '.'); dot != NULL;
@@ -391,12 +392,12 @@ static bool looks_like_domain(const char *text) {
         for (size_t index = 0U; index < LINK_DOMAINS_count; ++index) {
             if (strlen(LINK_DOMAINS[index]) == tld &&
                 memcmp(dot + 1U, LINK_DOMAINS[index], tld) == 0) {
-                return true;
+                return MANO_OK;
             }
         }
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }
 
 mano_moderation_result_t mano_moderation_review_chat(const char *text,
@@ -424,9 +425,9 @@ mano_moderation_result_t mano_moderation_review_chat(const char *text,
                                ADVERTISEMENT_WORDS_count)) {
             result.blocked = true;
             result.category = MANO_MODERATION_ADVERTISEMENT;
-        } else if (loose != NULL &&
-                   (looks_like_phone(loose) || looks_like_email(loose) ||
-                    looks_like_domain(loose))) {
+        } else if (loose != NULL && (looks_like_phone(loose) == MANO_OK ||
+                                     looks_like_email(loose) == MANO_OK ||
+                                     looks_like_domain(loose))) {
             result.blocked = true;
             result.category = MANO_MODERATION_LINK;
         }

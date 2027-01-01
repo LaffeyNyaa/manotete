@@ -35,7 +35,7 @@ struct mano_http_client {
     bool curl_ready;
 };
 
-typedef struct transfer_context {
+typedef struct {
     mano_cancelled_fn_t cancelled;
     mano_bytes_fn_t on_bytes;
     mano_response_fn_t on_response;

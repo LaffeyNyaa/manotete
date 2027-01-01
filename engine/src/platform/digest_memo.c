@@ -31,7 +31,7 @@ static const char MEMO_EXTENSION[] = ".bin";
 
 // One remembered digest of this session, keyed by the path bytes it was
 // computed for.
-typedef struct memo_session_entry {
+typedef struct {
     char *path;
     size_t path_size;
     mano_sha256_digest_t digest;
@@ -39,7 +39,7 @@ typedef struct memo_session_entry {
 
 // The session cache; a linear scan is enough because a session touches only a
 // handful of files.
-typedef struct memo_session_list {
+typedef struct {
     memo_session_entry *items;
     size_t count;
     size_t capacity;
@@ -102,20 +102,20 @@ static char *memo_path_of(const mano_digest_memo_t *memo, const char *path,
 
 // @return True when a readable, well-formed record sits at `memo_path`; a
 // missing, unreadable or damaged file is a miss, never an error.
-static bool memo_read(const char *memo_path, size_t memo_path_size,
-                      mano_digest_memo_entry_t *out) {
+static mano_status_t memo_read(const char *memo_path, size_t memo_path_size,
+                               mano_digest_memo_entry_t *out) {
     const mano_bytes_result_t bytes =
         mano_file_io_read(memo_path, memo_path_size);
 
     if (bytes.status != MANO_OK) {
-        return false;
+        return bytes.status;
     }
 
-    const bool found =
-        mano_digest_memo_decode(bytes.data, bytes.size, out) == MANO_OK;
+    const mano_status_t decoded =
+        mano_digest_memo_decode(bytes.data, bytes.size, out);
 
     free(bytes.data);
-    return found;
+    return decoded;
 }
 
 // @return True when the memo on disk still describes the file `stamp` was read
@@ -132,7 +132,10 @@ static bool memo_hit(const mano_digest_memo_t *memo, const char *path,
 
     mano_digest_memo_entry_t remembered = {0};
 
-    bool hit = memo_read(memo_path, memo_path_size, &remembered);
+    const mano_status_t read =
+        memo_read(memo_path, memo_path_size, &remembered);
+
+    bool hit = read == MANO_OK;
 
     if (hit && (remembered.size != stamp->size ||
                 remembered.modified != stamp->modified)) {

@@ -15,7 +15,7 @@ typedef struct mano_input_block mano_input_block_t;
 
 /// Closes the frame's interactive gate and remembers its previous value.
 /// @return The guard, or NULL on allocation failure.
-mano_input_block_t *mano_input_block_create(mano_frame_t *frame);
+mano_input_block_t *mano_input_block_create(const mano_frame_t *frame);
 
 /// Sets the frame's interactive gate to `interactive` and remembers its
 /// previous value.

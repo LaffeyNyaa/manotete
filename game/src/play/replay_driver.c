@@ -121,7 +121,7 @@ static const mano_play_driver_vtable_t REPLAY_VTABLE = {
 };
 
 void mano_play_replay_driver_init(mano_play_replay_driver_t *driver,
-                                  mano_playback_t *playback) {
+                                  const mano_playback_t *playback) {
     if (driver == NULL) {
         return;
     }

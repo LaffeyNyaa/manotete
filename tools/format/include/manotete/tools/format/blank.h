@@ -51,12 +51,12 @@ char *mano_blank_buffer_finish(mano_blank_line_buffer_t *buffer);
 
 /// Collect the line indexes wrapped by ``clang-format off`` regions into
 /// ``zone``.
-void mano_blank_format_off_zones(char **lines, size_t count, bool *zone);
+void mano_blank_format_off_zones(char *const *lines, size_t count, bool *zone);
 
 /// Collect the continuation lines of ``#define`` directives into ``frozen`` and
 /// ``open_ends``.
-void mano_blank_frozen_directives(char **codes, size_t count, bool *frozen,
-                                  bool *open_ends);
+void mano_blank_frozen_directives(char *const *codes, size_t count,
+                                  bool *frozen, bool *open_ends);
 
 /// Attach the leading comment group to a statement span; a negative
 /// ``definition`` means the shape is detected from the code.

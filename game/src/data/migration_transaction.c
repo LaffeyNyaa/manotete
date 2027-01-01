@@ -273,7 +273,7 @@ static void rollback_folders(mano_migration_transaction_t *journal) {
 }
 
 void mano_migration_transaction_rollback(mano_migration_transaction_t *journal,
-                                         mano_store_t *data) {
+                                         const mano_store_t *data) {
     if (journal == NULL || data == NULL) {
         return;
     }

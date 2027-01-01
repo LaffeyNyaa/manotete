@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/recording/recording_text.h"

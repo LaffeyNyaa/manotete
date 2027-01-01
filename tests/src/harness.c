@@ -7,7 +7,7 @@
 
 #include "manotete/tests/test_harness.h"
 
-typedef struct test_context {
+typedef struct {
     int failure_count;
     bool temp_dir_ready;
     char temp_dir[512];

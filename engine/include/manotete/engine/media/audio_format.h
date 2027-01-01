@@ -5,7 +5,7 @@
 
 /// The container a decoder must use, because Android content URIs usually drop
 /// the file extension the old name-based choice relied on.
-typedef enum mano_audio_format {
+typedef enum {
     MANO_AUDIO_FORMAT_UNKNOWN = 0,
     MANO_AUDIO_FORMAT_WAV,
     MANO_AUDIO_FORMAT_MP3,

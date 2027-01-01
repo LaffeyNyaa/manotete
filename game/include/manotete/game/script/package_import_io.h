@@ -14,7 +14,8 @@ typedef struct mano_script_document mano_script_document_t;
 /// Restores every file a half-finished commit replaced, in reverse order so a
 /// restore never lands a file this commit had already overwritten.
 /// @param writes Caller-owned rollback copies the commit recorded.
-void mano_package_import_io_rollback_writes(mano_pending_write_list_t *writes);
+void mano_package_import_io_rollback_writes(
+    const mano_pending_write_list_t *writes);
 
 /// Reads an archive and validates the manifest shape every import relies on.
 /// @param data Store holding the library; must not be NULL.
@@ -51,7 +52,7 @@ void mano_package_import_io_read_map_ids(const mano_json_t *map_root,
 /// @return True when every named asset was well formed and present.
 bool mano_package_import_io_collect_import_assets(
     const mano_json_t *assets_root, const mano_archive_entry_list_t *entries,
-    mano_package_payload_list_t *payloads);
+    const mano_package_payload_list_t *payloads);
 
 /// Collects every `data/` entry of a v2 package as one payload.
 /// @param entries Read-only archive entry list.
@@ -59,7 +60,7 @@ bool mano_package_import_io_collect_import_assets(
 /// @return True when every path stayed inside the package tree.
 bool mano_package_import_io_collect_tree_payloads(
     const mano_archive_entry_list_t *entries,
-    mano_package_payload_list_t *payloads);
+    const mano_package_payload_list_t *payloads);
 
 /// Moves the imported document and its assets from their packaged id to the
 /// name this library stores them as, refusing a voice path that leaves the
@@ -76,10 +77,11 @@ bool mano_package_import_io_collect_tree_payloads(
 /// @param new_map_id_size Byte count of `new_map_id`.
 /// @return False when a rewritten path is unsafe or an id is not one folder.
 bool mano_package_import_io_rewrite_imported_paths(
-    mano_script_document_t *imported, mano_package_payload_list_t *payloads,
-    const char *old_id, size_t old_id_size, const char *destination,
-    size_t destination_size, const char *old_map_id, size_t old_map_id_size,
-    const char *new_map_id, size_t new_map_id_size);
+    const mano_script_document_t *imported,
+    const mano_package_payload_list_t *payloads, const char *old_id,
+    size_t old_id_size, const char *destination, size_t destination_size,
+    const char *old_map_id, size_t old_map_id_size, const char *new_map_id,
+    size_t new_map_id_size);
 
 /// Adopts the destination ids for the document and its payloads.
 /// @param imported Document before its ids are rewritten.
@@ -92,9 +94,10 @@ bool mano_package_import_io_rewrite_imported_paths(
 /// @param new_map_id_size Byte count of `new_map_id`.
 /// @return False when a rewritten path is unsafe.
 bool mano_package_import_io_adopt_import_names(
-    mano_script_document_t *imported, mano_package_payload_list_t *payloads,
-    const char *destination, size_t destination_size, const char *old_map_id,
-    size_t old_map_id_size, const char *new_map_id, size_t new_map_id_size);
+    const mano_script_document_t *imported,
+    const mano_package_payload_list_t *payloads, const char *destination,
+    size_t destination_size, const char *old_map_id, size_t old_map_id_size,
+    const char *new_map_id, size_t new_map_id_size);
 
 /// Repoints snapshot documents inside a v2 package at the destination folder.
 /// @param payloads Payloads whose JSON documents are rewritten in place.
@@ -103,7 +106,7 @@ bool mano_package_import_io_adopt_import_names(
 /// @param old_id Borrowed packaged script id.
 /// @param old_id_size Byte count of `old_id`.
 void mano_package_import_io_rewrite_snapshot_payloads(
-    mano_package_payload_list_t *payloads, const char *destination,
+    const mano_package_payload_list_t *payloads, const char *destination,
     size_t destination_size, const char *old_id, size_t old_id_size);
 
 /// Stores the imported document and its assets into the staging directory.

@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"

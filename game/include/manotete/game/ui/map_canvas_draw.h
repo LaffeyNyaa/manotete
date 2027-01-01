@@ -18,7 +18,7 @@ typedef struct mano_scene mano_scene_t;
 
 /// Folds what the metadata panel shows so the canvas compares a hash instead
 /// of concatenating a fresh signature string every frame.
-uint64_t mano_map_canvas_meta_source_hash(mano_game_t *game,
+uint64_t mano_map_canvas_meta_source_hash(const mano_game_t *game,
                                           const mano_map_t *map_data);
 
 /// Marks the off-storey scenes that keep a ghost card on the shown storey.
@@ -26,21 +26,23 @@ bool mano_map_canvas_mark_ghosts(const mano_map_t *map_data, float floor_y,
                                  bool *ghosts, size_t ghost_count);
 
 /// Draws the facing arrow inside a scene card's yaw chip.
-void mano_map_canvas_draw_arrow(mano_frame_t *frame, mano_rect_t box, int step,
-                                mano_color_t tint);
+void mano_map_canvas_draw_arrow(const mano_frame_t *frame, mano_rect_t box,
+                                int step, mano_color_t tint);
 
 /// Reconciles the rasterized link segments with the faded line list.
-void mano_map_canvas_sync_lines(mano_frame_t *frame, mano_map_state_t *view,
+void mano_map_canvas_sync_lines(const mano_frame_t *frame,
+                                mano_map_state_t *view,
                                 const mano_link_segment_t *segments,
                                 size_t segment_count);
 
 /// Draws the faded link segments on the canvas.
-void mano_map_canvas_draw_links(mano_frame_t *frame,
+void mano_map_canvas_draw_links(const mano_frame_t *frame,
                                 const mano_map_state_t *view,
                                 const mano_canvas_camera_t *camera);
 
 /// Draws one scene card with its image, name bar and yaw chip.
-void mano_map_canvas_draw_scene_card(mano_game_t *game, mano_frame_t *frame,
+void mano_map_canvas_draw_scene_card(const mano_game_t *game,
+                                     const mano_frame_t *frame,
                                      const mano_scene_t *item,
                                      const mano_link_card_t *place,
                                      const mano_canvas_camera_t *camera,

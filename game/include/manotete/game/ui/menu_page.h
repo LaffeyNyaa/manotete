@@ -1,4 +1,4 @@
-#ifndef MANO_GAME_UI_MENU_PAGE_H
+﻿#ifndef MANO_GAME_UI_MENU_PAGE_H
 #define MANO_GAME_UI_MENU_PAGE_H
 
 #include <stddef.h>
@@ -34,13 +34,14 @@ void mano_menu_page_enter_script_editor(mano_game_t *game);
 void mano_menu_page_enter_recordings(mano_game_t *game);
 
 /// Draws one button column, scrolling it when the frame is too short.
-void mano_menu_page_draw_column(mano_game_t *game, mano_widget_id_t id,
+void mano_menu_page_draw_column(const mano_game_t *game, mano_widget_id_t id,
                                 mano_rect_t view,
                                 const mano_menu_page_entry_t *rows,
                                 size_t row_count);
 
 /// Draws the repository icon and the version badge beside it.
-void mano_menu_page_draw_repository_link(mano_game_t *game, const char *version,
+void mano_menu_page_draw_repository_link(const mano_game_t *game,
+                                         const char *version,
                                          size_t version_size,
                                          const mano_text_style_t *style);
 

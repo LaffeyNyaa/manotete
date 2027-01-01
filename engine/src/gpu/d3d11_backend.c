@@ -24,7 +24,7 @@
 // The opaque state the table's `create` hands back: the output (device, swap
 // chain, framebuffers, capture target) and the states (shaders, fixed-function
 // objects, dynamic buffers) that draw onto it.
-typedef struct mano_d3d11_backend {
+typedef struct {
     mano_d3d11_output_t *output;
     mano_d3d11_states_t *states;
 } mano_d3d11_backend_t;
@@ -73,19 +73,21 @@ static bool backend_initialize(void *state, SDL_Window *window, bool vsync,
 
     memset(out, 0, sizeof(*out));
 
-    if (!mano_d3d11_output_initialize(backend->output, window, vsync)) {
-        return false;
+    if (mano_d3d11_output_initialize(backend->output, window, vsync) !=
+        MANO_OK) {
+        return MANO_ERR_STATE;
     }
 
-    if (!mano_d3d11_states_initialize(
+    if (mano_d3d11_states_initialize(
             backend->states, mano_d3d11_output_device(backend->output),
-            mano_d3d11_output_context(backend->output))) {
-        return false;
+            mano_d3d11_output_context(backend->output)) != MANO_OK) {
+        return MANO_ERR_STATE;
     }
 
     out->created = true;
     out->max_texture_size = D3D11_BACKEND_MAX_TEXTURE_SIZE;
-    out->shader_cache_pending = !mano_d3d11_output_cache_load(backend->output);
+    out->shader_cache_pending =
+        mano_d3d11_output_cache_load(backend->output) != MANO_OK;
     return true;
 }
 
@@ -111,14 +113,14 @@ static void backend_texture_destroy(void *state, uintptr_t handle) {
     mano_d3d11_states_texture_destroy(handle);
 }
 
-static bool backend_texture_update(void *state, uintptr_t handle,
-                                   mano_texture_format_t format,
-                                   mano_texture_rect_t region,
-                                   const uint8_t *pixels) {
+static mano_status_t backend_texture_update(void *state, uintptr_t handle,
+                                            mano_texture_format_t format,
+                                            mano_texture_rect_t region,
+                                            const uint8_t *pixels) {
     mano_d3d11_backend_t *backend = (mano_d3d11_backend_t *)state;
 
     if (backend == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     return mano_d3d11_states_texture_update(backend->states, handle, format,
@@ -134,10 +136,9 @@ static void backend_use_frame(void *state, mano_pixel_size_t surface) {
         return;
     }
 
-    if (!mano_d3d11_output_prepare_frame(backend->output, surface)) {
+    if (mano_d3d11_output_prepare_frame(backend->output, surface) != MANO_OK) {
         return;
     }
-
     const mano_pixel_size_t target =
         mano_d3d11_output_target_size(backend->output);
 
@@ -157,25 +158,26 @@ static void backend_begin_frame(void *state, mano_pixel_size_t surface) {
     mano_d3d11_output_clear_frame(backend->output, surface);
 }
 
-static bool backend_capture_begin(void *state, mano_pixel_size_t surface) {
+static mano_status_t backend_capture_begin(void *state,
+                                           mano_pixel_size_t surface) {
     mano_d3d11_backend_t *backend = (mano_d3d11_backend_t *)state;
 
     if (backend == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     return mano_d3d11_output_capture_begin(backend->output, surface);
 }
 
-static bool backend_capture_frame_begin(void *state) {
+static mano_status_t backend_capture_frame_begin(void *state) {
     mano_d3d11_backend_t *backend = (mano_d3d11_backend_t *)state;
 
     if (backend == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    if (!mano_d3d11_output_capture_frame_begin(backend->output)) {
-        return false;
+    if (mano_d3d11_output_capture_frame_begin(backend->output) != MANO_OK) {
+        return MANO_ERR_STATE;
     }
 
     const mano_pixel_size_t target =
@@ -183,7 +185,7 @@ static bool backend_capture_frame_begin(void *state) {
 
     backend_use_frame(state, target);
     mano_d3d11_output_clear_frame(backend->output, target);
-    return true;
+    return MANO_OK;
 }
 
 static void backend_capture_frame_end(void *state) {
@@ -218,13 +220,14 @@ static void backend_capture_end(void *state) {
     mano_d3d11_output_capture_end(backend->output);
 }
 
-static bool backend_upload_stream(void *state, const void *vertices,
-                                  size_t vertex_bytes, const void *indices,
-                                  size_t index_bytes) {
+static mano_status_t backend_upload_stream(void *state, const void *vertices,
+                                           size_t vertex_bytes,
+                                           const void *indices,
+                                           size_t index_bytes) {
     mano_d3d11_backend_t *backend = (mano_d3d11_backend_t *)state;
 
     if (backend == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     return mano_d3d11_states_upload_stream(backend->states, vertices,
@@ -326,11 +329,11 @@ static void backend_warmup_step(void *state, uint32_t step) {
     mano_d3d11_states_warmup_step(backend->states, step);
 }
 
-static bool backend_cache_load(void *state) {
+static mano_status_t backend_cache_load(void *state) {
     mano_d3d11_backend_t *backend = (mano_d3d11_backend_t *)state;
 
     if (backend == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     return mano_d3d11_output_cache_load(backend->output);

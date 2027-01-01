@@ -8,7 +8,7 @@
 
 /// The outcome of one external tool invocation; ``output`` combines stdout and
 /// stderr, is owned by the caller and is NULL when the output was not captured.
-typedef struct mano_process_result_t {
+typedef struct {
     mano_status_t status;
     int exit_code;
     char *output;

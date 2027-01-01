@@ -60,7 +60,7 @@ bool mano_recording_mutation_fail_job(mano_mutation_job_t *job,
     return false;
 }
 
-bool mano_recording_mutation_fail_key(mano_mutation_job_t *job,
+bool mano_recording_mutation_fail_key(const mano_mutation_job_t *job,
                                       const char *text_key,
                                       size_t text_key_size) {
     return mano_recording_mutation_fail_job(job, NULL, 0U, text_key,
@@ -139,7 +139,7 @@ bool mano_recording_mutation_discard(const char *root, size_t root_size,
 }
 
 bool mano_recording_mutation_rename(const char *root, size_t root_size,
-                                    mano_mutation_job_t *job) {
+                                    const mano_mutation_job_t *job) {
     if (job == NULL || job->target == NULL) {
         return false;
     }
@@ -326,7 +326,7 @@ bool mano_recording_mutation_rename(const char *root, size_t root_size,
 }
 
 bool mano_recording_mutation_import(const char *root, size_t root_size,
-                                    mano_mutation_job_t *job) {
+                                    const mano_mutation_job_t *job) {
     if (job == NULL) {
         return false;
     }

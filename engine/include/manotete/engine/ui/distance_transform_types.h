@@ -6,7 +6,7 @@
 /// Scratch space one plane transformation reuses for every line it visits, so
 /// a plane of many lines allocates its working buffers once instead of per
 /// line. All three buffers are `malloc`ed and owned by the scratch.
-typedef struct mano_distance_scratch {
+typedef struct {
     float *line;
     int *hull;
     float *bounds;
@@ -16,7 +16,7 @@ typedef struct mano_distance_scratch {
 /// One strided line of the plane: where it starts, how far its neighbours sit
 /// apart, and how many values it takes in; one value so the three offsets are
 /// never handed over in the wrong order.
-typedef struct mano_distance_line {
+typedef struct {
     size_t from;
     size_t step;
     size_t count;

@@ -62,23 +62,23 @@ void mano_role_modal_page_open_add(mano_role_modal_state_t *state);
 /// Draws one row of the role list: its character name in the role's color, the
 /// Unique checkbox and the delete cross.
 /// @return True when the row's delete button was pressed.
-bool mano_role_modal_page_draw_row(mano_frame_t *frame,
-                                   mano_lobby_state_t *lobby,
+bool mano_role_modal_page_draw_row(const mano_frame_t *frame,
+                                   const mano_lobby_state_t *lobby,
                                    const mano_character_list_t *characters,
                                    const mano_role_row_layout_t *layout,
                                    size_t index);
 
 /// Draws the column captions and the Add button above the scrolling rows.
-void mano_role_modal_page_draw_header(mano_frame_t *frame,
-                                      mano_lobby_state_t *lobby,
-                                      mano_role_modal_state_t *state,
+void mano_role_modal_page_draw_header(const mano_frame_t *frame,
+                                      const mano_lobby_state_t *lobby,
+                                      const mano_role_modal_state_t *state,
                                       const mano_character_list_t *characters,
                                       mano_rect_t content, float header_top,
                                       float name_width, float opacity);
 
 /// Draws the centered add-role dialog and stores the choice it ends on.
 void mano_role_modal_page_draw_add_popup(
-    mano_frame_t *frame, mano_lobby_state_t *lobby,
+    const mano_frame_t *frame, const mano_lobby_state_t *lobby,
     mano_role_modal_state_t *state, const mano_character_list_t *characters,
     float opacity, bool ready);
 

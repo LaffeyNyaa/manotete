@@ -41,9 +41,9 @@ static bool parse_channel(const char *text, int *out) {
     return true;
 }
 
-void mano_character_edit_draw_color_channels(mano_game_t *game,
-                                             mano_frame_t *frame,
-                                             mano_character_state_t *view,
+void mano_character_edit_draw_color_channels(const mano_game_t *game,
+                                             const mano_frame_t *frame,
+                                             const mano_character_state_t *view,
                                              mano_character_t *entry,
                                              mano_rect_t control, float top) {
     const char *labels[3] = {TR("colorRed"), TR("colorGreen"), TR("colorBlue")};

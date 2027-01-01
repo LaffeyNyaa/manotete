@@ -47,7 +47,7 @@ static const size_t INDOOR_COMB_DELAYS[MANO_VOICE_REVERB_INDOOR_COMB_COUNT] = {
 static const size_t
     INDOOR_ALLPASS_DELAYS[MANO_VOICE_REVERB_INDOOR_ALLPASS_COUNT] = {179U};
 
-typedef struct reverb_comb {
+typedef struct {
     float *buffer;
     size_t size;
     size_t cursor;
@@ -56,7 +56,7 @@ typedef struct reverb_comb {
     float damping;
 } reverb_comb;
 
-typedef struct reverb_allpass {
+typedef struct {
     float *buffer;
     size_t size;
     size_t cursor;

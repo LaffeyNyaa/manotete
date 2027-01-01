@@ -108,7 +108,7 @@ void mano_replay_derive_sink_take(mano_replay_derive_sink_t *sink,
     (void)mtx_unlock(&sink->mutex);
 }
 
-void mano_playback_derive_load(mano_replay_derive_sink_t *sink,
+void mano_playback_derive_load(const mano_replay_derive_sink_t *sink,
                                const char *directory, size_t directory_size,
                                uint64_t history_revision_seed) {
     if (sink == NULL) {
@@ -170,7 +170,7 @@ void mano_playback_derive_load(mano_replay_derive_sink_t *sink,
     mano_replay_derive_sink_push(sink, result);
 }
 
-void mano_playback_derive_derive(mano_replay_derive_sink_t *sink,
+void mano_playback_derive_derive(const mano_replay_derive_sink_t *sink,
                                  const mano_replay_source_t *source,
                                  const mano_derive_request_t *request) {
     if (sink == NULL || source == NULL || request == NULL) {

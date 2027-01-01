@@ -12,7 +12,7 @@
 /// What the placer may do to one scanned unit: a space offers a break after
 /// itself, a wide glyph offers a break before itself, and a break unit owes a
 /// row of its own regardless of width.
-typedef enum mano_layout_unit_kind {
+typedef enum {
     MANO_LAYOUT_UNIT_NARROW = 0,
     MANO_LAYOUT_UNIT_SPACE,
     MANO_LAYOUT_UNIT_WIDE,

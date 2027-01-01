@@ -23,7 +23,7 @@ typedef struct mano_font_bake_cache mano_font_bake_cache_t;
 /// The live state of one text engine: the shared font blobs, the glyph cache
 /// and atlas, the queued background bakes and the layout cache. A plain
 /// aggregate the text engine owns and releases through its own functions.
-typedef struct mano_text_engine_state {
+typedef struct {
     mano_font_set_t fonts;
     mano_text_rasterizer_t *rasterizer;
     mano_text_atlas_t *atlas;

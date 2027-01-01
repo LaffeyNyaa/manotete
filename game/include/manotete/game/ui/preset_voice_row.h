@@ -14,23 +14,24 @@
 
 /// The share the detail rows give their label, measured from the widest of
 /// their labels so the name and voice controls line up.
-float mano_preset_voice_row_label_share(mano_frame_t *frame, mano_rect_t pane);
+float mano_preset_voice_row_label_share(const mano_frame_t *frame,
+                                        mano_rect_t pane);
 
 /// Measures the row from the button labels the current language provides.
 mano_preset_voice_boxes_t
-mano_preset_voice_row_measure_boxes(mano_frame_t *frame, mano_rect_t control,
-                                    float voice_top);
+mano_preset_voice_row_measure_boxes(const mano_frame_t *frame,
+                                    mano_rect_t control, float voice_top);
 
 /// Draws the stored file name, or the placeholder while no voice is set.
-void mano_preset_voice_row_draw_display(mano_frame_t *frame,
+void mano_preset_voice_row_draw_display(const mano_frame_t *frame,
                                         mano_rect_t display_box,
                                         const char *voice, size_t voice_size,
                                         float alpha);
 
 /// Draws the preview, import and remove buttons of the row.
 void mano_preset_voice_row_draw_buttons(
-    mano_frame_t *frame, const mano_preset_voice_boxes_t *boxes, bool has_voice,
-    bool previewing, float alpha, bool ready,
+    const mano_frame_t *frame, const mano_preset_voice_boxes_t *boxes,
+    bool has_voice, bool previewing, float alpha, bool ready,
     const mano_preset_voice_actions_t *actions);
 
 /// The item a running voice preview belongs to, so selecting another preset

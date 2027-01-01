@@ -38,9 +38,9 @@ static void resolve_function(void *slot, size_t slot_size, const char *name,
     memcpy(slot, &address, sizeof(address));
 }
 
-bool mano_gl_function_loader_load(mano_gl_api_t *api) {
+mano_status_t mano_gl_function_loader_load(mano_gl_api_t *api) {
     if (api == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     bool loaded = true;
@@ -102,7 +102,7 @@ bool mano_gl_function_loader_load(mano_gl_api_t *api) {
 
 #undef MANO_GL_RESOLVE
 
-    return loaded;
+    return loaded ? MANO_OK : MANO_ERR_STATE;
 }
 
 #else

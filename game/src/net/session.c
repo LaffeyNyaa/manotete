@@ -5,10 +5,11 @@
 #include <string.h>
 
 #include <SDL3/SDL.h>
-#include <enet/enet.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/network/host.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/net/net_collections.h"
@@ -34,41 +35,18 @@
 
 #define MANO_SESSION_CONNECT_TIMEOUT_MS 8000ULL
 #define MANO_SESSION_MAX_DELTA 0.25F
-#define MANO_SESSION_CLIENT_CHANNELS 2U
-#define MANO_SESSION_SERVER_CHANNELS 2U
+#define MANO_SESSION_CLIENT_PEER_ID 1U
 
 struct mano_session {
     mano_session_context_t context;
     mano_play_room_t room;
     uint8_t stage;
-    ENetHost *client_host;
-    ENetPeer *server_peer;
+    mano_host_t *client_host;
+    bool peer_connected;
     uint64_t last_receive;
     mano_server_data_t *server_data;
     bool hello_sent;
 };
-
-// ENet's initialize/deinitialize pair is process-wide; sessions may be
-// created and destroyed repeatedly, so the library is kept alive while at
-// least one session exists.
-static uint32_t session_enet_users;
-
-static bool session_enet_acquire(void) {
-    if (session_enet_users == 0U && enet_initialize() != 0) {
-        return false;
-    }
-
-    ++session_enet_users;
-    return true;
-}
-
-static void session_enet_release(void) {
-    --session_enet_users;
-
-    if (session_enet_users == 0U) {
-        enet_deinitialize();
-    }
-}
 
 static void session_copy_field(char *out, size_t capacity, const char *text) {
     if (out == NULL || capacity == 0U) {
@@ -86,8 +64,7 @@ static void session_copy_field(char *out, size_t capacity, const char *text) {
 }
 
 static void session_send_hello(mano_session_t *session) {
-    if (session == NULL || session->hello_sent ||
-        session->server_peer == NULL) {
+    if (session == NULL || session->hello_sent || !session->peer_connected) {
         return;
     }
 
@@ -122,17 +99,13 @@ static void session_send_hello(mano_session_t *session) {
              (unsigned long long)((uintptr_t)session & 0xFFFFFFFFULL));
 
     if (mano_session_client_send(session, MANO_MSG_HELLO, &hello,
-                                 sizeof(hello))) {
+                                 sizeof(hello)) == MANO_OK) {
         session->hello_sent = true;
     }
 }
 
-void *mano_session_private_client_host(mano_session_t *session) {
-    return session != NULL ? (void *)session->client_host : NULL;
-}
-
-void *mano_session_private_server_peer(mano_session_t *session) {
-    return session != NULL ? (void *)session->server_peer : NULL;
+mano_host_t *mano_session_private_client_host(mano_session_t *session) {
+    return session != NULL ? session->client_host : NULL;
 }
 
 uint64_t mano_session_private_note_receive(mano_session_t *session,
@@ -165,24 +138,30 @@ void mano_session_private_fail(mano_session_t *session, const char *key,
     mano_session_private_set_stage(session, MANO_SESSION_STAGE_CLOSED);
 }
 
-bool mano_session_private_client_connect(mano_session_t *session,
-                                         const char *host, uint16_t port) {
+mano_status_t mano_session_private_client_connect(mano_session_t *session,
+                                                  const char *host,
+                                                  uint16_t port) {
     if (session == NULL || session->client_host == NULL || host == NULL ||
         port == 0U) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
-    ENetAddress address;
-    memset(&address, 0, sizeof(address));
+    const size_t host_size = strlen(host);
 
-    if (enet_address_set_host(&address, host) != 0) {
-        return false;
+    if (host_size == 0U) {
+        return MANO_ERR_INVALID;
     }
 
-    address.port = port;
+    bool connecting = false;
 
-    return enet_host_connect(session->client_host, &address,
-                             MANO_SESSION_CLIENT_CHANNELS, 0) != NULL;
+    const mano_status_t status = mano_host_connect(
+        session->client_host, host, host_size, port, &connecting);
+
+    if (status != MANO_OK || !connecting) {
+        return status != MANO_OK ? status : MANO_ERR_INVALID;
+    }
+
+    return MANO_OK;
 }
 
 void *mano_session_private_server_data(mano_session_t *session) {
@@ -228,14 +207,9 @@ mano_session_t *mano_session_create(const mano_session_config_t *config) {
         return NULL;
     }
 
-    if (!session_enet_acquire()) {
-        return NULL;
-    }
-
     mano_session_t *session = calloc(1U, sizeof(*session));
 
     if (session == NULL) {
-        session_enet_release();
         return NULL;
     }
 
@@ -347,8 +321,7 @@ mano_session_t *mano_session_create(const mano_session_config_t *config) {
     }
 
     if (!config->serve_only) {
-        session->client_host =
-            enet_host_create(NULL, 1U, MANO_SESSION_CLIENT_CHANNELS, 0U, 0U);
+        session->client_host = mano_host_create();
 
         if (session->client_host == NULL) {
             mano_session_destroy(session);
@@ -407,14 +380,16 @@ void mano_session_destroy(mano_session_t *session) {
     session->server_data = NULL;
 
     if (session->client_host != NULL) {
-        if (session->server_peer != NULL) {
-            enet_peer_disconnect_now(session->server_peer, 0U);
+        // The transport's disconnect datagram goes out synchronously, so the
+        // server drops the peer at once, matching the old immediate teardown.
+        if (session->peer_connected) {
+            mano_host_disconnect(session->client_host,
+                                 MANO_SESSION_CLIENT_PEER_ID);
         }
 
-        enet_host_flush(session->client_host);
-        enet_host_destroy(session->client_host);
+        mano_host_destroy(session->client_host);
         session->client_host = NULL;
-        session->server_peer = NULL;
+        session->peer_connected = false;
     }
 
     if (session->context.resources != NULL) {
@@ -426,8 +401,6 @@ void mano_session_destroy(mano_session_t *session) {
     mano_session_context_destroy(&session->context);
     mano_play_room_destroy(&session->room);
     free(session);
-
-    session_enet_release();
 }
 
 mano_session_context_t *mano_session_context(mano_session_t *session) {
@@ -481,79 +454,77 @@ uint32_t mano_session_cooldown_remaining(const mano_session_t *session,
     return remaining;
 }
 
-bool mano_session_client_send(mano_session_t *session, uint32_t type,
-                              const void *data, size_t size) {
-    if (session == NULL || session->server_peer == NULL ||
-        type >= MANO_MSG_COUNT) {
-        return false;
+mano_status_t mano_session_client_send(mano_session_t *session, uint32_t type,
+                                       const void *data, size_t size) {
+    if (session == NULL || session->client_host == NULL ||
+        !session->peer_connected || type >= MANO_MSG_COUNT) {
+        return MANO_ERR_INVALID;
     }
 
-    ENetPacket *packet =
-        enet_packet_create(data, size, ENET_PACKET_FLAG_RELIABLE);
+    const mano_message_target_t target = {MANO_SESSION_CLIENT_PEER_ID, type};
 
-    if (packet == NULL) {
-        return false;
+    bool sent = false;
+
+    const mano_status_t status =
+        mano_host_send(session->client_host, target, data, size, 0U, &sent);
+
+    if (status != MANO_OK || !sent) {
+        return status != MANO_OK ? status : MANO_ERR_STATE;
     }
 
-    packet->userData = (void *)(uintptr_t)type;
-
-    if (enet_peer_send(session->server_peer, 0U, packet) < 0) {
-        enet_packet_destroy(packet);
-        return false;
-    }
-
-    return true;
+    return MANO_OK;
 }
 
-static void session_poll_client(mano_session_t *session, uint64_t now) {
+void mano_session_private_client_event(mano_event_kind_t kind, uint32_t peer,
+                                       uint32_t type, const void *data,
+                                       size_t size, void *user) {
+    mano_session_t *session = user;
+
+    (void)peer;
+
+    switch (kind) {
+    case MANO_EVENT_CONNECTED:
+        session->peer_connected = true;
+        session->context.client_connected = true;
+        session->hello_sent = false;
+        session_send_hello(session);
+        break;
+
+    case MANO_EVENT_RECEIVE: {
+        const uint64_t previous =
+            mano_session_private_note_receive(session, mano_net_ticks());
+
+        // The speed meter only counts from the second packet onward, so the
+        // handshake itself never reads as a transfer burst.
+        if (previous != 0ULL) {
+            session->context.speed_received_bytes += size;
+        }
+
+        mano_session_handle_client_packet(session, 0U, type, data, size);
+        break;
+    }
+
+    case MANO_EVENT_DISCONNECTED:
+    case MANO_EVENT_CONNECT_FAILED:
+        session->peer_connected = false;
+        session->context.client_connected = false;
+
+        if (session->stage != MANO_SESSION_STAGE_CLOSED) {
+            mano_session_private_fail(session, "netDisconnected",
+                                      sizeof("netDisconnected") - 1U);
+        }
+
+        break;
+    }
+}
+
+static void session_poll_client(mano_session_t *session) {
     if (session->client_host == NULL) {
         return;
     }
 
-    ENetEvent event;
-
-    while (enet_host_service(session->client_host, &event, 0U) > 0) {
-        switch (event.type) {
-        case ENET_EVENT_TYPE_CONNECT:
-            session->server_peer = event.peer;
-            session->context.client_connected = true;
-            session->hello_sent = false;
-            session_send_hello(session);
-            break;
-
-        case ENET_EVENT_TYPE_RECEIVE: {
-            const uint32_t type = (uint32_t)(uintptr_t)event.packet->userData;
-            const uint64_t previous =
-                mano_session_private_note_receive(session, now);
-
-            if (previous != 0ULL) {
-                session->context.speed_received_bytes +=
-                    event.packet->dataLength;
-            }
-
-            mano_session_handle_client_packet(session, 0U, type,
-                                              event.packet->data,
-                                              event.packet->dataLength);
-
-            enet_packet_destroy(event.packet);
-            break;
-        }
-
-        case ENET_EVENT_TYPE_DISCONNECT:
-            session->server_peer = NULL;
-            session->context.client_connected = false;
-
-            if (session->stage != MANO_SESSION_STAGE_CLOSED) {
-                mano_session_private_fail(session, "netDisconnected",
-                                          sizeof("netDisconnected") - 1U);
-            }
-
-            break;
-
-        case ENET_EVENT_TYPE_NONE:
-            break;
-        }
-    }
+    mano_host_poll(session->client_host, mano_session_private_client_event,
+                   session);
 }
 
 static void session_open_room_when_ready(mano_session_t *session) {
@@ -589,7 +560,7 @@ static void session_try_send_join(mano_session_t *session) {
     const uint32_t empty = 0U;
 
     if (mano_session_client_send(session, MANO_MSG_JOIN, &empty,
-                                 sizeof(empty))) {
+                                 sizeof(empty)) == MANO_OK) {
         ctx->joined = true;
         ctx->join_sent = true;
     }
@@ -604,8 +575,8 @@ static void session_send_ready(mano_session_t *session) {
 
     const uint32_t empty = 0U;
 
-    if (!mano_session_client_send(session, MANO_MSG_READY, &empty,
-                                  sizeof(empty))) {
+    if (mano_session_client_send(session, MANO_MSG_READY, &empty,
+                                 sizeof(empty)) != MANO_OK) {
         return;
     }
 
@@ -719,18 +690,11 @@ void mano_session_update(mano_session_t *session) {
     ctx->last_ticks = now;
     ctx->ticks = now;
 
-    session_poll_client(session, now);
+    session_poll_client(session);
 
     if (ctx->server != NULL) {
         mano_server_state_t *server = (mano_server_state_t *)ctx->server;
-
         mano_server_state_update(server);
-
-        ENetHost *host = (ENetHost *)mano_server_state_host(server);
-
-        if (host != NULL) {
-            enet_host_flush(host);
-        }
     }
 
     if (session->stage == MANO_SESSION_STAGE_CLOSED) {
@@ -769,7 +733,7 @@ void mano_session_update(mano_session_t *session) {
     }
 
     if (session->client_host != NULL) {
-        enet_host_flush(session->client_host);
+        mano_host_flush(session->client_host);
     }
 
     mano_session_boot_collect(session);

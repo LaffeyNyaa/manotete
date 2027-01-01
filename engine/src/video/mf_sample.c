@@ -11,6 +11,7 @@
 #include <mfreadwrite.h>
 #include <windows.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/video/mf_com_ptr.h"
 #include "manotete/engine/video/mf_sample_types.h"
 
@@ -33,10 +34,10 @@ void mano_mf_sample_destroy(mano_mf_sample_t *sample) {
     free(sample);
 }
 
-bool mano_mf_sample_lock(mano_mf_sample_t *sample, DWORD byte_count,
-                         BYTE **data) {
+mano_status_t mano_mf_sample_lock(mano_mf_sample_t *sample, DWORD byte_count,
+                                  BYTE **data) {
     if (sample == NULL || data == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     *data = NULL;
@@ -44,39 +45,40 @@ bool mano_mf_sample_lock(mano_mf_sample_t *sample, DWORD byte_count,
     MANO_MF_COM_RELEASE(sample->buffer);
 
     if (FAILED(MFCreateMemoryBuffer(byte_count, &sample->buffer))) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     DWORD capacity = 0;
 
     if (FAILED(sample->buffer->lpVtbl->Lock(sample->buffer, data, &capacity,
                                             NULL))) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     if (*data == NULL || capacity < byte_count) {
         (void)sample->buffer->lpVtbl->Unlock(sample->buffer);
         *data = NULL;
-        return false;
+        return MANO_ERR_IO;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-bool mano_mf_sample_write(mano_mf_sample_t *sample, IMFSinkWriter *writer,
-                          const mano_mf_sample_request_t *request) {
+mano_status_t mano_mf_sample_write(mano_mf_sample_t *sample,
+                                   IMFSinkWriter *writer,
+                                   const mano_mf_sample_request_t *request) {
     if (sample == NULL || writer == NULL || request == NULL ||
         sample->buffer == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (FAILED(sample->buffer->lpVtbl->Unlock(sample->buffer))) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     if (FAILED(sample->buffer->lpVtbl->SetCurrentLength(sample->buffer,
                                                         request->byte_count))) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     MANO_MF_COM_RELEASE(sample->sample);
@@ -84,18 +86,20 @@ bool mano_mf_sample_write(mano_mf_sample_t *sample, IMFSinkWriter *writer,
     if (FAILED(MFCreateSample(&sample->sample)) ||
         FAILED(sample->sample->lpVtbl->AddBuffer(sample->sample,
                                                  sample->buffer))) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     if (FAILED(sample->sample->lpVtbl->SetSampleTime(sample->sample,
                                                      request->start)) ||
         FAILED(sample->sample->lpVtbl->SetSampleDuration(sample->sample,
                                                          request->duration))) {
-        return false;
+        return MANO_ERR_IO;
     }
 
-    return SUCCEEDED(
-        writer->lpVtbl->WriteSample(writer, request->stream, sample->sample));
+    return SUCCEEDED(writer->lpVtbl->WriteSample(writer, request->stream,
+                                                 sample->sample))
+               ? MANO_OK
+               : MANO_ERR_IO;
 }
 
 #else

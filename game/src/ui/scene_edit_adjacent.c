@@ -23,7 +23,7 @@
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-float mano_scene_edit_adjacent_panel_height(mano_frame_t *frame,
+float mano_scene_edit_adjacent_panel_height(const mano_frame_t *frame,
                                             const mano_scene_t *item,
                                             float width) {
     const size_t count = mano_scene_adjacent_count(item);
@@ -39,7 +39,7 @@ float mano_scene_edit_adjacent_panel_height(mano_frame_t *frame,
            MANO_SCENE_ADJACENT_HEIGHT + MANO_SCENE_ADJACENT_GAP + rows_height;
 }
 
-void mano_scene_edit_close_adjacent_dialog(mano_game_t *game,
+void mano_scene_edit_close_adjacent_dialog(const mano_game_t *game,
                                            mano_scene_state_t *view) {
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
     editor->adjacent_add_open = false;
@@ -49,9 +49,10 @@ void mano_scene_edit_close_adjacent_dialog(mano_game_t *game,
     memset(&view->adjacent, 0, sizeof(view->adjacent));
 }
 
-void mano_scene_edit_draw_adjacent_panel(mano_game_t *game, mano_frame_t *frame,
-                                         mano_scene_state_t *view,
-                                         mano_map_t *map_data,
+void mano_scene_edit_draw_adjacent_panel(const mano_game_t *game,
+                                         const mano_frame_t *frame,
+                                         const mano_scene_state_t *view,
+                                         const mano_map_t *map_data,
                                          mano_scene_t *item, mano_rect_t area,
                                          float top) {
     const char *title = TR("sceneAdjacent");
@@ -90,8 +91,9 @@ static void on_adjacent_pick(int index, void *user) {
     editor->adjacent_add_index = (size_t)index;
 }
 
-void mano_scene_edit_draw_adjacent_modal(mano_game_t *game, mano_frame_t *frame,
-                                         mano_scene_state_t *view) {
+void mano_scene_edit_draw_adjacent_modal(const mano_game_t *game,
+                                         const mano_frame_t *frame,
+                                         const mano_scene_state_t *view) {
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
     mano_map_t *map_data = mano_game_current_map(game);
     const float opacity = mano_modal_alpha(view->adjacent_modal.current);

@@ -32,7 +32,7 @@ typedef struct mano_touch_state mano_touch_state_t;
 /// paint in front of the screen, and the focus state the platform input method
 /// is fed from. A plain aggregate the context embeds; the handles inside it are
 /// owned and released by the context.
-typedef struct mano_context_state {
+typedef struct {
     mano_renderer_t *gpu;
     mano_text_engine_t *text;
     mano_draw_list_t *draw;

@@ -10,7 +10,7 @@
 /// the texture it is cropped from. A POD because a call names two of them, and
 /// two bare adjacent rectangles would let a call hand the outgoing box to the
 /// incoming side.
-typedef struct mano_image_face {
+typedef struct {
     mano_texture_id_t texture;
     mano_rect_t area;
     float aspect;

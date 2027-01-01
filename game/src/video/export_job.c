@@ -81,7 +81,7 @@ void mano_video_export_job_destroy(mano_video_export_job_t *job) {
 bool mano_video_export_job_supported(void) { return mano_encoder_available(); }
 
 void mano_video_export_job_start(mano_video_export_job_t *job,
-                                 mano_game_t *game,
+                                 const mano_game_t *game,
                                  const mano_video_export_settings_t *chosen) {
     if (job == NULL || game == NULL || chosen == NULL) {
         return;
@@ -174,7 +174,8 @@ void mano_video_export_job_start(mano_video_export_job_t *job,
 }
 
 mano_video_export_phase_t
-mano_video_export_job_update(mano_video_export_job_t *job, mano_game_t *game) {
+mano_video_export_job_update(mano_video_export_job_t *job,
+                             const mano_game_t *game) {
     if (job == NULL) {
         return MANO_VIDEO_EXPORT_PHASE_IDLE;
     }

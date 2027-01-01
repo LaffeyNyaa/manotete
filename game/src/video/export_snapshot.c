@@ -58,7 +58,7 @@ mano_status_t mano_video_export_job_make_pcm_path(char **out) {
 
 mano_status_t
 mano_video_export_job_snapshot_plan(mano_video_export_job_state_t *state,
-                                    mano_game_t *game) {
+                                    const mano_game_t *game) {
     if (state == NULL || game == NULL) {
         return MANO_ERR_INVALID;
     }

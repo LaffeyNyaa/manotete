@@ -21,7 +21,7 @@
 #define MANO_MP3_DECODER_CHUNK_FRAMES 4096U
 #define MANO_MP3_DECODER_CHANNELS 2U
 
-typedef struct mp3_frame_buffer {
+typedef struct {
     float *samples;
     size_t count;
     size_t capacity;

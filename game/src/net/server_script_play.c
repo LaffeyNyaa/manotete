@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/platform/file_io.h"
@@ -152,21 +153,21 @@ static char *script_dup_rel(const char *rel_prefix, const char *rel) {
 
 /// Flattens one actor slot: an unknown cast member stages as nothing, while a
 /// known one resolves its expression sprite under the room-relative prefix.
-static bool script_flatten_actor(const mano_character_list_t *cast,
-                                 const char *rel_prefix,
-                                 const mano_script_actor_t *source,
-                                 mano_server_script_actor_t *out) {
+static mano_status_t script_flatten_actor(const mano_character_list_t *cast,
+                                          const char *rel_prefix,
+                                          const mano_script_actor_t *source,
+                                          mano_server_script_actor_t *out) {
     memset(out, 0, sizeof(*out));
 
     if (source->character_id == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_character_t *owner = script_cast_find(
         cast, source->character_id, strlen(source->character_id));
 
     if (owner == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     int position = source->position;
@@ -200,7 +201,7 @@ static bool script_flatten_actor(const mano_character_list_t *cast,
         }
     }
 
-    return true;
+    return MANO_OK;
 }
 
 /// Resolves the background of a bound map scene; an unbound entry shows none.
@@ -237,10 +238,10 @@ static uint32_t script_music_slot(const mano_map_t *map, bool same_map,
     return MANO_NO_MUSIC_INDEX;
 }
 
-static bool script_flatten_lines(const mano_script_document_t *script,
-                                 const mano_map_t *map,
-                                 const mano_character_list_t *cast,
-                                 mano_server_script_playback_t *playback) {
+static mano_status_t
+script_flatten_lines(const mano_script_document_t *script,
+                     const mano_map_t *map, const mano_character_list_t *cast,
+                     mano_server_script_playback_t *playback) {
     // Host-library scripts read straight from the store's own paths; the
     // uploaded snapshot prefix joins here once upload extraction lands, both
     // shapes sharing this flattening.
@@ -302,7 +303,7 @@ static bool script_flatten_lines(const mano_script_document_t *script,
 
                 if (script_flatten_actor(cast, rel_prefix,
                                          &line->actors.items[actor_index],
-                                         &actor)) {
+                                         &actor) == MANO_OK) {
                     MANO_NET_LIST_PUSH(&staged.actors, actor);
                 }
             }
@@ -311,7 +312,11 @@ static bool script_flatten_lines(const mano_script_document_t *script,
         }
     }
 
-    return playback->lines.count != 0U;
+    if (playback->lines.count != 0U) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
 /// Builds the speaking cast from the library and falls back to the snapshot's
@@ -500,10 +505,10 @@ mano_server_script_state_message(const mano_server_state_t *state) {
     return message;
 }
 
-bool mano_server_script_line_message(const mano_server_state_t *state,
-                                     mano_message_script_line_t *out) {
+mano_status_t mano_server_script_line_message(const mano_server_state_t *state,
+                                              mano_message_script_line_t *out) {
     if (state == NULL || out == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_server_data_t *data =
@@ -511,7 +516,7 @@ bool mano_server_script_line_message(const mano_server_state_t *state,
 
     if (!data->playback_active ||
         data->playback.line >= data->playback.lines.count) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_server_script_line_t *line =
@@ -565,7 +570,7 @@ bool mano_server_script_line_message(const mano_server_state_t *state,
         }
     }
 
-    return true;
+    return MANO_OK;
 }
 
 /// Resends the running playback to a peer that joined mid-script: the joiner
@@ -584,7 +589,7 @@ void mano_server_script_send_state(mano_server_state_t *state,
 
     mano_message_script_line_t joining;
 
-    if (mano_server_script_line_message(state, &joining)) {
+    if (mano_server_script_line_message(state, &joining) == MANO_OK) {
         joining.utterance = mano_server_state_data(state)->playback.utterance;
         joining.voiced = joining.utterance != 0U ? 1U : 0U;
 
@@ -643,7 +648,7 @@ void mano_server_script_playback_update(mano_server_state_t *state) {
 
     mano_message_script_line_t message;
 
-    if (mano_server_script_line_message(state, &message)) {
+    if (mano_server_script_line_message(state, &message) == MANO_OK) {
         // A recorded line plays its file from the reserved utterance range; a
         // spoken line without one synthesizes through the room's speech stage
         // when the room allows synthesis at all.

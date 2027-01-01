@@ -11,7 +11,7 @@ typedef struct mano_bridge mano_bridge_t;
 /// Result of opening a translation-only session: on OK `bridge` is the new
 /// handle, released with `mano_bridge_destroy`; it is
 /// NULL when `status` is not OK.
-typedef struct mano_bridge_result {
+typedef struct {
     mano_status_t status;
     mano_bridge_t *bridge;
 } mano_bridge_result_t;

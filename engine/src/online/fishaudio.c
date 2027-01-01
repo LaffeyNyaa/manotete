@@ -209,7 +209,7 @@ void mano_fishaudio_client_destroy(mano_fishaudio_client_t *client) {
     free(client);
 }
 
-typedef struct fish_relay {
+typedef struct {
     mano_pcm16_state_t *pcm;
     mano_pcm16_samples_t samples;
     mano_cancelled_fn_t cancelled;

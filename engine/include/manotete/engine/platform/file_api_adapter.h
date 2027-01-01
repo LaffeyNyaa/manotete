@@ -27,12 +27,13 @@ SDL_IOStream *mano_file_api_open_input(const char *path, size_t path_size);
 SDL_IOStream *mano_file_api_open_output(const char *path, size_t path_size);
 
 /// Closes `stream`, flushing it; NULL is a no-op.
-/// @return True when the stream closed and flushed cleanly.
-bool mano_file_api_close(SDL_IOStream *stream);
+/// @return OK, or ERR_IO when the stream cannot close or flush.
+mano_status_t mano_file_api_close(SDL_IOStream *stream);
 
 /// Moves `stream` to the absolute byte `offset`.
-/// @return False when the offset exceeds the platform range or the move fails.
-bool mano_file_api_seek(SDL_IOStream *stream, uint64_t offset);
+/// @return OK, ERR_RANGE when the offset exceeds the platform range, or
+/// ERR_IO when the move fails.
+mano_status_t mano_file_api_seek(SDL_IOStream *stream, uint64_t offset);
 
 /// Inspects `path`, following a final symbolic link as every reader does.
 /// @param out Receives the kind and, for a file, its size and modification

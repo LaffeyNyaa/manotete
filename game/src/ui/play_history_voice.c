@@ -10,7 +10,7 @@
 #include "manotete/game/ui/play_history_measure.h"
 #include "manotete/game/ui/play_layout_types.h"
 
-bool mano_play_history_voice_draw(mano_frame_t *frame, mano_rect_t body,
+bool mano_play_history_voice_draw(const mano_frame_t *frame, mano_rect_t body,
                                   mano_widget_id_t id, mano_rect_t box,
                                   const char *label, size_t label_size,
                                   bool enabled, float opacity) {
@@ -43,7 +43,7 @@ bool mano_play_history_voice_draw(mano_frame_t *frame, mano_rect_t body,
 }
 
 void mano_play_history_voice_draw_restored(
-    mano_frame_t *frame, mano_rect_t body,
+    const mano_frame_t *frame, mano_rect_t body,
     const mano_play_history_paint_t *paint,
     const mano_play_history_line_t *entry,
     const mano_play_history_layout_entry_t *measured, float y) {

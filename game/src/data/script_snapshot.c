@@ -306,7 +306,7 @@ void mano_script_snapshot_load(const mano_store_t *data,
     free(characters_dir.text);
 }
 
-bool mano_script_snapshot_sync(mano_store_t *data,
+bool mano_script_snapshot_sync(const mano_store_t *data,
                                mano_script_document_t *script) {
     if (data == NULL || script == NULL) {
         return false;
@@ -526,7 +526,7 @@ bool mano_script_snapshot_write(const mano_store_t *data,
     return written;
 }
 
-void mano_script_snapshot_rename_character(mano_script_document_t *script,
+void mano_script_snapshot_rename_character(const mano_script_document_t *script,
                                            const mano_id_pair_t *rename) {
     if (script == NULL || rename == NULL) {
         return;
@@ -563,7 +563,7 @@ void mano_script_snapshot_rename_character(mano_script_document_t *script,
                            new_id != NULL ? strlen(new_id) : 0U);
 }
 
-void mano_script_snapshot_rename_map(mano_script_document_t *script,
+void mano_script_snapshot_rename_map(const mano_script_document_t *script,
                                      const mano_id_pair_t *rename) {
     if (script == NULL || rename == NULL) {
         return;

@@ -28,7 +28,7 @@ static const char BODY_LIMIT_MESSAGE[] =
 // Only the first ten glossary terms are sent as translation references.
 static const size_t REFERENCE_LIMIT = 10U;
 
-typedef struct language_code {
+typedef struct {
     const char *name;
     size_t name_size;
     const char *code;
@@ -62,7 +62,7 @@ struct mano_tokenhub_client {
     mano_http_client_t *http;
 };
 
-typedef struct borrowed_text {
+typedef struct {
     const char *text;
     size_t size;
 } borrowed_text;

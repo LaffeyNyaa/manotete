@@ -5,7 +5,7 @@
 
 /// The logical and pixel size of the window for one frame, passed to the update
 /// and draw callbacks as one block.
-typedef struct mano_app_frame {
+typedef struct {
     int width;
     int height;
     int pixel_width;
@@ -15,7 +15,7 @@ typedef struct mano_app_frame {
 /// What the window is created with. `title` is borrowed, UTF-8 and
 /// NUL-terminated; a width or height of zero or less falls back to `1280` x
 /// `720`.
-typedef struct mano_app_config {
+typedef struct {
     const char *title;
     int width;
     int height;
@@ -25,7 +25,7 @@ typedef struct mano_app_config {
 /// The frame loop's callbacks; any of them may be NULL. `user` is passed back
 /// unchanged to each one, and every value a callback reads is borrowed for the
 /// call only.
-typedef struct mano_app_callbacks {
+typedef struct {
     void *user;
 
     /// Receives each polled SDL event before the loop acts on it.

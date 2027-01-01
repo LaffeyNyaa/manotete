@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/script_host.h"
@@ -107,10 +108,10 @@ mano_status_t mano_script_host_add(mano_server_state_t *state, const char *name,
     return MANO_OK;
 }
 
-bool mano_script_host_remove(mano_server_state_t *state, const char *name,
-                             size_t name_size) {
+mano_status_t mano_script_host_remove(mano_server_state_t *state,
+                                      const char *name, size_t name_size) {
     if (state == NULL || name == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_server_data_t *data = mano_server_state_data(state);
@@ -129,9 +130,9 @@ bool mano_script_host_remove(mano_server_state_t *state, const char *name,
             mano_server_script_destroy(script);
             MANO_NET_LIST_REMOVE_AT(&data->script_rows, index);
             ++data->script_list_seq;
-            return true;
+            return MANO_OK;
         }
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }

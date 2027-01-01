@@ -38,17 +38,18 @@ void mano_scene_state_init(mano_scene_state_t *view);
 void mano_scene_state_destroy(mano_scene_state_t *view);
 
 /// Copies the stored scene into the text buffers backing the fields.
-void mano_scene_edit_page_sync_fields(mano_scene_state_t *view,
+void mano_scene_edit_page_sync_fields(const mano_scene_state_t *view,
                                       const mano_scene_t *item);
 
 /// Commits one position axis once the field settles.
-void mano_scene_edit_page_apply_position(mano_game_t *game,
-                                         mano_map_t *map_data,
+void mano_scene_edit_page_apply_position(const mano_game_t *game,
+                                         const mano_map_t *map_data,
                                          mano_scene_t *item, size_t axis,
                                          const char *text, size_t text_size);
 
 /// Commits the facing field, stored in radians.
-void mano_scene_edit_page_apply_yaw(mano_game_t *game, mano_map_t *map_data,
+void mano_scene_edit_page_apply_yaw(const mano_game_t *game,
+                                    const mano_map_t *map_data,
                                     mano_scene_t *item, const char *text,
                                     size_t text_size);
 
@@ -58,53 +59,59 @@ mano_scene_edit_page_cached_music_labels(mano_scene_state_t *view,
                                          const mano_map_t *map_data);
 
 /// Draws the scene's own picture once the art is in VRAM.
-void mano_scene_edit_page_draw_preview(mano_game_t *game, mano_frame_t *frame,
-                                       mano_scene_state_t *view,
+void mano_scene_edit_page_draw_preview(const mano_game_t *game,
+                                       const mano_frame_t *frame,
+                                       const mano_scene_state_t *view,
                                        mano_rect_t box,
                                        const mano_scene_t *item);
 
 /// Draws the music dropdown storing the picked track's id.
-void mano_scene_edit_page_draw_music_row(mano_game_t *game, mano_frame_t *frame,
-                                         mano_scene_state_t *view,
-                                         mano_map_t *map_data,
+void mano_scene_edit_page_draw_music_row(const mano_game_t *game,
+                                         const mano_frame_t *frame,
+                                         const mano_scene_state_t *view,
+                                         const mano_map_t *map_data,
                                          mano_scene_t *item, mano_rect_t area,
                                          float top,
                                          mano_panel_block_t *covered);
 
 /// Draws the indoor echo switch, hidden unless the scene echoes.
-void mano_scene_edit_page_draw_echo_row(mano_game_t *game, mano_frame_t *frame,
-                                        mano_map_t *map_data,
+void mano_scene_edit_page_draw_echo_row(const mano_game_t *game,
+                                        const mano_frame_t *frame,
+                                        const mano_map_t *map_data,
                                         mano_scene_t *item, mano_rect_t area,
                                         float top);
 
 /// Draws the name field, committing on submit or focus loss.
-void mano_scene_edit_page_draw_name_row(mano_game_t *game, mano_frame_t *frame,
-                                        mano_scene_state_t *view,
+void mano_scene_edit_page_draw_name_row(const mano_game_t *game,
+                                        const mano_frame_t *frame,
+                                        const mano_scene_state_t *view,
                                         mano_scene_t *item,
-                                        mano_map_t *map_data, mano_rect_t area,
-                                        float top);
+                                        const mano_map_t *map_data,
+                                        mano_rect_t area, float top);
 
 /// Draws the preview box, its upload and import buttons and caption row.
 void mano_scene_edit_page_draw_image_section(
-    mano_game_t *game, mano_frame_t *frame, mano_scene_state_t *view,
-    const mano_scene_t *item, mano_rect_t area,
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_scene_state_t *view, const mano_scene_t *item, mano_rect_t area,
     const mano_scene_edit_panel_boxes_t *layout, float origin,
     const mano_scene_edit_form_rows_t *rows, float content_w);
 
 /// Draws the three position axes and the facing field.
 void mano_scene_edit_page_draw_position_rows(
-    mano_game_t *game, mano_frame_t *frame, mano_scene_state_t *view,
-    mano_scene_t *item, mano_map_t *map_data, mano_rect_t area, float origin,
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_scene_state_t *view, mano_scene_t *item,
+    const mano_map_t *map_data, mano_rect_t area, float origin,
     const mano_scene_edit_form_rows_t *rows);
 
 /// Resets the preview state when the editor moved to another scene.
 void mano_scene_edit_page_sync_scene_switch(
-    mano_game_t *game, mano_frame_t *frame, mano_scene_state_t *view,
-    const mano_map_editor_state_t *editor, mano_scene_t *item);
+    const mano_game_t *game, const mano_frame_t *frame,
+    mano_scene_state_t *view, const mano_map_editor_state_t *editor,
+    mano_scene_t *item);
 
 /// Escape closes the dialog first, then focus, then menus, then the screen.
-void mano_scene_edit_page_handle_scene_escape(mano_game_t *game,
-                                              mano_frame_t *frame,
+void mano_scene_edit_page_handle_scene_escape(const mano_game_t *game,
+                                              const mano_frame_t *frame,
                                               mano_map_editor_state_t *editor,
                                               mano_scene_state_t *view,
                                               bool blocking);

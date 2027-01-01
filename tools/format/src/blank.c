@@ -191,7 +191,7 @@ int mano_blank_bracket_change(const char *code) {
     return change;
 }
 
-void mano_blank_format_off_zones(char **lines, size_t count, bool *zone) {
+void mano_blank_format_off_zones(char *const *lines, size_t count, bool *zone) {
     for (size_t index = 0; index < count; index++) {
         zone[index] = false;
     }
@@ -271,8 +271,8 @@ void mano_blank_format_off_zones(char **lines, size_t count, bool *zone) {
     }
 }
 
-void mano_blank_frozen_directives(char **codes, size_t count, bool *frozen,
-                                  bool *open_ends) {
+void mano_blank_frozen_directives(char *const *codes, size_t count,
+                                  bool *frozen, bool *open_ends) {
     for (size_t index = 0; index < count; index++) {
         frozen[index] = false;
         open_ends[index] = false;

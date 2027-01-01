@@ -5,6 +5,8 @@
 
 #include <EGL/egl.h>
 
+#include "manotete/inference/status.h"
+
 /// Reference-counts EGL displays so one process initialises and terminates
 /// each display exactly once across backend instances.
 typedef struct mano_infer_egl_display_registry
@@ -15,8 +17,9 @@ mano_infer_egl_display_registry_t *
 mano_infer_egl_display_registry_instance(void);
 
 /// @param display EGL display to initialise or add a user to.
-/// @return True when the display is usable.
-bool mano_infer_egl_display_registry_acquire(
+/// @return OK when the display is usable, ERR_STATE when initialisation fails
+/// or ERR_ALLOC when the registry cannot grow.
+mano_status_t mano_infer_egl_display_registry_acquire(
     mano_infer_egl_display_registry_t *registry, EGLDisplay display);
 
 /// @param display EGL display to release; ignores `EGL_NO_DISPLAY`.

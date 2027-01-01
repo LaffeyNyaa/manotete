@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/assets/voice_runtime.h"
 #include "manotete/game/assets/voice_runtime_resources.h"
@@ -24,7 +25,7 @@ void mano_asset_voice_online_config_destroy(
     memset(config, 0, sizeof(*config));
 }
 
-bool mano_asset_voice_online_config_copy(
+mano_status_t mano_asset_voice_online_config_copy(
     mano_asset_voice_online_config_t *out,
     const mano_asset_voice_online_config_t *source) {
     const char *fields[6];
@@ -34,7 +35,7 @@ bool mano_asset_voice_online_config_copy(
     memset(out, 0, sizeof(*out));
 
     if (source == NULL) {
-        return true;
+        return MANO_OK;
     }
 
     fields[0] = source->tts_provider;
@@ -57,11 +58,11 @@ bool mano_asset_voice_online_config_copy(
 
         if (*slots[index] == NULL) {
             mano_asset_voice_online_config_destroy(out);
-            return false;
+            return MANO_ERR_ALLOC;
         }
     }
 
-    return true;
+    return MANO_OK;
 }
 
 void mano_asset_voice_request_init(mano_asset_voice_request_t *request) {
@@ -90,13 +91,13 @@ void mano_asset_voice_request_destroy(mano_asset_voice_request_t *request) {
     memset(request, 0, sizeof(*request));
 }
 
-bool mano_asset_voice_request_from_submission(
+mano_status_t mano_asset_voice_request_from_submission(
     mano_asset_voice_request_t *request,
     const mano_asset_voice_submission_t *submission) {
     size_t index;
 
     if (request == NULL || submission == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_asset_voice_request_init(request);
@@ -123,7 +124,7 @@ bool mano_asset_voice_request_from_submission(
         request->reference_id == NULL || request->language == NULL ||
         request->target_language == NULL) {
         mano_asset_voice_request_destroy(request);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (submission->term_count > 0U && submission->terms != NULL) {
@@ -132,7 +133,7 @@ bool mano_asset_voice_request_from_submission(
 
         if (request->terms == NULL) {
             mano_asset_voice_request_destroy(request);
-            return false;
+            return MANO_ERR_INVALID;
         }
 
         for (index = 0U; index < submission->term_count; ++index) {
@@ -147,12 +148,12 @@ bool mano_asset_voice_request_from_submission(
             if (request->terms[index].source == NULL ||
                 request->terms[index].target == NULL) {
                 mano_asset_voice_request_destroy(request);
-                return false;
+                return MANO_ERR_INVALID;
             }
 
             ++request->term_count;
         }
     }
 
-    return true;
+    return MANO_OK;
 }

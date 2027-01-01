@@ -8,7 +8,7 @@
 
 #define CHECKBOX_SIZE 24.0F
 
-mano_row_boxes_t mano_form_field_row_begin(mano_frame_t *frame,
+mano_row_boxes_t mano_form_field_row_begin(const mano_frame_t *frame,
                                            const mano_form_field_row_t *spec) {
     const mano_row_boxes_t boxes =
         mano_form_split_row(spec->area, spec->top, spec->share);
@@ -22,7 +22,7 @@ mano_row_boxes_t mano_form_field_row_begin(mano_frame_t *frame,
     return boxes;
 }
 
-bool mano_form_check_row(mano_frame_t *frame,
+bool mano_form_check_row(const mano_frame_t *frame,
                          const mano_form_check_row_t *spec) {
     const mano_row_boxes_t row =
         mano_form_split_row(spec->area, spec->top, spec->share);

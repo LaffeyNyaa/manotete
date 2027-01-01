@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -124,8 +125,8 @@ void mano_session_items_apply_list(mano_session_t *session, const void *data,
     memset(&header, 0, sizeof(header));
     memset(&records, 0, sizeof(records));
 
-    if (!mano_protocol_wire_decode_item_list((const uint8_t *)data, size,
-                                             &header, &records)) {
+    if (mano_protocol_wire_decode_item_list((const uint8_t *)data, size,
+                                            &header, &records) != MANO_OK) {
         return;
     }
 

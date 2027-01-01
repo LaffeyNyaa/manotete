@@ -16,18 +16,18 @@ struct mano_infer_env_reader {
 
 // The process-wide state lives inside one holder returned by a static
 // accessor, so no bare mutable global is reachable outside this file.
-struct mano_infer_env_reader_holder {
+typedef struct {
     once_flag once;
     struct mano_infer_env_reader *reader;
-};
+} mano_infer_env_reader_holder_t;
 
-static struct mano_infer_env_reader_holder *env_reader_holder(void) {
-    static struct mano_infer_env_reader_holder holder = {ONCE_FLAG_INIT, NULL};
+static mano_infer_env_reader_holder_t *env_reader_holder(void) {
+    static mano_infer_env_reader_holder_t holder = {ONCE_FLAG_INIT, NULL};
     return &holder;
 }
 
 static void env_reader_init(void) {
-    struct mano_infer_env_reader_holder *holder = env_reader_holder();
+    mano_infer_env_reader_holder_t *holder = env_reader_holder();
     struct mano_infer_env_reader *reader = calloc(1U, sizeof(*reader));
 
     if (reader != NULL && mtx_init(&reader->mutex, mtx_plain) != thrd_success) {
@@ -39,7 +39,7 @@ static void env_reader_init(void) {
 }
 
 mano_infer_env_reader_t *mano_infer_env_reader_instance(void) {
-    struct mano_infer_env_reader_holder *holder = env_reader_holder();
+    mano_infer_env_reader_holder_t *holder = env_reader_holder();
     call_once(&holder->once, env_reader_init);
     return holder->reader;
 }

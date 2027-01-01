@@ -786,7 +786,7 @@ void mano_draw_list_submit(mano_draw_list_t *list, mano_renderer_t *gpu,
             break;
         }
 
-        if (!mano_draw_list_state_upload_chunk(state, gpu)) {
+        if (mano_draw_list_state_upload_chunk(state, gpu) != MANO_OK) {
             return;
         }
 

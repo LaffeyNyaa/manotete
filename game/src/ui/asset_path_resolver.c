@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/ui/asset_path.h"

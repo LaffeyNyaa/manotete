@@ -10,6 +10,6 @@ typedef struct mano_new_game_state mano_new_game_state_t;
 /// Drops the cloned voice and online API dialogs at once, for leaving the
 /// screen.
 void mano_new_game_online_close_voices(const mano_lobby_host_t *host,
-                                       mano_new_game_state_t *state);
+                                       const mano_new_game_state_t *state);
 
 #endif // MANO_GAME_UI_NEW_GAME_ONLINE_H

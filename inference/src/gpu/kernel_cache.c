@@ -81,11 +81,11 @@ void mano_infer_kernel_cache_destroy(mano_infer_kernel_cache_t *cache) {
     free(cache);
 }
 
-bool mano_infer_kernel_cache_load(mano_infer_kernel_cache_t *cache,
-                                  uint64_t fingerprint) {
+mano_status_t mano_infer_kernel_cache_load(mano_infer_kernel_cache_t *cache,
+                                           uint64_t fingerprint) {
     if (cache == NULL || cache->directory == NULL ||
         cache->directory[0] == '\0') {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     char *meta_path =
@@ -97,12 +97,13 @@ bool mano_infer_kernel_cache_load(mano_infer_kernel_cache_t *cache,
 
     format_meta(fingerprint, expected, sizeof(expected));
 
-    const bool read = meta_path != NULL &&
-                      mano_infer_cache_store_read(meta_path, &meta, &size);
+    const mano_status_t read =
+        meta_path != NULL ? mano_infer_cache_store_read(meta_path, &meta, &size)
+                          : MANO_ERR_ALLOC;
 
     free(meta_path);
 
-    if (read) {
+    if (read == MANO_OK) {
         const size_t expected_size = strlen(expected);
 
         cache->valid =
@@ -110,7 +111,7 @@ bool mano_infer_kernel_cache_load(mano_infer_kernel_cache_t *cache,
     }
 
     free(meta);
-    return cache->valid;
+    return cache->valid ? MANO_OK : MANO_ERR_NOT_FOUND;
 }
 
 void mano_infer_kernel_cache_store(mano_infer_kernel_cache_t *cache,
@@ -119,7 +120,7 @@ void mano_infer_kernel_cache_store(mano_infer_kernel_cache_t *cache,
                                    size_t kernel_count, uint64_t fingerprint) {
     if (cache == NULL || cache->directory == NULL ||
         cache->directory[0] == '\0' ||
-        !mano_infer_cache_store_make_directory(cache->directory)) {
+        mano_infer_cache_store_make_directory(cache->directory) != MANO_OK) {
         return;
     }
 
@@ -137,8 +138,9 @@ void mano_infer_kernel_cache_store(mano_infer_kernel_cache_t *cache,
             size_t blob_size = 0U;
             uint32_t format = 0U;
 
-            if (!mano_infer_backend_ops.kernel_binary_export(
-                    state, entry->backend, &exported, &blob_size, &format)) {
+            if (mano_infer_backend_ops.kernel_binary_export(
+                    state, entry->backend, &exported, &blob_size, &format) !=
+                MANO_OK) {
                 continue;
             }
 
@@ -161,9 +163,9 @@ void mano_infer_kernel_cache_store(mano_infer_kernel_cache_t *cache,
                            blob_size);
                 }
 
-                if (!mano_infer_cache_store_write(path, buffer,
-                                                  MANO_INFER_BLOB_HEADER_SIZE +
-                                                      blob_size)) {
+                if (mano_infer_cache_store_write(path, buffer,
+                                                 MANO_INFER_BLOB_HEADER_SIZE +
+                                                     blob_size) != MANO_OK) {
                     stored = false;
                 }
             } else {
@@ -183,7 +185,8 @@ void mano_infer_kernel_cache_store(mano_infer_kernel_cache_t *cache,
         mano_infer_cache_join(cache->directory, MANO_INFER_META_NAME);
 
     if (stored && meta_path != NULL &&
-        mano_infer_cache_store_write(meta_path, expected, strlen(expected))) {
+        mano_infer_cache_store_write(meta_path, expected, strlen(expected)) ==
+            MANO_OK) {
         cache->valid = true;
     }
 
@@ -203,7 +206,8 @@ void *mano_infer_kernel_cache_import(mano_infer_kernel_cache_t *cache,
     size_t size = 0U;
     void *kernel = NULL;
 
-    if (path != NULL && mano_infer_cache_store_read(path, &data, &size) &&
+    if (path != NULL &&
+        mano_infer_cache_store_read(path, &data, &size) == MANO_OK &&
         size >= MANO_INFER_BLOB_HEADER_SIZE) {
         const uint32_t magic = read_little_endian(data);
         const uint32_t version = read_little_endian(data + 4U);

@@ -13,12 +13,12 @@
 #define MANO_DEFLATE_DISTANCE_SYMBOLS 30U
 #define MANO_DEFLATE_CODE_LENGTH_SYMBOLS 19U
 
-typedef struct mano_deflate_bit_writer {
+typedef struct {
     uint32_t bits;
     unsigned bit_count;
 } mano_deflate_bit_writer_t;
 
-typedef struct mano_deflate_bit_reader {
+typedef struct {
     const uint8_t *data;
     size_t size;
     size_t cursor;
@@ -28,7 +28,7 @@ typedef struct mano_deflate_bit_reader {
 
 // Canonical Huffman table built from per-symbol code lengths (RFC 1951
 // section 3.2.2): symbols sorted by (length, symbol), decoded bit by bit.
-typedef struct mano_deflate_huffman {
+typedef struct {
     uint16_t counts[16];
     uint16_t symbols[MANO_DEFLATE_LENGTH_SYMBOLS];
 } mano_deflate_huffman_t;

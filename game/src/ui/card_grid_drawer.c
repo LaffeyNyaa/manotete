@@ -12,7 +12,7 @@
 static const float slot_glide_seconds = 0.22F;
 static const float hover_speed = 8.0F;
 
-void mano_reorder_list_reset(mano_reorder_list_view_t *view) {
+void mano_reorder_list_reset(const mano_reorder_list_view_t *view) {
     if (view == NULL) {
         return;
     }
@@ -440,10 +440,10 @@ static mano_card_face_look_t card_face_look(const mano_card_view_t *card,
     return look;
 }
 
-void mano_card_grid_drawer_draw_card_frame(mano_frame_t *frame,
+void mano_card_grid_drawer_draw_card_frame(const mano_frame_t *frame,
                                            const mano_card_geometry_t *geometry,
                                            const mano_card_view_t *card,
-                                           mano_widget_state_t *state,
+                                           const mano_widget_state_t *state,
                                            float opacity, bool plus) {
     const mano_card_face_look_t look = card_face_look(card, opacity);
 
@@ -476,7 +476,7 @@ void mano_card_grid_drawer_draw_card_frame(mano_frame_t *frame,
     }
 }
 
-void mano_card_grid_drawer_draw_ghost_card(mano_frame_t *frame,
+void mano_card_grid_drawer_draw_ghost_card(const mano_frame_t *frame,
                                            const mano_card_view_t *card,
                                            mano_rect_t box, float opacity) {
     const mano_card_geometry_t geometry =
@@ -497,12 +497,11 @@ void mano_card_grid_drawer_draw_ghost_card(mano_frame_t *frame,
     mano_card_surface_draw_bar(frame, &geometry, &bar);
 }
 
-void mano_card_grid_drawer_sync_drag_slots(mano_frame_t *frame, size_t count,
-                                           mano_reorder_list_view_t *reorder,
-                                           mano_rect_t area,
-                                           const mano_card_grid_style_t *style,
-                                           size_t columns, bool dragging,
-                                           bool has_dragged, size_t dragged) {
+void mano_card_grid_drawer_sync_drag_slots(
+    const mano_frame_t *frame, size_t count,
+    const mano_reorder_list_view_t *reorder, mano_rect_t area,
+    const mano_card_grid_style_t *style, size_t columns, bool dragging,
+    bool has_dragged, size_t dragged) {
     mano_rect_t *cells = NULL;
 
     if (dragging && count > 0) {
@@ -542,7 +541,7 @@ void mano_card_grid_drawer_sync_drag_slots(mano_frame_t *frame, size_t count,
 }
 
 void mano_card_grid_drawer_handle_delete_press(
-    mano_frame_t *frame, mano_widget_id_t delete_id, bool over_delete,
+    const mano_frame_t *frame, mano_widget_id_t delete_id, bool over_delete,
     bool dragging, size_t index, mano_card_grid_result_t *result) {
     const mano_mouse_flags_t buttons =
         mano_pointer_input_buttons(mano_frame_pointer(frame));
@@ -646,10 +645,10 @@ static void draw_grid_card_in(mano_frame_t *frame, const mano_card_view_t *card,
 }
 
 void mano_card_grid_drawer_draw_grid_card(
-    mano_frame_t *frame, const char *family, size_t family_size, size_t index,
-    const mano_card_view_t *card, mano_rect_t box,
-    mano_reorder_list_view_t *reorder, bool dragging, bool *touch_started,
-    mano_card_grid_result_t *result, float opacity) {
+    const mano_frame_t *frame, const char *family, size_t family_size,
+    size_t index, const mano_card_view_t *card, mano_rect_t box,
+    const mano_reorder_list_view_t *reorder, bool dragging,
+    const bool *touch_started, mano_card_grid_result_t *result, float opacity) {
     const mano_widget_id_t body_id = mano_card_grid_drawer_widget_key(
         family, family_size, index, MANO_CARD_WIDGET_BODY);
 
@@ -661,7 +660,7 @@ void mano_card_grid_drawer_draw_grid_card(
 }
 
 void mano_card_grid_drawer_draw_keyed_card(
-    mano_frame_t *frame, const mano_card_view_t *card, mano_rect_t box,
+    const mano_frame_t *frame, const mano_card_view_t *card, mano_rect_t box,
     mano_widget_id_t body_id, mano_widget_id_t delete_id, bool input_allowed,
     size_t index, mano_card_grid_result_t *result, float opacity) {
     draw_grid_card_in(frame, card, box, body_id, delete_id, NULL, false, NULL,
@@ -669,7 +668,7 @@ void mano_card_grid_drawer_draw_keyed_card(
 }
 
 void mano_card_grid_drawer_draw_plus_card_in(
-    mano_frame_t *frame, const char *family, size_t family_size,
+    const mano_frame_t *frame, const char *family, size_t family_size,
     mano_rect_t box, const char *plus_label, size_t plus_label_size,
     bool dragging, bool input_allowed, mano_card_grid_result_t *result,
     float opacity) {
@@ -722,7 +721,7 @@ void mano_card_grid_drawer_draw_plus_card_in(
 }
 
 void mano_card_grid_drawer_draw_plus_card(
-    mano_frame_t *frame, const char *family, size_t family_size,
+    const mano_frame_t *frame, const char *family, size_t family_size,
     mano_rect_t area, size_t count, size_t columns,
     const mano_card_grid_style_t *style, const char *plus_label,
     size_t plus_label_size, bool dragging, mano_card_grid_result_t *result,
@@ -736,10 +735,10 @@ void mano_card_grid_drawer_draw_plus_card(
 }
 
 void mano_card_grid_drawer_draw_dragged_card(
-    mano_frame_t *frame, const char *family, size_t family_size,
+    const mano_frame_t *frame, const char *family, size_t family_size,
     const mano_card_view_t *card, size_t index,
-    mano_reorder_list_view_t *reorder, const mano_card_grid_style_t *style,
-    float opacity) {
+    const mano_reorder_list_view_t *reorder,
+    const mano_card_grid_style_t *style, float opacity) {
     const mano_widget_id_t body_id = mano_card_grid_drawer_widget_key(
         family, family_size, index, MANO_CARD_WIDGET_BODY);
 
@@ -767,9 +766,9 @@ void mano_card_grid_drawer_draw_dragged_card(
     }
 }
 
-void mano_card_grid_drawer_apply_drop_result(mano_reorder_list_view_t *reorder,
-                                             size_t card_count,
-                                             mano_card_grid_result_t *result) {
+void mano_card_grid_drawer_apply_drop_result(
+    const mano_reorder_list_view_t *reorder, size_t card_count,
+    mano_card_grid_result_t *result) {
     const size_t from = reorder->dragged;
     const size_t to = reorder->drop;
     const bool moved = reorder->moved;
@@ -787,12 +786,12 @@ void mano_card_grid_drawer_apply_drop_result(mano_reorder_list_view_t *reorder,
 }
 
 mano_card_grid_result_t
-mano_cards_draw_grid(mano_frame_t *frame, const char *family,
+mano_cards_draw_grid(const mano_frame_t *frame, const char *family,
                      size_t family_size, mano_rect_t area,
                      const mano_card_view_t *cards, size_t count,
                      const char *plus_label, size_t plus_label_size,
                      const mano_card_grid_style_t *style,
-                     mano_reorder_list_view_t *reorder, float opacity) {
+                     const mano_reorder_list_view_t *reorder, float opacity) {
     mano_card_grid_result_t result;
     memset(&result, 0, sizeof(result));
 

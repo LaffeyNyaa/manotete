@@ -3,25 +3,27 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
 
-bool mano_session_owned_add(mano_session_t *session,
-                            const uint8_t hash[MANO_HASH_SIZE], uint32_t size,
-                            uint8_t kind, uint32_t owner, const char *rel,
-                            size_t rel_size, const char *path,
-                            size_t path_size) {
+mano_status_t mano_session_owned_add(mano_session_t *session,
+                                     const uint8_t hash[MANO_HASH_SIZE],
+                                     uint32_t size, uint8_t kind,
+                                     uint32_t owner, const char *rel,
+                                     size_t rel_size, const char *path,
+                                     size_t path_size) {
     if (session == NULL || hash == NULL || rel == NULL || rel_size == 0U ||
         path == NULL || path_size == 0U) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_session_context_t *ctx = mano_session_context(session);
 
     if (ctx == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     char *rel_copy = mano_net_str_dup(rel, rel_size);
@@ -30,7 +32,7 @@ bool mano_session_owned_add(mano_session_t *session,
     if (rel_copy == NULL || path_copy == NULL) {
         free(rel_copy);
         free(path_copy);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     const int index = mano_session_owned_find_rel(session, rel, rel_size);
@@ -45,7 +47,7 @@ bool mano_session_owned_add(mano_session_t *session,
         free(row->path);
         row->rel = rel_copy;
         row->path = path_copy;
-        return true;
+        return MANO_OK;
     }
 
     const size_t next_index = ctx->owned.count;
@@ -54,7 +56,7 @@ bool mano_session_owned_add(mano_session_t *session,
     if (next_index >= ctx->owned.count) {
         free(rel_copy);
         free(path_copy);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     mano_owned_resource_t *row = &ctx->owned.items[next_index];
@@ -65,7 +67,7 @@ bool mano_session_owned_add(mano_session_t *session,
     row->kind = kind;
     row->owner = owner;
     row->size = size;
-    return true;
+    return MANO_OK;
 }
 
 int mano_session_owned_find_hash(const mano_session_t *session,
@@ -79,7 +81,8 @@ int mano_session_owned_find_hash(const mano_session_t *session,
     }
 
     for (size_t index = 0U; index < ctx->owned.count; ++index) {
-        if (mano_net_hash_equal(ctx->owned.items[index].hash, hash)) {
+        if (mano_net_hash_equal(ctx->owned.items[index].hash, hash) ==
+            MANO_OK) {
             return (int)index;
         }
     }

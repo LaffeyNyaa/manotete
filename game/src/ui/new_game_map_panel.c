@@ -38,9 +38,9 @@ static float maps_content_height(const mano_card_grid_layout_t *grid) {
            grid->height + (MANO_NEW_GAME_PANEL_PADDING * 2.0F);
 }
 
-void mano_new_game_map_panel_draw(mano_frame_t *frame, mano_game_t *game,
-                                  mano_rect_t panel, bool assets_ready,
-                                  float opacity) {
+void mano_new_game_map_panel_draw(const mano_frame_t *frame,
+                                  const mano_game_t *game, mano_rect_t panel,
+                                  bool assets_ready, float opacity) {
     const mano_rect_t interior =
         mano_rect_inset_uniform(panel, MANO_THEME_STROKE);
 

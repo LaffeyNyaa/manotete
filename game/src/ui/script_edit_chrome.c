@@ -44,9 +44,10 @@ void mano_script_edit_chrome_close_scrolled_dropdown(
     }
 }
 
-bool mano_script_edit_chrome_button(mano_frame_t *frame, mano_widget_id_t id,
-                                    mano_rect_t box, const char *label,
-                                    size_t label_size, float alpha,
+bool mano_script_edit_chrome_button(const mano_frame_t *frame,
+                                    mano_widget_id_t id, mano_rect_t box,
+                                    const char *label, size_t label_size,
+                                    float alpha,
                                     mano_script_chrome_look_t look) {
     mano_button_style_t style;
     style.primary = look.primary;
@@ -62,10 +63,11 @@ bool mano_script_edit_chrome_button(mano_frame_t *frame, mano_widget_id_t id,
 }
 
 void mano_script_edit_chrome_dropdown(
-    mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
-    const mano_text_list_t *options, int selected, bool *open, float alpha,
-    mano_script_pick_fn on_pick, void *user, bool enabled, bool centered,
-    mano_script_dropdown_insets_t insets, mano_rect_t *panel_area) {
+    const mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
+    const mano_text_list_t *options, int selected, const bool *open,
+    float alpha, mano_script_pick_fn on_pick, const void *user, bool enabled,
+    bool centered, mano_script_dropdown_insets_t insets,
+    const mano_rect_t *panel_area) {
     const size_t count = options != NULL ? options->count : 0;
 
     if (selected < 0 || (size_t)selected >= count) {
@@ -79,7 +81,7 @@ void mano_script_edit_chrome_dropdown(
                                      enabled, centered, insets, panel_area);
 }
 
-float mano_script_edit_chrome_section_title(mano_frame_t *frame,
+float mano_script_edit_chrome_section_title(const mano_frame_t *frame,
                                             mano_rect_t box, const char *title,
                                             size_t title_size, float alpha) {
     const mano_text_style_t style = mano_make_text_style(

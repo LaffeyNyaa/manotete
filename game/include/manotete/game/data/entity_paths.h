@@ -23,7 +23,7 @@ void mano_entity_paths_rewrite_character_paths(mano_character_t *target,
 /// @param target Character to update; must not be NULL.
 /// @param prefixes Old and new folder prefix.
 void mano_entity_paths_rewrite_character_paths_prefix(
-    mano_character_t *target, mano_path_prefix_pair_t prefixes);
+    const mano_character_t *target, mano_path_prefix_pair_t prefixes);
 
 /// Repoints a map's stored asset paths from the pair's old folder id to its new
 /// one.
@@ -36,14 +36,14 @@ void mano_entity_paths_rewrite_map_paths(mano_map_t *target,
 /// @param target Map to update; must not be NULL.
 /// @param prefixes Old and new folder prefix.
 void mano_entity_paths_rewrite_map_paths_prefix(
-    mano_map_t *target, mano_path_prefix_pair_t prefixes);
+    const mano_map_t *target, mano_path_prefix_pair_t prefixes);
 
 /// Repoints a script's voice paths and snapshot paths from the pair's old
 /// folder id to its new one.
 /// @param target Script to update; must not be NULL.
 /// @param rename Owned old and new ids.
 void mano_entity_paths_rewrite_script_voice_paths(
-    mano_script_document_t *target, const mano_id_pair_t *rename);
+    const mano_script_document_t *target, const mano_id_pair_t *rename);
 
 /// Rewrites every character and map reference in a script.
 /// @param target Script to update; must not be NULL.
@@ -51,7 +51,7 @@ void mano_entity_paths_rewrite_script_voice_paths(
 /// @param maps Map id renames to follow; may be NULL.
 /// @return True when anything changed.
 bool mano_entity_paths_rewrite_script_references(
-    mano_script_document_t *target, const mano_id_pair_list_t *characters,
+    const mano_script_document_t *target, const mano_id_pair_list_t *characters,
     const mano_id_pair_list_t *maps);
 
 #endif // MANO_GAME_DATA_ENTITY_PATHS_H

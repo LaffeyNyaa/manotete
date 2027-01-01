@@ -40,8 +40,8 @@ static float mano_overlay_modal_height(float body_height) {
            MANO_FORM_DIALOG_PADDING + MANO_THEME_STROKE;
 }
 
-void mano_overlay_drawer_draw_hud(mano_game_t *game,
-                                  mano_overlay_state_t *state) {
+void mano_overlay_drawer_draw_hud(const mano_game_t *game,
+                                  const mano_overlay_state_t *state) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
 
     mano_fade_sync(&state->hud_fade, mano_game_settings_const(game)->show_fps);
@@ -76,8 +76,8 @@ void mano_overlay_drawer_draw_hud(mano_game_t *game,
     free(text.text);
 }
 
-void mano_overlay_drawer_draw_busy(mano_game_t *game,
-                                   mano_overlay_state_t *state) {
+void mano_overlay_drawer_draw_busy(const mano_game_t *game,
+                                   const mano_overlay_state_t *state) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
     const bool exporting = state->busy_exporting;
 
@@ -171,10 +171,10 @@ void mano_overlay_drawer_draw_busy(mano_game_t *game,
     mano_dialog_window_destroy(shell);
 }
 
-void mano_overlay_drawer_draw_error_text(mano_frame_t *frame,
+void mano_overlay_drawer_draw_error_text(const mano_frame_t *frame,
                                          const mano_overlay_state_t *state,
                                          mano_rect_t content,
-                                         mano_text_style_t *style,
+                                         const mano_text_style_t *style,
                                          float *text_width, float *text_height,
                                          float alpha) {
     const char *message =
@@ -231,8 +231,8 @@ void mano_overlay_drawer_draw_error_text(mano_frame_t *frame,
         alpha);
 }
 
-void mano_overlay_drawer_draw_error_button(mano_game_t *game,
-                                           mano_frame_t *frame,
+void mano_overlay_drawer_draw_error_button(const mano_game_t *game,
+                                           const mano_frame_t *frame,
                                            mano_rect_t content,
                                            bool interactive, float alpha) {
     const mano_rect_t button_box = {
@@ -265,8 +265,8 @@ void mano_overlay_drawer_draw_error_button(mano_game_t *game,
     }
 }
 
-void mano_overlay_drawer_draw_error(mano_game_t *game,
-                                    mano_overlay_state_t *state,
+void mano_overlay_drawer_draw_error(const mano_game_t *game,
+                                    const mano_overlay_state_t *state,
                                     bool interactive) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
     const float inset = MANO_FORM_DIALOG_PADDING + MANO_THEME_STROKE;

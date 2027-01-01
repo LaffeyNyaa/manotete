@@ -64,7 +64,7 @@ static mano_text_buffer_t *mano_recording_name_field(void) {
 }
 
 void mano_lobby_host_draw_rename_dialog(const mano_lobby_host_t *host,
-                                        mano_frame_t *frame,
+                                        const mano_frame_t *frame,
                                         mano_recording_manager_state_t *state) {
     mano_game_t *game = mano_lobby_host_owner(host);
     mano_fade_sync(&state->rename_modal, state->rename_open);
@@ -189,7 +189,7 @@ void mano_lobby_host_draw_rename_dialog(const mano_lobby_host_t *host,
 }
 
 void mano_lobby_host_draw_delete_dialog(const mano_lobby_host_t *host,
-                                        mano_frame_t *frame,
+                                        const mano_frame_t *frame,
                                         mano_recording_manager_state_t *state) {
     mano_game_t *game = mano_lobby_host_owner(host);
     mano_fade_sync(&state->delete_modal, state->delete_open);

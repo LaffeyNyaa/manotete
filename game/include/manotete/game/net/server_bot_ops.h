@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/server_bots.h"
 
 /// Prepares a bot's chat client and brain state for its first call.
@@ -40,8 +41,8 @@ mano_chat_tool_t *mano_bot_round_tools(mano_server_bots_t *controller,
                                        size_t *out_count);
 
 /// Appends one situational prompt entry describing the room to `bot`.
-/// @return True when the situation entry was appended.
-bool mano_bot_note_situation(mano_server_bots_t *controller,
-                             mano_server_bot_t *bot);
+/// @return OK when the situation entry was appended.
+mano_status_t mano_bot_note_situation(mano_server_bots_t *controller,
+                                      mano_server_bot_t *bot);
 
 #endif // MANO_GAME_NET_SERVER_BOT_OPS_H

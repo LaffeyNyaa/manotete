@@ -7,6 +7,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -137,7 +138,8 @@ int mano_resource_store_find_hash(const mano_resource_store_t *store,
     }
 
     for (size_t index = 0U; index < store->entries.count; ++index) {
-        if (mano_net_hash_equal(store->entries.items[index].hash, hash)) {
+        if (mano_net_hash_equal(store->entries.items[index].hash, hash) ==
+            MANO_OK) {
             return (int)index;
         }
     }
@@ -200,18 +202,18 @@ char *mano_resource_store_cache_file(const mano_resource_store_t *store,
     return path;
 }
 
-bool mano_resource_store_cache_hit(mano_resource_store_t *store,
-                                   const uint8_t hash[MANO_HASH_SIZE],
-                                   const char *rel, size_t rel_size,
-                                   uint32_t size) {
+mano_status_t mano_resource_store_cache_hit(mano_resource_store_t *store,
+                                            const uint8_t hash[MANO_HASH_SIZE],
+                                            const char *rel, size_t rel_size,
+                                            uint32_t size) {
     if (store == NULL || hash == NULL || rel == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     char *path = mano_resource_store_cache_file(store, hash, rel, rel_size);
 
     if (path == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     uint64_t file_size = 0ULL;
@@ -222,7 +224,7 @@ bool mano_resource_store_cache_hit(mano_resource_store_t *store,
 
     if (!exists) {
         free(path);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_sha256_digest_t digest;
@@ -248,7 +250,11 @@ bool mano_resource_store_cache_hit(mano_resource_store_t *store,
     }
 
     free(path);
-    return matched;
+    if (matched) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
 void mano_resource_store_pump(mano_resource_store_t *store) {
@@ -370,20 +376,20 @@ char *mano_resource_store_store_verified(mano_resource_store_t *store,
     return path;
 }
 
-bool mano_resource_store_checking(const mano_resource_store_t *store) {
+mano_status_t mano_resource_store_checking(const mano_resource_store_t *store) {
     if (store == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     for (size_t index = 0U; index < store->entries.count; ++index) {
         const mano_resource_entry_t *entry = &store->entries.items[index];
 
         if (!entry->available && entry->path[0] != '\0') {
-            return true;
+            return MANO_OK;
         }
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }
 
 bool mano_resource_store_cache_check_pending(const mano_resource_store_t *store,

@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_name_dialog.h"
+﻿#include "manotete/game/ui/script_name_dialog.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -61,8 +61,9 @@ float mano_script_name_dialog_height(
            MANO_FORM_DIALOG_PADDING + MANO_THEME_STROKE;
 }
 
-static void mano_script_name_dialog_confirm_create(mano_game_t *game,
-                                                   mano_script_state_t *state) {
+static void
+mano_script_name_dialog_confirm_create(const mano_game_t *game,
+                                       const mano_script_state_t *state) {
     mano_store_t *data = mano_game_data(game);
     const mano_map_list_t *maps = mano_store_maps(data);
 
@@ -179,8 +180,8 @@ static void mano_script_name_dialog_confirm_create(mano_game_t *game,
     mano_script_state_set_create_map_open(state, false);
 }
 
-void mano_script_name_dialog_confirm_rename(mano_game_t *game,
-                                            mano_script_state_t *state) {
+void mano_script_name_dialog_confirm_rename(const mano_game_t *game,
+                                            const mano_script_state_t *state) {
     mano_store_t *data = mano_game_data(game);
     const size_t index = mano_script_state_rename_index(state);
     const mano_script_list_t *scripts = mano_store_scripts(data);
@@ -225,12 +226,10 @@ static void mano_script_name_dialog_apply_map_pick(int index, void *user) {
     mano_script_state_set_create_map_index(state, index);
 }
 
-void mano_script_name_dialog_draw_rows(mano_game_t *game, mano_frame_t *frame,
-                                       mano_script_state_t *state,
-                                       mano_rect_t content, float alpha,
-                                       bool ready,
-                                       mano_text_input_result_t *name_result,
-                                       float *error_top) {
+void mano_script_name_dialog_draw_rows(
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, mano_rect_t content, float alpha,
+    bool ready, mano_text_input_result_t *name_result, float *error_top) {
     const mano_map_list_t *maps = mano_store_maps(mano_game_data(game));
     const float name_top = content.y + MANO_FORM_ROW_GAP;
     const mano_row_share_t share = {0.0F};
@@ -373,7 +372,7 @@ void mano_script_name_dialog_draw_rows(mano_game_t *game, mano_frame_t *frame,
         map_row.control.y + map_row.control.h + MANO_SCRIPT_DIALOG_FIELD_GAP;
 }
 
-void mano_script_name_dialog_draw_name_error(mano_frame_t *frame,
+void mano_script_name_dialog_draw_name_error(const mano_frame_t *frame,
                                              const char *error, float left,
                                              float top, float width,
                                              float opacity) {
@@ -394,8 +393,9 @@ void mano_script_name_dialog_draw_name_error(mano_frame_t *frame,
 }
 
 void mano_script_name_dialog_apply_create_result(
-    mano_frame_t *frame, mano_game_t *game, mano_script_state_t *state,
-    mano_dialog_action_t action, bool ready, bool submitted, bool has_maps) {
+    const mano_frame_t *frame, const mano_game_t *game,
+    const mano_script_state_t *state, mano_dialog_action_t action, bool ready,
+    bool submitted, bool has_maps) {
     if (!ready) {
         return;
     }

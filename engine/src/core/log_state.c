@@ -315,12 +315,12 @@ static void rotate_file(mano_log_state_t *state) {
     state->open = open_stream(state);
 }
 
-static bool write_bytes(FILE *stream, const char *data, size_t size) {
+static mano_status_t write_bytes(FILE *stream, const char *data, size_t size) {
     if (size == 0U) {
-        return true;
+        return MANO_OK;
     }
 
-    return fwrite(data, 1U, size, stream) == size;
+    return fwrite(data, 1U, size, stream) == size ? MANO_OK : MANO_ERR_IO;
 }
 
 static void write_record(mano_log_state_t *state, const char *head,
@@ -329,9 +329,10 @@ static void write_record(mano_log_state_t *state, const char *head,
         return;
     }
 
-    const bool complete = write_bytes(state->stream, head, head_size) &&
-                          write_bytes(state->stream, body, body_size) &&
-                          fputc('\n', state->stream) != EOF;
+    const bool complete =
+        write_bytes(state->stream, head, head_size) == MANO_OK &&
+        write_bytes(state->stream, body, body_size) == MANO_OK &&
+        fputc('\n', state->stream) != EOF;
 
     if (!complete) {
         ++state->consecutive_write_failures;

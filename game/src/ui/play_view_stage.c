@@ -65,8 +65,9 @@ play_sprite_slot_at(mano_play_stage_state_t *state, uint32_t player_id) {
     return slot;
 }
 
-void mano_play_view_draw_background(mano_play_view_t *view, mano_game_t *game,
-                                    mano_frame_t *frame,
+void mano_play_view_draw_background(mano_play_view_t *view,
+                                    const mano_game_t *game,
+                                    const mano_frame_t *frame,
                                     const mano_play_room_t *room,
                                     bool has_scene, int scene) {
     mano_play_view_state_t *state = mano_play_view_state(view);
@@ -106,8 +107,8 @@ void mano_play_view_draw_background(mano_play_view_t *view, mano_game_t *game,
         &state->stage.background);
 }
 
-void mano_play_view_draw_player(mano_play_view_t *view, mano_game_t *game,
-                                mano_frame_t *frame,
+void mano_play_view_draw_player(mano_play_view_t *view, const mano_game_t *game,
+                                const mano_frame_t *frame,
                                 const mano_play_player_t *player,
                                 float opacity) {
     mano_play_view_state_t *state = mano_play_view_state(view);
@@ -248,7 +249,7 @@ void mano_play_view_capture_stage(mano_play_view_t *view,
 }
 
 void mano_play_view_stage_script_actors(mano_play_view_t *view,
-                                        mano_game_t *game,
+                                        const mano_game_t *game,
                                         const mano_play_script_line_t *line) {
     mano_play_view_state_t *state = mano_play_view_state(view);
 
@@ -314,7 +315,7 @@ void mano_play_view_stage_script_actors(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_script_actors(mano_play_view_t *view,
-                                       mano_frame_t *frame) {
+                                       const mano_frame_t *frame) {
     const mano_play_view_state_t *state = mano_play_view_state_const(view);
 
     const mano_rect_t viewport =
@@ -385,8 +386,9 @@ static void play_draw_script_stage(mano_play_view_t *view, mano_game_t *game,
     mano_play_view_draw_script_actors(view, frame);
 }
 
-void mano_play_view_draw_play_stage(mano_play_view_t *view, mano_game_t *game,
-                                    mano_frame_t *frame) {
+void mano_play_view_draw_play_stage(mano_play_view_t *view,
+                                    const mano_game_t *game,
+                                    const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 

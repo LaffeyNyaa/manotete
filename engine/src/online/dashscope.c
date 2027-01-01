@@ -265,7 +265,7 @@ void mano_dashscope_client_destroy(mano_dashscope_client_t *client) {
     free(client);
 }
 
-typedef struct tts_relay {
+typedef struct {
     mano_pcm16_state_t *pcm;
     mano_pcm16_samples_t samples;
     mano_pcm_chunk_fn_t on_chunk;
@@ -351,7 +351,7 @@ static void relay_handle_event(tts_relay *relay,
     mano_json_destroy(parsed);
 }
 
-typedef struct tts_stream_context {
+typedef struct {
     mano_sse_decoder_t *decoder;
     mano_sse_events_t events;
     tts_relay *relay;

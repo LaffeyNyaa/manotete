@@ -12,7 +12,8 @@
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-void mano_character_edit_update_dialogs(mano_game_t *game, mano_frame_t *frame,
+void mano_character_edit_update_dialogs(const mano_game_t *game,
+                                        const mano_frame_t *frame,
                                         mano_character_state_t *view) {
     if (mano_fade_visible(&view->delete_modal)) {
         char text[MANO_GAME_MESSAGE_CAPACITY];

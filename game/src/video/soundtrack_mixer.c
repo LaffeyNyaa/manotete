@@ -167,8 +167,8 @@ mano_status_t mano_video_soundtrack_mixer_start_due_lines(
 
 void mano_video_soundtrack_mixer_mix_voice(mano_video_soundtrack_mixer_t *mixer,
                                            const mano_voice_gains_t *gains,
-                                           mano_voice_reverb_t *reverb,
-                                           mano_stereo_frame_t *levels) {
+                                           const mano_voice_reverb_t *reverb,
+                                           const mano_stereo_frame_t *levels) {
     if (mixer == NULL || !mixer->voice_active || mixer->voice_clip == NULL ||
         gains == NULL || reverb == NULL || levels == NULL) {
         return;
@@ -198,7 +198,7 @@ void mano_video_soundtrack_mixer_mix_voice(mano_video_soundtrack_mixer_t *mixer,
 }
 
 void mano_video_soundtrack_mixer_mix_music(mano_video_soundtrack_mixer_t *mixer,
-                                           mano_stereo_frame_t *levels) {
+                                           const mano_stereo_frame_t *levels) {
     if (mixer == NULL || !mixer->music_active || mixer->music_clip == NULL ||
         levels == NULL) {
         return;

@@ -142,7 +142,7 @@ static const char *widget_prefix_of(mano_online_stage_t stage,
 }
 
 void mano_online_config_fields_draw_form(
-    mano_frame_t *frame, const mano_online_api_state_t *state,
+    const mano_frame_t *frame, const mano_online_api_state_t *state,
     mano_rect_t content, float top, mano_online_stage_t stage,
     mano_online_config_form_t *form, float opacity, bool focus_request,
     float model_trailing, mano_dropdown_state_t *provider_state,
@@ -316,7 +316,7 @@ void mano_online_config_fields_draw_form(
     }
 }
 
-size_t mano_online_config_fields_draw_voice_list(mano_frame_t *frame,
+size_t mano_online_config_fields_draw_voice_list(const mano_frame_t *frame,
                                                  const mano_text_list_t *ids,
                                                  const char *widget_prefix,
                                                  mano_rect_t box,

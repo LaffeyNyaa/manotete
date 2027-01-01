@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <stb_image.h>
+#include <stb/stb_image.h>
 #include <webp/decode.h>
 #include <webp/encode.h>
 

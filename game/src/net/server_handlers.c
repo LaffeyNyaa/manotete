@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/moderation.h"
 #include "manotete/game/net/net_collections.h"
@@ -71,8 +72,8 @@ void mano_server_handle_hello(mano_server_state_t *state, uint32_t peer_id,
     memcpy(welcome.map_name, data->map_name,
            mano_text_length(data->map_name, sizeof(welcome.map_name)));
 
-    (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_WELCOME,
-                                     &welcome, sizeof(welcome), true);
+    (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_WELCOME, &welcome,
+                                     sizeof(welcome), true);
 
     memset(&peer->info, 0, sizeof(peer->info));
     peer->info.id = peer_id;
@@ -137,7 +138,7 @@ void mano_server_handle_enter(mano_server_state_t *state, uint32_t peer_id,
             mano_message_role_denied_t denied;
             memset(&denied, 0, sizeof(denied));
 
-            (void)mano_server_packet_enqueue(peer->enet_peer,
+            (void)mano_server_packet_enqueue(peer->net_peer,
                                              MANO_MSG_ROLE_DENIED, &denied,
                                              sizeof(denied), true);
 
@@ -198,9 +199,8 @@ void mano_server_handle_chat(mano_server_state_t *state, uint32_t peer_id,
         memset(&rejected, 0, sizeof(rejected));
         rejected.reason = (uint32_t)review.category;
 
-        (void)mano_server_packet_enqueue(peer->enet_peer,
-                                         MANO_MSG_CHAT_REJECTED, &rejected,
-                                         sizeof(rejected), true);
+        (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_CHAT_REJECTED,
+                                         &rejected, sizeof(rejected), true);
 
         return;
     }
@@ -217,7 +217,7 @@ void mano_server_handle_chat(mano_server_state_t *state, uint32_t peer_id,
             cooldown.remaining_ms =
                 (uint32_t)(data->cooldown_until[scene] - now);
 
-            (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_COOLDOWN,
+            (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_COOLDOWN,
                                              &cooldown, sizeof(cooldown), true);
 
             return;
@@ -334,7 +334,7 @@ void mano_server_handle_stand(mano_server_state_t *state, uint32_t peer_id,
         const mano_message_player_t anchor_info =
             mano_server_info_of(data, stand->target);
 
-        if (!mano_standing_counts(&anchor_info) ||
+        if (mano_standing_counts(&anchor_info) != MANO_OK ||
             anchor_info.scene != peer->info.scene) {
             return;
         }

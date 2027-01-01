@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/assets/voice.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/lobby_form.h"
@@ -17,10 +18,11 @@
 #define MANO_RETAINED_VOICE_BYTES_LIMIT (32U * 1024U * 1024U)
 #define MANO_RETAINED_UTTERANCE_BYTES_LIMIT (16U * 1024U * 1024U)
 
-static bool mano_session_voice_history_mentions(const mano_play_room_t *room,
-                                                uint32_t utterance) {
+static mano_status_t
+mano_session_voice_history_mentions(const mano_play_room_t *room,
+                                    uint32_t utterance) {
     if (room == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     for (size_t index = 0U; index < room->history.count; ++index) {
@@ -28,11 +30,11 @@ static bool mano_session_voice_history_mentions(const mano_play_room_t *room,
 
         if (mano_net_u32_list_contains(line->utterances.items,
                                        line->utterances.count, utterance)) {
-            return true;
+            return MANO_OK;
         }
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }
 
 mano_retained_voice_t *mano_session_voice_find(const mano_session_t *session,
@@ -77,7 +79,8 @@ void mano_session_voice_retain(mano_session_t *session, uint32_t utterance,
     if (mano_session_voice_find(session, utterance) == NULL) {
         // Only utterances shown in this room's history are retained, so voice
         // chunks from scenes the listener cannot hear never evict their own.
-        if (!mano_session_voice_history_mentions(ctx->room, utterance)) {
+        if (mano_session_voice_history_mentions(ctx->room, utterance) !=
+            MANO_OK) {
             return;
         }
 
@@ -244,8 +247,8 @@ static void voice_submit(mano_session_t *session, const char *path,
     if (ctx->voice != NULL &&
         mano_asset_voice_state((const mano_asset_voice_t *)ctx->voice) ==
             MANO_ASSET_VOICE_STATE_READY &&
-        !mano_asset_voice_prepared((const mano_asset_voice_t *)ctx->voice, copy,
-                                   size)) {
+        mano_asset_voice_prepared((const mano_asset_voice_t *)ctx->voice, copy,
+                                  size) != MANO_OK) {
         mano_asset_voice_prepare((mano_asset_voice_t *)ctx->voice, copy, size);
     }
 }

@@ -33,7 +33,7 @@
 
 static const float DOUBLE_CLICK_WINDOW = 0.35F;
 
-typedef struct mano_text_scroll_claim {
+typedef struct {
     mano_frame_t *frame;
     mano_rect_t box;
 } mano_text_scroll_claim_t;
@@ -576,8 +576,9 @@ void mano_text_area_editor_record(mano_text_area_editor_t *editor) {
     mano_text_area_history_record(editor != NULL ? editor->history : NULL);
 }
 
-bool mano_text_area_editor_insert(mano_text_area_editor_t *editor,
-                                  const char *incoming, size_t incoming_size) {
+mano_status_t mano_text_area_editor_insert(mano_text_area_editor_t *editor,
+                                           const char *incoming,
+                                           size_t incoming_size) {
     return mano_text_area_history_insert(
         editor != NULL ? editor->history : NULL, incoming, incoming_size);
 }

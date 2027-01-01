@@ -16,9 +16,9 @@ mano_server_peer_t *mano_server_peer_by_id(mano_server_data_t *data,
 const mano_server_peer_t *
 mano_server_peer_by_id_const(const mano_server_data_t *data, uint32_t id);
 
-/// @return Borrowed peer by its ENet pointer, or NULL.
-mano_server_peer_t *mano_server_peer_by_enet(mano_server_data_t *data,
-                                             const void *enet_peer);
+/// @return Borrowed peer owning `net_peer`, or NULL.
+mano_server_peer_t *mano_server_peer_by_net(mano_server_data_t *data,
+                                            const mano_net_peer_t *net_peer);
 
 /// @return The catalog row owned by `owner` with `rel`, or NULL.
 mano_server_catalog_entry_t *mano_server_catalog_find(mano_server_data_t *data,

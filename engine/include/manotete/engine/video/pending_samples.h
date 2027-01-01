@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
+
 #if defined(__ANDROID__)
 
 #include <media/NdkMediaCodec.h>
@@ -18,7 +20,7 @@ typedef struct mano_pending_samples mano_pending_samples_t;
 
 /// The muxer track indexes a sample set belongs to; a track that never
 /// appeared stays negative so its packets are dropped rather than misfiled.
-typedef struct mano_pending_tracks {
+typedef struct {
     int video;
     int audio;
 } mano_pending_tracks_t;
@@ -34,18 +36,20 @@ void mano_pending_samples_set_limit(mano_pending_samples_t *samples,
                                     size_t limit);
 
 /// Copies one encoded packet into the buffer.
-/// @return False when the packet would pass the byte limit, the packet is
-/// malformed, or the copy cannot be allocated.
-bool mano_pending_samples_append(mano_pending_samples_t *samples, bool video,
-                                 const AMediaCodecBufferInfo *info,
-                                 const uint8_t *data);
+/// @return OK, ERR_RANGE when the packet would pass the byte limit,
+/// ERR_INVALID when the packet is malformed, or ERR_ALLOC when the copy
+/// cannot be allocated.
+mano_status_t mano_pending_samples_append(mano_pending_samples_t *samples,
+                                          bool video,
+                                          const AMediaCodecBufferInfo *info,
+                                          const uint8_t *data);
 
 /// Writes the held packets in order to `muxer`, skipping tracks that never
 /// appeared. The buffer is emptied only when every packet was written.
-/// @return False when the muxer rejects one packet.
-bool mano_pending_samples_flush(mano_pending_samples_t *samples,
-                                AMediaMuxer *muxer,
-                                mano_pending_tracks_t tracks);
+/// @return OK, or ERR_IO when the muxer rejects one packet.
+mano_status_t mano_pending_samples_flush(mano_pending_samples_t *samples,
+                                         AMediaMuxer *muxer,
+                                         mano_pending_tracks_t tracks);
 
 #endif // defined(__ANDROID__)
 

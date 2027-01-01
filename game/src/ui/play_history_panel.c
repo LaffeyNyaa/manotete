@@ -43,7 +43,8 @@ static void play_stop_stale_history_voice(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_history_block(mano_play_view_t *view,
-                                       mano_frame_t *frame, mano_rect_t body,
+                                       const mano_frame_t *frame,
+                                       mano_rect_t body,
                                        const mano_play_history_paint_t *paint,
                                        const mano_play_history_line_t *entry,
                                        const mano_play_history_block_t *block,
@@ -140,7 +141,7 @@ void mano_play_view_draw_history_block(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_history_row(
-    mano_play_view_t *view, mano_frame_t *frame, mano_rect_t body,
+    mano_play_view_t *view, const mano_frame_t *frame, mano_rect_t body,
     const mano_play_history_paint_t *paint,
     const mano_play_history_line_t *entry,
     const mano_play_history_layout_entry_t *measured, float y) {

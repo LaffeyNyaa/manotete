@@ -16,7 +16,6 @@
         }
       ]
     },
-    "enet",
     {
       "name": "freetype",
       "default-features": false
@@ -27,9 +26,7 @@
       "default-features": false,
       "features": ["simd"]
     },
-    "miniz",
     "sdl3",
-    "speexdsp",
     "zlib",
     {
       "name": "glslang",
@@ -39,7 +36,6 @@
     {
       "name": "spirv-cross",
       "host": true
-    },
-    "stb"
+    }
   ]
 }

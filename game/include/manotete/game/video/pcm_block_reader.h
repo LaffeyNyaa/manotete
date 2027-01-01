@@ -23,6 +23,6 @@ void mano_video_pcm_block_reader_destroy(mano_video_pcm_block_reader_t *reader);
 /// actually came from the stream; the rest of `buffer` is zeroed.
 /// @param buffer Caller buffer of at least `frames * 2` int16 samples.
 size_t mano_video_pcm_block_reader_read(mano_video_pcm_block_reader_t *reader,
-                                        int16_t *buffer, size_t frames);
+                                        const int16_t *buffer, size_t frames);
 
 #endif // MANO_GAME_VIDEO_PCM_BLOCK_READER_H

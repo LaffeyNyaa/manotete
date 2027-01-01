@@ -21,9 +21,9 @@ float mano_script_edit_voice_actions_height(void) {
 }
 
 void mano_script_editor_host_draw_voice_actions(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, float alpha, mano_rect_t content, float top,
-    mano_script_line_t *line) {
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, float alpha, mano_rect_t content,
+    float top, const mano_script_line_t *line) {
     const mano_game_t *game = mano_script_editor_host_owner(host);
     const bool busy = mano_script_state_voice_busy(state);
     const bool has_line = line != NULL;

@@ -48,6 +48,6 @@ bool mano_migration_transaction_commit(mano_migration_transaction_t *journal);
 /// @param journal Journal to roll back; must not be NULL.
 /// @param data Store holding the library; must not be NULL.
 void mano_migration_transaction_rollback(mano_migration_transaction_t *journal,
-                                         mano_store_t *data);
+                                         const mano_store_t *data);
 
 #endif // MANO_GAME_DATA_MIGRATION_TRANSACTION_H

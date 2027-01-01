@@ -137,10 +137,9 @@ void mano_server_bot_send_entry(mano_server_state_t *state,
     for (size_t index = 0U; index < data->peers.count; ++index) {
         const mano_server_peer_t *peer = &data->peers.items[index];
 
-        if (peer->admin && peer->entered && peer->enet_peer != NULL) {
-            (void)mano_server_packet_enqueue(peer->enet_peer,
-                                             MANO_MSG_BOT_ENTRY, message,
-                                             sizeof(*message), true);
+        if (peer->admin && peer->entered && peer->net_peer != NULL) {
+            (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_BOT_ENTRY,
+                                             message, sizeof(*message), true);
         }
     }
 }
@@ -157,10 +156,9 @@ void mano_server_bot_announce(mano_server_state_t *state,
     for (size_t index = 0U; index < data->peers.count; ++index) {
         const mano_server_peer_t *peer = &data->peers.items[index];
 
-        if (peer->admin && peer->entered && peer->enet_peer != NULL) {
-            (void)mano_server_packet_enqueue(peer->enet_peer,
-                                             MANO_MSG_BOT_STATE, &message,
-                                             sizeof(message), true);
+        if (peer->admin && peer->entered && peer->net_peer != NULL) {
+            (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_BOT_STATE,
+                                             &message, sizeof(message), true);
         }
     }
 }
@@ -319,10 +317,9 @@ void mano_server_bot_send_history(mano_server_state_t *state, uint32_t to_peer,
         const mano_server_peer_t *peer =
             mano_server_peer_by_id(mano_server_state_data(state), to_peer);
 
-        if (peer != NULL && peer->enet_peer != NULL) {
-            (void)mano_server_packet_enqueue(peer->enet_peer,
-                                             MANO_MSG_BOT_ENTRY, &message,
-                                             sizeof(message), true);
+        if (peer != NULL && peer->net_peer != NULL) {
+            (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_BOT_ENTRY,
+                                             &message, sizeof(message), true);
         }
     }
 }

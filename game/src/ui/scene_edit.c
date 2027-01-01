@@ -13,9 +13,10 @@
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-void mano_scene_edit_prepare(mano_game_t *game, mano_frame_t *frame,
-                             mano_scene_state_t *view,
-                             mano_map_editor_state_t *editor, bool *blocking) {
+void mano_scene_edit_prepare(const mano_game_t *game, const mano_frame_t *frame,
+                             const mano_scene_state_t *view,
+                             const mano_map_editor_state_t *editor,
+                             bool *blocking) {
     mano_scene_t *item = mano_game_current_scene(game);
 
     if (item != NULL) {
@@ -32,7 +33,8 @@ void mano_scene_edit_prepare(mano_game_t *game, mano_frame_t *frame,
         editor->adjacent_add_open || mano_fade_visible(&view->adjacent_modal);
 }
 
-void mano_scene_edit_navigation(mano_game_t *game, mano_frame_t *frame,
+void mano_scene_edit_navigation(const mano_game_t *game,
+                                const mano_frame_t *frame,
                                 mano_scene_state_t *view,
                                 mano_map_editor_state_t *editor,
                                 bool blocking) {
@@ -54,11 +56,12 @@ void mano_scene_edit_navigation(mano_game_t *game, mano_frame_t *frame,
     }
 }
 
-void mano_scene_edit_draw_fields(mano_game_t *game, mano_frame_t *frame,
-                                 mano_scene_state_t *view, mano_map_t *map_data,
-                                 mano_scene_t *item,
+void mano_scene_edit_draw_fields(const mano_game_t *game,
+                                 const mano_frame_t *frame,
+                                 const mano_scene_state_t *view,
+                                 const mano_map_t *map_data, mano_scene_t *item,
                                  const mano_scene_field_geometry_t *geometry,
-                                 mano_panel_block_t *covered) {
+                                 const mano_panel_block_t *covered) {
     const mano_scene_edit_panel_boxes_t layout =
         mano_scene_edit_layout_measure_panel(frame);
 

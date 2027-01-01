@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/resource_store.h"
@@ -53,25 +54,26 @@ void mano_resource_store_reset_download(mano_resource_store_t *store,
     entry->path[0] = '\0';
 }
 
-bool mano_resource_store_begin_download(mano_resource_store_t *store, int index,
-                                        uint32_t chunk_count,
-                                        uint32_t total_size) {
+mano_status_t mano_resource_store_begin_download(mano_resource_store_t *store,
+                                                 int index,
+                                                 uint32_t chunk_count,
+                                                 uint32_t total_size) {
     if (store == NULL || index < 0 || chunk_count == 0U) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     mano_resource_entry_t *entry =
         mano_resource_store_at_mut(store, (size_t)index);
 
     if (entry == NULL || entry->available || entry->size != total_size) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     char *path = mano_resource_store_cache_file(store, entry->hash, entry->rel,
                                                 strlen(entry->rel));
 
     if (path == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     const char *slash = strrchr(path, '/');
@@ -98,20 +100,25 @@ bool mano_resource_store_begin_download(mano_resource_store_t *store, int index,
     }
 
     free(path);
-    return started;
+    if (started) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_IO;
 }
 
-bool mano_resource_store_receive_chunk(
-    mano_resource_store_t *store, int index,
-    const mano_resource_chunk_header_t *chunk, uint32_t offset,
-    const uint8_t *data, size_t size, bool *out_completed) {
+mano_status_t
+mano_resource_store_receive_chunk(mano_resource_store_t *store, int index,
+                                  const mano_resource_chunk_header_t *chunk,
+                                  uint32_t offset, const uint8_t *data,
+                                  size_t size, bool *out_completed) {
     if (out_completed != NULL) {
         *out_completed = false;
     }
 
     if (store == NULL || index < 0 || chunk == NULL || data == NULL ||
         offset > (uint32_t)UINT32_MAX - (uint32_t)size) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_resource_entry_t *entry =
@@ -123,7 +130,7 @@ bool mano_resource_store_receive_chunk(
         chunk->chunk_index >= entry->incoming_chunk_count ||
         offset != entry->incoming_bytes ||
         (uint64_t)offset + (uint64_t)size > (uint64_t)entry->size) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     /* Re-read the accumulated prefix and append the verified chunk; the file
@@ -136,14 +143,14 @@ bool mano_resource_store_receive_chunk(
 
     if (prefix.status != MANO_OK || prefix.data == NULL) {
         free(prefix.data);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     uint8_t *joined = malloc(prefix.size + size);
 
     if (joined == NULL) {
         free(prefix.data);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (prefix.size > 0U) {
@@ -187,5 +194,9 @@ bool mano_resource_store_receive_chunk(
     }
 
     free(joined);
-    return ok;
+    if (ok) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }

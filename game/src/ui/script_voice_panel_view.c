@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_voice_panel_view.h"
+﻿#include "manotete/game/ui/script_voice_panel_view.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -40,7 +40,7 @@ typedef struct mano_script_voice_button_fit {
 } mano_script_voice_button_fit_t;
 
 static mano_script_voice_online_fit_t
-mano_script_voice_fit_online_row(mano_frame_t *frame, const char *label,
+mano_script_voice_fit_online_row(const mano_frame_t *frame, const char *label,
                                  const char *caption, float width,
                                  float alpha) {
     mano_text_engine_t *engine =
@@ -101,8 +101,8 @@ mano_script_voice_fit_online_row(mano_frame_t *frame, const char *label,
 }
 
 static mano_script_voice_button_fit_t
-mano_script_voice_fit_config_button(mano_frame_t *frame, const char *label,
-                                    float width) {
+mano_script_voice_fit_config_button(const mano_frame_t *frame,
+                                    const char *label, float width) {
     for (int size = 16; size > 11; --size) {
         const float measured = mano_screen_button_width(
             frame, label, strlen(label),
@@ -129,8 +129,8 @@ mano_script_voice_fit_config_button(mano_frame_t *frame, const char *label,
 }
 
 static void mano_script_voice_draw_online_row(
-    mano_frame_t *frame, mano_game_t *game, float alpha,
-    mano_script_state_t *state, mano_rect_t content, float top,
+    const mano_frame_t *frame, const mano_game_t *game, float alpha,
+    const mano_script_state_t *state, mano_rect_t content, float top,
     mano_online_config_dialog_t dialog, const char *label,
     mano_widget_id_t check_id, mano_widget_id_t config_id,
     mano_script_voice_button_fit_t config, const char *config_label) {
@@ -258,8 +258,8 @@ mano_script_voice_panel_view_speaker_language(const mano_game_t *game,
 }
 
 void mano_script_voice_panel_view_draw_online_rows(
-    mano_frame_t *frame, mano_game_t *game, float alpha,
-    mano_script_state_t *state, mano_rect_t content, float top) {
+    const mano_frame_t *frame, const mano_game_t *game, float alpha,
+    const mano_script_state_t *state, mano_rect_t content, float top) {
     const char *config_label = mano_script_tr("roomConfigureOnlineApi");
 
     const mano_script_voice_button_fit_t config =
@@ -279,8 +279,8 @@ void mano_script_voice_panel_view_draw_online_rows(
         mano_widget_key("voice-config-online-tts", 23), config, config_label);
 }
 
-static const mano_text_list_t *
-mano_script_voice_panel_view_cached_tone_options(mano_script_state_t *state) {
+static const mano_text_list_t *mano_script_voice_panel_view_cached_tone_options(
+    const mano_script_state_t *state) {
     const int count = mano_script_voice_panel_tone_count();
     const char *language = mano_locale_language(mano_locale_instance());
 
@@ -329,9 +329,9 @@ static void mano_script_voice_panel_view_tone_pick(int index, void *user) {
 }
 
 void mano_script_voice_panel_view_draw_tone_row(
-    mano_game_t *game, mano_frame_t *frame, mano_rect_t view,
-    mano_script_state_t *state, mano_script_line_t *line, mano_rect_t content,
-    float top, float alpha) {
+    const mano_game_t *game, const mano_frame_t *frame, mano_rect_t view,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    mano_rect_t content, float top, float alpha) {
     const float dropdown_x = content.x + MANO_SCRIPT_VOICE_TONE_LABEL_COLUMN +
                              MANO_SCRIPT_VOICE_TONE_LABEL_GAP;
 
@@ -390,8 +390,9 @@ void mano_script_voice_panel_view_draw_tone_row(
 }
 
 void mano_script_voice_panel_view_draw_voice_buttons(
-    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
-    mano_script_line_t *line, mano_rect_t content, float top, float alpha) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    mano_rect_t content, float top, float alpha) {
     const bool busy = mano_script_state_voice_busy(state);
     const bool has_line = line != NULL;
 

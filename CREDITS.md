@@ -25,17 +25,14 @@ inside each build, together with the written offer of [SOURCE_OFFER.md](SOURCE_O
 | SDL       | https://www.libsdl.org                 | zlib, BSD-3-Clause, SunPro | windowing, input, audio output                       |
 | FreeType  | https://www.freetype.org               | FTL or GPL-2.0-or-later    | font loading and glyph rasterization                 |
 | zlib      | https://www.zlib.net                   | zlib                       | ZIP containers and compression streams               |
-| miniz     | https://github.com/richgel999/miniz    | MIT                        | in-memory deflate compression and decompression      |
 | libWebP   | https://github.com/webmproject/libwebp | BSD-3-Clause               | character sprite and scene image codec               |
 | dr_mp3    | https://github.com/mackron/dr_libs     | Unlicense                  | MP3 decoding for legacy voices, recordings and music |
 | libvorbis | https://github.com/xiph/vorbis         | BSD-3-Clause               | OGG music decoding and encoding                      |
 | libogg    | https://www.xiph.org/ogg               | BSD-3-Clause               | Ogg container layer (via libvorbis)                  |
-| SpeexDSP  | https://speex.org                      | BSD-3-Clause               | voice sample-rate conversion                         |
-| ENet      | https://github.com/lsalzman/enet       | MIT                        | multiplayer UDP networking                           |
 | libcurl   | https://curl.se                        | curl, ISC                  | HTTPS transport for the online speech APIs           |
 | Mbed TLS  | https://github.com/Mbed-TLS/mbedtls    | Apache-2.0                 | TLS for libcurl on Android                           |
 | OpenSSL   | https://www.openssl.org                | Apache-2.0                 | TLS for libcurl on Linux                             |
-| stb       | https://github.com/nothings/stb        | MIT or Unlicense           | small image and utility helpers                      |
+| stb       | https://github.com/nothings/stb        | MIT or Unlicense           | image decoding and resizing (vendored headers)       |
 
 The main menu's repository link uses the official `mark-github-16` Octicon from
 <https://github.com/primer/octicons> (MIT), rasterized to WebP without changing its path.
@@ -68,6 +65,9 @@ embedded and shown on the About screen only by builds that carry inference.
 `third_party/dr_mp3/dr_mp3.h` holds the dr_mp3 v0.7.4 single-file MP3 decoder, vendored
 unmodified from upstream commit `aec2dd2`; its license text is stored in `licenses/dr_mp3.txt`
 and, being a public-domain grant, needs no notice inside the binary.
+`third_party/stb/` holds `stb_image.h` v2.30 and `stb_image_resize2.h` v2.18, vendored
+unmodified from upstream commit `2c980bb`; their dual MIT-or-Unlicense text is stored in
+`licenses/stb.txt`.
 
 ## Not third-party work
 

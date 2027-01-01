@@ -13,7 +13,7 @@
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-bool mano_map_scene_menu_item(mano_frame_t *frame, mano_widget_id_t id,
+bool mano_map_scene_menu_item(const mano_frame_t *frame, mano_widget_id_t id,
                               mano_rect_t area, const char *text,
                               size_t text_size, float opacity) {
     const mano_button_style_t style = {.alpha = opacity};
@@ -22,7 +22,7 @@ bool mano_map_scene_menu_item(mano_frame_t *frame, mano_widget_id_t id,
                                      text_size, &style);
 }
 
-void mano_map_scene_menu_add_scene(mano_game_t *game, mano_map_t *target,
+void mano_map_scene_menu_add_scene(const mano_game_t *game, mano_map_t *target,
                                    mano_map_editor_state_t *editor) {
     const char *name = TR("sceneNew");
 
@@ -48,7 +48,7 @@ void mano_map_scene_menu_add_scene(mano_game_t *game, mano_map_t *target,
     editor->context_menu_open = false;
 }
 
-void mano_map_scene_menu_open_delete(mano_game_t *game,
+void mano_map_scene_menu_open_delete(const mano_game_t *game,
                                      mano_map_editor_state_t *editor) {
     if (!editor->has_context_scene_index) {
         return;

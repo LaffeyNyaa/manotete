@@ -46,12 +46,12 @@ mano_text_result_t
 mano_recording_manager_thumbnail_path(const mano_recording_info_t *entry);
 
 /// Returns the recording list's scroll region to its top.
-void mano_recording_manager_reset_scroll(mano_frame_t *frame,
+void mano_recording_manager_reset_scroll(const mano_frame_t *frame,
                                          mano_recording_manager_state_t *state);
 
 /// Scrolls the selected row into view when it left the viewport.
 void mano_recording_manager_reveal_selection(
-    mano_frame_t *frame, mano_recording_manager_state_t *state,
+    const mano_frame_t *frame, const mano_recording_manager_state_t *state,
     mano_rect_t viewport, float content_height);
 
 #endif // MANO_GAME_UI_RECORDING_MANAGER_SHARED_H

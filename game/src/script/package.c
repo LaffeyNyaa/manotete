@@ -31,14 +31,14 @@ void mano_script_package_result_destroy(mano_script_package_result_t *result) {
     result->error = NULL;
 }
 
-static bool mano_pkg_append_bytes(mano_archive_entry_list_t *entries,
+static bool mano_pkg_append_bytes(const mano_archive_entry_list_t *entries,
                                   const char *name, size_t name_size,
                                   const uint8_t *data, size_t size) {
     return mano_archive_entry_list_append(entries, name, name_size, data, size,
                                           NULL) == MANO_OK;
 }
 
-static bool mano_pkg_append_json(mano_archive_entry_list_t *entries,
+static bool mano_pkg_append_json(const mano_archive_entry_list_t *entries,
                                  const char *name, size_t name_size,
                                  const mano_json_t *document) {
     const mano_text_result_t dumped = mano_json_dump(document);

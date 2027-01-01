@@ -37,7 +37,8 @@
 #define MANO_PLAY_OPTIONS_MAXIMUM_HEIGHT_SHARE 0.68F
 #define MANO_PLAY_OPTION_FACE_ALPHA 0.5F
 
-void mano_play_view_activate_option(mano_play_view_t *view, mano_game_t *game,
+void mano_play_view_activate_option(mano_play_view_t *view,
+                                    const mano_game_t *game,
                                     const mano_play_menu_option_row_t *row) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_driver_t *driver = mano_game_active_play_driver_const(game);
@@ -157,8 +158,9 @@ static bool play_menu_rows_append(mano_play_menu_option_list_t *rows,
     return true;
 }
 
-void mano_play_view_capture_rows(mano_play_view_t *view, mano_game_t *game,
-                                 mano_frame_t *frame,
+void mano_play_view_capture_rows(mano_play_view_t *view,
+                                 const mano_game_t *game,
+                                 const mano_frame_t *frame,
                                  mano_play_menu_option_kind_t kind) {
     (void)frame;
     mano_play_view_state_t *state = mano_play_view_state(view);
@@ -289,8 +291,9 @@ static void play_draw_option_rows(mano_play_view_t *view, mano_game_t *game,
                                 layout.opacity);
 }
 
-void mano_play_view_draw_options(mano_play_view_t *view, mano_game_t *game,
-                                 mano_frame_t *frame) {
+void mano_play_view_draw_options(mano_play_view_t *view,
+                                 const mano_game_t *game,
+                                 const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_menu_option_kind_t kind = play_open_menu_kind(state);
 
@@ -384,7 +387,8 @@ void mano_play_view_draw_options(mano_play_view_t *view, mano_game_t *game,
     mano_input_block_destroy(guard);
 }
 
-void mano_play_view_draw_play_options(mano_play_view_t *view, mano_game_t *game,
-                                      mano_frame_t *frame) {
+void mano_play_view_draw_play_options(mano_play_view_t *view,
+                                      const mano_game_t *game,
+                                      const mano_frame_t *frame) {
     mano_play_view_draw_options(view, game, frame);
 }

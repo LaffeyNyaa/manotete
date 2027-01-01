@@ -95,7 +95,7 @@ play_selected_script(const mano_play_script_entry_list_t *entries,
 }
 
 void mano_play_view_draw_script_entries(mano_play_view_t *view,
-                                        mano_frame_t *frame,
+                                        const mano_frame_t *frame,
                                         mano_rect_t list_rows,
                                         mano_play_scroll_geometry_t geometry,
                                         bool ready, float opacity) {
@@ -179,7 +179,7 @@ void mano_play_view_draw_script_entries(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_script_list_buttons(
-    mano_play_view_t *view, mano_frame_t *frame, mano_rect_t list_box,
+    mano_play_view_t *view, const mano_frame_t *frame, mano_rect_t list_box,
     float buttons_y, const mano_play_script_entry_t *selected,
     const char *playing, size_t playing_size, bool ready, float opacity) {
     (void)playing;
@@ -238,7 +238,7 @@ void mano_play_view_draw_script_list_buttons(
 }
 
 void mano_play_view_draw_script_list_pane(mano_play_view_t *view,
-                                          mano_frame_t *frame,
+                                          const mano_frame_t *frame,
                                           mano_play_script_window_boxes_t boxes,
                                           const mano_play_script_entry_t *sel,
                                           bool ready, float opacity) {
@@ -306,7 +306,7 @@ void mano_play_view_draw_script_list_pane(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_script_close_button(mano_play_view_t *view,
-                                             mano_frame_t *frame,
+                                             const mano_frame_t *frame,
                                              mano_rect_t footer, bool ready,
                                              float opacity) {
     mano_play_view_state_t *state = mano_play_view_state(view);
@@ -359,8 +359,9 @@ void mano_play_view_draw_script_close_button(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_play_script_window(mano_play_view_t *view,
-                                            mano_game_t *game,
-                                            mano_frame_t *frame, bool open) {
+                                            const mano_game_t *game,
+                                            const mano_frame_t *frame,
+                                            bool open) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const float opacity = state->script_panel.fade.target;
 

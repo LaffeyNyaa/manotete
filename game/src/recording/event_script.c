@@ -7,7 +7,7 @@
 #include "manotete/game/recording/event_codec.h"
 
 bool mano_event_codec_encode_script_state(const mano_recording_event_t *value,
-                                          mano_json_t *root) {
+                                          const mano_json_t *root) {
     return mano_event_codec_set_bool(root, "active",
                                      value->script_state.active) &&
            mano_event_codec_set_text(root, "name", value->script_state.name) &&
@@ -47,7 +47,7 @@ bool mano_event_codec_decode_script_state(const mano_json_t *root,
 }
 
 bool mano_event_codec_encode_script_line(const mano_recording_event_t *value,
-                                         mano_json_t *root) {
+                                         const mano_json_t *root) {
     const mano_recording_script_line_event_t *line = &value->script_line;
     mano_json_t *actors = mano_json_create_array();
 
@@ -208,7 +208,7 @@ fail:
 }
 
 bool mano_event_codec_encode_item(const mano_recording_event_t *value,
-                                  mano_json_t *root) {
+                                  const mano_json_t *root) {
     const mano_recording_item_event_t *item = &value->item;
 
     bool ok =

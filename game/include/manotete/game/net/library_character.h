@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/game/data/model_types.h"
 
@@ -11,9 +12,10 @@
 /// @param game Borrowed game instance; its library index is consulted.
 /// @param id Borrowed character id.
 /// @param id_size Byte count of `id`.
-/// @return True and fills `*out` with a borrowed character when found.
-bool mano_library_character(const void *game, const char *id, size_t id_size,
-                            const mano_character_t **out);
+/// @return OK and fills `*out` with a borrowed character when found.
+mano_status_t mano_library_character(const void *game, const char *id,
+                                     size_t id_size,
+                                     const mano_character_t **out);
 
 /// @return The local file backing `character_data`'s first sprite, caller
 /// frees; an empty allocated string when none exists.

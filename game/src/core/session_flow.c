@@ -1,4 +1,4 @@
-#include <stdio.h>
+﻿#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -108,7 +108,7 @@ void mano_game_session_configure_voice(mano_session_config_t *config,
     free(mt_key.text);
 }
 
-void mano_game_session_configure_bots(mano_session_config_t *config,
+void mano_game_session_configure_bots(const mano_session_config_t *config,
                                       const mano_settings_t *saved) {
     const char *provider = mano_settings_text(saved->bots_provider);
     const char *key_text = mano_settings_text(saved->bots_key);

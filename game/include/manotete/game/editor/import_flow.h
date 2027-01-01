@@ -38,10 +38,10 @@ void mano_import_flow_poll(mano_import_flow_t *flow);
 /// @param kind Category discriminator selecting destination and owner.
 /// @param path Game-form path using forward slashes.
 /// @param path_size Byte count of `path`.
-void mano_import_flow_dispatch_start(mano_game_t *owner,
+void mano_import_flow_dispatch_start(const mano_game_t *owner,
                                      mano_dialog_kind_t kind, const char *path,
                                      size_t path_size);
 
-void mano_import_flow_dispatch_poll(mano_game_t *owner);
+void mano_import_flow_dispatch_poll(const mano_game_t *owner);
 
 #endif // MANO_GAME_EDITOR_IMPORT_FLOW_H

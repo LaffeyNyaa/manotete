@@ -27,12 +27,12 @@
 mano_rect_t mano_play_dialogue_box(const mano_frame_t *frame);
 
 /// Draws the rounded surface and returns the box left for its content.
-mano_rect_t mano_dialogue_panel(mano_frame_t *frame, mano_rect_t box,
+mano_rect_t mano_dialogue_panel(const mano_frame_t *frame, mano_rect_t box,
                                 const mano_dialogue_style_t *style);
 
 /// Draws the speaker and typewritten body inside `content`; `typer` may be NULL
 /// to show the whole text, as the editor does while editing.
-void mano_dialogue_body(mano_frame_t *frame, mano_rect_t content,
+void mano_dialogue_body(const mano_frame_t *frame, mano_rect_t content,
                         float body_bottom, mano_dialogue_lines_t lines,
                         const mano_typewriter_t *typer,
                         const mano_dialogue_style_t *style,

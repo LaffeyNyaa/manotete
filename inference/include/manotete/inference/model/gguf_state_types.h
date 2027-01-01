@@ -8,7 +8,7 @@
 /// One metadata key and its parsed value, in file order. The container keeps
 /// a flat array of these and looks a key up by scanning it, because the key
 /// count of a model file is in the low hundreds.
-typedef struct mano_gguf_kv_entry {
+typedef struct {
     char *key;
     size_t key_size;
     mano_gguf_value_t value;

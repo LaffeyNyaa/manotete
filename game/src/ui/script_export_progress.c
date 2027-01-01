@@ -24,8 +24,8 @@
      MANO_THEME_MODAL_FOOTER_HEIGHT + MANO_FORM_DIALOG_PADDING +               \
      MANO_THEME_STROKE)
 
-void mano_script_export_draw_progress(mano_game_t *game,
-                                      mano_script_state_t *state) {
+void mano_script_export_draw_progress(const mano_game_t *game,
+                                      const mano_script_state_t *state) {
     if (state == NULL) {
         return;
     }

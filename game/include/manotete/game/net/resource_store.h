@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/protocol_core_types.h"
 #include "manotete/game/net/resource_store_types.h"
@@ -54,11 +55,11 @@ char *mano_resource_store_cache_file(const mano_resource_store_t *store,
 
 /// Starts or checks a cache verification for `hash` and `rel`, promoting the
 /// row to available once the cached file's SHA-256 matches `size` bytes.
-/// @return True when the cache already holds exactly this content.
-bool mano_resource_store_cache_hit(mano_resource_store_t *store,
-                                   const uint8_t hash[MANO_HASH_SIZE],
-                                   const char *rel, size_t rel_size,
-                                   uint32_t size);
+/// @return OK when the cache already holds exactly this content.
+mano_status_t mano_resource_store_cache_hit(mano_resource_store_t *store,
+                                            const uint8_t hash[MANO_HASH_SIZE],
+                                            const char *rel, size_t rel_size,
+                                            uint32_t size);
 
 /// Applies completed verifications; call once per frame before availability.
 void mano_resource_store_pump(mano_resource_store_t *store);
@@ -76,8 +77,8 @@ char *mano_resource_store_store_verified(mano_resource_store_t *store,
                                          const char *rel, size_t rel_size,
                                          const uint8_t *bytes, size_t size);
 
-/// @return True while any cache verification is still running.
-bool mano_resource_store_checking(const mano_resource_store_t *store);
+/// @return OK while any cache verification is still running.
+mano_status_t mano_resource_store_checking(const mano_resource_store_t *store);
 
 /// @return True while this row's cache file is being verified.
 bool mano_resource_store_cache_check_pending(const mano_resource_store_t *store,
@@ -114,15 +115,17 @@ mano_resource_store_available_bytes(const mano_resource_store_t *store);
 uint64_t mano_resource_store_received_bytes(const mano_resource_store_t *store);
 
 /// Allocates the `.part` sibling for `index` and starts a chunked download.
-bool mano_resource_store_begin_download(mano_resource_store_t *store, int index,
-                                        uint32_t chunk_count,
-                                        uint32_t total_size);
+mano_status_t mano_resource_store_begin_download(mano_resource_store_t *store,
+                                                 int index,
+                                                 uint32_t chunk_count,
+                                                 uint32_t total_size);
 
 /// Appends one chunk at its exact expected offset, finalizing the file on the
 /// last chunk and setting `*out_completed` when finished.
-bool mano_resource_store_receive_chunk(
-    mano_resource_store_t *store, int index,
-    const mano_resource_chunk_header_t *chunk, uint32_t offset,
-    const uint8_t *data, size_t size, bool *out_completed);
+mano_status_t
+mano_resource_store_receive_chunk(mano_resource_store_t *store, int index,
+                                  const mano_resource_chunk_header_t *chunk,
+                                  uint32_t offset, const uint8_t *data,
+                                  size_t size, bool *out_completed);
 
 #endif // MANO_GAME_NET_RESOURCE_STORE_H

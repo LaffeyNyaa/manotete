@@ -18,6 +18,6 @@ void mano_application_destroy(mano_application_t *application);
 /// @param argv Argument vector including the program name.
 /// @return One of `mano_exit_code_t`.
 int mano_application_run(mano_application_t *application, int argc,
-                         char *argv[]);
+                         char *const argv[]);
 
 #endif // MANO_APPS_APPLICATION_H

@@ -6,7 +6,7 @@
 
 /// The configuration of a sampling chain equivalent to the llama.cpp chain of
 /// repetition penalty, top-k, top-p, temperature and distribution sampling.
-typedef struct mano_sampler_params {
+typedef struct {
     uint32_t vocab_size;
     int32_t penalty_last_n;
     float penalty_repeat;

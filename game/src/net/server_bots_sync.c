@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/data/model_types.h"
@@ -249,24 +250,25 @@ static void copy_expressions(mano_server_bot_t *bot) {
     }
 }
 
-bool mano_bot_enter(mano_server_bots_t *controller, mano_server_bot_t *bot) {
+mano_status_t mano_bot_enter(mano_server_bots_t *controller,
+                             mano_server_bot_t *bot) {
     if (controller == NULL || bot == NULL ||
         bot->status != MANO_BOT_STATUS_WAITINGSYNC) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_server_data_t *data = mano_server_bots_private_data(controller);
     mano_server_state_t *state = mano_server_bots_private_state(controller);
 
     if (data == NULL || bot->character_id == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     char *json_rel =
         mano_character_json_rel(bot->character_id, strlen(bot->character_id));
 
     if (json_rel == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     /* A role-only host still has a character id to locate its document. */
@@ -280,17 +282,17 @@ bool mano_bot_enter(mano_server_bots_t *controller, mano_server_bot_t *bot) {
                                            rel_size) ||
         entry == NULL) {
         free(json_rel);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (!bot->parsed_valid ||
-        !mano_net_hash_equal(bot->parsed_hash, entry->hash)) {
+        mano_net_hash_equal(bot->parsed_hash, entry->hash) != MANO_OK) {
         const char *path = mano_server_catalog_resource_path(
             data, bot->resource_peer, json_rel, rel_size);
 
         if (path == NULL) {
             free(json_rel);
-            return false;
+            return MANO_ERR_INVALID;
         }
 
         const mano_text_result_t read =
@@ -298,17 +300,18 @@ bool mano_bot_enter(mano_server_bots_t *controller, mano_server_bot_t *bot) {
 
         if (read.status != MANO_OK || read.text == NULL) {
             free(json_rel);
-            return false;
+            return MANO_ERR_INVALID;
         }
 
         mano_bot_character_data_t fresh;
         memset(&fresh, 0, sizeof(fresh));
 
-        if (!mano_bot_parse_character(&fresh, read.text, strlen(read.text))) {
+        if (mano_bot_parse_character(&fresh, read.text, strlen(read.text)) !=
+            MANO_OK) {
             mano_bot_character_data_destroy(&fresh);
             free(read.text);
             free(json_rel);
-            return false;
+            return MANO_ERR_INVALID;
         }
 
         free(read.text);
@@ -321,14 +324,14 @@ bool mano_bot_enter(mano_server_bots_t *controller, mano_server_bot_t *bot) {
     free(json_rel);
 
     if (!sprites_available(data, bot)) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (bot->parsed.voice_rel != NULL && bot->parsed.voice_rel[0] != '\0' &&
         !mano_server_catalog_rel_available(data, bot->resource_peer,
                                            bot->parsed.voice_rel,
                                            strlen(bot->parsed.voice_rel))) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (bot->parsed.name != NULL && bot->parsed.name[0] != '\0') {
@@ -401,7 +404,7 @@ bool mano_bot_enter(mano_server_bots_t *controller, mano_server_bot_t *bot) {
     const char *key = NULL;
     mano_server_bots_private_credentials(controller, &provider, &model, &key);
     mano_bot_brain_prepare(bot, provider, model, key);
-    return true;
+    return MANO_OK;
 }
 
 void mano_server_bots_sync(mano_server_bots_t *controller,

@@ -100,7 +100,8 @@ static void renamed_map(const char *old_id, size_t old_id_size, void *user) {
         ctx->map_data->name != NULL ? strlen(ctx->map_data->name) : 0U);
 }
 
-void mano_map_edit_meta_commit_name(mano_game_t *game, mano_map_state_t *view,
+void mano_map_edit_meta_commit_name(const mano_game_t *game,
+                                    const mano_map_state_t *view,
                                     mano_map_t *map_data) {
     mano_map_rename_context_t ctx = {game, view, map_data};
 
@@ -128,7 +129,7 @@ void mano_map_edit_meta_commit_name(mano_game_t *game, mano_map_state_t *view,
     (void)mano_form_commit_rename_field(game, &commit);
 }
 
-void mano_map_edit_meta_commit_background(mano_game_t *game,
+void mano_map_edit_meta_commit_background(const mano_game_t *game,
                                           mano_map_state_t *view,
                                           mano_map_t *map_data) {
     const char *value =
@@ -156,10 +157,9 @@ void mano_map_edit_meta_commit_background(mano_game_t *game,
     (void)mano_store_map_save(mano_game_data(game), map_data);
 }
 
-mano_map_meta_heights_t
-mano_map_edit_meta_measure(mano_frame_t *frame, const mano_map_t *map_data,
-                           const char *message, size_t message_size,
-                           mano_rect_t area, float muted_height) {
+mano_map_meta_heights_t mano_map_edit_meta_measure(
+    const mano_frame_t *frame, const mano_map_t *map_data, const char *message,
+    size_t message_size, mano_rect_t area, float muted_height) {
     const mano_text_style_t background_style =
         mano_make_text_style(MANO_THEME_BODY_SIZE, mano_theme_body_text,
                              MANO_TEXT_ALIGN_LEFT, 0.0F, MANO_FONT_FACE_BODY);
@@ -204,9 +204,11 @@ mano_map_edit_meta_measure(mano_frame_t *frame, const mano_map_t *map_data,
     };
 }
 
-void mano_map_edit_meta_draw_name(mano_game_t *game, mano_frame_t *frame,
-                                  mano_map_state_t *view, mano_map_t *map_data,
-                                  mano_rect_t area, float top) {
+void mano_map_edit_meta_draw_name(const mano_game_t *game,
+                                  const mano_frame_t *frame,
+                                  const mano_map_state_t *view,
+                                  mano_map_t *map_data, mano_rect_t area,
+                                  float top) {
     const char *label = TR("mapName");
     const mano_row_boxes_t row =
         meta_field_row(frame, area, top + META_NAME_TOP, label);
@@ -225,8 +227,9 @@ void mano_map_edit_meta_draw_name(mano_game_t *game, mano_frame_t *frame,
     }
 }
 
-void mano_map_edit_meta_draw_thumb(mano_game_t *game, mano_frame_t *frame,
-                                   mano_map_state_t *view,
+void mano_map_edit_meta_draw_thumb(const mano_game_t *game,
+                                   const mano_frame_t *frame,
+                                   const mano_map_state_t *view,
                                    const mano_map_t *map_data, mano_rect_t area,
                                    float top, bool assets_ready) {
     const char *label = TR("mapThumbnail");
@@ -302,7 +305,7 @@ void mano_map_edit_meta_draw_thumb(mano_game_t *game, mano_frame_t *frame,
                            style);
 }
 
-void mano_map_edit_meta_draw_music(mano_frame_t *frame,
+void mano_map_edit_meta_draw_music(const mano_frame_t *frame,
                                    mano_map_editor_state_t *editor,
                                    mano_rect_t area, float top) {
     const char *label = TR("mapMusic");
@@ -342,9 +345,10 @@ static void on_spawn_pick(int index, void *user) {
     (void)mano_store_map_save(mano_game_data(ctx->game), ctx->map_data);
 }
 
-void mano_map_edit_meta_draw_spawn(mano_game_t *game, mano_frame_t *frame,
+void mano_map_edit_meta_draw_spawn(const mano_game_t *game,
+                                   const mano_frame_t *frame,
                                    mano_map_state_t *view, mano_map_t *map_data,
-                                   mano_panel_block_t *covered,
+                                   const mano_panel_block_t *covered,
                                    mano_rect_t area, float top,
                                    float muted_height) {
     if (map_data->scenes.count == 0U) {
@@ -403,7 +407,8 @@ void mano_map_edit_meta_draw_spawn(mano_game_t *game, mano_frame_t *frame,
     free(options);
 }
 
-void mano_map_edit_meta_draw_background(mano_game_t *game, mano_frame_t *frame,
+void mano_map_edit_meta_draw_background(const mano_game_t *game,
+                                        const mano_frame_t *frame,
                                         mano_map_state_t *view,
                                         mano_map_t *map_data, mano_rect_t area,
                                         float top, float background_top,

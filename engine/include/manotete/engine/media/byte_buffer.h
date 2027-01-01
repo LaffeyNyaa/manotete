@@ -9,7 +9,7 @@
 /// `capacity` bytes; the encoder grows the block as pages arrive, and the
 /// caller that declared the sink releases the block with `free(buffer.data)`.
 /// Zero-initialize it before the first fill, so it starts empty.
-typedef struct mano_byte_buffer {
+typedef struct {
     uint8_t *data;
     size_t size;
     size_t capacity;

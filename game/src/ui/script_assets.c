@@ -9,7 +9,8 @@
 #include "manotete/game/ui/script_asset_paths.h"
 #include "manotete/game/ui/script_editor_host.h"
 
-mano_text_list_t mano_script_scene_paths(mano_game_t *game, size_t scene) {
+mano_text_list_t mano_script_scene_paths(const mano_game_t *game,
+                                         size_t scene) {
     mano_text_list_t paths;
     mano_text_list_init(&paths);
 
@@ -30,7 +31,7 @@ mano_text_list_t mano_script_scene_paths(mano_game_t *game, size_t scene) {
     return paths;
 }
 
-mano_text_list_t mano_script_paths(mano_game_t *game) {
+mano_text_list_t mano_script_paths(const mano_game_t *game) {
     mano_text_list_t paths;
     mano_text_list_init(&paths);
 
@@ -53,13 +54,15 @@ mano_text_list_t mano_script_paths(mano_game_t *game) {
     return paths;
 }
 
-void mano_script_prefetch(mano_game_t *game, const mano_text_list_t *paths) {
+void mano_script_prefetch(const mano_game_t *game,
+                          const mano_text_list_t *paths) {
     for (size_t index = 0; index < paths->count; ++index) {
         mano_asset_cache_prefetch(mano_game_assets(game), paths->items[index],
                                   strlen(paths->items[index]));
     }
 }
 
-bool mano_script_paths_ready(mano_game_t *game, const mano_text_list_t *paths) {
+bool mano_script_paths_ready(const mano_game_t *game,
+                             const mano_text_list_t *paths) {
     return mano_screen_host_paths_ready(mano_game_screens_ui(game), paths);
 }

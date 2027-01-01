@@ -178,15 +178,15 @@ static mano_status_t append_normal(const mano_text_token_data_t *token,
         const size_t start = pos;
         uint32_t cpt = 0xFFFDU;
 
-        if (!mano_text_unicode_cpt_from_utf8(token->text, token->text_size,
-                                             &pos, &cpt)) {
+        if (mano_text_unicode_cpt_from_utf8(token->text, token->text_size, &pos,
+                                            &cpt) != MANO_OK) {
             pos = start + 1U;
             cpt = 0xFFFDU;
         }
 
         uint8_t byte = 0U;
 
-        if (mano_text_unicode_cpt_to_byte(cpt, &byte)) {
+        if (mano_text_unicode_cpt_to_byte(cpt, &byte) == MANO_OK) {
             const mano_status_t status =
                 mano_text_byte_list_push(out, (char)byte);
 

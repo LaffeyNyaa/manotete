@@ -18,7 +18,7 @@
 
 // The glossary handed to the module: the ABI wants one fixed-size blob per
 // term, so the list owns a block of them and the bridge builds it per call.
-typedef struct mano_term_list {
+typedef struct {
     mano_term_t *items;
     size_t count;
     size_t capacity;
@@ -232,16 +232,16 @@ mano_bridge_result_t mano_bridge_translation_only(mano_cancelled_fn_t cancelled,
     return result;
 }
 
-bool mano_bridge_load_translation(mano_bridge_t *bridge,
-                                  mano_cancelled_fn_t cancelled,
-                                  void *cancelled_user) {
+mano_status_t mano_bridge_load_translation(mano_bridge_t *bridge,
+                                           mano_cancelled_fn_t cancelled,
+                                           void *cancelled_user) {
     if (bridge == NULL || bridge->handle == NULL ||
         bridge->translation_path == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (bridge->translation_loaded) {
-        return true;
+        return MANO_OK;
     }
 
     mano_cancel_gate_t gate = {cancelled, cancelled_user};
@@ -250,7 +250,7 @@ bool mano_bridge_load_translation(mano_bridge_t *bridge,
         bridge->handle, bridge->translation_path, MANO_INFERENCE_GPU_LAYERS,
         mano_module_abi_cancel_trampoline, &gate);
 
-    return bridge->translation_loaded;
+    return bridge->translation_loaded ? MANO_OK : MANO_ERR_STATE;
 }
 
 bool mano_bridge_translation_ready(const mano_bridge_t *bridge) {
@@ -302,7 +302,7 @@ mano_bridge_translate(mano_bridge_t *bridge, const char *text, size_t text_size,
     mano_cancel_gate_t gate = {cancelled, cancelled_user};
     char *translated = NULL;
 
-    const bool succeeded = bridge->translate(
+    const mano_status_t status = bridge->translate(
         bridge->handle, source, language, term_list.items, term_list.count,
         mano_module_abi_cancel_trampoline, &gate, &translated);
 
@@ -310,12 +310,12 @@ mano_bridge_translate(mano_bridge_t *bridge, const char *text, size_t text_size,
     free(source);
     free(language);
 
-    if (!succeeded) {
+    if (status != MANO_OK) {
         if (translated != NULL) {
             bridge->free_memory(translated);
         }
 
-        result.status = MANO_ERR_STATE;
+        result.status = status;
         return result;
     }
 

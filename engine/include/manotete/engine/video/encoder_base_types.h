@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /// One video frame and its presentation timing in the platform's tick base.
-typedef struct mano_frame_request {
+typedef struct {
     const uint8_t *rgba;
     int64_t timestamp;
     int64_t duration;

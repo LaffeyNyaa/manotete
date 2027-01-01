@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/utf8.h"
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/net/moderation.h"
@@ -38,9 +39,8 @@ void mano_server_handle_broadcast(mano_server_state_t *state, uint32_t peer_id,
         memset(&rejected, 0, sizeof(rejected));
         rejected.reason = (uint32_t)review.category;
 
-        (void)mano_server_packet_enqueue(peer->enet_peer,
-                                         MANO_MSG_CHAT_REJECTED, &rejected,
-                                         sizeof(rejected), true);
+        (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_CHAT_REJECTED,
+                                         &rejected, sizeof(rejected), true);
 
         mano_log_message(MANO_LOG_LEVEL_WARNING, "logBroadcastBlocked");
         return;

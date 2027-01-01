@@ -76,16 +76,16 @@ char *mano_infer_cache_store_directory(void) {
     return directory;
 }
 
-bool mano_infer_cache_store_make_directory(const char *path) {
+mano_status_t mano_infer_cache_store_make_directory(const char *path) {
     if (path == NULL || path[0] == '\0') {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
 #ifdef _WIN32
     wchar_t *wide = cache_utf16(path);
 
     if (wide == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     const size_t length = wcslen(wide);
@@ -109,12 +109,12 @@ bool mano_infer_cache_store_make_directory(const char *path) {
                          GetLastError() == ERROR_ALREADY_EXISTS;
 
     free(wide);
-    return created;
+    return created ? MANO_OK : MANO_ERR_IO;
 #else
     char *copy = malloc(strlen(path) + 1U);
 
     if (copy == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     memcpy(copy, path, strlen(path) + 1U);
@@ -132,12 +132,12 @@ bool mano_infer_cache_store_make_directory(const char *path) {
     const bool created = mkdir(copy, 0700) == 0 || errno == EEXIST;
 
     free(copy);
-    return created;
+    return created ? MANO_OK : MANO_ERR_IO;
 #endif
 }
 
-bool mano_infer_cache_store_read(const char *path, uint8_t **out_data,
-                                 size_t *out_size) {
+mano_status_t mano_infer_cache_store_read(const char *path, uint8_t **out_data,
+                                          size_t *out_size) {
     if (out_data != NULL) {
         *out_data = NULL;
     }
@@ -147,14 +147,14 @@ bool mano_infer_cache_store_read(const char *path, uint8_t **out_data,
     }
 
     if (path == NULL || out_data == NULL || out_size == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
 #ifdef _WIN32
     wchar_t *wide = cache_utf16(path);
 
     if (wide == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     HANDLE file = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ, NULL,
@@ -163,38 +163,42 @@ bool mano_infer_cache_store_read(const char *path, uint8_t **out_data,
     free(wide);
 
     if (file == INVALID_HANDLE_VALUE) {
-        return false;
+        return GetLastError() == ERROR_FILE_NOT_FOUND ? MANO_ERR_NOT_FOUND
+                                                      : MANO_ERR_IO;
     }
 
     const DWORD size = GetFileSize(file, NULL);
-    bool ok = size != INVALID_FILE_SIZE;
+    mano_status_t status = size != INVALID_FILE_SIZE ? MANO_OK : MANO_ERR_IO;
     uint8_t *data = NULL;
 
-    if (ok && size != 0U) {
+    if (status == MANO_OK && size != 0U) {
         data = malloc((size_t)size);
-        ok = data != NULL;
+        status = data != NULL ? MANO_OK : MANO_ERR_ALLOC;
 
-        if (ok) {
+        if (status == MANO_OK) {
             DWORD read = 0U;
-            ok = ReadFile(file, data, size, &read, NULL) != 0 && read == size;
+            status =
+                ReadFile(file, data, size, &read, NULL) != 0 && read == size
+                    ? MANO_OK
+                    : MANO_ERR_IO;
         }
     }
 
     (void)CloseHandle(file);
 
-    if (!ok) {
+    if (status != MANO_OK) {
         free(data);
-        return false;
+        return status;
     }
 
     *out_data = data;
     *out_size = (size_t)size;
-    return true;
+    return MANO_OK;
 #else
     FILE *file = fopen(path, "rb");
 
     if (file == NULL) {
-        return false;
+        return errno == ENOENT ? MANO_ERR_NOT_FOUND : MANO_ERR_IO;
     }
 
     long size = -1L;
@@ -203,43 +207,45 @@ bool mano_infer_cache_store_read(const char *path, uint8_t **out_data,
         size = ftell(file);
     }
 
-    bool ok = size >= 0L;
+    mano_status_t status = size >= 0L ? MANO_OK : MANO_ERR_IO;
     uint8_t *data = NULL;
 
-    if (ok && size > 0L) {
+    if (status == MANO_OK && size > 0L) {
         data = malloc((size_t)size);
-        ok = data != NULL;
+        status = data != NULL ? MANO_OK : MANO_ERR_ALLOC;
 
-        if (ok) {
-            ok = fseek(file, 0L, SEEK_SET) == 0 &&
-                 fread(data, 1U, (size_t)size, file) == (size_t)size;
+        if (status == MANO_OK) {
+            status = fseek(file, 0L, SEEK_SET) == 0 &&
+                             fread(data, 1U, (size_t)size, file) == (size_t)size
+                         ? MANO_OK
+                         : MANO_ERR_IO;
         }
     }
 
     (void)fclose(file);
 
-    if (!ok) {
+    if (status != MANO_OK) {
         free(data);
-        return false;
+        return status;
     }
 
     *out_data = data;
     *out_size = (size_t)size;
-    return true;
+    return MANO_OK;
 #endif
 }
 
-bool mano_infer_cache_store_write(const char *path, const void *data,
-                                  size_t size) {
+mano_status_t mano_infer_cache_store_write(const char *path, const void *data,
+                                           size_t size) {
     if (path == NULL || (data == NULL && size != 0U)) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t length = strlen(path);
     char *temporary = malloc(length + 5U);
 
     if (temporary == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     memcpy(temporary, path, length);
@@ -248,53 +254,62 @@ bool mano_infer_cache_store_write(const char *path, const void *data,
 #ifdef _WIN32
     wchar_t *wide = cache_utf16(temporary);
     wchar_t *final_wide = cache_utf16(path);
-    bool ok = false;
+    mano_status_t status = MANO_ERR_ALLOC;
 
     if (wide != NULL && final_wide != NULL) {
+        status = MANO_ERR_IO;
+
         HANDLE file = CreateFileW(wide, GENERIC_WRITE, 0U, NULL, CREATE_ALWAYS,
                                   FILE_ATTRIBUTE_NORMAL, NULL);
 
         if (file != INVALID_HANDLE_VALUE) {
-            ok = true;
+            status = MANO_OK;
 
             if (size != 0U) {
                 DWORD written = 0U;
 
-                ok = WriteFile(file, data, (DWORD)size, &written, NULL) != 0 &&
-                     written == (DWORD)size;
+                status =
+                    WriteFile(file, data, (DWORD)size, &written, NULL) != 0 &&
+                            written == (DWORD)size
+                        ? MANO_OK
+                        : MANO_ERR_IO;
             }
 
-            ok = CloseHandle(file) != 0 && ok;
+            if (CloseHandle(file) == 0 && status == MANO_OK) {
+                status = MANO_ERR_IO;
+            }
         }
 
-        if (!ok) {
+        if (status != MANO_OK) {
             (void)DeleteFileW(wide);
         } else if (MoveFileExW(wide, final_wide, MOVEFILE_REPLACE_EXISTING) ==
                    0) {
             (void)DeleteFileW(wide);
-            ok = false;
+            status = MANO_ERR_IO;
         }
     }
 
     free(wide);
     free(final_wide);
     free(temporary);
-    return ok;
+    return status;
 #else
     FILE *file = fopen(temporary, "wb");
-    bool ok = false;
+    mano_status_t status = MANO_ERR_IO;
 
     if (file != NULL) {
         const bool written = size == 0U || fwrite(data, 1U, size, file) == size;
         const bool closed = fclose(file) == 0;
-        ok = written && closed && rename(temporary, path) == 0;
+        status = written && closed && rename(temporary, path) == 0
+                     ? MANO_OK
+                     : MANO_ERR_IO;
 
-        if (!ok) {
+        if (status != MANO_OK) {
             (void)remove(temporary);
         }
     }
 
     free(temporary);
-    return ok;
+    return status;
 #endif
 }

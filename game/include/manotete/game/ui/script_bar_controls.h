@@ -16,17 +16,17 @@ typedef struct mano_script_state mano_script_state_t;
 
 /// Measures the horizontal layout of one script edit bar row.
 mano_script_bar_row_layout_t mano_script_bar_controls_measure_bar_row(
-    mano_frame_t *frame, const mano_text_style_t *readout_style,
+    const mano_frame_t *frame, const mano_text_style_t *readout_style,
     const char *readout, size_t readout_size);
 
 /// Moves the selection one scene or line backwards without changing the text.
-void mano_script_bar_controls_apply_nav_prev(mano_game_t *game,
-                                             mano_script_state_t *state,
+void mano_script_bar_controls_apply_nav_prev(const mano_game_t *game,
+                                             const mano_script_state_t *state,
                                              bool scene_row);
 
 /// Moves the selection one scene or line forwards without changing the text.
-void mano_script_bar_controls_apply_nav_next(mano_game_t *game,
-                                             mano_script_state_t *state,
+void mano_script_bar_controls_apply_nav_next(const mano_game_t *game,
+                                             const mano_script_state_t *state,
                                              bool scene_row);
 
 /// Draws the operation buttons and the forward navigation arrow of one row.
@@ -40,25 +40,25 @@ void mano_script_bar_controls_draw_bar_ops(
 
 /// Measures the top bar buttons and saved readout.
 mano_script_top_bar_layout_t mano_script_bar_controls_measure_top_bar(
-    mano_frame_t *frame, mano_game_t *game, const mano_script_state_t *state,
-    mano_script_top_bar_geometry_t geometry);
+    const mano_frame_t *frame, const mano_game_t *game,
+    const mano_script_state_t *state, mano_script_top_bar_geometry_t geometry);
 
 /// Draws preview, export and stop buttons in the top bar.
 void mano_script_bar_controls_draw_top_buttons(
-    mano_game_t *game, mano_frame_t *frame, float alpha,
+    const mano_game_t *game, const mano_frame_t *frame, float alpha,
     const mano_script_top_bar_layout_t *layout);
 
 /// Draws the back button and title, writing the title's right edge to
 /// `right_edge`.
-void mano_script_bar_controls_draw_back_and_title(mano_game_t *game,
-                                                  mano_frame_t *frame,
+void mano_script_bar_controls_draw_back_and_title(const mano_game_t *game,
+                                                  const mano_frame_t *frame,
                                                   float alpha,
                                                   float *right_edge);
 
 /// Draws the navigation arrow, readout and operation buttons of one bar row.
-void mano_script_bar_controls_draw_bar_row(mano_game_t *game,
-                                           mano_frame_t *frame,
-                                           mano_script_state_t *state,
+void mano_script_bar_controls_draw_bar_row(const mano_game_t *game,
+                                           const mano_frame_t *frame,
+                                           const mano_script_state_t *state,
                                            float alpha, float y,
                                            bool scene_row);
 

@@ -21,12 +21,12 @@ typedef struct mano_preset_name_actions {
 /// Draws the `Add Preset` and `Delete` buttons flanking the name list; returns
 /// the box the delete button took, since the list ends one gap above it.
 mano_rect_t mano_preset_name_list_draw_buttons(
-    mano_frame_t *frame, const mano_preset_list_t *presets,
+    const mano_frame_t *frame, const mano_preset_list_t *presets,
     size_t selected_index, mano_rect_t content, float body_bottom, bool ready,
     float alpha, const mano_preset_name_actions_t *actions);
 
 /// Draws one name row and reports whether it was pressed.
-bool mano_preset_name_list_draw_row(mano_frame_t *frame, mano_rect_t row,
+bool mano_preset_name_list_draw_row(const mano_frame_t *frame, mano_rect_t row,
                                     size_t index, const char *name,
                                     size_t name_size, bool selected,
                                     float alpha, bool ready);

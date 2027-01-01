@@ -40,8 +40,9 @@ static bool play_text_equal(const mano_text_buffer_t *text, const char *value) {
     return strcmp(current, value) == 0;
 }
 
-void mano_play_view_draw_voice_status(mano_play_view_t *view, mano_game_t *game,
-                                      mano_frame_t *frame) {
+void mano_play_view_draw_voice_status(mano_play_view_t *view,
+                                      const mano_game_t *game,
+                                      const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 
@@ -114,8 +115,9 @@ void mano_play_view_draw_voice_status(mano_play_view_t *view, mano_game_t *game,
     (void)mano_play_fade_advance(&state->script_panel.voice_status, dt);
 }
 
-void mano_play_view_draw_play_status(mano_play_view_t *view, mano_game_t *game,
-                                     mano_frame_t *frame) {
+void mano_play_view_draw_play_status(mano_play_view_t *view,
+                                     const mano_game_t *game,
+                                     const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     mano_play_view_draw_voice_status(view, game, frame);
 
@@ -147,8 +149,8 @@ void mano_play_view_draw_play_status(mano_play_view_t *view, mano_game_t *game,
 }
 
 void mano_play_view_draw_moderation_notice(mano_play_view_t *view,
-                                           mano_game_t *game,
-                                           mano_frame_t *frame) {
+                                           const mano_game_t *game,
+                                           const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 

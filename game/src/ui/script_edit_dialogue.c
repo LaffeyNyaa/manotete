@@ -36,7 +36,7 @@ mano_script_edit_character_tint(const mano_character_t *speaker) {
 }
 
 void mano_script_editor_host_draw_script_dialogue(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
     const mano_script_line_t *line, const mano_typewriter_t *typer) {
     if (host == NULL || frame == NULL || line == NULL) {
         return;

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -192,17 +193,18 @@ void mano_session_room_restore_history(mano_session_t *session,
         ctx->room, (const mano_message_history_line_t *)body, count);
 }
 
-bool mano_session_room_repair_text(mano_session_t *session, uint32_t speaker,
-                                   char *text, size_t capacity) {
+mano_status_t mano_session_room_repair_text(mano_session_t *session,
+                                            uint32_t speaker, char *text,
+                                            size_t capacity) {
     if (text == NULL || capacity == 0U || text[0] == '\0') {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t size = mano_text_length(text, capacity - 1U);
     const mano_text_result_t clean = mano_play_sanitize_room_text(text, size);
 
     if (clean.status != MANO_OK || clean.text == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const bool changed =
@@ -216,7 +218,11 @@ bool mano_session_room_repair_text(mano_session_t *session, uint32_t speaker,
 
     (void)session;
     (void)speaker;
-    return changed;
+    if (changed) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
 void mano_session_room_chat_rejected(mano_session_t *session, uint32_t reason) {

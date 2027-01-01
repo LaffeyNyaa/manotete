@@ -5,7 +5,7 @@
 
 /// One pixel-shader texture binding: the slot it fills and the view handle it
 /// carries.
-typedef struct mano_texture_binding {
+typedef struct {
     uint32_t slot;
     uintptr_t handle;
 } mano_texture_binding_t;

@@ -13,14 +13,14 @@
 // nibble and scale extraction is the reference layout of the K-quant formats,
 // so the arithmetic follows the reference expression by expression.
 
-typedef struct mano_dequant_q4_k_block {
+typedef struct {
     uint16_t d;
     uint16_t dmin;
     unsigned char scales[MANO_Q4_K_SCALE_BYTES];
     unsigned char qs[MANO_QUANT_GROUP_SIZE / 2U];
 } mano_dequant_q4_k_block_t;
 
-typedef struct mano_dequant_q6_k_block {
+typedef struct {
     unsigned char ql[MANO_QUANT_GROUP_SIZE / 2U];
     unsigned char qh[MANO_QUANT_GROUP_SIZE / 4U];
     int8_t scales[MANO_QUANT_GROUP_SIZE / 16U];

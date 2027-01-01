@@ -14,7 +14,7 @@
 // `mano_model_view_t.caches` carries one borrowed pointer for the whole table,
 // while the ops layer exposes one opaque handle per layer. Shared by the
 // loader and the forward pass of one stateful model.
-typedef struct mano_model_cache_table {
+typedef struct {
     mano_kv_cache_t **items;
     uint32_t count;
 } mano_model_cache_table_t;

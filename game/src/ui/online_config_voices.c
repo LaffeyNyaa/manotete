@@ -51,13 +51,13 @@ bool mano_online_voice_jobs_submit(
     return true;
 }
 
-void mano_online_voice_jobs_cancel(mano_online_voice_job_list_t *jobs) {
+void mano_online_voice_jobs_cancel(const mano_online_voice_job_list_t *jobs) {
     for (size_t index = 0U; index < jobs->count; ++index) {
         jobs->items[index].wanted = false;
     }
 }
 
-void mano_online_voice_report_error(mano_game_t *game, const char *key,
+void mano_online_voice_report_error(const mano_game_t *game, const char *key,
                                     size_t key_size) {
     const char *title =
         mano_locale_tr(mano_locale_instance(), "errVoiceOperation", 17);

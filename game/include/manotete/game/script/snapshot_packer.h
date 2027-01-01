@@ -66,7 +66,7 @@ bool mano_snapshot_packer_failed(const mano_snapshot_writer_t *writer);
 /// @param count Number of characters.
 /// @return True when every document was packed.
 bool mano_snapshot_packer_add_snapshot_documents(
-    mano_snapshot_writer_t *writer, const mano_script_document_t *script,
+    const mano_snapshot_writer_t *writer, const mano_script_document_t *script,
     const mano_map_t *bound_map, const mano_character_t *characters,
     size_t count);
 
@@ -76,7 +76,8 @@ bool mano_snapshot_packer_add_snapshot_documents(
 /// @param source Read-only library copy.
 /// @param item Planned file to read.
 void mano_snapshot_packer_add_snapshot_file(
-    mano_snapshot_writer_t *writer, const mano_room_snapshot_source_t *source,
+    const mano_snapshot_writer_t *writer,
+    const mano_room_snapshot_source_t *source,
     const mano_room_snapshot_file_t *item);
 
 /// Writes the accumulated entries to one ZIP and checks the result against the

@@ -335,7 +335,7 @@ void mano_play_music_director_destroy(mano_play_music_director_t *director) {
 mano_play_music_update_result_t
 mano_play_music_director_update(mano_play_music_director_t *director,
                                 const mano_play_map_t *room_map, bool has_scene,
-                                int scene, mano_audio_t *audio,
+                                int scene, const mano_audio_t *audio,
                                 uint32_t global_index, bool advance_at_end) {
     mano_play_music_update_result_t result = {
         .index = global_index,
@@ -428,7 +428,7 @@ mano_play_music_director_update(mano_play_music_director_t *director,
 }
 
 void mano_play_music_director_stop(mano_play_music_director_t *director,
-                                   mano_audio_t *audio) {
+                                   const mano_audio_t *audio) {
     if (director == NULL) {
         return;
     }

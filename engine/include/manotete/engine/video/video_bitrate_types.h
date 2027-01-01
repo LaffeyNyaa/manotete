@@ -3,7 +3,7 @@
 
 /// The pixel dimensions and frame rate of one export, bundled because three
 /// adjacent ints let the frame rate land in a dimension slot.
-typedef struct mano_profile {
+typedef struct {
     int width;
     int height;
     int frame_rate;

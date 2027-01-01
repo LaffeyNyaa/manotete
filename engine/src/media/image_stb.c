@@ -7,5 +7,5 @@
 #define STB_IMAGE_RESIZE2_IMPLEMENTATION
 #define STBI_NO_STDIO
 
-#include <stb_image.h>
-#include <stb_image_resize2.h>
+#include <stb/stb_image.h>
+#include <stb/stb_image_resize2.h>

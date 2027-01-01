@@ -8,6 +8,7 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/video/mf_sample_types.h"
 
 /// One locked Media Foundation buffer and the timed sample written from it.
@@ -24,18 +25,19 @@ void mano_mf_sample_destroy(mano_mf_sample_t *sample);
 /// @param sample Handle that owns the buffer.
 /// @param byte_count Number of bytes to allocate.
 /// @param data Receives the locked buffer pointer on success.
-/// @return True when the buffer is locked and large enough.
-bool mano_mf_sample_lock(mano_mf_sample_t *sample, DWORD byte_count,
-                         BYTE **data);
+/// @return OK, or ERR_IO when the buffer cannot be locked or is too small.
+mano_status_t mano_mf_sample_lock(mano_mf_sample_t *sample, DWORD byte_count,
+                                  BYTE **data);
 
 /// Unlocks the buffer, wraps it in a timed sample and writes it to `writer`'s
 /// `request->stream`.
 /// @param sample Handle that holds the locked buffer.
 /// @param writer Sink writer that receives the sample.
 /// @param request Stream index, valid byte length and presentation timing.
-/// @return True when the sample was written.
-bool mano_mf_sample_write(mano_mf_sample_t *sample, IMFSinkWriter *writer,
-                          const mano_mf_sample_request_t *request);
+/// @return OK, or ERR_IO when the sample cannot be written.
+mano_status_t mano_mf_sample_write(mano_mf_sample_t *sample,
+                                   IMFSinkWriter *writer,
+                                   const mano_mf_sample_request_t *request);
 
 #endif
 

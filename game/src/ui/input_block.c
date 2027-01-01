@@ -9,7 +9,7 @@ struct mano_input_block {
     bool saved;
 };
 
-mano_input_block_t *mano_input_block_create(mano_frame_t *frame) {
+mano_input_block_t *mano_input_block_create(const mano_frame_t *frame) {
     return mano_input_block_create_interactive(frame, false);
 }
 

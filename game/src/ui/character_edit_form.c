@@ -24,9 +24,10 @@ static mano_row_boxes_t field_row(mano_frame_t *frame, mano_rect_t content,
 }
 
 void mano_character_edit_draw_fields(
-    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t content,
-    const mano_character_edit_metrics_t *metrics, mano_panel_block_t *covered) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_character_state_t *view, mano_character_t *entry,
+    mano_rect_t content, const mano_character_edit_metrics_t *metrics,
+    const mano_panel_block_t *covered) {
     const mano_row_boxes_t name_row =
         field_row(frame, content, metrics->name_top, TR("characterName"));
 

@@ -102,33 +102,33 @@ mano_create_translation(const char *model_path, int32_t gpu_layers,
     return inference;
 }
 
-MANO_API bool mano_load_translation(struct mano_inference *inference,
-                                    const char *model_path, int32_t gpu_layers,
-                                    mano_cancelled_fn_t cancelled,
-                                    void *cancelled_userdata) {
+MANO_API mano_status_t mano_load_translation(struct mano_inference *inference,
+                                             const char *model_path,
+                                             int32_t gpu_layers,
+                                             mano_cancelled_fn_t cancelled,
+                                             void *cancelled_userdata) {
     mano_cancel_registry_t *registry = mano_cancel_registry_instance();
     mano_cancel_registry_install(registry, cancelled, cancelled_userdata);
 
-    bool loaded = false;
+    mano_status_t status = MANO_OK;
 
     if (inference == NULL || model_path == NULL) {
         mano_log_sink_record(mano_log_sink_instance(), MANO_LOG_LEVEL_ERROR,
                              MANO_LOG_STAGE_MODEL_PATH_MISSING);
+        status = MANO_ERR_INVALID;
     } else if (mano_inference_has_translation(inference)) {
-        loaded = true;
+        status = MANO_OK;
     } else {
-        const mano_status_t status =
+        status =
             load_translation_steps(inference, model_path, gpu_layers, false);
 
-        if (status == MANO_OK) {
-            loaded = true;
-        } else {
+        if (status != MANO_OK) {
             report_load_failure(status);
         }
     }
 
     mano_cancel_registry_install(registry, NULL, NULL);
-    return loaded;
+    return status;
 }
 
 MANO_API void mano_unload_translation(struct mano_inference *inference) {

@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "manotete/inference/api_types.h"
+#include "manotete/inference/status.h"
 
 #ifdef _WIN32
 #define MANO_API __declspec(dllexport)
@@ -34,22 +35,24 @@ mano_create_translation(const char *model_path, int32_t gpu_layers,
                         void *cancelled_userdata);
 
 /// Loads the translation model into a session that released it earlier.
-/// Repeated calls while it is loaded succeed without reloading.
-/// Returns false when something fails or when `cancelled` reports true while
+/// Repeated calls while it is loaded succeed without reloading. Returns OK,
+/// or an error when something fails or when `cancelled` reports true while
 /// it is still loading.
-MANO_API bool mano_load_translation(struct mano_inference *inference,
-                                    const char *model_path, int32_t gpu_layers,
-                                    mano_cancelled_fn_t cancelled,
-                                    void *cancelled_userdata);
+MANO_API mano_status_t mano_load_translation(struct mano_inference *inference,
+                                             const char *model_path,
+                                             int32_t gpu_layers,
+                                             mano_cancelled_fn_t cancelled,
+                                             void *cancelled_userdata);
 
 /// Releases the translation model and reclaims only its own buffers.
 MANO_API void mano_unload_translation(struct mano_inference *inference);
 
 /// Translates text into the given language, preferring the supplied terms.
-MANO_API bool mano_translate(struct mano_inference *inference, const char *text,
-                             const char *target_language,
-                             const struct mano_term *terms, size_t term_count,
-                             mano_cancelled_fn_t cancelled,
-                             void *cancelled_userdata, char **out_text);
+/// On OK the session hands the result out NUL-terminated through `out_text`,
+/// which the caller releases with `mano_free`; otherwise `out_text` is NULL.
+MANO_API mano_status_t mano_translate(
+    struct mano_inference *inference, const char *text,
+    const char *target_language, const mano_term_t *terms, size_t term_count,
+    mano_cancelled_fn_t cancelled, void *cancelled_userdata, char **out_text);
 
 #endif // MANO_INFERENCE_API_H

@@ -13,7 +13,7 @@
 #define RENDERER_STATE_INITIAL_TEXTURES 8U
 
 // The texture table: a plain growable block of slots owned by the state.
-typedef struct mano_renderer_texture_table {
+typedef struct {
     mano_texture_slot_t *items;
     size_t count;
     size_t capacity;

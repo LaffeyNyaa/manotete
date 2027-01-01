@@ -10,8 +10,8 @@
 #include "manotete/game/ui/script_modal.h"
 #include "manotete/game/ui/script_work_host.h"
 
-void mano_script_edit_actions_handle_stage_click(mano_game_t *game,
-                                                 mano_frame_t *frame) {
+void mano_script_edit_actions_handle_stage_click(const mano_game_t *game,
+                                                 const mano_frame_t *frame) {
     mano_script_state_t *state = mano_game_script_view(game);
 
     if (!mano_script_state_preview_active(state) ||
@@ -41,7 +41,7 @@ void mano_script_edit_actions_handle_stage_click(mano_game_t *game,
     }
 }
 
-void mano_script_edit_actions_close_modal(mano_game_t *game) {
+void mano_script_edit_actions_close_modal(const mano_game_t *game) {
     mano_script_state_t *state = mano_game_script_view(game);
 
     mano_online_api_state_t *online = mano_script_state_online_api(state);

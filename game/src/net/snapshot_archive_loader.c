@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/json.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file_io.h"
@@ -32,22 +33,23 @@ void mano_snapshot_archive_scan_destroy(mano_snapshot_archive_scan_t *scan) {
     memset(scan, 0, sizeof(*scan));
 }
 
-bool mano_snapshot_manifest_id(const uint8_t *bytes, size_t size, char **out) {
+mano_status_t mano_snapshot_manifest_id(const uint8_t *bytes, size_t size,
+                                        char **out) {
     if (out == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     *out = NULL;
 
     if (bytes == NULL || size == 0U || size > MANO_SNAPSHOT_MAX_FILE_BYTES) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_json_t *root = NULL;
 
     if (mano_json_parse((const char *)bytes, size, &root) != MANO_OK ||
         root == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     bool found = false;
@@ -64,7 +66,11 @@ bool mano_snapshot_manifest_id(const uint8_t *bytes, size_t size, char **out) {
     }
 
     mano_json_destroy(root);
-    return found;
+    if (found) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
 uint8_t mano_snapshot_take_data(const mano_archive_entry_t *entry,
@@ -150,8 +156,8 @@ uint8_t mano_snapshot_scan_archive(const char *path, size_t path_size,
 
         if (entry->name != NULL && strcmp(entry->name, "snapshot.json") == 0) {
             if (entry->data_size > MANO_SNAPSHOT_MAX_FILE_BYTES ||
-                !mano_snapshot_manifest_id(entry->data, entry->data_size,
-                                           &scan->script_id)) {
+                mano_snapshot_manifest_id(entry->data, entry->data_size,
+                                          &scan->script_id) != MANO_OK) {
                 return MANO_SCRIPT_ERROR_SNAPSHOTINVALID;
             }
 

@@ -5,6 +5,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/game/assets/voice.h"
@@ -114,7 +115,8 @@ static void boot_start_voice(mano_session_context_t *ctx) {
     free(mt_key.text);
 
     const bool started =
-        mano_asset_voice_start(voice, ctx->room->voice_translation, &backend);
+        mano_asset_voice_start(voice, ctx->room->voice_translation, &backend) ==
+        MANO_OK;
 
     boot_free_online(&backend.online);
 
@@ -203,8 +205,8 @@ static void boot_bind_server(mano_session_t *session,
     if (!ctx->host) {
         const char *host = ctx->join_host != NULL ? ctx->join_host : "";
 
-        if (!mano_session_private_client_connect(session, host,
-                                                 ctx->join_port)) {
+        if (mano_session_private_client_connect(session, host,
+                                                ctx->join_port) != MANO_OK) {
             boot_fail(session, "netConnectServerFailed",
                       sizeof("netConnectServerFailed") - 1U);
             return;

@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
@@ -11,16 +12,20 @@
 #include "manotete/game/net/server_state_accessors.h"
 
 uint32_t mano_standing_anchor(const mano_message_player_t *presence) {
-    if (presence == NULL || !mano_standing_counts(presence)) {
+    if (presence == NULL || mano_standing_counts(presence) != MANO_OK) {
         return 0U;
     }
 
     return presence->stand != 0U ? presence->stand : presence->id;
 }
 
-bool mano_standing_counts(const mano_message_player_t *presence) {
-    return presence != NULL && presence->in_game != 0U &&
-           presence->observer == 0U && presence->bot == 0U;
+mano_status_t mano_standing_counts(const mano_message_player_t *presence) {
+    if (presence != NULL && presence->in_game != 0U &&
+        presence->observer == 0U && presence->bot == 0U) {
+        return MANO_OK;
+    }
+
+    return MANO_ERR_INVALID;
 }
 
 size_t mano_standing_group_size(const mano_play_player_t *room,
@@ -35,7 +40,7 @@ size_t mano_standing_group_size(const mano_play_player_t *room,
     for (size_t index = 0U; index < room_count; ++index) {
         const mano_message_player_t *info = &room[index].info;
 
-        if (mano_standing_counts(info) && info->scene == scene &&
+        if (mano_standing_counts(info) == MANO_OK && info->scene == scene &&
             mano_standing_anchor(info) == anchor) {
             ++count;
         }

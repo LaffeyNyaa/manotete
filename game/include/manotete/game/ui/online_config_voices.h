@@ -29,10 +29,10 @@ bool mano_online_voice_jobs_submit(
     const mano_online_voice_job_target_t *target);
 
 /// Marks every queued job unwanted.
-void mano_online_voice_jobs_cancel(mano_online_voice_job_list_t *jobs);
+void mano_online_voice_jobs_cancel(const mano_online_voice_job_list_t *jobs);
 
 /// Reports a localized online voice failure through the shared error dialog.
-void mano_online_voice_report_error(mano_game_t *game, const char *key,
+void mano_online_voice_report_error(const mano_game_t *game, const char *key,
                                     size_t key_size);
 
 #endif // MANO_GAME_UI_ONLINE_CONFIG_VOICES_H

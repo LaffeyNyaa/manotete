@@ -50,7 +50,7 @@ static const char *play_bot_denial_label(mano_bot_add_reason_t reason) {
 }
 
 void mano_play_view_handle_add_result(mano_play_view_t *view,
-                                      mano_game_t *game) {
+                                      const mano_game_t *game) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     mano_session_t *session = mano_game_session(game);
 
@@ -78,7 +78,8 @@ void mano_play_view_handle_add_result(mano_play_view_t *view,
     state->bots_view.add_pending = false;
 }
 
-void mano_play_view_draw_role_rows(mano_play_view_t *view, mano_frame_t *frame,
+void mano_play_view_draw_role_rows(mano_play_view_t *view,
+                                   const mano_frame_t *frame,
                                    const mano_playable_role_list_t *roles,
                                    const mano_play_room_driver_t *driver,
                                    mano_rect_t list_box, bool ready,
@@ -191,7 +192,8 @@ void mano_play_view_draw_role_rows(mano_play_view_t *view, mano_frame_t *frame,
                                 opacity);
 }
 
-void mano_play_view_draw_add_footer(mano_play_view_t *view, mano_frame_t *frame,
+void mano_play_view_draw_add_footer(mano_play_view_t *view,
+                                    const mano_frame_t *frame,
                                     mano_rect_t footer, float opacity,
                                     bool ready) {
     const char *close_label = mano_play_tr("commonClose");
@@ -221,8 +223,8 @@ void mano_play_view_draw_add_footer(mano_play_view_t *view, mano_frame_t *frame,
 }
 
 void mano_play_view_draw_bots_add_window(mano_play_view_t *view,
-                                         mano_game_t *game, mano_frame_t *frame,
-                                         bool open) {
+                                         const mano_game_t *game,
+                                         const mano_frame_t *frame, bool open) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const float opacity = mano_fade_alpha(&state->bots_add);
     const bool ready = open && mano_fade_revealed(&state->bots_add);

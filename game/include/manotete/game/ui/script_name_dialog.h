@@ -34,26 +34,25 @@ mano_text_result_t mano_script_name_dialog_localized_message(const char *key,
 float mano_script_name_dialog_height(mano_script_name_dialog_options_t options);
 
 /// Draws the name field and the map picker of the create dialog.
-void mano_script_name_dialog_draw_rows(mano_game_t *game, mano_frame_t *frame,
-                                       mano_script_state_t *state,
-                                       mano_rect_t content, float alpha,
-                                       bool ready,
-                                       mano_text_input_result_t *name_result,
-                                       float *error_top);
+void mano_script_name_dialog_draw_rows(
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, mano_rect_t content, float alpha,
+    bool ready, mano_text_input_result_t *name_result, float *error_top);
 
 /// Draws the error line under the name field when there is one.
-void mano_script_name_dialog_draw_name_error(mano_frame_t *frame,
+void mano_script_name_dialog_draw_name_error(const mano_frame_t *frame,
                                              const char *error, float left,
                                              float top, float width,
                                              float opacity);
 
 /// Applies the create dialog's footer action and the keys it answers.
 void mano_script_name_dialog_apply_create_result(
-    mano_frame_t *frame, mano_game_t *game, mano_script_state_t *state,
-    mano_dialog_action_t action, bool ready, bool submitted, bool has_maps);
+    const mano_frame_t *frame, const mano_game_t *game,
+    const mano_script_state_t *state, mano_dialog_action_t action, bool ready,
+    bool submitted, bool has_maps);
 
 /// Renames the script the dialog was opened for, or records why it cannot.
-void mano_script_name_dialog_confirm_rename(mano_game_t *game,
-                                            mano_script_state_t *state);
+void mano_script_name_dialog_confirm_rename(const mano_game_t *game,
+                                            const mano_script_state_t *state);
 
 #endif // MANO_GAME_UI_SCRIPT_NAME_DIALOG_H

@@ -21,57 +21,58 @@ typedef struct mano_script_props_row {
     mano_rect_t box;
 } mano_script_props_row_t;
 
-float mano_script_props_column_left_content_height(mano_game_t *game);
+float mano_script_props_column_left_content_height(const mano_game_t *game);
 
-int mano_script_props_column_music_selected(mano_game_t *game,
+int mano_script_props_column_music_selected(const mano_game_t *game,
                                             const mano_script_line_t *line);
 
-int mano_script_props_column_scene_selected(mano_game_t *game);
+int mano_script_props_column_scene_selected(const mano_game_t *game);
 
-int mano_script_props_column_speaker_selected(mano_game_t *game,
+int mano_script_props_column_speaker_selected(const mano_game_t *game,
                                               const mano_script_line_t *line);
 
 void mano_script_props_column_draw_music_row(
-    mano_game_t *game, mano_frame_t *frame, mano_rect_t view,
-    mano_script_state_t *state, const mano_script_line_t *line,
+    const mano_game_t *game, const mano_frame_t *frame, mano_rect_t view,
+    const mano_script_state_t *state, const mano_script_line_t *line,
     mano_rect_t content, float y, const mano_text_style_t *label_style,
     float alpha);
 
 void mano_script_props_column_draw_scene_row(
-    mano_game_t *game, mano_frame_t *frame, mano_rect_t view,
-    mano_script_state_t *state, mano_rect_t content, float y,
+    const mano_game_t *game, const mano_frame_t *frame, mano_rect_t view,
+    const mano_script_state_t *state, mano_rect_t content, float y,
     const mano_text_style_t *label_style, float alpha);
 
 void mano_script_props_column_draw_speaker_row(
-    mano_game_t *game, mano_frame_t *frame, mano_rect_t view,
-    mano_script_state_t *state, const mano_script_line_t *line,
+    const mano_game_t *game, const mano_frame_t *frame, mano_rect_t view,
+    const mano_script_state_t *state, const mano_script_line_t *line,
     mano_rect_t content, float y, const mano_text_style_t *label_style,
     float alpha);
 
 void mano_script_props_column_draw_dialogue_text_row(
-    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
-    mano_script_line_t *line, float alpha, mano_rect_t content, float *y);
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    float alpha, mano_rect_t content, float *y);
 
-void mano_script_props_column_draw_props(mano_game_t *game, mano_frame_t *frame,
+void mano_script_props_column_draw_props(const mano_game_t *game,
+                                         const mano_frame_t *frame,
                                          mano_rect_t view,
-                                         mano_script_state_t *state,
+                                         const mano_script_state_t *state,
                                          float alpha, mano_rect_t content,
                                          float *y);
 
 /// @return Borrowed music options cached in `state`, rebuilt when the language
 /// or library changes.
 const mano_text_list_t *
-mano_script_props_column_cached_music_options(mano_script_state_t *state,
-                                              mano_game_t *game);
+mano_script_props_column_cached_music_options(const mano_script_state_t *state,
+                                              const mano_game_t *game);
 
 /// @return Borrowed scene options cached in `state`.
 const mano_text_list_t *
-mano_script_props_column_cached_scene_options(mano_script_state_t *state,
-                                              mano_game_t *game);
+mano_script_props_column_cached_scene_options(const mano_script_state_t *state,
+                                              const mano_game_t *game);
 
 /// @return Borrowed speaker options cached in `state`.
-const mano_text_list_t *
-mano_script_props_column_cached_speaker_options(mano_script_state_t *state,
-                                                mano_game_t *game);
+const mano_text_list_t *mano_script_props_column_cached_speaker_options(
+    const mano_script_state_t *state, const mano_game_t *game);
 
 #endif // MANO_GAME_UI_SCRIPT_PROPS_COLUMN_H

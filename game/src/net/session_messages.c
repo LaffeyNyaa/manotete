@@ -3,9 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <enet/enet.h>
-
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/network/host.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -127,7 +127,8 @@ void mano_session_pump_upload_request(mano_session_t *session) {
         return;
     }
 
-    if (mano_net_bytes_equal(job.digest, job.requested, MANO_HASH_SIZE)) {
+    if (mano_net_bytes_equal(job.digest, job.requested, MANO_HASH_SIZE) ==
+        MANO_OK) {
         free(ctx->upload_data);
         ctx->upload_data = job.data;
         ctx->upload_data_size = job.size;
@@ -175,47 +176,11 @@ void mano_session_pump_client_events(mano_session_t *session) {
         return;
     }
 
-    ENetHost *host = (ENetHost *)mano_session_private_client_host(session);
+    mano_host_t *host = mano_session_private_client_host(session);
 
     if (host == NULL) {
         return;
     }
 
-    const uint64_t now = mano_net_ticks();
-    ENetEvent event;
-
-    while (enet_host_service(host, &event, 0U) > 0) {
-        switch (event.type) {
-        case ENET_EVENT_TYPE_RECEIVE:
-            if (event.packet != NULL) {
-                const uint32_t type =
-                    (uint32_t)(uintptr_t)event.packet->userData;
-
-                mano_session_handle_client_packet(session, 0U, type,
-                                                  event.packet->data,
-                                                  event.packet->dataLength);
-
-                enet_packet_destroy(event.packet);
-            }
-
-            break;
-
-        case ENET_EVENT_TYPE_DISCONNECT: {
-            mano_session_context_t *ctx = mano_session_context(session);
-
-            if (ctx != NULL) {
-                ctx->client_connected = false;
-                (void)mano_net_str_set(&ctx->error, "netDisconnected", 15U);
-            }
-
-            break;
-        }
-
-        case ENET_EVENT_TYPE_CONNECT:
-        case ENET_EVENT_TYPE_NONE:
-            break;
-        }
-    }
-
-    (void)now;
+    mano_host_poll(host, mano_session_private_client_event, session);
 }

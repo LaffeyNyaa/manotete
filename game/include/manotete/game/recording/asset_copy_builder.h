@@ -26,9 +26,11 @@ bool mano_asset_copy_builder_add_copy(mano_asset_copy_list_t *copies,
 /// when the session does not know the source under a stored name.
 /// @return Owned room-relative name the definition records, empty string when
 /// the asset cannot be placed; caller frees.
-char *mano_asset_copy_builder_add_map_asset(
-    const mano_asset_index_t *index, const char *map_id, size_t map_id_size,
-    const char *source, size_t source_size, mano_asset_copy_list_t *copies);
+char *
+mano_asset_copy_builder_add_map_asset(const mano_asset_index_t *index,
+                                      const char *map_id, size_t map_id_size,
+                                      const char *source, size_t source_size,
+                                      const mano_asset_copy_list_t *copies);
 
 /// Creates the directory and its parents when `directory` is non-empty.
 void mano_asset_copy_builder_make_directories(const char *directory,

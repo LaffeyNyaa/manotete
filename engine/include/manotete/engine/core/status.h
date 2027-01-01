@@ -2,7 +2,7 @@
 #define MANO_ENGINE_CORE_STATUS_H
 
 /// Status returned by every fallible engine core function.
-typedef enum mano_status {
+typedef enum {
     MANO_OK = 0,
     MANO_ERR_ALLOC,
     MANO_ERR_INVALID,

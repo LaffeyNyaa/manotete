@@ -24,8 +24,8 @@
 
 #define MANO_RECORDING_INFO_LINES 5U
 
-void mano_recording_info_view_draw_thumbnail(mano_game_t *game,
-                                             mano_frame_t *frame,
+void mano_recording_info_view_draw_thumbnail(const mano_game_t *game,
+                                             const mano_frame_t *frame,
                                              mano_rect_t box, const char *path,
                                              size_t path_size, float opacity) {
     const float alpha = fminf(1.0F, fmaxf(0.0F, opacity));
@@ -126,7 +126,7 @@ static const char *mano_recording_info_value(size_t index,
     }
 }
 
-void mano_recording_info_view_draw_details(mano_frame_t *frame,
+void mano_recording_info_view_draw_details(const mano_frame_t *frame,
                                            mano_rect_t area,
                                            const mano_recording_info_t *entry,
                                            float opacity) {

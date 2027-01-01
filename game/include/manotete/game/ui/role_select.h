@@ -28,9 +28,9 @@ typedef struct mano_role_select_room_info {
 /// @param cache Role grid cache owned by the caller.
 /// @param roles Borrowed role catalog to draw.
 /// @param actions Session actions wired by the screen host.
-void mano_role_select_draw(mano_game_t *game,
+void mano_role_select_draw(const mano_game_t *game,
                            const mano_role_select_room_info_t *info,
-                           mano_role_grid_cache_t *cache,
+                           const mano_role_grid_cache_t *cache,
                            const mano_playable_role_list_t *roles,
                            const mano_role_select_actions_t *actions);
 

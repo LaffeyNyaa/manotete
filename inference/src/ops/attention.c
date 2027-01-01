@@ -23,7 +23,7 @@ struct mano_kv_cache {
     float *v;
 };
 
-typedef struct mano_attention_plan {
+typedef struct {
     int head_dim;
     float scale;
     int group;

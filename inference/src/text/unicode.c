@@ -1,19 +1,21 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/inference/status.h"
 #include "manotete/inference/text/tokenizer_state.h"
 
-bool mano_text_unicode_cpt_from_utf8(const char *text, size_t text_size,
-                                     size_t *offset, uint32_t *out) {
+mano_status_t mano_text_unicode_cpt_from_utf8(const char *text,
+                                              size_t text_size, size_t *offset,
+                                              uint32_t *out) {
     if (text == NULL || offset == NULL || out == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t start = *offset;
 
     if (start >= text_size) {
         *out = 0xFFFDU;
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     const uint8_t first = (uint8_t)text[start];
@@ -33,14 +35,14 @@ bool mano_text_unicode_cpt_from_utf8(const char *text, size_t text_size,
         used = 4U;
     } else {
         *out = 0xFFFDU;
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     for (size_t i = 1U; i < used; ++i) {
         if (start + i >= text_size ||
             ((uint8_t)text[start + i] & 0xC0U) != 0x80U) {
             *out = 0xFFFDU;
-            return false;
+            return MANO_ERR_PARSE;
         }
 
         value = (value << 6U) | (uint32_t)((uint8_t)text[start + i] & 0x3FU);
@@ -48,22 +50,22 @@ bool mano_text_unicode_cpt_from_utf8(const char *text, size_t text_size,
 
     if (used == 2U && value < 0x80U) {
         *out = 0xFFFDU;
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     if (used == 3U && value < 0x800U) {
         *out = 0xFFFDU;
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     if (used == 4U && (value < 0x10000U || value > 0x10FFFFU)) {
         *out = 0xFFFDU;
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     *out = value;
     *offset = start + used;
-    return true;
+    return MANO_OK;
 }
 
 size_t mano_text_unicode_cpt_to_utf8(uint32_t cpt, char *out) {
@@ -92,34 +94,34 @@ size_t mano_text_unicode_cpt_to_utf8(uint32_t cpt, char *out) {
     return 4U;
 }
 
-bool mano_text_unicode_cpt_to_byte(uint32_t cpt, uint8_t *out) {
+mano_status_t mano_text_unicode_cpt_to_byte(uint32_t cpt, uint8_t *out) {
     if ((cpt >= 0x21U && cpt <= 0x7EU) || (cpt >= 0xA1U && cpt <= 0xACU) ||
         (cpt >= 0xAEU && cpt <= 0xFFU)) {
         *out = (uint8_t)cpt;
-        return true;
+        return MANO_OK;
     }
 
     if (cpt >= 0x100U && cpt <= 0x120U) {
         *out = (uint8_t)(cpt - 0x100U);
-        return true;
+        return MANO_OK;
     }
 
     if (cpt == 0x121U) {
         *out = 0x7FU;
-        return true;
+        return MANO_OK;
     }
 
     if (cpt >= 0x122U && cpt <= 0x142U) {
         *out = (uint8_t)(0x80U + (cpt - 0x122U));
-        return true;
+        return MANO_OK;
     }
 
     if (cpt == 0x143U) {
         *out = 0xADU;
-        return true;
+        return MANO_OK;
     }
 
-    return false;
+    return MANO_ERR_RANGE;
 }
 
 uint32_t mano_text_unicode_byte_to_cpt(uint8_t byte) {

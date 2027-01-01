@@ -21,14 +21,14 @@ static const char KV_ADD_BOS[] = "tokenizer.ggml.add_bos_token";
 static const char KV_ADD_EOS[] = "tokenizer.ggml.add_eos_token";
 static const uint64_t MAX_TEXT_SIZE = 0x7FFFFFFULL;
 
-typedef struct mano_text_fragment {
+typedef struct {
     bool is_token;
     uint32_t id;
     uint64_t offset;
     uint64_t length;
 } mano_text_fragment_t;
 
-typedef struct mano_text_fragment_list {
+typedef struct {
     mano_text_fragment_t *items;
     size_t count;
     size_t capacity;

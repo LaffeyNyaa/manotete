@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/net/moderation.h"
@@ -329,10 +330,10 @@ static uint32_t preset_chunk_frames(uint32_t sample_rate) {
 
 /// True when `speaker` is still someone the room knows. Bots are not peers,
 /// so both lists keep a stream alive.
-static bool preset_speaker_live(const mano_server_data_t *data,
-                                uint32_t speaker) {
+static mano_status_t preset_speaker_live(const mano_server_data_t *data,
+                                         uint32_t speaker) {
     if (mano_server_peer_by_id_const(data, speaker) != NULL) {
-        return true;
+        return MANO_OK;
     }
 
     if (data->bots != NULL) {
@@ -343,13 +344,13 @@ static bool preset_speaker_live(const mano_server_data_t *data,
             for (size_t index = 0U; index < bots->count; ++index) {
                 if (bots->items[index].player_id == speaker &&
                     mano_bot_in_room(bots->items[index].status)) {
-                    return true;
+                    return MANO_OK;
                 }
             }
         }
     }
 
-    return false;
+    return MANO_ERR_INVALID;
 }
 
 void mano_server_update_preset_voices(mano_server_state_t *state) {
@@ -374,7 +375,7 @@ void mano_server_update_preset_voices(mano_server_state_t *state) {
         // headless room has no local player at all, so cutting it on its
         // speaker id would silence every recorded script voice there.
         if (voice->utterance < MANO_SCRIPT_UTTERANCE_BASE &&
-            !preset_speaker_live(data, voice->speaker)) {
+            preset_speaker_live(data, voice->speaker) != MANO_OK) {
             preset_stop_stream(state, data, voice);
             free(voice->samples);
             MANO_NET_LIST_REMOVE_AT(&data->preset_voices, index);

@@ -77,8 +77,8 @@ mano_status_t mano_manifest_clone(mano_manifest_t *manifest,
     return MANO_OK;
 }
 
-static bool read_required_texts(const mano_json_t *root,
-                                mano_manifest_t *result) {
+static mano_status_t read_required_texts(const mano_json_t *root,
+                                         mano_manifest_t *result) {
     const field_text_t fields[] = {
         {"name", sizeof("name") - 1U, &result->name},
         {"room_name", sizeof("room_name") - 1U, &result->room_name},
@@ -96,11 +96,11 @@ static bool read_required_texts(const mano_json_t *root,
             mano_json_fields_text_or(root, fields[index].key,
                                      fields[index].key_size,
                                      fields[index].out) != MANO_OK) {
-            return false;
+            return MANO_ERR_PARSE;
         }
     }
 
-    return true;
+    return MANO_OK;
 }
 
 bool mano_manifest_read(const char *directory, size_t directory_size,
@@ -134,7 +134,7 @@ bool mano_manifest_read(const char *directory, size_t directory_size,
              mano_json_fields_required_integer(root, "protocol_version",
                                                sizeof("protocol_version") - 1U,
                                                &protocol_version) &&
-             read_required_texts(root, out) &&
+             read_required_texts(root, out) == MANO_OK &&
              mano_json_fields_required_integer(
                  root, "start_ms", sizeof("start_ms") - 1U, &start_ms) &&
              mano_json_fields_required_integer(

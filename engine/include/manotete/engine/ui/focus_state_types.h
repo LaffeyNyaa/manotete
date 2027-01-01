@@ -7,7 +7,7 @@
 #include "manotete/engine/ui/types.h"
 
 /// The per-frame gates every widget reads before it takes pointer input.
-typedef struct mano_focus_flags {
+typedef struct {
     /// Controls drawn while false still paint but take no pointer input.
     bool interactive;
 
@@ -18,7 +18,7 @@ typedef struct mano_focus_flags {
 } mano_focus_flags_t;
 
 /// Which widget owns the press, the keyboard focus and the captured finger.
-typedef struct mano_focus_ids {
+typedef struct {
     mano_widget_id_t pressed;
     mano_widget_id_t focused;
 
@@ -31,7 +31,7 @@ typedef struct mano_focus_ids {
 
 /// The text field that owns the platform text input this frame; zero stops text
 /// input and hides the on-screen keyboard.
-typedef struct mano_text_focus {
+typedef struct {
     mano_widget_id_t id;
     mano_rect_t box;
     float cursor;

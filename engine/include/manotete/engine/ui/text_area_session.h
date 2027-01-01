@@ -16,7 +16,7 @@ typedef struct mano_frame mano_frame_t;
 /// the buffer it edits, plus the flags the split halves hand to each other, so
 /// no half has to re-derive the geometry or rebuild the style. The targets live
 /// in the frame's own state, so the session holds pointers.
-typedef struct mano_text_area_session {
+typedef struct {
     mano_frame_t *frame;
     mano_widget_id_t id;
     mano_text_buffer_t *text;

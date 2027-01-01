@@ -5,7 +5,7 @@
 
 /// The geometry every vertical scrollbar shares: how far its view can scroll,
 /// where its track sits and how tall its thumb is.
-typedef struct mano_scroll_metrics {
+typedef struct {
     float maximum;
 
     /// The region the bar scrolls, kept so the touch band is measured from its
@@ -21,7 +21,7 @@ typedef struct mano_scroll_metrics {
 /// is, and how far toward its hover and drag tints the thumb has eased, bundled
 /// so a caller can never hand the fade to the offset slot. `hover` and `drag`
 /// are the eased shares, not raw flags, so the thumb color glides.
-typedef struct mano_scrollbar_paint {
+typedef struct {
     float offset;
     float alpha;
     float hover;

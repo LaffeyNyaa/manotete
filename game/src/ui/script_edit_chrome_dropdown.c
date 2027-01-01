@@ -10,10 +10,10 @@
 #include "manotete/game/ui/form.h"
 
 void mano_script_chrome_dropdown_draw(
-    mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
+    const mano_frame_t *frame, mano_widget_id_t id, mano_rect_t box,
     const mano_text_list_t *options, const char *shown, size_t count,
     int selected, bool *open, float alpha, mano_script_pick_fn on_pick,
-    void *user, bool enabled, bool centered,
+    const void *user, bool enabled, bool centered,
     mano_script_dropdown_insets_t insets, mano_rect_t *panel_area) {
     const char *const *items = options != NULL && options->items != NULL
                                    ? (const char *const *)options->items

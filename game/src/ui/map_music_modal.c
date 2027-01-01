@@ -30,7 +30,7 @@
 
 const char mano_map_music_preview_owner = 0;
 
-void mano_map_music_stop_preview(mano_game_t *game) {
+void mano_map_music_stop_preview(const mano_game_t *game) {
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
 
     if (!editor->has_music_preview_index) {
@@ -47,7 +47,7 @@ void mano_map_music_stop_preview(mano_game_t *game) {
     }
 }
 
-void mano_map_music_toggle_preview(mano_game_t *game, size_t index) {
+void mano_map_music_toggle_preview(const mano_game_t *game, size_t index) {
     mano_map_t *map_data = mano_game_current_map(game);
     mano_map_editor_state_t *editor = mano_game_map_editor(game);
 
@@ -90,7 +90,7 @@ void mano_map_music_toggle_preview(mano_game_t *game, size_t index) {
     editor->music_preview_index = index;
 }
 
-void mano_map_music_delete_track(mano_game_t *game, size_t index) {
+void mano_map_music_delete_track(const mano_game_t *game, size_t index) {
     mano_map_t *map_data = mano_game_current_map(game);
 
     if (map_data == NULL || index >= map_data->musics.count) {
@@ -130,7 +130,7 @@ void mano_map_music_delete_track(mano_game_t *game, size_t index) {
     (void)mano_store_map_save(mano_game_data(game), map_data);
 }
 
-void mano_map_music_toggle_global(mano_game_t *game, size_t index) {
+void mano_map_music_toggle_global(const mano_game_t *game, size_t index) {
     mano_map_t *map_data = mano_game_current_map(game);
 
     if (map_data == NULL || index >= map_data->musics.count) {
@@ -143,7 +143,7 @@ void mano_map_music_toggle_global(mano_game_t *game, size_t index) {
     (void)mano_store_map_save(mano_game_data(game), map_data);
 }
 
-void mano_map_music_sync_preview(mano_game_t *game) {
+void mano_map_music_sync_preview(const mano_game_t *game) {
     if (mano_game_audio(game) != NULL &&
         mano_audio_music_failed(mano_game_audio(game)) &&
         mano_game_map_editor(game)->has_music_preview_index) {
@@ -151,7 +151,7 @@ void mano_map_music_sync_preview(mano_game_t *game) {
     }
 }
 
-bool mano_map_music_color_button(mano_frame_t *frame, mano_widget_id_t id,
+bool mano_map_music_color_button(const mano_frame_t *frame, mano_widget_id_t id,
                                  mano_rect_t box, const char *text,
                                  size_t text_size, bool engaged,
                                  float opacity) {
@@ -263,7 +263,7 @@ mano_map_music_modal_layout_t mano_map_music_measure_modal(size_t count) {
     };
 }
 
-void mano_map_music_draw_row(mano_frame_t *frame, mano_game_t *game,
+void mano_map_music_draw_row(const mano_frame_t *frame, const mano_game_t *game,
                              const mano_map_t *map_data, size_t index,
                              mano_rect_t row, float opacity) {
     if (index >= map_data->musics.count) {
@@ -338,9 +338,9 @@ void mano_map_music_draw_row(mano_frame_t *frame, mano_game_t *game,
 }
 
 void mano_map_music_draw_header_and_rows(
-    mano_frame_t *frame, mano_game_t *game, const mano_map_t *map_data,
-    mano_rect_t content, const mano_map_music_modal_layout_t *layout,
-    float opacity) {
+    const mano_frame_t *frame, const mano_game_t *game,
+    const mano_map_t *map_data, mano_rect_t content,
+    const mano_map_music_modal_layout_t *layout, float opacity) {
     const float head_y = content.y + MANO_MAP_MUSIC_HEAD_TOP;
 
     const float delete_x =

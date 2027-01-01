@@ -11,14 +11,15 @@ typedef struct mano_game mano_game_t;
 typedef struct mano_character mano_character_t;
 
 /// Draws the centered expression modal.
-void mano_character_edit_draw_expression_modal(mano_game_t *game,
-                                               mano_frame_t *frame,
+void mano_character_edit_draw_expression_modal(const mano_game_t *game,
+                                               const mano_frame_t *frame,
                                                float opacity, bool interactive);
 
 /// Draws the expression section title and the reorderable card grid.
 void mano_character_edit_draw_expressions(
-    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t content,
-    const mano_character_edit_metrics_t *metrics, bool assets_ready);
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_character_state_t *view, mano_character_t *entry,
+    mano_rect_t content, const mano_character_edit_metrics_t *metrics,
+    bool assets_ready);
 
 #endif // MANO_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H

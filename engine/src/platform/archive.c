@@ -506,7 +506,7 @@ mano_status_t mano_archive_write(const char *path, size_t path_size,
 
         // Closing flushes the last block, so a failed close is an I/O failure
         // in its own right and has to be merged into the write's outcome.
-        if (!mano_file_api_close(stream) && status == MANO_OK) {
+        if (mano_file_api_close(stream) != MANO_OK && status == MANO_OK) {
             status = MANO_ERR_IO;
         }
     }

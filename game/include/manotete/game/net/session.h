@@ -15,8 +15,8 @@
 #include "manotete/game/play/room.h"
 
 /// One live network session: a host's server, a joining client, or both on the
-/// serving machine. Owns its ENet hosts and every state block borrowed through
-/// `mano_session_context`.
+/// serving machine. Owns its transport hosts and every state block borrowed
+/// through `mano_session_context`.
 typedef struct mano_session mano_session_t;
 
 /// Creates a session for `config`; the caller frees it with
@@ -95,8 +95,8 @@ mano_session_item_image_path(const mano_session_t *session,
                              const uint8_t hash[MANO_ITEM_HASH_SIZE]);
 
 /// Sends one raw protocol message to the room.
-bool mano_session_client_send(mano_session_t *session, uint32_t type,
-                              const void *data, size_t size);
+mano_status_t mano_session_client_send(mano_session_t *session, uint32_t type,
+                                       const void *data, size_t size);
 
 /// @return True when the room has computer players enabled.
 bool mano_session_bots_enabled(const mano_session_t *session);

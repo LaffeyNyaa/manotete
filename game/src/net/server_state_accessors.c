@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -29,14 +30,14 @@ mano_server_peer_by_id_const(const mano_server_data_t *data, uint32_t id) {
     return mano_server_peer_by_id((mano_server_data_t *)data, id);
 }
 
-mano_server_peer_t *mano_server_peer_by_enet(mano_server_data_t *data,
-                                             const void *enet_peer) {
-    if (data == NULL || enet_peer == NULL) {
+mano_server_peer_t *mano_server_peer_by_net(mano_server_data_t *data,
+                                            const mano_net_peer_t *net_peer) {
+    if (data == NULL || net_peer == NULL) {
         return NULL;
     }
 
     for (size_t index = 0U; index < data->peers.count; ++index) {
-        if (data->peers.items[index].enet_peer == enet_peer) {
+        if (data->peers.items[index].net_peer == net_peer) {
             return &data->peers.items[index];
         }
     }
@@ -74,7 +75,8 @@ mano_server_catalog_find_hash(mano_server_data_t *data,
     }
 
     for (size_t index = 0U; index < data->catalog.count; ++index) {
-        if (mano_net_hash_equal(data->catalog.items[index].hash, hash)) {
+        if (mano_net_hash_equal(data->catalog.items[index].hash, hash) ==
+            MANO_OK) {
             return &data->catalog.items[index];
         }
     }
@@ -90,7 +92,8 @@ mano_server_resource_by_hash(mano_server_data_t *data,
     }
 
     for (size_t index = 0U; index < data->resources.count; ++index) {
-        if (mano_net_hash_equal(data->resources.items[index].hash, hash)) {
+        if (mano_net_hash_equal(data->resources.items[index].hash, hash) ==
+            MANO_OK) {
             return &data->resources.items[index];
         }
     }

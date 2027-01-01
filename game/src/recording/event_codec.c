@@ -29,21 +29,22 @@ void mano_event_codec_set_wire_cstr(char *out, size_t capacity,
                                    text == NULL ? 0U : strlen(text));
 }
 
-bool mano_event_codec_set_number(mano_json_t *root, const char *key,
+bool mano_event_codec_set_number(const mano_json_t *root, const char *key,
                                  double value) {
     return mano_json_set_number(root, key, value);
 }
 
-bool mano_event_codec_set_bool(mano_json_t *root, const char *key, bool value) {
+bool mano_event_codec_set_bool(const mano_json_t *root, const char *key,
+                               bool value) {
     return mano_json_set_bool(root, key, value);
 }
 
-bool mano_event_codec_set_text(mano_json_t *root, const char *key,
+bool mano_event_codec_set_text(const mano_json_t *root, const char *key,
                                const char *text) {
     return mano_json_set_string(root, key, text);
 }
 
-bool mano_event_codec_set_byte_array(mano_json_t *root, const char *key,
+bool mano_event_codec_set_byte_array(const mano_json_t *root, const char *key,
                                      const uint8_t *values, size_t count) {
     mano_json_t *array = mano_json_create_array();
 

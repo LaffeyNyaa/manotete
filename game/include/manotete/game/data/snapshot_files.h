@@ -45,8 +45,8 @@ mano_snapshot_files_find_character_const(const mano_character_list_t *items,
 /// @param id_size Byte count of `id`.
 /// @return The captured entry, or NULL when the snapshot lacks it.
 mano_character_t *
-mano_snapshot_files_find_character(mano_character_list_t *items, const char *id,
-                                   size_t id_size);
+mano_snapshot_files_find_character(const mano_character_list_t *items,
+                                   const char *id, size_t id_size);
 
 /// Writes one document file, creating its parent folders first; false when the
 /// write fails, which leaves the previous copy standing.

@@ -269,7 +269,7 @@ static const char *play_elided_label(mano_play_view_t *view,
 }
 
 const char *mano_play_view_self_expression_label(mano_play_view_t *view,
-                                                 mano_game_t *game,
+                                                 const mano_game_t *game,
                                                  size_t *size) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const char *fallback = mano_play_tr("playExpressionSwitch");
@@ -317,8 +317,8 @@ const char *mano_play_view_self_tone_label(mano_play_view_t *view,
     return mano_play_text_cstr(&state->tone_label);
 }
 
-const char *mano_play_view_send_label(mano_play_view_t *view, mano_game_t *game,
-                                      size_t *size) {
+const char *mano_play_view_send_label(mano_play_view_t *view,
+                                      const mano_game_t *game, size_t *size) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const char *fallback = mano_play_tr("playSpeak");
     (void)mano_play_text_set(&state->send_label, fallback, strlen(fallback));
@@ -352,7 +352,7 @@ const char *mano_play_view_send_label(mano_play_view_t *view, mano_game_t *game,
 }
 
 void mano_play_view_advance_dialog_type(mano_play_view_t *view,
-                                        mano_frame_t *frame,
+                                        const mano_frame_t *frame,
                                         const mano_play_room_t *room,
                                         mano_widget_id_t scroll_id) {
     mano_play_view_state_t *state = mano_play_view_state(view);
@@ -384,8 +384,8 @@ void mano_play_view_advance_dialog_type(mano_play_view_t *view,
 }
 
 mano_play_chat_row_measure_t
-mano_play_view_measure_chat_row(mano_play_view_t *view, mano_game_t *game,
-                                mano_frame_t *frame,
+mano_play_view_measure_chat_row(mano_play_view_t *view, const mano_game_t *game,
+                                const mano_frame_t *frame,
                                 mano_play_chat_row_controls_t controls) {
     mano_play_chat_row_measure_t plan = {
         .has_tone = controls.tone,
@@ -444,7 +444,7 @@ mano_play_view_measure_chat_row(mano_play_view_t *view, mano_game_t *game,
 }
 
 void mano_play_view_draw_preset_button(mano_play_view_t *view,
-                                       mano_frame_t *frame,
+                                       const mano_frame_t *frame,
                                        const mano_play_driver_t *driver,
                                        const mano_play_chat_row_t *row) {
     const char *preset = mano_play_tr("playPreset");
@@ -472,7 +472,7 @@ void mano_play_view_draw_preset_button(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_tone_button(mano_play_view_t *view,
-                                     mano_frame_t *frame,
+                                     const mano_frame_t *frame,
                                      const mano_play_chat_row_t *row) {
     size_t size = 0U;
     const char *tone = mano_play_view_self_tone_label(view, &size);
@@ -497,8 +497,8 @@ void mano_play_view_draw_tone_button(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_expression_button(mano_play_view_t *view,
-                                           mano_game_t *game,
-                                           mano_frame_t *frame,
+                                           const mano_game_t *game,
+                                           const mano_frame_t *frame,
                                            const mano_play_chat_row_t *row) {
     size_t size = 0U;
 
@@ -526,8 +526,9 @@ void mano_play_view_draw_expression_button(mano_play_view_t *view,
     }
 }
 
-void mano_play_view_draw_send_button(mano_play_view_t *view, mano_game_t *game,
-                                     mano_frame_t *frame,
+void mano_play_view_draw_send_button(mano_play_view_t *view,
+                                     const mano_game_t *game,
+                                     const mano_frame_t *frame,
                                      const mano_play_driver_t *driver,
                                      const mano_play_chat_row_t *row) {
     size_t size = 0U;
@@ -610,8 +611,9 @@ static mano_dialogue_style_t play_dialogue_style(const mano_play_room_t *room) {
     return style;
 }
 
-void mano_play_view_draw_play_dialog(mano_play_view_t *view, mano_game_t *game,
-                                     mano_frame_t *frame) {
+void mano_play_view_draw_play_dialog(mano_play_view_t *view,
+                                     const mano_game_t *game,
+                                     const mano_frame_t *frame) {
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 
     if (room == NULL) {

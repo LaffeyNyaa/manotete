@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
@@ -37,7 +38,7 @@ void mano_server_update_downloads(mano_server_state_t *state) {
          p < data->peers.count && chunks < MANO_SERVER_CHUNKS_PER_FRAME; ++p) {
         mano_server_peer_t *peer = &data->peers.items[p];
 
-        if (peer->enet_peer == NULL || !peer->hello ||
+        if (peer->net_peer == NULL || !peer->hello ||
             peer->transfers.count == 0U) {
             continue;
         }
@@ -108,7 +109,7 @@ void mano_server_update_downloads(mano_server_state_t *state) {
 
             if (fits) {
                 (void)mano_server_packet_enqueue(
-                    peer->enet_peer, MANO_MSG_RESOURCE_PART, buffer->items,
+                    peer->net_peer, MANO_MSG_RESOURCE_PART, buffer->items,
                     buffer->count, false);
 
                 peer->recent_transfers[peer->recent_transfer_cursor].ticks =

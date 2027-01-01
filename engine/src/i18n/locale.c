@@ -20,13 +20,13 @@
 
 // One localized text, borrowed from the inflated arena; the byte after the
 // last one is the NUL that terminates it there.
-typedef struct locale_text {
+typedef struct {
     const char *text;
     size_t size;
 } locale_text;
 
 // A slot of the open-addressed key table: `key == NULL` marks a free slot.
-typedef struct locale_key_slot {
+typedef struct {
     const char *key;
     size_t size;
     size_t index;
@@ -35,7 +35,7 @@ typedef struct locale_key_slot {
 // One pass over a `{KEY}` template: it only accumulates the byte count when
 // `out` is NULL, so the caller allocates the exact result once and walks the
 // template a second time to fill it.
-typedef struct locale_expansion {
+typedef struct {
     char *out;
     size_t written;
 } locale_expansion;
@@ -388,7 +388,7 @@ void mano_locale_destroy(mano_locale_t *locale) {
     free(locale);
 }
 
-typedef struct locale_instance_gate {
+typedef struct {
     once_flag once;
     mtx_t mutex;
     bool ready;

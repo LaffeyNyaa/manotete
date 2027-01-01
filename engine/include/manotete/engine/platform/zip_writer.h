@@ -7,6 +7,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
+
 /// Sequential writer over one ZIP stream, tracking the byte offset each local
 /// header and data block starts at. The stream is borrowed: opening, closing
 /// and replacing the file stays with the caller.
@@ -26,15 +28,16 @@ bool mano_zip_writer_valid(const mano_zip_writer_t *writer);
 
 /// Appends `size` bytes and advances the tracked position.
 /// @param data The bytes to append; may be NULL only when `size` is zero.
-/// @return True when the whole block reached the stream.
-bool mano_zip_writer_write(mano_zip_writer_t *writer, const void *data,
-                           size_t size);
+/// @return OK, ERR_INVALID for a NULL `data`, or ERR_IO when the write falls
+/// short of `size`.
+mano_status_t mano_zip_writer_write(mano_zip_writer_t *writer, const void *data,
+                                    size_t size);
 
 /// @return The number of bytes appended so far.
 uint64_t mano_zip_writer_position(const mano_zip_writer_t *writer);
 
 /// Flushes the borrowed stream without closing it.
-/// @return True when every buffered byte reached the file.
-bool mano_zip_writer_finish(mano_zip_writer_t *writer);
+/// @return OK, or ERR_IO when a buffered byte does not reach the file.
+mano_status_t mano_zip_writer_finish(mano_zip_writer_t *writer);
 
 #endif // MANO_ENGINE_PLATFORM_ZIP_WRITER_H

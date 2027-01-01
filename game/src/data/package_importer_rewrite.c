@@ -143,7 +143,7 @@ static bool rewrite_entity_document(mano_json_t *document,
            REWRITE_LIST(document, "musics", "rel", prefixes);
 }
 
-bool mano_package_import_rewrite_payloads(mano_package_staging_t *plan,
+bool mano_package_import_rewrite_payloads(const mano_package_staging_t *plan,
                                           mano_package_kind_t kind,
                                           mano_path_prefix_pair_t prefixes,
                                           const char *destination) {

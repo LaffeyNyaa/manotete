@@ -25,12 +25,14 @@ mano_stage_make_sprite_pair(const mano_sprite_change_t *change);
 /// Paints an expression change in one command that blends the two images pixel
 /// by pixel, so a pixel both pictures cover stays opaque and the stage behind
 /// never shows through a character mid-fade.
-void mano_stage_sprite_change(mano_draw_list_t *draw, mano_rect_t viewport,
+void mano_stage_sprite_change(const mano_draw_list_t *draw,
+                              mano_rect_t viewport,
                               const mano_stage_sprite_pair_t *sprites);
 
 /// Paints the stage background covering the viewport and keeping its ratio;
 /// does nothing while the image has not reached VRAM.
-void mano_stage_draw_background(mano_draw_list_t *draw, mano_rect_t viewport,
+void mano_stage_draw_background(const mano_draw_list_t *draw,
+                                mano_rect_t viewport,
                                 const mano_play_stage_image_t *background);
 
 #endif // MANO_GAME_UI_STAGE_SPRITE_LAYOUT_H

@@ -170,14 +170,14 @@ void mano_online_api_close(mano_online_api_state_t *state) {
     }
 }
 
-void mano_online_api_cancel(mano_online_api_state_t *state) {
+void mano_online_api_cancel(const mano_online_api_state_t *state) {
     release_config(&state->tts);
     release_config(&state->mt);
     release_config(&state->bots);
     mano_online_modal_fade_release_voices(&state->voices);
 }
 
-void mano_online_api_close_dropdowns(mano_online_api_state_t *state,
+void mano_online_api_close_dropdowns(const mano_online_api_state_t *state,
                                      mano_online_config_dialog_t dialog) {
     mano_online_config_modal_t *modal = config_modal(state, dialog);
     modal->provider.open = false;
@@ -185,7 +185,7 @@ void mano_online_api_close_dropdowns(mano_online_api_state_t *state,
 }
 
 void mano_lobby_host_open_config(const mano_lobby_host_t *host,
-                                 mano_online_api_state_t *state,
+                                 const mano_online_api_state_t *state,
                                  mano_online_config_dialog_t dialog) {
     (void)host;
 
@@ -251,7 +251,7 @@ void mano_lobby_host_toggle_online(const mano_lobby_host_t *host,
 }
 
 void mano_lobby_host_draw(const mano_lobby_host_t *host,
-                          mano_online_api_state_t *state,
+                          const mano_online_api_state_t *state,
                           const char *voices_screen,
                           size_t voices_screen_size) {
     if (state == NULL) {

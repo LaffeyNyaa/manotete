@@ -12,7 +12,7 @@ typedef struct mano_pool mano_pool_t;
 typedef struct mano_pool_mutex mano_pool_mutex_t;
 
 /// Result of creating a pool; ``pool`` is NULL on failure.
-typedef struct mano_pool_result_t {
+typedef struct {
     mano_status_t status;
     mano_pool_t *pool;
 } mano_pool_result_t;

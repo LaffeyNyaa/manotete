@@ -46,9 +46,9 @@ static const float CARET_WIDTH = 1.0F;
 
 // Grows the password mask to `bytes` bullets, reusing the block the registry
 // already owns in `state`; the registry frees it with the widget state.
-static bool reserve_mask(mano_widget_state_t *state, size_t bytes) {
+static mano_status_t reserve_mask(mano_widget_state_t *state, size_t bytes) {
     if (state->mask_capacity >= bytes + 1U) {
-        return true;
+        return MANO_OK;
     }
 
     const size_t grown =
@@ -63,13 +63,13 @@ static bool reserve_mask(mano_widget_state_t *state, size_t bytes) {
     char *block = (char *)realloc(state->mask, wanted);
 
     if (block == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     state->mask = block;
     state->mask_capacity = wanted;
 
-    return true;
+    return MANO_OK;
 }
 
 // Rebuilds the bullet string only when the code point count changed, so an idle
@@ -88,7 +88,7 @@ static size_t refresh_password_mask(mano_widget_state_t *state,
 
     const size_t bytes = codepoints * BULLET_BYTES;
 
-    if (!reserve_mask(state, bytes)) {
+    if (reserve_mask(state, bytes) != MANO_OK) {
         state->mask_codepoints = 0U;
         state->mask_size = 0U;
         return 0U;
@@ -176,7 +176,7 @@ static void clipboard_key(const mano_key_event_t *key, mano_text_buffer_t *text,
         if (pasted.status == MANO_OK && pasted.text != NULL &&
             mano_text_edit_buffer_text_insert(
                 text, &state->caret, &state->anchor, pasted.text,
-                strlen(pasted.text), max_length, charset)) {
+                strlen(pasted.text), max_length, charset) == MANO_OK) {
             *changed = true;
         }
 
@@ -186,7 +186,8 @@ static void clipboard_key(const mano_key_event_t *key, mano_text_buffer_t *text,
     case MANO_EDIT_COMMAND_COPY:
     case MANO_EDIT_COMMAND_CUT:
         if (mano_text_edit_buffer_copy_selection(text->data, text->size,
-                                                 state->caret, state->anchor) &&
+                                                 state->caret,
+                                                 state->anchor) == MANO_OK &&
             command == MANO_EDIT_COMMAND_CUT &&
             mano_text_edit_buffer_erase_selected_text(text, &state->caret,
                                                       &state->anchor)) {
@@ -272,7 +273,7 @@ static void edit_focused_field(mano_text_field_widget_t *widget, bool focused,
 
     if (mano_text_edit_buffer_text_insert(text, &state->caret, &state->anchor,
                                           input, input_size, max_length,
-                                          charset)) {
+                                          charset) == MANO_OK) {
         result->changed = true;
     }
 

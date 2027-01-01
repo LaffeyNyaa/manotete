@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_actor_cards.h"
+﻿#include "manotete/game/ui/script_actor_cards.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -92,8 +92,8 @@ float mano_script_actor_card_height(void) {
 }
 
 const mano_text_list_t *
-mano_script_actor_character_options(mano_script_state_t *view,
-                                    mano_game_t *game) {
+mano_script_actor_character_options(const mano_script_state_t *view,
+                                    const mano_game_t *game) {
     mano_script_character_choice_list_t choices =
         mano_script_editor_host_character_choices(mano_game_script_ui(game));
 
@@ -118,7 +118,8 @@ mano_script_actor_character_options(mano_script_state_t *view,
 }
 
 const mano_text_list_t *
-mano_script_actor_position_options(mano_script_state_t *view, size_t actors) {
+mano_script_actor_position_options(const mano_script_state_t *view,
+                                   size_t actors) {
     const char *language = mano_locale_language(mano_locale_instance());
 
     uint64_t key =
@@ -155,8 +156,10 @@ mano_script_actor_position_options(mano_script_state_t *view, size_t actors) {
     return &lists->positions;
 }
 
-static const mano_text_list_t *mano_script_actor_expression_options(
-    mano_script_state_t *view, mano_game_t *game, const char *character_id) {
+static const mano_text_list_t *
+mano_script_actor_expression_options(const mano_script_state_t *view,
+                                     const mano_game_t *game,
+                                     const char *character_id) {
     mano_script_actor_options_t *lists = mano_script_state_actor_options(view);
 
     if (character_id == NULL || character_id[0] == '\0') {
@@ -224,7 +227,7 @@ static const mano_text_list_t *mano_script_actor_expression_options(
 }
 
 static int
-mano_script_actor_field_selected(mano_game_t *game,
+mano_script_actor_field_selected(const mano_game_t *game,
                                  const mano_script_actor_t *actor,
                                  const mano_script_actor_field_place_t *place,
                                  const mano_text_list_t **expressions) {
@@ -285,8 +288,8 @@ static void mano_script_actor_on_pick(int index, void *user) {
 }
 
 static void
-mano_script_actor_draw_field(mano_game_t *game, mano_frame_t *frame,
-                             mano_script_state_t *state, size_t row,
+mano_script_actor_draw_field(const mano_game_t *game, const mano_frame_t *frame,
+                             const mano_script_state_t *state, size_t row,
                              const mano_script_actor_field_place_t *place,
                              const mano_rect_t *inner, float field_y,
                              const mano_script_speaker_card_style_t *style) {
@@ -366,10 +369,12 @@ mano_script_actor_draw_field(mano_game_t *game, mano_frame_t *frame,
     }
 }
 
-static bool mano_script_actor_draw_card(
-    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
-    size_t row, size_t actors, const mano_script_speaker_card_style_t *style,
-    const mano_rect_t *content, float y) {
+static bool
+mano_script_actor_draw_card(const mano_game_t *game, const mano_frame_t *frame,
+                            const mano_script_state_t *state, size_t row,
+                            size_t actors,
+                            const mano_script_speaker_card_style_t *style,
+                            const mano_rect_t *content, float y) {
     const mano_rect_t card = {content->x, y, content->w,
                               mano_script_actor_card_height()};
 
@@ -473,10 +478,10 @@ static bool mano_script_actor_draw_card(
 }
 
 void mano_script_actor_draw_speaker_cards(
-    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
-    mano_script_line_t *line, size_t actors,
-    const mano_script_speaker_card_style_t *style, mano_rect_t content,
-    float *y) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    size_t actors, const mano_script_speaker_card_style_t *style,
+    mano_rect_t content, float *y) {
     (void)line;
 
     for (size_t row = 0; row < actors; ++row) {

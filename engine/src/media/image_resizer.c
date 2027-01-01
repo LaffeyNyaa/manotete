@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include <stb_image_resize2.h>
+#include <stb/stb_image_resize2.h>
 
 // Bytes per texel of the straight-alpha RGBA8 layout the resizer works on.
 #define MANO_IMAGE_RESIZER_CHANNELS 4U

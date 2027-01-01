@@ -19,7 +19,7 @@ typedef struct mano_camera_scene_choice {
 /// @return The scene the camera should watch next, or false to stay on the
 /// current one. `seed` is an in/out PRNG state owned by the caller.
 bool mano_menu_scene_choose(const mano_play_room_t *room,
-                            mano_camera_scene_choice_t choice, uint32_t *seed,
-                            int *out_scene);
+                            mano_camera_scene_choice_t choice,
+                            const uint32_t *seed, int *out_scene);
 
 #endif // MANO_GAME_UI_MENU_SCENE_CHOICE_H

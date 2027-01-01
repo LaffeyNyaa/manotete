@@ -446,10 +446,10 @@ void mano_d3d11_output_destroy(mano_d3d11_output_t *output) {
     free(output);
 }
 
-bool mano_d3d11_output_initialize(mano_d3d11_output_t *output,
-                                  SDL_Window *window, bool vsync) {
+mano_status_t mano_d3d11_output_initialize(mano_d3d11_output_t *output,
+                                           SDL_Window *window, bool vsync) {
     if (output == NULL || window == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     output->vsync = vsync;
@@ -463,12 +463,12 @@ bool mano_d3d11_output_initialize(mano_d3d11_output_t *output,
 
     if (!create_device(output)) {
         log_error_key(mano_i18n_embedded_key_logD3dDeviceCreateFailed);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     if (!create_swapchain(output, window)) {
         log_error_key(mano_i18n_embedded_key_logSwapchainUnavailable);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     SDL_GetWindowSizeInPixels(window, &output->swapchain_width,
@@ -476,21 +476,23 @@ bool mano_d3d11_output_initialize(mano_d3d11_output_t *output,
 
     if (!create_targets(output)) {
         log_error_key(mano_i18n_embedded_key_logRenderTargetViewsFailed);
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-bool mano_d3d11_output_prepare_frame(mano_d3d11_output_t *output,
-                                     mano_pixel_size_t surface) {
+mano_status_t mano_d3d11_output_prepare_frame(mano_d3d11_output_t *output,
+                                              mano_pixel_size_t surface) {
     if (output == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (mano_d3d11_capture_surface_frame_bound(output->capture)) {
         mano_d3d11_capture_surface_mark_drawn(output->capture, true);
-        return mano_d3d11_capture_surface_target(output->capture) != NULL;
+        return mano_d3d11_capture_surface_target(output->capture) != NULL
+                   ? MANO_OK
+                   : MANO_ERR_STATE;
     }
 
     if (surface.width != output->swapchain_width ||
@@ -498,7 +500,7 @@ bool mano_d3d11_output_prepare_frame(mano_d3d11_output_t *output,
         release_targets(output);
 
         if (output->swapchain == NULL) {
-            return false;
+            return MANO_ERR_STATE;
         }
 
         const HRESULT resized = output->swapchain->lpVtbl->ResizeBuffers(
@@ -507,18 +509,18 @@ bool mano_d3d11_output_prepare_frame(mano_d3d11_output_t *output,
 
         if (FAILED(resized)) {
             log_error_key(mano_i18n_embedded_key_logSwapchainResizeFailed);
-            return false;
+            return MANO_ERR_STATE;
         }
 
         if (!create_targets(output)) {
-            return false;
+            return MANO_ERR_STATE;
         }
 
         output->swapchain_width = surface.width;
         output->swapchain_height = surface.height;
     }
 
-    return output->target != NULL;
+    return output->target != NULL ? MANO_OK : MANO_ERR_STATE;
 }
 
 void mano_d3d11_output_clear_frame(mano_d3d11_output_t *output,
@@ -568,14 +570,14 @@ void mano_d3d11_output_present(mano_d3d11_output_t *output) {
                                              output->vsync ? 1U : 0U, 0U);
 }
 
-bool mano_d3d11_output_capture_begin(mano_d3d11_output_t *output,
-                                     mano_pixel_size_t surface) {
+mano_status_t mano_d3d11_output_capture_begin(mano_d3d11_output_t *output,
+                                              mano_pixel_size_t surface) {
     if (output == NULL || output->device == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     if (surface.width <= 0 || surface.height <= 0) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (surface.width > D3D11_OUTPUT_MAX_CAPTURE_DIMENSION ||
@@ -586,16 +588,17 @@ bool mano_d3d11_output_capture_begin(mano_d3d11_output_t *output,
             (unsigned int)surface.width, (unsigned int)surface.height,
             D3D11_OUTPUT_MAX_CAPTURE_DIMENSION);
 
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     return mano_d3d11_capture_surface_begin(output->capture, output->device,
                                             output->context, surface);
 }
 
-bool mano_d3d11_output_capture_frame_begin(mano_d3d11_output_t *output) {
+mano_status_t
+mano_d3d11_output_capture_frame_begin(mano_d3d11_output_t *output) {
     if (output == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     return mano_d3d11_capture_surface_frame_begin(output->capture);
@@ -681,10 +684,10 @@ mano_d3d11_output_target_size(const mano_d3d11_output_t *output) {
     return size;
 }
 
-bool mano_d3d11_output_cache_load(mano_d3d11_output_t *output) {
+mano_status_t mano_d3d11_output_cache_load(mano_d3d11_output_t *output) {
     if (output == NULL || output->cache_directory == NULL ||
         output->cache_directory[0] == '\0') {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t directory_size = strlen(output->cache_directory);
@@ -694,8 +697,7 @@ bool mano_d3d11_output_cache_load(mano_d3d11_output_t *output) {
                        sizeof("d3d11.meta") - 1U);
 
     if (meta_path.status != MANO_OK) {
-        free(meta_path.text);
-        return false;
+        return meta_path.status;
     }
 
     const mano_text_result_t meta =
@@ -703,9 +705,9 @@ bool mano_d3d11_output_cache_load(mano_d3d11_output_t *output) {
 
     free(meta_path.text);
 
-    if (meta.status != MANO_OK || meta.text == NULL) {
+    if (meta.status != MANO_OK) {
         free(meta.text);
-        return false;
+        return MANO_ERR_NOT_FOUND;
     }
 
     const char *separator = strchr(meta.text, ' ');
@@ -717,7 +719,7 @@ bool mano_d3d11_output_cache_load(mano_d3d11_output_t *output) {
     }
 
     free(meta.text);
-    return matches;
+    return matches ? MANO_OK : MANO_ERR_NOT_FOUND;
 }
 
 void mano_d3d11_output_cache_store(mano_d3d11_output_t *output) {

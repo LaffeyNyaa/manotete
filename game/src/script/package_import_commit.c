@@ -25,7 +25,8 @@
 
 #include "locales_embedded.h"
 
-void mano_package_import_io_rollback_writes(mano_pending_write_list_t *writes) {
+void mano_package_import_io_rollback_writes(
+    const mano_pending_write_list_t *writes) {
     if (writes == NULL) {
         return;
     }

@@ -4,7 +4,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 
 mano_background_task_set_t *
-mano_script_edit_voice_decoders_of(mano_script_state_t *state) {
+mano_script_edit_voice_decoders_of(const mano_script_state_t *state) {
     if (state == NULL) {
         return NULL;
     }

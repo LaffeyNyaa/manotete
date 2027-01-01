@@ -9,7 +9,7 @@
 /// are owned, NUL-terminated and always non-NULL after a successful read;
 /// release the entry with
 /// `mano_dashscope_voice_entry_destroy`.
-typedef struct mano_dashscope_voice_entry {
+typedef struct {
     char *voice_id;
     char *target_model;
     char *status;
@@ -18,7 +18,7 @@ typedef struct mano_dashscope_voice_entry {
 /// A growable run of enrolled voices, filled page by page while listing.
 /// `items` is allocated by the callee and released with
 /// `mano_dashscope_voice_list_destroy`.
-typedef struct mano_dashscope_voice_list {
+typedef struct {
     mano_dashscope_voice_entry_t *items;
     size_t count;
     size_t capacity;
@@ -29,7 +29,7 @@ typedef struct mano_dashscope_voice_list {
 /// so a swapped pair is a well-formed request that synthesizes the wrong
 /// utterance or speaks another character's line. Every text is borrowed for the
 /// duration of the call.
-typedef struct mano_dashscope_speech {
+typedef struct {
     const char *api_key;
     size_t api_key_size;
     const char *model;
@@ -47,7 +47,7 @@ typedef struct mano_dashscope_speech {
 /// What an enrollment writes into the voice list: the model the voice will
 /// speak with, and the prefix that groups a character's voices. Both texts are
 /// borrowed for the call.
-typedef struct mano_voice_enrollment {
+typedef struct {
     const char *target_model;
     size_t target_model_size;
     const char *prefix;
@@ -58,7 +58,7 @@ typedef struct mano_voice_enrollment {
 /// the point: a reversed pair resolves some other vendor's environment variable
 /// and hands a live key to the wrong service rather than failing. Both texts
 /// are borrowed for the call.
-typedef struct mano_api_key_source {
+typedef struct {
     const char *provider;
     size_t provider_size;
     const char *key;
@@ -69,7 +69,7 @@ typedef struct mano_api_key_source {
 /// the caller releases with
 /// `mano_dashscope_voice_list_destroy`; it holds no entry
 /// when `status` is not OK.
-typedef struct mano_dashscope_voice_list_result {
+typedef struct {
     mano_status_t status;
     mano_dashscope_voice_list_t voices;
 } mano_dashscope_voice_list_result_t;

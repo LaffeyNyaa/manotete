@@ -13,7 +13,7 @@
 /// Paints the black offset copy that shadows the line drawn after it; the copy
 /// reuses the caller's box and style, so wrapping, measurement and reveal land
 /// on the same glyphs.
-void mano_draw_text_shadow(mano_frame_t *frame, const char *text,
+void mano_draw_text_shadow(const mano_frame_t *frame, const char *text,
                            size_t text_size, mano_rect_t box,
                            const mano_text_style_t *style, float alpha);
 

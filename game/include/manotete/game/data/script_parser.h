@@ -15,7 +15,8 @@ typedef struct mano_store mano_store_t;
 /// @param name Folder name of the script.
 /// @param name_size Byte count of `name`.
 /// @return True when the script joined the library.
-bool mano_script_parser_parse_script(mano_store_t *data, const char *directory,
+bool mano_script_parser_parse_script(const mano_store_t *data,
+                                     const char *directory,
                                      size_t directory_size, const char *name,
                                      size_t name_size);
 

@@ -1,4 +1,4 @@
-#ifndef MANO_GAME_DATA_PACKAGE_SHARED_H
+﻿#ifndef MANO_GAME_DATA_PACKAGE_SHARED_H
 #define MANO_GAME_DATA_PACKAGE_SHARED_H
 
 #include <stdbool.h>

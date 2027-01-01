@@ -10,7 +10,7 @@
 
 /// A quad's texture rectangle; one value keeps the four coordinates out of the
 /// same argument group as a texture handle or a scalar.
-typedef struct mano_uvs {
+typedef struct {
     float u0;
     float v0;
     float u1;
@@ -21,7 +21,7 @@ typedef struct mano_uvs {
 /// of its own texture that box maps onto and the share of the incoming side. It
 /// travels with the batch because the shader reads it from the uniform block,
 /// not from the vertices.
-typedef struct mano_crossfade_pair {
+typedef struct {
     mano_texture_id_t previous;
     mano_texture_id_t current;
     mano_rect_t previous_area;
@@ -34,7 +34,7 @@ typedef struct mano_crossfade_pair {
 /// One run of indices that share a clip rectangle and a texture, plus the blend
 /// it paints; `blend` is only read while `has_blend` holds, which is how a
 /// plain batch states that it inherited no cross-fade from the batch before it.
-typedef struct mano_batch {
+typedef struct {
     mano_rect_t clip;
     mano_texture_id_t texture;
     bool has_blend;
@@ -46,7 +46,7 @@ typedef struct mano_batch {
 
 /// One batch's share of a chunk. A batch on its own can exceed the chunk
 /// limits, and only splitting the index stream keeps it drawable.
-typedef struct mano_chunk_part {
+typedef struct {
     size_t batch;
     size_t first;
     size_t count;
@@ -54,31 +54,31 @@ typedef struct mano_chunk_part {
 
 /// The vertices, indices and batches of one frame; each block grows by
 /// doubling.
-typedef struct mano_vertex_array {
+typedef struct {
     mano_vertex_t *items;
     size_t count;
     size_t capacity;
 } mano_vertex_array_t;
 
-typedef struct mano_index_array {
+typedef struct {
     uint32_t *items;
     size_t count;
     size_t capacity;
 } mano_index_array_t;
 
-typedef struct mano_batch_array {
+typedef struct {
     mano_batch_t *items;
     size_t count;
     size_t capacity;
 } mano_batch_array_t;
 
-typedef struct mano_clip_array {
+typedef struct {
     mano_rect_t *items;
     size_t count;
     size_t capacity;
 } mano_clip_array_t;
 
-typedef struct mano_chunk_part_array {
+typedef struct {
     mano_chunk_part_t *items;
     size_t count;
     size_t capacity;
@@ -89,7 +89,7 @@ typedef struct mano_chunk_part_array {
 /// that let one batch split across several chunks without tearing a triangle
 /// apart. A POD aggregate the owner passes by pointer; `release` frees the
 /// blocks it grew.
-typedef struct mano_draw_list_state {
+typedef struct {
     mano_texture_id_t white;
     mano_rect_t viewport;
     int pixel_width;

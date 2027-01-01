@@ -328,33 +328,33 @@ void mano_d3d11_states_destroy(mano_d3d11_states_t *states) {
     free(states);
 }
 
-bool mano_d3d11_states_initialize(mano_d3d11_states_t *states,
-                                  ID3D11Device *device,
-                                  ID3D11DeviceContext *context) {
+mano_status_t mano_d3d11_states_initialize(mano_d3d11_states_t *states,
+                                           ID3D11Device *device,
+                                           ID3D11DeviceContext *context) {
     if (states == NULL || device == NULL || context == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     states->device = device;
     states->context = context;
 
     if (!create_blend_state(states)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     states->depth_state_off = create_depth_state(states);
 
     if (states->depth_state_off == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     if (!create_rasterizer(states) || !create_sampler(states) ||
         !create_input_layout(states) || !create_shaders(states) ||
         !create_uniform_buffers(states)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 void mano_d3d11_states_apply_frame(mano_d3d11_states_t *states,
@@ -397,19 +397,21 @@ void mano_d3d11_states_apply_frame(mano_d3d11_states_t *states,
     states->clip_set = false;
 }
 
-bool mano_d3d11_states_upload_stream(mano_d3d11_states_t *states,
-                                     const void *vertices, size_t vertex_bytes,
-                                     const void *indices, size_t index_bytes) {
+mano_status_t mano_d3d11_states_upload_stream(mano_d3d11_states_t *states,
+                                              const void *vertices,
+                                              size_t vertex_bytes,
+                                              const void *indices,
+                                              size_t index_bytes) {
     if (states == NULL || states->context == NULL || vertices == NULL ||
         indices == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (!ensure_buffer(states, &states->vertex_buffer, &states->vertex_capacity,
                        vertex_bytes, D3D11_BIND_VERTEX_BUFFER) ||
         !ensure_buffer(states, &states->index_buffer, &states->index_capacity,
                        index_bytes, D3D11_BIND_INDEX_BUFFER)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     ID3D11DeviceContext *context = states->context;
@@ -419,7 +421,7 @@ bool mano_d3d11_states_upload_stream(mano_d3d11_states_t *states,
     if (FAILED(context->lpVtbl->Map(context,
                                     (ID3D11Resource *)states->vertex_buffer, 0U,
                                     D3D11_MAP_WRITE_DISCARD, 0U, &mapped))) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     memcpy(mapped.pData, vertices, vertex_bytes);
@@ -432,7 +434,7 @@ bool mano_d3d11_states_upload_stream(mano_d3d11_states_t *states,
     if (FAILED(context->lpVtbl->Map(context,
                                     (ID3D11Resource *)states->index_buffer, 0U,
                                     D3D11_MAP_WRITE_DISCARD, 0U, &mapped))) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     memcpy(mapped.pData, indices, index_bytes);
@@ -447,7 +449,7 @@ bool mano_d3d11_states_upload_stream(mano_d3d11_states_t *states,
     context->lpVtbl->IASetIndexBuffer(context, states->index_buffer,
                                       DXGI_FORMAT_R32_UINT, 0U);
 
-    return true;
+    return MANO_OK;
 }
 
 void mano_d3d11_states_use_pipeline(mano_d3d11_states_t *states,
@@ -662,14 +664,14 @@ void mano_d3d11_states_texture_destroy(uintptr_t handle) {
     view->lpVtbl->Release(view);
 }
 
-bool mano_d3d11_states_texture_update(mano_d3d11_states_t *states,
-                                      uintptr_t handle,
-                                      mano_texture_format_t format,
-                                      mano_texture_rect_t region,
-                                      const uint8_t *pixels) {
+mano_status_t mano_d3d11_states_texture_update(mano_d3d11_states_t *states,
+                                               uintptr_t handle,
+                                               mano_texture_format_t format,
+                                               mano_texture_rect_t region,
+                                               const uint8_t *pixels) {
     if (states == NULL || states->context == NULL || handle == 0U ||
         pixels == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     ID3D11ShaderResourceView *view = view_from_handle(handle);
@@ -689,7 +691,7 @@ bool mano_d3d11_states_texture_update(mano_d3d11_states_t *states,
         log_two(mano_i18n_embedded_key_logD3dTextureUpdateFailed,
                 (unsigned int)region.width, (unsigned int)region.height);
 
-        return false;
+        return MANO_ERR_STATE;
     }
 
     D3D11_BOX box;
@@ -706,7 +708,7 @@ bool mano_d3d11_states_texture_update(mano_d3d11_states_t *states,
         region.width * texel_bytes(format), 0U);
 
     MANO_D3D11_RELEASE(texture);
-    return true;
+    return MANO_OK;
 }
 
 uint32_t mano_d3d11_states_warmup_steps(void) { return 1U; }

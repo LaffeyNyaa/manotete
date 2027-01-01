@@ -43,7 +43,7 @@ static void draw_start_hint(mano_frame_t *frame,
     }
 }
 
-void mano_new_game_footer_drop_role_modals(mano_game_t *game,
+void mano_new_game_footer_drop_role_modals(const mano_game_t *game,
                                            mano_new_game_state_t *state) {
     state->role_add_open = false;
     state->role_add_choice = (mano_dropdown_state_t){0};
@@ -55,9 +55,10 @@ void mano_new_game_footer_drop_role_modals(mano_game_t *game,
     }
 }
 
-void mano_new_game_footer_draw(mano_frame_t *frame, mano_game_t *game,
-                               mano_rect_t footer, bool map_selected,
-                               bool map_has_scenes, bool ready) {
+void mano_new_game_footer_draw(const mano_frame_t *frame,
+                               const mano_game_t *game, mano_rect_t footer,
+                               bool map_selected, bool map_has_scenes,
+                               bool ready) {
     const mano_lobby_state_t *lobby =
         mano_lobby_form_state_const(mano_game_lobby(game));
 

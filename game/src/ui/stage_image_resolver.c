@@ -42,8 +42,8 @@ bool mano_stage_image_resolver_resolve(const mano_renderer_t *gpu,
     return true;
 }
 
-bool mano_stage_image_resolver_resolve_path(mano_game_t *game, const char *path,
-                                            size_t path_size,
+bool mano_stage_image_resolver_resolve_path(const mano_game_t *game,
+                                            const char *path, size_t path_size,
                                             mano_play_stage_image_t *image) {
     if (image == NULL) {
         return false;

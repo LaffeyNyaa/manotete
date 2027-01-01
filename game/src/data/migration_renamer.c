@@ -58,7 +58,7 @@ static bool claim_folded(mano_asset_list_t *taken, const char *folded) {
     return true;
 }
 
-mano_status_t mano_migration_renamer_unique_name(mano_asset_list_t *taken,
+mano_status_t mano_migration_renamer_unique_name(const mano_asset_list_t *taken,
                                                  const char *base,
                                                  size_t base_size, char **out) {
     if (taken == NULL || out == NULL || (base == NULL && base_size != 0U)) {
@@ -179,7 +179,7 @@ bool mano_migration_renamer_script_name_changed(
 }
 
 bool mano_migration_renamer_stage_folder_moves(
-    mano_store_t *data, mano_migration_transaction_t *journal,
+    const mano_store_t *data, const mano_migration_transaction_t *journal,
     const char *category, size_t category_size, const mano_asset_list_t *ids,
     const mano_asset_list_t *desired) {
     if (data == NULL || journal == NULL || category == NULL || ids == NULL ||
@@ -236,8 +236,8 @@ bool mano_migration_renamer_stage_folder_moves(
     return true;
 }
 
-bool mano_migration_renamer_rename_character(mano_store_t *data,
-                                             mano_character_t *item,
+bool mano_migration_renamer_rename_character(const mano_store_t *data,
+                                             const mano_character_t *item,
                                              const char *desired,
                                              size_t desired_size) {
     if (data == NULL || item == NULL ||
@@ -255,7 +255,8 @@ bool mano_migration_renamer_rename_character(mano_store_t *data,
     return mano_store_character_save(data, item);
 }
 
-bool mano_migration_renamer_rename_map(mano_store_t *data, mano_map_t *item,
+bool mano_migration_renamer_rename_map(const mano_store_t *data,
+                                       const mano_map_t *item,
                                        const char *desired,
                                        size_t desired_size) {
     if (data == NULL || item == NULL ||
@@ -273,8 +274,8 @@ bool mano_migration_renamer_rename_map(mano_store_t *data, mano_map_t *item,
     return mano_store_map_save(data, item);
 }
 
-bool mano_migration_renamer_rename_script(mano_store_t *data,
-                                          mano_script_document_t *item,
+bool mano_migration_renamer_rename_script(const mano_store_t *data,
+                                          const mano_script_document_t *item,
                                           const char *desired,
                                           size_t desired_size,
                                           const mano_id_pair_list_t *characters,

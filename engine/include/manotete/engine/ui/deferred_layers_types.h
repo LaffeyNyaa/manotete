@@ -10,14 +10,14 @@
 typedef void (*mano_deferred_layer_callback_t)(void *userdata);
 
 /// One queued layer: the callback and the context it is invoked with.
-typedef struct mano_deferred_entry {
+typedef struct {
     mano_deferred_layer_callback_t callback;
     void *userdata;
 } mano_deferred_entry_t;
 
 /// A growable list of queued layers, swapped out for a sweep; the caller owns
 /// the block after `take` and returns it with `release`.
-typedef struct mano_deferred_entries {
+typedef struct {
     mano_deferred_entry_t *items;
     size_t count;
     size_t capacity;

@@ -25,13 +25,13 @@ static const uint32_t BAKE_MAX_ENTRIES = 200000U;
 static const uint32_t BAKE_MAX_TEXEL_SIDE = 1024U;
 static const size_t BAKE_HEADER_SIZE = 24U;
 
-typedef struct mano_byte_writer {
+typedef struct {
     uint8_t *data;
     size_t size;
     size_t capacity;
 } mano_byte_writer_t;
 
-typedef struct mano_byte_reader {
+typedef struct {
     const uint8_t *data;
     size_t size;
     size_t at;
@@ -44,14 +44,14 @@ static void writer_release(mano_byte_writer_t *writer) {
     writer->capacity = 0U;
 }
 
-static bool writer_append(mano_byte_writer_t *writer, const uint8_t *bytes,
-                          size_t size) {
+static mano_status_t writer_append(mano_byte_writer_t *writer,
+                                   const uint8_t *bytes, size_t size) {
     if (size == 0U) {
-        return true;
+        return MANO_OK;
     }
 
     if (size > BAKE_MAX_RAW_BYTES - writer->size) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     const size_t needed = writer->size + size;
@@ -66,7 +66,7 @@ static bool writer_append(mano_byte_writer_t *writer, const uint8_t *bytes,
         uint8_t *block = (uint8_t *)realloc(writer->data, grown);
 
         if (block == NULL) {
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         writer->data = block;
@@ -76,101 +76,101 @@ static bool writer_append(mano_byte_writer_t *writer, const uint8_t *bytes,
     memcpy(writer->data + writer->size, bytes, size);
     writer->size = needed;
 
-    return true;
+    return MANO_OK;
 }
 
-static bool writer_u8(mano_byte_writer_t *writer, uint8_t value) {
+static mano_status_t writer_u8(mano_byte_writer_t *writer, uint8_t value) {
     return writer_append(writer, &value, 1U);
 }
 
-static bool writer_u16(mano_byte_writer_t *writer, uint16_t value) {
+static mano_status_t writer_u16(mano_byte_writer_t *writer, uint16_t value) {
     uint8_t bytes[2];
     mano_bytes_put_u16_le(bytes, value);
     return writer_append(writer, bytes, sizeof(bytes));
 }
 
-static bool writer_u32(mano_byte_writer_t *writer, uint32_t value) {
+static mano_status_t writer_u32(mano_byte_writer_t *writer, uint32_t value) {
     uint8_t bytes[4];
     mano_bytes_put_u32_le(bytes, value);
     return writer_append(writer, bytes, sizeof(bytes));
 }
 
-static bool writer_u64(mano_byte_writer_t *writer, uint64_t value) {
+static mano_status_t writer_u64(mano_byte_writer_t *writer, uint64_t value) {
     uint8_t bytes[8];
     mano_bytes_put_u64_le(bytes, value);
     return writer_append(writer, bytes, sizeof(bytes));
 }
 
-static bool writer_f32(mano_byte_writer_t *writer, float value) {
+static mano_status_t writer_f32(mano_byte_writer_t *writer, float value) {
     uint32_t bits = 0U;
     memcpy(&bits, &value, sizeof(bits));
     return writer_u32(writer, bits);
 }
 
-static bool reader_take(mano_byte_reader_t *reader, size_t size,
-                        const uint8_t **out) {
+static mano_status_t reader_take(mano_byte_reader_t *reader, size_t size,
+                                 const uint8_t **out) {
     if (size > reader->size - reader->at) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     *out = reader->data + reader->at;
     reader->at += size;
-    return true;
+    return MANO_OK;
 }
 
-static bool reader_u8(mano_byte_reader_t *reader, uint32_t *out) {
+static mano_status_t reader_u8(mano_byte_reader_t *reader, uint32_t *out) {
     const uint8_t *part = NULL;
 
-    if (!reader_take(reader, 1U, &part)) {
-        return false;
+    if (reader_take(reader, 1U, &part) != MANO_OK) {
+        return MANO_ERR_PARSE;
     }
 
     *out = part[0];
-    return true;
+    return MANO_OK;
 }
 
-static bool reader_u16(mano_byte_reader_t *reader, uint32_t *out) {
+static mano_status_t reader_u16(mano_byte_reader_t *reader, uint32_t *out) {
     const uint8_t *part = NULL;
 
-    if (!reader_take(reader, 2U, &part)) {
-        return false;
+    if (reader_take(reader, 2U, &part) != MANO_OK) {
+        return MANO_ERR_PARSE;
     }
 
     *out = mano_bytes_get_u16_le(part);
-    return true;
+    return MANO_OK;
 }
 
-static bool reader_u32(mano_byte_reader_t *reader, uint32_t *out) {
+static mano_status_t reader_u32(mano_byte_reader_t *reader, uint32_t *out) {
     const uint8_t *part = NULL;
 
-    if (!reader_take(reader, 4U, &part)) {
-        return false;
+    if (reader_take(reader, 4U, &part) != MANO_OK) {
+        return MANO_ERR_PARSE;
     }
 
     *out = mano_bytes_get_u32_le(part);
-    return true;
+    return MANO_OK;
 }
 
-static bool reader_u64(mano_byte_reader_t *reader, uint64_t *out) {
+static mano_status_t reader_u64(mano_byte_reader_t *reader, uint64_t *out) {
     const uint8_t *part = NULL;
 
-    if (!reader_take(reader, 8U, &part)) {
-        return false;
+    if (reader_take(reader, 8U, &part) != MANO_OK) {
+        return MANO_ERR_PARSE;
     }
 
     *out = mano_bytes_get_u64_le(part);
-    return true;
+    return MANO_OK;
 }
 
-static bool reader_f32(mano_byte_reader_t *reader, float *out) {
+static mano_status_t reader_f32(mano_byte_reader_t *reader, float *out) {
     uint32_t bits = 0U;
 
-    if (!reader_u32(reader, &bits)) {
-        return false;
+    if (reader_u32(reader, &bits) != MANO_OK) {
+        return MANO_ERR_PARSE;
     }
 
     memcpy(out, &bits, sizeof(bits));
-    return true;
+    return MANO_OK;
 }
 
 static uint64_t mix_number(uint64_t value, int64_t number) {
@@ -298,20 +298,21 @@ mano_font_bake_encode(uint64_t fingerprint,
         const uint32_t texel_height =
             shows ? (uint32_t)glyph->texel_height : 0U;
 
-        ok = writer_u64(&raw, key) && writer_u8(&raw, shows ? 1U : 0U) &&
-             writer_u16(&raw, (uint16_t)texel_width) &&
-             writer_u16(&raw, (uint16_t)texel_height) &&
-             writer_f32(&raw, glyph->advance) &&
-             writer_f32(&raw, glyph->width) &&
-             writer_f32(&raw, glyph->height) &&
-             writer_f32(&raw, glyph->bearing_x) &&
-             writer_f32(&raw, glyph->bearing_y);
+        ok = writer_u64(&raw, key) == MANO_OK &&
+             writer_u8(&raw, shows ? 1U : 0U) == MANO_OK &&
+             writer_u16(&raw, (uint16_t)texel_width) == MANO_OK &&
+             writer_u16(&raw, (uint16_t)texel_height) == MANO_OK &&
+             writer_f32(&raw, glyph->advance) == MANO_OK &&
+             writer_f32(&raw, glyph->width) == MANO_OK &&
+             writer_f32(&raw, glyph->height) == MANO_OK &&
+             writer_f32(&raw, glyph->bearing_x) == MANO_OK &&
+             writer_f32(&raw, glyph->bearing_y) == MANO_OK;
 
         if (ok && shows) {
             const size_t texels = (size_t)texel_width * (size_t)texel_height;
 
             ok = glyph->texels != NULL && texels == glyph->texel_size &&
-                 writer_append(&raw, glyph->texels, texels);
+                 writer_append(&raw, glyph->texels, texels) == MANO_OK;
         }
     }
 
@@ -339,11 +340,12 @@ mano_font_bake_encode(uint64_t fingerprint,
 
     mano_byte_writer_t file = {NULL, 0U, 0U};
 
-    ok = writer_u32(&file, BAKE_FILE_MAGIC) &&
-         writer_u32(&file, BAKE_FILE_FORMAT) &&
-         writer_u64(&file, fingerprint) && writer_u32(&file, (uint32_t)count) &&
-         writer_u32(&file, raw_size) &&
-         writer_append(&file, compressed.data, compressed.size);
+    ok = writer_u32(&file, BAKE_FILE_MAGIC) == MANO_OK &&
+         writer_u32(&file, BAKE_FILE_FORMAT) == MANO_OK &&
+         writer_u64(&file, fingerprint) == MANO_OK &&
+         writer_u32(&file, (uint32_t)count) == MANO_OK &&
+         writer_u32(&file, raw_size) == MANO_OK &&
+         writer_append(&file, compressed.data, compressed.size) == MANO_OK;
 
     free(compressed.data);
 
@@ -378,11 +380,11 @@ mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
     uint32_t count = 0U;
     uint32_t raw_size = 0U;
 
-    if (!reader_u32(&header, &magic) || magic != BAKE_FILE_MAGIC ||
-        !reader_u32(&header, &format) || format != BAKE_FILE_FORMAT ||
-        !reader_u64(&header, &stored) || stored != fingerprint ||
-        !reader_u32(&header, &count) || count == 0U ||
-        count > BAKE_MAX_ENTRIES || !reader_u32(&header, &raw_size) ||
+    if (reader_u32(&header, &magic) != MANO_OK || magic != BAKE_FILE_MAGIC ||
+        reader_u32(&header, &format) != MANO_OK || format != BAKE_FILE_FORMAT ||
+        reader_u64(&header, &stored) != MANO_OK || stored != fingerprint ||
+        reader_u32(&header, &count) != MANO_OK || count == 0U ||
+        count > BAKE_MAX_ENTRIES || reader_u32(&header, &raw_size) != MANO_OK ||
         raw_size == 0U || raw_size > BAKE_MAX_RAW_BYTES) {
         return MANO_ERR_PARSE;
     }
@@ -412,11 +414,15 @@ mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
         float bearing_x = 0.0F;
         float bearing_y = 0.0F;
 
-        ok = reader_u64(&rows, &key) && reader_u8(&rows, &visible) &&
-             reader_u16(&rows, &width) && reader_u16(&rows, &height) &&
-             reader_f32(&rows, &advance) && reader_f32(&rows, &glyph_width) &&
-             reader_f32(&rows, &glyph_height) &&
-             reader_f32(&rows, &bearing_x) && reader_f32(&rows, &bearing_y);
+        ok = reader_u64(&rows, &key) == MANO_OK &&
+             reader_u8(&rows, &visible) == MANO_OK &&
+             reader_u16(&rows, &width) == MANO_OK &&
+             reader_u16(&rows, &height) == MANO_OK &&
+             reader_f32(&rows, &advance) == MANO_OK &&
+             reader_f32(&rows, &glyph_width) == MANO_OK &&
+             reader_f32(&rows, &glyph_height) == MANO_OK &&
+             reader_f32(&rows, &bearing_x) == MANO_OK &&
+             reader_f32(&rows, &bearing_y) == MANO_OK;
 
         const uint64_t face = key >> 32U;
         const uint32_t codepoint = (uint32_t)key;
@@ -433,7 +439,7 @@ mano_status_t mano_font_bake_decode(uint64_t fingerprint, const uint8_t *data,
         const uint8_t *texels = NULL;
         const size_t texel_count = (size_t)width * (size_t)height;
 
-        if (shows && !reader_take(&rows, texel_count, &texels)) {
+        if (shows && reader_take(&rows, texel_count, &texels) != MANO_OK) {
             ok = false;
             break;
         }

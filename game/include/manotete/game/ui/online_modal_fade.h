@@ -8,18 +8,19 @@
 
 /// Advances the fade of one online configuration modal toward what its open
 /// and closing flags ask for.
-void mano_online_modal_fade_advance_config(mano_online_config_modal_t *modal,
-                                           float delta);
+void mano_online_modal_fade_advance_config(
+    const mano_online_config_modal_t *modal, float delta);
 
 /// Advances the fade of the cloned voice modal and its delete confirmation.
-void mano_online_modal_fade_advance_voices(mano_online_voices_modal_t *modal,
-                                           float delta);
+void mano_online_modal_fade_advance_voices(
+    const mano_online_voices_modal_t *modal, float delta);
 
 /// Releases the state a configuration modal held once its fade out ended.
 void mano_online_modal_fade_release_config(mano_online_config_modal_t *modal);
 
 /// Marks every queued voice operation unwanted.
-void mano_online_modal_fade_cancel_jobs(mano_online_voices_modal_t *modal);
+void mano_online_modal_fade_cancel_jobs(
+    const mano_online_voices_modal_t *modal);
 
 /// Releases the state a cloned voice modal held once its fade out ended.
 void mano_online_modal_fade_release_voices(mano_online_voices_modal_t *modal);

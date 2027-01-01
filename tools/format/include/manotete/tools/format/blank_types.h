@@ -7,27 +7,27 @@
 #include "manotete/tools/format/status.h"
 
 /// Which block edge a line opens or closes.
-typedef enum mano_blank_kind_t {
+typedef enum {
     MANO_BLANK_KIND_NONE = 0,
     MANO_BLANK_KIND_STATEMENT,
     MANO_BLANK_KIND_DEFINITION
 } mano_blank_kind_t;
 
 /// An inclusive line range.
-typedef struct mano_blank_range_t {
+typedef struct {
     size_t first;
     size_t last;
 } mano_blank_range_t;
 
 /// A brace pair span; ``function`` marks a body holding statements.
-typedef struct mano_blank_pair_t {
+typedef struct {
     size_t open;
     size_t close;
     bool function;
 } mano_blank_pair_t;
 
 /// A statement span with its attached comment group and shape.
-typedef struct mano_blank_unit_t {
+typedef struct {
     size_t start;
     size_t end;
     size_t head;
@@ -37,7 +37,7 @@ typedef struct mano_blank_unit_t {
 
 /// One source file split into lines with the lexical facts the pass needs.
 /// All arrays are parallel to ``lines`` and owned together.
-typedef struct mano_blank_state_t {
+typedef struct {
     char **lines;
     char **codes;
     size_t line_count;
@@ -50,7 +50,7 @@ typedef struct mano_blank_state_t {
 } mano_blank_state_t;
 
 /// Which line edges open or close a block, plus the body-shape facts.
-typedef struct mano_blank_blocks_t {
+typedef struct {
     unsigned char *opens;
     unsigned char *closes;
     bool *continuations;
@@ -68,14 +68,14 @@ typedef struct mano_blank_blocks_t {
 } mano_blank_blocks_t;
 
 /// One line's masking output, grown as the masker walks the written line.
-typedef struct mano_blank_line_buffer_t {
+typedef struct {
     char *data;
     size_t size;
     size_t capacity;
 } mano_blank_line_buffer_t;
 
 /// The language-specific hooks the shared blank-line planner runs on.
-typedef struct mano_blank_rules_t {
+typedef struct {
     mano_status_t (*read)(const char *text, mano_blank_state_t *state);
 
     mano_status_t (*units)(const mano_blank_state_t *state,

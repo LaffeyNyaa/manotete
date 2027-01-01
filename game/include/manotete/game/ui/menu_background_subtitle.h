@@ -35,7 +35,7 @@ bool mano_menu_subtitle_scene(const mano_menu_subtitle_t *subtitle,
                               int *out_scene);
 
 /// Draws the line over the stage with its 1dp black offset copy.
-void mano_menu_subtitle_draw(mano_frame_t *frame,
+void mano_menu_subtitle_draw(const mano_frame_t *frame,
                              const mano_menu_subtitle_t *subtitle);
 
 #endif // MANO_GAME_UI_MENU_BACKGROUND_SUBTITLE_H

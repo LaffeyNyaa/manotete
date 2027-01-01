@@ -313,7 +313,7 @@ static bool stage_category(mano_store_t *data,
     return ok;
 }
 
-mano_startup_renames_t mano_migration_migrate_store(mano_store_t *data) {
+mano_startup_renames_t mano_migration_migrate_store(const mano_store_t *data) {
     mano_startup_renames_t empty = {0};
 
     if (data == NULL) {

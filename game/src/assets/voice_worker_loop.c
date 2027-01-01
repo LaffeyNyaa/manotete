@@ -1,4 +1,4 @@
-#include "manotete/game/assets/voice_worker_loop.h"
+﻿#include "manotete/game/assets/voice_worker_loop.h"
 
 #include <stdbool.h>
 #include <stddef.h>

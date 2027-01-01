@@ -182,7 +182,7 @@ static void character_restore(void *entity, const void *original) {
     (void)mano_character_clone(original, entity);
 }
 
-const char *mano_rename_character(mano_store_t *store, size_t index,
+const char *mano_rename_character(const mano_store_t *store, size_t index,
                                   const char *name, size_t name_size) {
     if (store == NULL || index >= mano_store_characters(store)->count) {
         return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
@@ -275,8 +275,8 @@ static void map_restore(void *entity, const void *original) {
     (void)mano_map_clone(original, entity);
 }
 
-const char *mano_rename_map(mano_store_t *store, size_t index, const char *name,
-                            size_t name_size) {
+const char *mano_rename_map(const mano_store_t *store, size_t index,
+                            const char *name, size_t name_size) {
     if (store == NULL || index >= mano_store_maps(store)->count) {
         return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);
     }
@@ -368,7 +368,7 @@ static void script_restore(void *entity, const void *original) {
     (void)mano_script_document_clone(original, entity);
 }
 
-const char *mano_rename_script(mano_store_t *store, size_t index,
+const char *mano_rename_script(const mano_store_t *store, size_t index,
                                const char *name, size_t name_size) {
     if (store == NULL || index >= mano_store_scripts(store)->count) {
         return mano_locale_instance_tr(mano_i18n_embedded_key_errRenameFailed);

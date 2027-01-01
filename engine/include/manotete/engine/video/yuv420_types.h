@@ -4,7 +4,7 @@
 /// The geometry a codec lays a picture out with: the displayed size plus the
 /// luma row stride and slice height the buffer was configured with. Bundled
 /// because these four ints describe one layout, not four free choices.
-typedef struct mano_yuv420_layout {
+typedef struct {
     int width;
     int height;
     int stride;

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/media/audio.h"
@@ -190,8 +191,8 @@ mano_status_t mano_play_room_append_history(mano_play_room_t *room,
 
         if (last->speaker == speaker->info.id && last->distant == distant &&
             last->voiced == voiced && last->preset_voiced == preset_voiced &&
-            mano_play_room_history_panel_append_merged_line(last, text,
-                                                            text_size)) {
+            mano_play_room_history_panel_append_merged_line(
+                last, text, text_size) == MANO_OK) {
             if (voiced) {
                 (void)mano_play_uint32_list_push(&last->utterances, utterance);
 
@@ -476,7 +477,7 @@ mano_play_room_restore_history(mano_play_room_t *room,
                 last->preset_voiced == preset_voiced &&
                 last->utterances.count == 0U &&
                 mano_play_room_history_panel_append_merged_line(
-                    last, clean.text, strlen(clean.text))) {
+                    last, clean.text, strlen(clean.text)) == MANO_OK) {
                 changed = true;
                 free(name.text);
                 free(clean.text);

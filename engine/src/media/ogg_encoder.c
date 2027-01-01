@@ -24,7 +24,7 @@
 // First block the byte sink allocates; later appends double it.
 #define MANO_OGG_ENCODER_MIN_CAPACITY 4096U
 
-typedef enum ogg_encoder_stage {
+typedef enum {
     OGG_ENCODER_STAGE_NONE = 0,
     OGG_ENCODER_STAGE_INFO,
     OGG_ENCODER_STAGE_COMMENT,

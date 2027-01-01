@@ -197,7 +197,7 @@ mano_rect_t mano_play_overlay_body(const mano_frame_t *frame) {
     };
 }
 
-float mano_play_button_width(mano_frame_t *frame, const char *label,
+float mano_play_button_width(const mano_frame_t *frame, const char *label,
                              size_t size) {
     const mano_text_style_t style =
         mano_make_text_style(MANO_THEME_BODY_SIZE, mano_theme_body_text,
@@ -210,9 +210,9 @@ float mano_play_button_width(mano_frame_t *frame, const char *label,
     return measured + 34.0F;
 }
 
-float mano_play_label(mano_frame_t *frame, mano_rect_t box, const char *text,
-                      size_t size, int font_size, mano_color_t tint,
-                      mano_text_align_t align) {
+float mano_play_label(const mano_frame_t *frame, mano_rect_t box,
+                      const char *text, size_t size, int font_size,
+                      mano_color_t tint, mano_text_align_t align) {
     const mano_text_style_t style =
         mano_make_text_style(font_size, tint, align, 0.0F, MANO_FONT_FACE_BODY);
 
@@ -222,7 +222,7 @@ float mano_play_label(mano_frame_t *frame, mano_rect_t box, const char *text,
         &style);
 }
 
-float mano_play_label_elided(mano_frame_t *frame, mano_rect_t box,
+float mano_play_label_elided(const mano_frame_t *frame, mano_rect_t box,
                              const char *text, size_t size, int font_size,
                              mano_color_t tint, mano_text_align_t align) {
     const mano_text_style_t style = mano_make_text_style(
@@ -245,9 +245,9 @@ float mano_play_label_elided(mano_frame_t *frame, mano_rect_t box,
     return mano_play_label(frame, box, text, size, font_size, tint, align);
 }
 
-void mano_play_text_shadow(mano_frame_t *frame, const char *text, size_t size,
-                           mano_rect_t box, const mano_text_style_t *style,
-                           float alpha) {
+void mano_play_text_shadow(const mano_frame_t *frame, const char *text,
+                           size_t size, mano_rect_t box,
+                           const mano_text_style_t *style, float alpha) {
     if (style == NULL || alpha <= 0.0F) {
         return;
     }
@@ -263,7 +263,8 @@ void mano_play_text_shadow(mano_frame_t *frame, const char *text, size_t size,
                           &shadow);
 }
 
-void mano_play_pane_face(mano_frame_t *frame, mano_rect_t pane, float opacity) {
+void mano_play_pane_face(const mano_frame_t *frame, mano_rect_t pane,
+                         float opacity) {
     const mano_corners_t radius = mano_uniform_corners(MANO_THEME_CARD_RADIUS);
 
     mano_draw_list_t *draw =
@@ -278,7 +279,7 @@ void mano_play_pane_face(mano_frame_t *frame, mano_rect_t pane, float opacity) {
                           radius, MANO_THEME_STROKE);
 }
 
-bool mano_play_row_face(mano_frame_t *frame, mano_widget_id_t id,
+bool mano_play_row_face(const mano_frame_t *frame, mano_widget_id_t id,
                         mano_rect_t box, bool enabled, bool selected,
                         float opacity) {
     mano_widget_state_t *state = mano_frame_state(frame, id);
@@ -323,7 +324,7 @@ bool mano_play_row_face(mano_frame_t *frame, mano_widget_id_t id,
                                      0U, &style);
 }
 
-float mano_play_empty_state(mano_frame_t *frame, mano_rect_t body,
+float mano_play_empty_state(const mano_frame_t *frame, mano_rect_t body,
                             const char *text, size_t size, float opacity) {
     return mano_play_label(
         frame,
@@ -338,7 +339,7 @@ float mano_play_empty_state(mano_frame_t *frame, mano_rect_t body,
         MANO_TEXT_ALIGN_LEFT);
 }
 
-void mano_play_scroll_reset_when_hidden(mano_frame_t *frame,
+void mano_play_scroll_reset_when_hidden(const mano_frame_t *frame,
                                         const mano_fade_t *fade, bool open,
                                         mano_widget_id_t id) {
     if (!open && !mano_play_fade_visible(fade)) {
@@ -346,7 +347,7 @@ void mano_play_scroll_reset_when_hidden(mano_frame_t *frame,
     }
 }
 
-mano_status_t mano_play_elided(mano_frame_t *frame, const char *text,
+mano_status_t mano_play_elided(const mano_frame_t *frame, const char *text,
                                size_t size, int font_size, float width,
                                char **out) {
     if (out == NULL) {
@@ -460,7 +461,7 @@ mano_play_modal_list_layout(mano_play_modal_layout_input_t input) {
     };
 }
 
-bool mano_play_resolve_stage_image(mano_game_t *game, const char *path,
+bool mano_play_resolve_stage_image(const mano_game_t *game, const char *path,
                                    size_t path_size,
                                    mano_play_stage_image_t *out) {
     if (out == NULL) {
@@ -492,7 +493,7 @@ bool mano_play_resolve_stage_image(mano_game_t *game, const char *path,
     return true;
 }
 
-void mano_play_draw_stage_background(mano_frame_t *frame,
+void mano_play_draw_stage_background(const mano_frame_t *frame,
                                      mano_play_stage_image_t background) {
     if (background.texture == MANO_TEXTURE_NONE || background.width <= 0.0F ||
         background.height <= 0.0F) {

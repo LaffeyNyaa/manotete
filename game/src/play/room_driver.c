@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 
 void mano_play_script_entry_destroy(mano_play_script_entry_t *entry) {

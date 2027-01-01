@@ -34,15 +34,15 @@ typedef struct mano_bots_row_styles {
 } mano_bots_row_styles_t;
 
 /// Draws the empty conversation pane.
-void mano_bots_conversation_draw_empty(mano_frame_t *frame, mano_rect_t pane,
-                                       float opacity);
+void mano_bots_conversation_draw_empty(const mano_frame_t *frame,
+                                       mano_rect_t pane, float opacity);
 
 /// Draws the conversation pane of one computer player: replies on the left,
 /// heard lines on the right, and tool and observed lines centered.
-void mano_bots_conversation_draw(mano_frame_t *frame,
+void mano_bots_conversation_draw(const mano_frame_t *frame,
                                  const mano_bot_info_t *bot,
-                                 mano_bot_window_view_t *view, mano_rect_t pane,
-                                 bool ready, float opacity,
-                                 mano_play_room_driver_t *driver);
+                                 const mano_bot_window_view_t *view,
+                                 mano_rect_t pane, bool ready, float opacity,
+                                 const mano_play_room_driver_t *driver);
 
 #endif // MANO_GAME_UI_BOTS_CONVERSATION_H

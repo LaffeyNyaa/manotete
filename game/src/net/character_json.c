@@ -35,7 +35,7 @@ static void parse_expressions(const mano_json_t *root,
 
         if (mano_json_fields_has_boolean(item, FIELD("non_humanoid")) &&
             mano_json_fields_read_boolean(item, FIELD("non_humanoid"),
-                                          &non_humanoid)) {
+                                          &non_humanoid) == MANO_OK) {
             entry.has_non_humanoid = true;
             entry.non_humanoid = non_humanoid;
         }
@@ -159,10 +159,10 @@ void mano_character_json_destroy(mano_character_json_t *parsed) {
     MANO_NET_LIST_DESTROY(&parsed->terms);
 }
 
-bool mano_parse_character_json(const char *text, size_t size,
-                               mano_character_json_t *out) {
+mano_status_t mano_parse_character_json(const char *text, size_t size,
+                                        mano_character_json_t *out) {
     if (out == NULL) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     memset(out, 0, sizeof(*out));
@@ -172,7 +172,7 @@ bool mano_parse_character_json(const char *text, size_t size,
     if (mano_json_parse(text, size, &root) != MANO_OK || root == NULL ||
         root->kind != MANO_JSON_OBJECT) {
         mano_json_destroy(root);
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     if (mano_json_fields_has_string(root, FIELD("name"))) {
@@ -190,7 +190,8 @@ bool mano_parse_character_json(const char *text, size_t size,
 
     int gender = 0;
 
-    if (mano_json_fields_read_numeric_int(root, FIELD("gender"), &gender)) {
+    if (mano_json_fields_read_numeric_int(root, FIELD("gender"), &gender) ==
+        MANO_OK) {
         if (gender < 0) {
             gender = 0;
         } else if (gender > MANO_GENDER_OTHER) {
@@ -204,7 +205,8 @@ bool mano_parse_character_json(const char *text, size_t size,
     bool humanoid = false;
 
     if (mano_json_fields_has_boolean(root, FIELD("humanoid")) &&
-        mano_json_fields_read_boolean(root, FIELD("humanoid"), &humanoid)) {
+        mano_json_fields_read_boolean(root, FIELD("humanoid"), &humanoid) ==
+            MANO_OK) {
         out->has_humanoid = true;
         out->humanoid = humanoid;
     }
@@ -212,7 +214,7 @@ bool mano_parse_character_json(const char *text, size_t size,
     int language = 0;
 
     if (mano_json_fields_read_numeric_int(root, FIELD("tts_language"),
-                                          &language)) {
+                                          &language) == MANO_OK) {
         if (language < 0) {
             language = 0;
         } else if (language >= MANO_TTS_LANGUAGE_COUNT) {
@@ -241,5 +243,5 @@ bool mano_parse_character_json(const char *text, size_t size,
     parse_terms(root, &out->terms);
 
     mano_json_destroy(root);
-    return true;
+    return MANO_OK;
 }

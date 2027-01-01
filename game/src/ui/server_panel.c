@@ -23,7 +23,8 @@ static const mano_play_room_t *active_room(mano_game_t *game) {
     return session != NULL ? mano_session_room_const(session) : NULL;
 }
 
-void mano_server_panel_draw_server_thumb(mano_game_t *game, mano_frame_t *frame,
+void mano_server_panel_draw_server_thumb(const mano_game_t *game,
+                                         const mano_frame_t *frame,
                                          mano_rect_t box, float opacity) {
     const mano_play_room_t *room = active_room(game);
     const char *thumbnail = room != NULL ? room->map.thumbnail : NULL;
@@ -74,8 +75,8 @@ void mano_server_panel_draw_server_thumb(mano_game_t *game, mano_frame_t *frame,
     mano_screen_draw_image(frame, &image, box, image_style);
 }
 
-void mano_server_panel_draw_server_summary(mano_game_t *game,
-                                           mano_frame_t *frame,
+void mano_server_panel_draw_server_summary(const mano_game_t *game,
+                                           const mano_frame_t *frame,
                                            mano_rect_t body, float opacity) {
     const mano_play_room_t *room = active_room(game);
 
@@ -142,7 +143,7 @@ void mano_server_panel_draw_server_summary(mano_game_t *game,
 }
 
 float mano_server_panel_draw_common_admin_buttons(
-    mano_frame_t *frame, mano_play_view_state_t *state,
+    const mano_frame_t *frame, mano_play_view_state_t *state,
     const mano_play_room_t *room, mano_rect_t body,
     mano_play_admin_column_metrics_t metrics) {
     const mano_button_style_t style = {
@@ -218,7 +219,7 @@ float mano_server_panel_draw_common_admin_buttons(
 }
 
 void mano_server_panel_draw_optional_admin_buttons(
-    mano_frame_t *frame, mano_play_view_state_t *state,
+    const mano_frame_t *frame, mano_play_view_state_t *state,
     const mano_play_room_t *room, const mano_play_room_driver_t *driver,
     mano_rect_t body, mano_play_admin_column_metrics_t metrics, float next_y) {
     const bool admin_logged = room != NULL && room->admin_logged;

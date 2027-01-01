@@ -22,8 +22,9 @@
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
 void mano_character_edit_draw_terms_field(
-    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_rect_t content, const mano_character_edit_metrics_t *metrics) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    mano_character_state_t *view, mano_rect_t content,
+    const mano_character_edit_metrics_t *metrics) {
     mano_character_t *entry = mano_game_current_character(game);
 
     if (entry == NULL) {
@@ -93,9 +94,9 @@ void mano_character_edit_draw_terms_field(
     }
 }
 
-void mano_character_edit_draw_terms_modal(mano_game_t *game,
-                                          mano_frame_t *frame, float opacity,
-                                          bool interactive) {
+void mano_character_edit_draw_terms_modal(const mano_game_t *game,
+                                          const mano_frame_t *frame,
+                                          float opacity, bool interactive) {
     mano_character_t *entry = mano_game_current_character(game);
 
     if (entry == NULL) {
@@ -145,7 +146,7 @@ void mano_character_edit_draw_terms_modal(mano_game_t *game,
     mano_dialog_window_destroy(shell);
 }
 
-void mano_character_edit_terms_restore(mano_game_t *game) {
+void mano_character_edit_terms_restore(const mano_game_t *game) {
     const mano_text_list_t *snapshot =
         &mano_game_character_editor(game)->terms_snapshot;
 
@@ -186,7 +187,7 @@ void mano_character_edit_terms_restore(mano_game_t *game) {
     }
 }
 
-void mano_character_edit_close_terms_modal(mano_game_t *game) {
+void mano_character_edit_close_terms_modal(const mano_game_t *game) {
     if (!mano_game_character_editor(game)->terms_modal_open) {
         return;
     }
@@ -201,7 +202,7 @@ void mano_character_edit_close_terms_modal(mano_game_t *game) {
     mano_game_character_editor(game)->terms_modal_open = false;
 }
 
-void mano_character_edit_confirm_terms_modal(mano_game_t *game) {
+void mano_character_edit_confirm_terms_modal(const mano_game_t *game) {
     if (!mano_game_character_editor(game)->terms_modal_open) {
         return;
     }

@@ -104,8 +104,8 @@ void mano_script_work_host_draw_progress(const mano_script_work_host_t *host) {
 }
 
 void mano_script_work_host_draw_right_column(
-    const mano_script_work_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, float alpha) {
+    const mano_script_work_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, float alpha) {
     mano_surface_painter_t *surfaces = mano_frame_surfaces(frame);
     const mano_rect_t panel = mano_script_edit_editor_right_column(frame);
     const mano_color_t face = mano_color_with_alpha(mano_theme_panel, 0xF0);

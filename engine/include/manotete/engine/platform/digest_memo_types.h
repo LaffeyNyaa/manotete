@@ -9,7 +9,7 @@
 /// by: the digest stays valid only while the file keeps this size and
 /// modification time, so a file that changed is hashed again instead of read
 /// from the memo.
-typedef struct mano_digest_memo_entry {
+typedef struct {
     uint64_t size;
     int64_t modified;
     mano_sha256_digest_t digest;

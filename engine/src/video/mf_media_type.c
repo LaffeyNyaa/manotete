@@ -10,6 +10,7 @@
 #include <mfidl.h>
 #include <windows.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/video/mf_com_ptr.h"
 #include "manotete/engine/video/mf_media_type_types.h"
 #include "manotete/engine/video/platform_encoder.h"
@@ -43,9 +44,10 @@ static HRESULT set_pair(IMFMediaType *type, const GUID *key, UINT32 high,
     return type->lpVtbl->SetUINT64(type, key, packed);
 }
 
-static bool create_type(mano_mf_media_type_t *media_type) {
+static mano_status_t create_type(mano_mf_media_type_t *media_type) {
     MANO_MF_COM_RELEASE(media_type->type);
-    return SUCCEEDED(MFCreateMediaType(&media_type->type));
+    return SUCCEEDED(MFCreateMediaType(&media_type->type)) ? MANO_OK
+                                                           : MANO_ERR_IO;
 }
 
 static void fill_video_type(IMFMediaType *type, const GUID *subtype,
@@ -63,31 +65,34 @@ static void fill_video_type(IMFMediaType *type, const GUID *subtype,
     (void)set_pair(type, &MF_MT_PIXEL_ASPECT_RATIO, 1U, 1U);
 }
 
-bool mano_mf_media_type_create_video(mano_mf_media_type_t *media_type,
-                                     const GUID *subtype,
-                                     mano_mf_video_mode_t mode) {
-    if (media_type == NULL || subtype == NULL || !create_type(media_type)) {
-        return false;
+mano_status_t mano_mf_media_type_create_video(mano_mf_media_type_t *media_type,
+                                              const GUID *subtype,
+                                              mano_mf_video_mode_t mode) {
+    if (media_type == NULL || subtype == NULL ||
+        create_type(media_type) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     fill_video_type(media_type->type, subtype, mode);
-    return true;
+    return MANO_OK;
 }
 
-bool mano_mf_media_type_create_video_input(mano_mf_media_type_t *media_type,
-                                           mano_mf_video_mode_t mode) {
-    if (!mano_mf_media_type_create_video(media_type, &MFVideoFormat_RGB32,
-                                         mode)) {
-        return false;
+mano_status_t
+mano_mf_media_type_create_video_input(mano_mf_media_type_t *media_type,
+                                      mano_mf_video_mode_t mode) {
+    if (mano_mf_media_type_create_video(media_type, &MFVideoFormat_RGB32,
+                                        mode) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     return mano_mf_media_type_set_uint32(media_type, &MF_MT_DEFAULT_STRIDE,
                                          (UINT32)mode.width * 4U);
 }
 
-bool mano_mf_media_type_create_audio_output(mano_mf_media_type_t *media_type) {
-    if (media_type == NULL || !create_type(media_type)) {
-        return false;
+mano_status_t
+mano_mf_media_type_create_audio_output(mano_mf_media_type_t *media_type) {
+    if (media_type == NULL || create_type(media_type) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     IMFMediaType *const type = media_type->type;
@@ -112,12 +117,13 @@ bool mano_mf_media_type_create_audio_output(mano_mf_media_type_t *media_type) {
     type->lpVtbl->SetUINT32(type, &MF_MT_AAC_AUDIO_PROFILE_LEVEL_INDICATION,
                             AUDIO_AAC_PROFILE_LEVEL);
 
-    return true;
+    return MANO_OK;
 }
 
-bool mano_mf_media_type_create_audio_input(mano_mf_media_type_t *media_type) {
-    if (media_type == NULL || !create_type(media_type)) {
-        return false;
+mano_status_t
+mano_mf_media_type_create_audio_input(mano_mf_media_type_t *media_type) {
+    if (media_type == NULL || create_type(media_type) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     IMFMediaType *const type = media_type->type;
@@ -143,17 +149,19 @@ bool mano_mf_media_type_create_audio_input(mano_mf_media_type_t *media_type) {
     type->lpVtbl->SetUINT32(type, &MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
                             bytes_per_second);
 
-    return true;
+    return MANO_OK;
 }
 
-bool mano_mf_media_type_set_uint32(mano_mf_media_type_t *media_type,
-                                   const GUID *key, UINT32 value) {
+mano_status_t mano_mf_media_type_set_uint32(mano_mf_media_type_t *media_type,
+                                            const GUID *key, UINT32 value) {
     if (media_type == NULL || media_type->type == NULL || key == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
-    return SUCCEEDED(
-        media_type->type->lpVtbl->SetUINT32(media_type->type, key, value));
+    return SUCCEEDED(media_type->type->lpVtbl->SetUINT32(media_type->type, key,
+                                                         value))
+               ? MANO_OK
+               : MANO_ERR_IO;
 }
 
 IMFMediaType *mano_mf_media_type_get(const mano_mf_media_type_t *media_type) {

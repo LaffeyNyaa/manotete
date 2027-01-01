@@ -167,7 +167,7 @@ bool mano_menu_subtitle_scene(const mano_menu_subtitle_t *subtitle,
     return true;
 }
 
-void mano_menu_subtitle_draw(mano_frame_t *frame,
+void mano_menu_subtitle_draw(const mano_frame_t *frame,
                              const mano_menu_subtitle_t *subtitle) {
     if (subtitle->state == MANO_MENU_SUBTITLE_PHASE_HIDDEN ||
         subtitle->alpha <= 0.0F || subtitle->line == NULL ||

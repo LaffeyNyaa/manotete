@@ -90,7 +90,8 @@ static bool play_close_panel_layers(mano_play_view_t *view, mano_game_t *game) {
     return mano_game_close_play_layers(game);
 }
 
-void mano_play_view_refresh_notices(mano_play_view_t *view, mano_game_t *game) {
+void mano_play_view_refresh_notices(mano_play_view_t *view,
+                                    const mano_game_t *game) {
     mano_play_notices_view_refresh(&mano_play_view_state(view)->notices_view,
                                    game);
 }
@@ -99,7 +100,8 @@ void mano_play_view_close_menus(mano_play_view_t *view) {
     mano_play_menus_close(&mano_play_view_state(view)->menus);
 }
 
-bool mano_play_view_close_layers(mano_play_view_t *view, mano_game_t *game) {
+bool mano_play_view_close_layers(mano_play_view_t *view,
+                                 const mano_game_t *game) {
     bool open = false;
 
     for (size_t index = 0U; index < MANO_PLAY_LAYER_RULE_COUNT; ++index) {
@@ -121,7 +123,7 @@ bool mano_play_view_close_layers(mano_play_view_t *view, mano_game_t *game) {
     return open;
 }
 
-bool mano_play_view_on_action(mano_play_view_t *view, mano_game_t *game) {
+bool mano_play_view_on_action(mano_play_view_t *view, const mano_game_t *game) {
     if (mano_game_play_view(game) != view) {
         return false;
     }
@@ -148,8 +150,9 @@ bool mano_play_view_on_action(mano_play_view_t *view, mano_game_t *game) {
     return play_close_panel_layers(view, game);
 }
 
-void mano_play_view_draw_play_menus(mano_play_view_t *view, mano_game_t *game,
-                                    mano_frame_t *frame) {
+void mano_play_view_draw_play_menus(mano_play_view_t *view,
+                                    const mano_game_t *game,
+                                    const mano_frame_t *frame) {
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 
     if (room == NULL) {

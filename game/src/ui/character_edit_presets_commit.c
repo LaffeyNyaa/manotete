@@ -35,7 +35,7 @@ static const char *field(const mano_preset_t *preset, int part) {
     return value != NULL ? value : "";
 }
 
-bool mano_character_edit_presets_valid(mano_game_t *game,
+bool mano_character_edit_presets_valid(const mano_game_t *game,
                                        const mano_character_t *entry) {
     if (mano_character_preset_count(entry) > MANO_MAX_PRESETS) {
         set_message(game, "presetsErrorLimit",
@@ -146,7 +146,7 @@ bool mano_character_edit_presets_valid(mano_game_t *game,
     return valid;
 }
 
-void mano_character_edit_remove_voice_file(mano_game_t *game,
+void mano_character_edit_remove_voice_file(const mano_game_t *game,
                                            const char *relative,
                                            size_t relative_size) {
     if (relative == NULL || relative_size == 0U) {
@@ -164,7 +164,7 @@ void mano_character_edit_remove_voice_file(mano_game_t *game,
 }
 
 void mano_character_edit_remove_unreferenced_voices(
-    mano_game_t *game, const mano_character_t *entry,
+    const mano_game_t *game, const mano_character_t *entry,
     const mano_text_list_t *candidates) {
     if (candidates == NULL) {
         return;
@@ -201,7 +201,7 @@ void mano_character_edit_remove_unreferenced_voices(
     }
 }
 
-void mano_character_edit_presets_snapshot_store(mano_game_t *game,
+void mano_character_edit_presets_snapshot_store(const mano_game_t *game,
                                                 const mano_character_t *entry) {
     mano_text_list_t *snapshot =
         &mano_game_character_editor(game)->presets_snapshot;
@@ -220,7 +220,7 @@ void mano_character_edit_presets_snapshot_store(mano_game_t *game,
     }
 }
 
-void mano_character_edit_presets_snapshot_restore(mano_game_t *game,
+void mano_character_edit_presets_snapshot_restore(const mano_game_t *game,
                                                   mano_character_t *entry) {
     const mano_text_list_t *snapshot =
         &mano_game_character_editor(game)->presets_snapshot;
@@ -261,12 +261,12 @@ void mano_character_edit_presets_snapshot_restore(mano_game_t *game,
     }
 }
 
-size_t mano_character_edit_presets_snapshot_count(mano_game_t *game) {
+size_t mano_character_edit_presets_snapshot_count(const mano_game_t *game) {
     return mano_game_character_editor(game)->presets_snapshot.count / 3U;
 }
 
-void mano_character_edit_open_presets_modal(mano_game_t *game,
-                                            mano_frame_t *frame) {
+void mano_character_edit_open_presets_modal(const mano_game_t *game,
+                                            const mano_frame_t *frame) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
     mano_character_t *entry = mano_game_current_character(game);
 

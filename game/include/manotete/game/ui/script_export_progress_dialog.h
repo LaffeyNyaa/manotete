@@ -16,28 +16,29 @@ typedef struct mano_video_export_session mano_video_export_session_t;
 
 /// Draws the bar at one fraction and opacity.
 void mano_script_export_progress_dialog_draw_bar(
-    mano_frame_t *frame, mano_rect_t box, mano_script_export_bar_fade_t fade);
+    const mano_frame_t *frame, mano_rect_t box,
+    mano_script_export_bar_fade_t fade);
 
 /// Advances the dialog's fade and the bar's monotonic fraction.
 mano_script_export_progress_state_t
 mano_script_export_progress_dialog_sync(mano_video_export_session_t *session,
-                                        mano_frame_t *frame);
+                                        const mano_frame_t *frame);
 
 /// Keeps one title for the whole fade out of a terminal state.
 void mano_script_export_progress_dialog_sync_title(
-    mano_video_export_session_t *session, mano_video_export_phase_t phase,
+    const mano_video_export_session_t *session, mano_video_export_phase_t phase,
     bool terminal);
 
 /// Draws the cancel button and gates input until the job ends.
 void mano_script_export_progress_dialog_draw_cancel(
-    mano_frame_t *frame, mano_video_export_session_t *session,
+    const mano_frame_t *frame, mano_video_export_session_t *session,
     mano_rect_t footer, float opacity, bool terminal);
 
 /// Draws the progress dialog for a running export job.
-void mano_script_export_draw_progress(mano_game_t *game,
-                                      mano_script_state_t *state);
+void mano_script_export_draw_progress(const mano_game_t *game,
+                                      const mano_script_state_t *state);
 
 /// Advances the running export job and reports its result in the editor.
-void mano_script_export_progress_dialog_update(mano_game_t *game);
+void mano_script_export_progress_dialog_update(const mano_game_t *game);
 
 #endif // MANO_GAME_UI_SCRIPT_EXPORT_PROGRESS_DIALOG_H

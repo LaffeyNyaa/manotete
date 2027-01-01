@@ -104,7 +104,7 @@ void mano_file_failure_queue_destroy(mano_file_failure_queue_t *queue) {
 
 // The process-wide queue lives behind one gate, so every thread reports into
 // the same list the frame loop drains.
-typedef struct mano_file_failure_queue_slot {
+typedef struct {
     once_flag once;
     mano_file_failure_queue_t *value;
 } mano_file_failure_queue_slot_t;

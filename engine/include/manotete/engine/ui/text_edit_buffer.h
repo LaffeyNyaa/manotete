@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/ui/text_buffer_types.h"
 #include "manotete/engine/ui/widget_common.h"
@@ -24,11 +25,14 @@ void mano_text_edit_buffer_drop_idle_selection(mano_widget_state_t *state,
 /// refused when the result would exceed `max_length` (zero is unlimited).
 /// On success `text` is grown with `realloc` and the new size and capacity are
 /// written back; on failure the text is untouched.
-/// @return True when the insertion landed.
-bool mano_text_edit_buffer_text_insert(mano_text_buffer_t *text, size_t *caret,
-                                       size_t *anchor, const char *inserted,
-                                       size_t inserted_size, size_t max_length,
-                                       mano_text_charset_t charset);
+/// @return OK, ERR_INVALID for a NULL argument, an empty accepted text or a
+/// result that would exceed `max_length` (the refusal), or ERR_ALLOC.
+mano_status_t mano_text_edit_buffer_text_insert(mano_text_buffer_t *text,
+                                                size_t *caret, size_t *anchor,
+                                                const char *inserted,
+                                                size_t inserted_size,
+                                                size_t max_length,
+                                                mano_text_charset_t charset);
 
 /// Removes the selected bytes and folds both carets onto the cut point; reports
 /// whether there was a selection at all.
@@ -44,10 +48,11 @@ bool mano_text_edit_buffer_erase_previous_codepoint(mano_text_buffer_t *text,
 bool mano_text_edit_buffer_erase_next_codepoint(mano_text_buffer_t *text,
                                                 size_t *caret);
 
-/// Puts the selected bytes on the clipboard and reports whether there was a
-/// selection to copy.
-bool mano_text_edit_buffer_copy_selection(const char *text, size_t size,
-                                          size_t caret, size_t anchor);
+/// Puts the selected bytes on the clipboard.
+/// @return OK, ERR_NOT_FOUND when there is no selection to copy, or ERR_ALLOC.
+mano_status_t mano_text_edit_buffer_copy_selection(const char *text,
+                                                   size_t size, size_t caret,
+                                                   size_t anchor);
 
 /// @return OK and the clipboard text, which the caller frees, or ERR_NOT_FOUND
 /// when the platform hands out none, or ERR_ALLOC.

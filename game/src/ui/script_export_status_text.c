@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/video/export_job_types.h"
 

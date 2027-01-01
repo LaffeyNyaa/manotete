@@ -28,7 +28,7 @@ mano_status_t mano_list_reserve(void **items, size_t *capacity, size_t needed,
 /// @param count Borrowed entry count of the list.
 /// @param index Position to drop.
 /// @param element_size Byte size of one entry.
-void mano_list_remove_at(void *items, size_t *count, size_t index,
+void mano_list_remove_at(const void *items, size_t *count, size_t index,
                          size_t element_size);
 
 #endif // MANO_GAME_DATA_LIST_H

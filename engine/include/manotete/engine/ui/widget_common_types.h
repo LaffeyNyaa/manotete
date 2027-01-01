@@ -10,7 +10,7 @@
 #include "manotete/engine/ui/ui_types.h"
 
 /// One key press queued for the frame the screen reads.
-typedef struct mano_key_event {
+typedef struct {
     uint32_t keycode;
     uint16_t modifiers;
     bool repeat;
@@ -20,7 +20,7 @@ typedef struct mano_key_event {
 /// instead of inverse edits because an edit can replace an arbitrary range, and
 /// their bounded count keeps the memory flat. `text` is `malloc`ed and owned by
 /// the snapshot.
-typedef struct mano_text_edit_snapshot {
+typedef struct {
     char *text;
     size_t size;
     size_t capacity;
@@ -30,7 +30,7 @@ typedef struct mano_text_edit_snapshot {
 
 /// The past states a multi-line area can undo; the editor bounds the count so
 /// the memory stays flat.
-typedef struct mano_text_edit_snapshots {
+typedef struct {
     mano_text_edit_snapshot_t *items;
     size_t count;
     size_t capacity;
@@ -38,14 +38,14 @@ typedef struct mano_text_edit_snapshots {
 
 /// The source bytes one visual row of a wrapped run covers, so a selection
 /// paints row by row without rescanning the run for every row.
-typedef struct mano_row_byte_span {
+typedef struct {
     size_t begin;
     size_t end;
 } mano_row_byte_span_t;
 
 /// The source spans of a laid-out run's rows, rebuilt only when the layout it
 /// was measured on changes.
-typedef struct mano_row_byte_spans {
+typedef struct {
     mano_row_byte_span_t *items;
     size_t count;
     size_t capacity;
@@ -55,7 +55,7 @@ typedef struct mano_row_byte_spans {
 /// caret of a text field. Only aggregate POD fields: the registry owns the
 /// block, and the three `malloc`ed members are released through
 /// `mano_widget_state_release`.
-typedef struct mano_widget_state {
+typedef struct {
     float hover;
     float press;
 
@@ -152,7 +152,7 @@ typedef struct mano_widget_state {
 } mano_widget_state_t;
 
 /// Touch gestures recognized for the current frame, in dp.
-typedef struct mano_touch_gesture {
+typedef struct {
     mano_point_t pan_delta;
     float zoom_scale;
     mano_point_t zoom_anchor;
@@ -170,7 +170,7 @@ typedef struct mano_touch_gesture {
 } mano_touch_gesture_t;
 
 /// How a button paints, bundled so its options never land in the wrong slot.
-typedef struct mano_button_style {
+typedef struct {
     bool primary;
 
     /// Paints a destructive action, such as deleting or removing a voice.
@@ -189,7 +189,7 @@ typedef struct mano_button_style {
 } mano_button_style_t;
 
 /// What a text field reports after it has consumed this frame's input.
-typedef struct mano_text_input_result {
+typedef struct {
     bool changed;
     bool submitted;
     bool focused;
@@ -198,21 +198,21 @@ typedef struct mano_text_input_result {
 /// Which characters a text field accepts from new input; `DIGITS` keeps only
 /// ASCII '0'-'9' so a numeric field never holds text a plain number parser
 /// would silently truncate.
-typedef enum mano_text_charset {
+typedef enum {
     MANO_TEXT_CHARSET_ANY = 0,
     MANO_TEXT_CHARSET_DIGITS
 } mano_text_charset_t;
 
 /// What a scrolling region holds and how far into it the view sits; one value
 /// so a region's content height and its offset can never be swapped.
-typedef struct mano_scroll_view {
+typedef struct {
     float content_height;
     float offset;
 } mano_scroll_view_t;
 
 /// The size a floating panel asks for; zero width or height fills the frame
 /// instead. `margin` keeps every edge clear of the frame border.
-typedef struct mano_panel_request {
+typedef struct {
     float width;
     float height;
     float margin;
@@ -222,13 +222,13 @@ typedef struct mano_panel_request {
 /// panel paints above the screen, so only the pointer inside its own box
 /// scrolls it, while a region also refuses the wheel an open popup or a focused
 /// text area above it already owns.
-typedef enum mano_scroll_scope {
+typedef enum {
     MANO_SCROLL_SCOPE_REGION = 0,
     MANO_SCROLL_SCOPE_POPUP
 } mano_scroll_scope_t;
 
 /// How far each eased control state has reached, all in [0, 1].
-typedef struct mano_state_shares {
+typedef struct {
     float hover;
     float select;
     float press;
@@ -236,7 +236,7 @@ typedef struct mano_state_shares {
 
 /// The three opaque text steps a control climbs: at rest, hovered, and the top
 /// step it wears while selected or checked.
-typedef struct mano_text_steps {
+typedef struct {
     mano_color_t rest;
     mano_color_t hover;
     mano_color_t lit;
@@ -244,7 +244,7 @@ typedef struct mano_text_steps {
 
 /// The four opaque faces a control blends between: at rest, hovered, while
 /// selected or checked, and the step it lands on while held.
-typedef struct mano_face_steps {
+typedef struct {
     mano_color_t rest;
     mano_color_t hover;
     mano_color_t lit;
@@ -252,28 +252,28 @@ typedef struct mano_face_steps {
 } mano_face_steps_t;
 
 /// How far a scrollbar's surface is scrolled to and how faint the bar paints.
-typedef struct mano_scrollbar_view {
+typedef struct {
     float offset;
     float alpha;
 } mano_scrollbar_view_t;
 
 /// The byte range a selection covers, low end first; a field paints, cuts and
 /// reports a selection through the same range.
-typedef struct mano_text_selection {
+typedef struct {
     size_t begin;
     size_t end;
 } mano_text_selection_t;
 
 /// The caret fade and the selection flag a text field paints with; both editors
 /// feed the shared blink the same signals, so the two never drift apart.
-typedef struct mano_caret_paint {
+typedef struct {
     bool selecting;
     float blink;
 } mano_caret_paint_t;
 
 /// The editing shortcut a key press asks for; the single-line field and the
 /// multi-line area read the same keys, so Ctrl+A/C/X/V behave alike in both.
-typedef enum mano_edit_command {
+typedef enum {
     MANO_EDIT_COMMAND_NONE = 0,
     MANO_EDIT_COMMAND_SELECT_ALL,
     MANO_EDIT_COMMAND_COPY,

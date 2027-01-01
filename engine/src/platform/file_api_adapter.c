@@ -62,17 +62,22 @@ SDL_IOStream *mano_file_api_open_output(const char *path, size_t path_size) {
     return open_stream(path, path_size, OUTPUT_MODE);
 }
 
-bool mano_file_api_close(SDL_IOStream *stream) {
-    return stream == NULL || SDL_CloseIO(stream);
+mano_status_t mano_file_api_close(SDL_IOStream *stream) {
+    return stream == NULL || SDL_CloseIO(stream) ? MANO_OK : MANO_ERR_IO;
 }
 
-bool mano_file_api_seek(SDL_IOStream *stream, uint64_t offset) {
-    if (stream == NULL || offset > (uint64_t)INT64_MAX) {
-        return false;
+mano_status_t mano_file_api_seek(SDL_IOStream *stream, uint64_t offset) {
+    if (stream == NULL) {
+        return MANO_ERR_INVALID;
+    }
+
+    if (offset > (uint64_t)INT64_MAX) {
+        return MANO_ERR_RANGE;
     }
 
     const Sint64 target = (Sint64)offset;
-    return SDL_SeekIO(stream, target, SDL_IO_SEEK_SET) == target;
+    return SDL_SeekIO(stream, target, SDL_IO_SEEK_SET) == target ? MANO_OK
+                                                                 : MANO_ERR_IO;
 }
 
 static mano_file_kind_t kind_of(SDL_PathType type) {
@@ -312,7 +317,7 @@ mano_status_t mano_file_api_rename(const char *source, size_t source_size,
     return MANO_OK;
 }
 
-typedef struct enumerate_state {
+typedef struct {
     mano_file_api_entry_visitor_t visitor;
     void *user;
     bool stopped;

@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 /// Free and total bytes of the adapter inference runs on.
-typedef struct mano_vram {
+typedef struct {
     size_t free_bytes;
     size_t total_bytes;
 } mano_vram_t;

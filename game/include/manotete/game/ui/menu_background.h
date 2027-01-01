@@ -24,7 +24,7 @@ void mano_menu_background_update(mano_menu_background_t *background);
 
 /// Draws the watched stage behind the menu controls.
 void mano_menu_background_draw(const mano_menu_background_t *background,
-                               mano_frame_t *frame);
+                               const mano_frame_t *frame);
 
 bool mano_menu_background_ready(const mano_menu_background_t *background);
 bool mano_menu_background_failed(const mano_menu_background_t *background);

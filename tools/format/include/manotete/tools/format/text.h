@@ -7,7 +7,7 @@
 #include "manotete/tools/format/status.h"
 
 /// A fallible text result; ``text`` is NUL-terminated and owned by the caller.
-typedef struct mano_text_result_t {
+typedef struct {
     mano_status_t status;
     char *text;
 } mano_text_result_t;

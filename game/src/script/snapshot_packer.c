@@ -86,8 +86,9 @@ static bool mano_snapshot_index_push(mano_string_list_t *index, const char *rel,
 }
 
 static void mano_snapshot_plan_file(mano_room_snapshot_file_list_t *files,
-                                    mano_string_list_t *index, const char *rel,
-                                    size_t rel_size, bool required) {
+                                    const mano_string_list_t *index,
+                                    const char *rel, size_t rel_size,
+                                    bool required) {
     if (rel == NULL || rel_size == 0U) {
         return;
     }
@@ -204,7 +205,7 @@ static bool mano_snapshot_add_entry(mano_snapshot_writer_t *writer,
     return true;
 }
 
-static bool mano_snapshot_add_json(mano_snapshot_writer_t *writer,
+static bool mano_snapshot_add_json(const mano_snapshot_writer_t *writer,
                                    const char *name, size_t name_size,
                                    const mano_json_t *document, const char *rel,
                                    size_t rel_size) {
@@ -328,9 +329,10 @@ mano_status_t mano_snapshot_packer_referenced_characters(
     return MANO_OK;
 }
 
-static void mano_snapshot_plan_bound_map(mano_room_snapshot_file_list_t *files,
-                                         mano_string_list_t *index,
-                                         const mano_map_t *map_data) {
+static void
+mano_snapshot_plan_bound_map(const mano_room_snapshot_file_list_t *files,
+                             const mano_string_list_t *index,
+                             const mano_map_t *map_data) {
     for (size_t i = 0; i < map_data->scenes.count; ++i) {
         const char *image = map_data->scenes.items[i].image;
 
@@ -351,8 +353,8 @@ static void mano_snapshot_plan_bound_map(mano_room_snapshot_file_list_t *files,
                             thumbnail != NULL ? strlen(thumbnail) : 0U, false);
 }
 
-static void mano_snapshot_plan_line(mano_room_snapshot_file_list_t *files,
-                                    mano_string_list_t *index,
+static void mano_snapshot_plan_line(const mano_room_snapshot_file_list_t *files,
+                                    const mano_string_list_t *index,
                                     const mano_script_line_t *line,
                                     const mano_character_t *characters,
                                     size_t count) {
@@ -386,9 +388,10 @@ static void mano_snapshot_plan_line(mano_room_snapshot_file_list_t *files,
     }
 }
 
-static void mano_snapshot_plan_character(mano_room_snapshot_file_list_t *files,
-                                         mano_string_list_t *index,
-                                         const mano_character_t *character) {
+static void
+mano_snapshot_plan_character(const mano_room_snapshot_file_list_t *files,
+                             const mano_string_list_t *index,
+                             const mano_character_t *character) {
     mano_snapshot_plan_file(
         files, index, character->voice,
         character->voice != NULL ? strlen(character->voice) : 0U, false);
@@ -453,7 +456,7 @@ bool mano_snapshot_packer_failed(const mano_snapshot_writer_t *writer) {
     return writer == NULL || writer->result.status != MANO_ROOM_SNAPSHOT_OK;
 }
 
-static bool mano_snapshot_append_prefix(mano_snapshot_writer_t *writer,
+static bool mano_snapshot_append_prefix(const mano_snapshot_writer_t *writer,
                                         const char *prefix, size_t prefix_size,
                                         const char *rel, size_t rel_size,
                                         const uint8_t *bytes, size_t size,
@@ -478,7 +481,7 @@ static bool mano_snapshot_append_prefix(mano_snapshot_writer_t *writer,
 }
 
 bool mano_snapshot_packer_add_snapshot_documents(
-    mano_snapshot_writer_t *writer, const mano_script_document_t *script,
+    const mano_snapshot_writer_t *writer, const mano_script_document_t *script,
     const mano_map_t *bound_map, const mano_character_t *characters,
     size_t count) {
     if (writer == NULL || script == NULL) {
@@ -656,7 +659,8 @@ bool mano_snapshot_packer_add_snapshot_documents(
 }
 
 void mano_snapshot_packer_add_snapshot_file(
-    mano_snapshot_writer_t *writer, const mano_room_snapshot_source_t *source,
+    const mano_snapshot_writer_t *writer,
+    const mano_room_snapshot_source_t *source,
     const mano_room_snapshot_file_t *item) {
     if (writer == NULL || source == NULL || item == NULL || item->rel == NULL ||
         item->rel[0] == '\0') {

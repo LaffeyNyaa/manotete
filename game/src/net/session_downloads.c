@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol.h"
@@ -53,7 +54,7 @@ bool mano_session_downloads_need_pending(const mano_session_t *session,
 
     for (size_t index = 0U; index < ctx->pending_downloads.count; ++index) {
         if (mano_net_hash_equal(ctx->pending_downloads.items[index].hash,
-                                hash)) {
+                                hash) == MANO_OK) {
             return true;
         }
     }

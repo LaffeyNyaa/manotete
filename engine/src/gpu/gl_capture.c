@@ -70,15 +70,15 @@ void mano_gl_capture_surface_destroy(mano_gl_capture_surface_t *surface) {
     free(surface);
 }
 
-bool mano_gl_capture_surface_begin(mano_gl_capture_surface_t *surface,
-                                   const mano_gl_api_t *api,
-                                   mano_gl_capture_request_t request) {
+mano_status_t mano_gl_capture_surface_begin(mano_gl_capture_surface_t *surface,
+                                            const mano_gl_api_t *api,
+                                            mano_gl_capture_request_t request) {
     if (surface == NULL || api == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (request.width <= 0 || request.height <= 0) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     int limit = MANO_GL_CAPTURE_MAX_DIMENSION;
@@ -89,24 +89,26 @@ bool mano_gl_capture_surface_begin(mano_gl_capture_surface_t *surface,
 
     if (request.width > limit || request.height > limit) {
         log_exceeds_max(request.width, request.height, limit);
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     mano_gl_capture_surface_release(surface, api);
 
-    const bool texture_created = mano_gl_capture_resources_create_texture(
-        api, request.width, request.height, &surface->texture);
+    const mano_status_t texture_created =
+        mano_gl_capture_resources_create_texture(
+            api, request.width, request.height, &surface->texture);
 
     uint32_t framebuffer = 0U;
 
-    const bool target_created =
-        texture_created &&
-        mano_gl_capture_resources_create_target(
-            api, surface->texture, request.width, request.height, &framebuffer);
+    const mano_status_t target_created =
+        texture_created == MANO_OK ? mano_gl_capture_resources_create_target(
+                                         api, surface->texture, request.width,
+                                         request.height, &framebuffer)
+                                   : MANO_ERR_STATE;
 
-    if (!target_created) {
+    if (target_created != MANO_OK) {
         mano_gl_capture_surface_release(surface, api);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     surface->framebuffer = framebuffer;
@@ -115,7 +117,7 @@ bool mano_gl_capture_surface_begin(mano_gl_capture_surface_t *surface,
     surface->active = true;
     surface->frame_bound = false;
     surface->drawn = false;
-    return true;
+    return MANO_OK;
 }
 
 void mano_gl_capture_surface_release(mano_gl_capture_surface_t *surface,
@@ -235,13 +237,14 @@ mano_gl_capture_surface_size(const mano_gl_capture_surface_t *surface) {
     return size;
 }
 
-bool mano_gl_capture_surface_frame_begin(mano_gl_capture_surface_t *surface) {
+mano_status_t
+mano_gl_capture_surface_frame_begin(mano_gl_capture_surface_t *surface) {
     if (surface == NULL || !surface->active) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     surface->frame_bound = true;
-    return true;
+    return MANO_OK;
 }
 
 void mano_gl_capture_surface_frame_end(mano_gl_capture_surface_t *surface) {

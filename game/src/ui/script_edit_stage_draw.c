@@ -13,8 +13,8 @@
 #include "manotete/game/ui/stage_sprite_layout.h"
 
 void mano_script_editor_host_draw_stage_background(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, const char *path) {
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, const char *path) {
     if (host == NULL || frame == NULL || state == NULL) {
         return;
     }
@@ -61,8 +61,9 @@ void mano_script_editor_host_draw_stage_background(
 }
 
 void mano_script_editor_host_draw_stage_sprites(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, const mano_script_line_t *line, float opacity) {
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    float opacity) {
     if (host == NULL || frame == NULL || state == NULL) {
         return;
     }

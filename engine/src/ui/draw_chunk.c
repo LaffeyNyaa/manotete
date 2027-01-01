@@ -168,10 +168,10 @@ void mano_draw_list_state_gather_chunk(mano_draw_list_state_t *state) {
     }
 }
 
-bool mano_draw_list_state_upload_chunk(mano_draw_list_state_t *state,
-                                       mano_renderer_t *gpu) {
+mano_status_t mano_draw_list_state_upload_chunk(mano_draw_list_state_t *state,
+                                                mano_renderer_t *gpu) {
     if (state == NULL || gpu == NULL || state->parts.count == 0U) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t vertex_count = state->last_vertex - state->first_vertex;

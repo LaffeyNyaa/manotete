@@ -16,13 +16,13 @@ struct mano_translator {
     mano_model_state_t *model;
 };
 
-typedef struct mano_text_builder {
+typedef struct {
     char *data;
     size_t size;
     size_t capacity;
 } mano_text_builder_t;
 
-typedef struct mano_translate_message {
+typedef struct {
     const char *role;
     const char *content;
 } mano_translate_message_t;
@@ -60,15 +60,16 @@ static void builder_clear(mano_text_builder_t *builder) {
     builder->capacity = 0U;
 }
 
-static bool builder_reserve(mano_text_builder_t *builder, size_t extra) {
+static mano_status_t builder_reserve(mano_text_builder_t *builder,
+                                     size_t extra) {
     if (extra > SIZE_MAX - builder->size - 1U) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     const size_t needed = builder->size + extra + 1U;
 
     if (needed <= builder->capacity) {
-        return true;
+        return MANO_OK;
     }
 
     size_t capacity = builder->capacity == 0U ? 64U : builder->capacity;
@@ -85,32 +86,38 @@ static bool builder_reserve(mano_text_builder_t *builder, size_t extra) {
     char *data = realloc(builder->data, capacity);
 
     if (data == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     builder->data = data;
     builder->capacity = capacity;
-    return true;
+    return MANO_OK;
 }
 
-static bool builder_append(mano_text_builder_t *builder, const char *text,
-                           size_t size) {
+static mano_status_t builder_append(mano_text_builder_t *builder,
+                                    const char *text, size_t size) {
     if (size == 0U) {
-        return true;
+        return MANO_OK;
     }
 
-    if (text == NULL || !builder_reserve(builder, size)) {
-        return false;
+    if (text == NULL) {
+        return MANO_ERR_INVALID;
+    }
+
+    const mano_status_t reserved = builder_reserve(builder, size);
+
+    if (reserved != MANO_OK) {
+        return reserved;
     }
 
     memcpy(builder->data + builder->size, text, size);
     builder->size += size;
     builder->data[builder->size] = '\0';
-    return true;
+    return MANO_OK;
 }
 
-static bool builder_append_cstr(mano_text_builder_t *builder,
-                                const char *text) {
+static mano_status_t builder_append_cstr(mano_text_builder_t *builder,
+                                         const char *text) {
     return builder_append(builder, text, strlen(text));
 }
 
@@ -132,33 +139,33 @@ static char *prompt_build(const char *text, const char *target_language,
     mano_text_builder_t builder = {0};
 
     if (term_count != 0U) {
-        if (!builder_append_cstr(&builder, term_header)) {
+        if (builder_append_cstr(&builder, term_header) != MANO_OK) {
             builder_clear(&builder);
             return NULL;
         }
 
         for (size_t i = 0U; i < term_count; ++i) {
-            if (!builder_append(&builder, terms[i].source,
-                                terms[i].source_size) ||
-                !builder_append_cstr(&builder, term_infix) ||
-                !builder_append(&builder, terms[i].target,
-                                terms[i].target_size) ||
-                !builder_append(&builder, "\n", 1U)) {
+            if (builder_append(&builder, terms[i].source,
+                               terms[i].source_size) != MANO_OK ||
+                builder_append_cstr(&builder, term_infix) != MANO_OK ||
+                builder_append(&builder, terms[i].target,
+                               terms[i].target_size) != MANO_OK ||
+                builder_append(&builder, "\n", 1U) != MANO_OK) {
                 builder_clear(&builder);
                 return NULL;
             }
         }
 
-        if (!builder_append(&builder, "\n", 1U)) {
+        if (builder_append(&builder, "\n", 1U) != MANO_OK) {
             builder_clear(&builder);
             return NULL;
         }
     }
 
-    if (!builder_append_cstr(&builder, instruction) ||
-        !builder_append_cstr(&builder, target_language) ||
-        !builder_append_cstr(&builder, instruction_tail) ||
-        !builder_append_cstr(&builder, text)) {
+    if (builder_append_cstr(&builder, instruction) != MANO_OK ||
+        builder_append_cstr(&builder, target_language) != MANO_OK ||
+        builder_append_cstr(&builder, instruction_tail) != MANO_OK ||
+        builder_append_cstr(&builder, text) != MANO_OK) {
         builder_clear(&builder);
         return NULL;
     }
@@ -201,7 +208,7 @@ static char *strip_markers(const char *text, size_t text_size) {
             }
         }
 
-        if (!builder_append(&builder, text + pos, 1U)) {
+        if (builder_append(&builder, text + pos, 1U) != MANO_OK) {
             builder_clear(&builder);
             return NULL;
         }
@@ -241,27 +248,35 @@ static char *trim(const char *text, size_t text_size) {
     return result;
 }
 
-static bool apply_chat_template(mano_text_builder_t *builder,
-                                const mano_translate_message_t *entry,
-                                bool first) {
+static mano_status_t apply_chat_template(mano_text_builder_t *builder,
+                                         const mano_translate_message_t *entry,
+                                         bool first) {
     if (first && strcmp(entry->role, "system") == 0) {
-        return builder_append_cstr(builder, entry->content) &&
-               builder_append_cstr(builder, holder3_marker);
+        return builder_append_cstr(builder, entry->content) != MANO_OK ||
+                       builder_append_cstr(builder, holder3_marker) != MANO_OK
+                   ? MANO_ERR_ALLOC
+                   : MANO_OK;
     }
 
     if (strcmp(entry->role, "assistant") == 0) {
-        return builder_append_cstr(builder, assistant_marker) &&
-               builder_append_cstr(builder, entry->content) &&
-               builder_append_cstr(builder, holder2_marker);
+        return builder_append_cstr(builder, assistant_marker) != MANO_OK ||
+                       builder_append_cstr(builder, entry->content) !=
+                           MANO_OK ||
+                       builder_append_cstr(builder, holder2_marker) != MANO_OK
+                   ? MANO_ERR_ALLOC
+                   : MANO_OK;
     }
 
     if (strcmp(entry->role, "user") == 0) {
-        return builder_append_cstr(builder, user_marker) &&
-               builder_append_cstr(builder, entry->content) &&
-               builder_append_cstr(builder, assistant_marker);
+        return builder_append_cstr(builder, user_marker) != MANO_OK ||
+                       builder_append_cstr(builder, entry->content) !=
+                           MANO_OK ||
+                       builder_append_cstr(builder, assistant_marker) != MANO_OK
+                   ? MANO_ERR_ALLOC
+                   : MANO_OK;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 static char *chat_template(const char *template_text,
@@ -284,7 +299,7 @@ static char *chat_template(const char *template_text,
     mano_text_builder_t builder = {0};
 
     for (size_t i = 0U; i < message_count; ++i) {
-        if (!apply_chat_template(&builder, &messages[i], i == 0U)) {
+        if (apply_chat_template(&builder, &messages[i], i == 0U) != MANO_OK) {
             builder_clear(&builder);
             return NULL;
         }

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/bytes.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/wire_writer.h"
 
 #define MANO_WIRE_LIMIT_BYTE 255U
@@ -46,56 +47,60 @@ void mano_byte_list_destroy(mano_byte_list_t *list) {
     list->capacity = 0U;
 }
 
-bool mano_wire_tlv_push(mano_wire_tlv_writer_t *writer, const uint8_t *data,
-                        size_t size) {
+mano_status_t mano_wire_tlv_push(mano_wire_tlv_writer_t *writer,
+                                 const uint8_t *data, size_t size) {
     if (mano_byte_list_reserve(writer->packet, writer->packet->count + size) !=
         MANO_OK) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     memcpy(writer->packet->items + writer->packet->count, data, size);
     writer->packet->count += size;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_wire_tlv_byte(mano_wire_tlv_writer_t *writer, uint8_t value) {
+mano_status_t mano_wire_tlv_byte(mano_wire_tlv_writer_t *writer,
+                                 uint8_t value) {
     return mano_wire_tlv_push(writer, &value, 1U);
 }
 
-bool mano_wire_tlv_small(mano_wire_tlv_writer_t *writer, uint16_t value) {
+mano_status_t mano_wire_tlv_small(mano_wire_tlv_writer_t *writer,
+                                  uint16_t value) {
     uint8_t bytes[2];
     mano_bytes_put_u16_le(bytes, value);
     return mano_wire_tlv_push(writer, bytes, sizeof(bytes));
 }
 
-bool mano_wire_tlv_number(mano_wire_tlv_writer_t *writer, uint32_t value) {
+mano_status_t mano_wire_tlv_number(mano_wire_tlv_writer_t *writer,
+                                   uint32_t value) {
     uint8_t bytes[4];
     mano_bytes_put_u32_le(bytes, value);
     return mano_wire_tlv_push(writer, bytes, sizeof(bytes));
 }
 
-bool mano_wire_tlv_head(mano_wire_tlv_writer_t *writer, uint8_t tag,
-                        uint16_t length) {
+mano_status_t mano_wire_tlv_head(mano_wire_tlv_writer_t *writer, uint8_t tag,
+                                 uint16_t length) {
     return mano_wire_tlv_byte(writer, tag) &&
            mano_wire_tlv_small(writer, length);
 }
 
-bool mano_wire_tlv_field_byte(mano_wire_tlv_writer_t *writer, uint8_t tag,
-                              uint8_t value) {
+mano_status_t mano_wire_tlv_field_byte(mano_wire_tlv_writer_t *writer,
+                                       uint8_t tag, uint8_t value) {
     return mano_wire_tlv_head(writer, tag, 1U) &&
            mano_wire_tlv_byte(writer, value);
 }
 
-bool mano_wire_tlv_field_number(mano_wire_tlv_writer_t *writer, uint8_t tag,
-                                uint32_t value) {
+mano_status_t mano_wire_tlv_field_number(mano_wire_tlv_writer_t *writer,
+                                         uint8_t tag, uint32_t value) {
     return mano_wire_tlv_head(writer, tag, 4U) &&
            mano_wire_tlv_number(writer, value);
 }
 
-bool mano_wire_tlv_field_text(mano_wire_tlv_writer_t *writer, uint8_t tag,
-                              const char *text, size_t size) {
+mano_status_t mano_wire_tlv_field_text(mano_wire_tlv_writer_t *writer,
+                                       uint8_t tag, const char *text,
+                                       size_t size) {
     if (size > MANO_WIRE_LIMIT_SMALL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     return mano_wire_tlv_head(writer, tag, (uint16_t)size) &&
@@ -103,13 +108,13 @@ bool mano_wire_tlv_field_text(mano_wire_tlv_writer_t *writer, uint8_t tag,
             mano_wire_tlv_push(writer, (const uint8_t *)text, size));
 }
 
-bool mano_wire_tlv_prefixed(mano_wire_tlv_writer_t *writer, const char *field,
-                            size_t capacity) {
+mano_status_t mano_wire_tlv_prefixed(mano_wire_tlv_writer_t *writer,
+                                     const char *field, size_t capacity) {
     size_t size = 0U;
     const char *text = mano_wire_text(field, capacity, &size);
 
     if (size > MANO_WIRE_LIMIT_BYTE) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     return mano_wire_tlv_byte(writer, (uint8_t)size) &&
@@ -117,13 +122,13 @@ bool mano_wire_tlv_prefixed(mano_wire_tlv_writer_t *writer, const char *field,
             mano_wire_tlv_push(writer, (const uint8_t *)text, size));
 }
 
-bool mano_wire_tlv_prefixed_wide(mano_wire_tlv_writer_t *writer,
-                                 const char *field, size_t capacity) {
+mano_status_t mano_wire_tlv_prefixed_wide(mano_wire_tlv_writer_t *writer,
+                                          const char *field, size_t capacity) {
     size_t size = 0U;
     const char *text = mano_wire_text(field, capacity, &size);
 
     if (size > MANO_WIRE_LIMIT_SMALL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     return mano_wire_tlv_small(writer, (uint16_t)size) &&
@@ -143,111 +148,114 @@ size_t mano_wire_tlv_remaining(const mano_wire_tlv_reader_t *reader) {
     return reader->size - reader->offset;
 }
 
-bool mano_wire_tlv_read_raw(mano_wire_tlv_reader_t *reader, size_t count,
-                            const uint8_t **out) {
+mano_status_t mano_wire_tlv_read_raw(mano_wire_tlv_reader_t *reader,
+                                     size_t count, const uint8_t **out) {
     if (reader->failed || count > mano_wire_tlv_remaining(reader)) {
         reader->failed = true;
-        return false;
+        return MANO_ERR_IO;
     }
 
     *out = reader->bytes + reader->offset;
     reader->offset += count;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_wire_tlv_read_byte(mano_wire_tlv_reader_t *reader, uint8_t *out) {
+mano_status_t mano_wire_tlv_read_byte(mano_wire_tlv_reader_t *reader,
+                                      uint8_t *out) {
     const uint8_t *bytes = NULL;
 
-    if (!mano_wire_tlv_read_raw(reader, 1U, &bytes)) {
-        return false;
+    if (mano_wire_tlv_read_raw(reader, 1U, &bytes) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     *out = bytes[0];
-    return true;
+    return MANO_OK;
 }
 
-bool mano_wire_tlv_read_small(mano_wire_tlv_reader_t *reader, uint16_t *out) {
+mano_status_t mano_wire_tlv_read_small(mano_wire_tlv_reader_t *reader,
+                                       uint16_t *out) {
     const uint8_t *bytes = NULL;
 
-    if (!mano_wire_tlv_read_raw(reader, 2U, &bytes)) {
-        return false;
+    if (mano_wire_tlv_read_raw(reader, 2U, &bytes) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     *out = mano_bytes_get_u16_le(bytes);
-    return true;
+    return MANO_OK;
 }
 
-bool mano_wire_tlv_read_number(mano_wire_tlv_reader_t *reader, uint32_t *out) {
+mano_status_t mano_wire_tlv_read_number(mano_wire_tlv_reader_t *reader,
+                                        uint32_t *out) {
     const uint8_t *bytes = NULL;
 
-    if (!mano_wire_tlv_read_raw(reader, 4U, &bytes)) {
-        return false;
+    if (mano_wire_tlv_read_raw(reader, 4U, &bytes) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     *out = mano_bytes_get_u32_le(bytes);
-    return true;
+    return MANO_OK;
 }
 
-bool mano_wire_tlv_read_prefixed(mano_wire_tlv_reader_t *reader, char *field,
-                                 size_t capacity) {
+mano_status_t mano_wire_tlv_read_prefixed(mano_wire_tlv_reader_t *reader,
+                                          char *field, size_t capacity) {
     uint8_t length = 0U;
     const uint8_t *bytes = NULL;
 
-    if (!mano_wire_tlv_read_byte(reader, &length) ||
-        !mano_wire_tlv_read_raw(reader, length, &bytes)) {
-        return false;
+    if (mano_wire_tlv_read_byte(reader, &length) != MANO_OK ||
+        mano_wire_tlv_read_raw(reader, length, &bytes) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     mano_wire_writer_t *writer = mano_wire_writer_create(field, capacity);
 
     if (writer == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     mano_wire_writer_copy(writer, (const char *)bytes, length);
     mano_wire_writer_destroy(writer);
-    return true;
+    return MANO_OK;
 }
 
-bool mano_wire_tlv_read_prefixed_wide(mano_wire_tlv_reader_t *reader,
-                                      char *field, size_t capacity) {
+mano_status_t mano_wire_tlv_read_prefixed_wide(mano_wire_tlv_reader_t *reader,
+                                               char *field, size_t capacity) {
     uint16_t length = 0U;
     const uint8_t *bytes = NULL;
 
-    if (!mano_wire_tlv_read_small(reader, &length) ||
-        !mano_wire_tlv_read_raw(reader, length, &bytes)) {
-        return false;
+    if (mano_wire_tlv_read_small(reader, &length) != MANO_OK ||
+        mano_wire_tlv_read_raw(reader, length, &bytes) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     mano_wire_writer_t *writer = mano_wire_writer_create(field, capacity);
 
     if (writer == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     mano_wire_writer_copy(writer, (const char *)bytes, length);
     mano_wire_writer_destroy(writer);
-    return true;
+    return MANO_OK;
 }
 
-bool mano_wire_tlv_read_whole(mano_wire_tlv_reader_t *reader, char *field,
-                              size_t capacity) {
+mano_status_t mano_wire_tlv_read_whole(mano_wire_tlv_reader_t *reader,
+                                       char *field, size_t capacity) {
     const uint8_t *bytes = NULL;
     const size_t length = mano_wire_tlv_remaining(reader);
 
-    if (!mano_wire_tlv_read_raw(reader, length, &bytes)) {
-        return false;
+    if (mano_wire_tlv_read_raw(reader, length, &bytes) != MANO_OK) {
+        return MANO_ERR_IO;
     }
 
     mano_wire_writer_t *writer = mano_wire_writer_create(field, capacity);
 
     if (writer == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     mano_wire_writer_copy(writer, (const char *)bytes, length);
     mano_wire_writer_destroy(writer);
-    return true;
+    return MANO_OK;
 }
 
 bool mano_wire_tlv_next_field(mano_wire_tlv_reader_t *scan, uint8_t *tag,
@@ -256,9 +264,9 @@ bool mano_wire_tlv_next_field(mano_wire_tlv_reader_t *scan, uint8_t *tag,
     uint16_t length = 0U;
     const uint8_t *bytes = NULL;
 
-    if (!mano_wire_tlv_read_byte(scan, &field_tag) ||
-        !mano_wire_tlv_read_small(scan, &length) ||
-        !mano_wire_tlv_read_raw(scan, length, &bytes)) {
+    if (mano_wire_tlv_read_byte(scan, &field_tag) != MANO_OK ||
+        mano_wire_tlv_read_small(scan, &length) != MANO_OK ||
+        mano_wire_tlv_read_raw(scan, length, &bytes) != MANO_OK) {
         return false;
     }
 

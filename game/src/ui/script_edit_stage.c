@@ -37,8 +37,8 @@ static const char *mano_script_edit_target_image(
 
 static void
 mano_script_edit_sync_stage_preview(const mano_script_editor_host_t *host,
-                                    mano_frame_t *frame,
-                                    mano_script_state_t *state) {
+                                    const mano_frame_t *frame,
+                                    const mano_script_state_t *state) {
     const float dt = mano_frame_metrics_dt(mano_frame_metrics_of(frame));
 
     mano_script_document_t *script =
@@ -100,8 +100,8 @@ mano_script_edit_sync_stage_preview(const mano_script_editor_host_t *host,
 
 static void
 mano_script_edit_draw_stage_layers(const mano_script_editor_host_t *host,
-                                   mano_frame_t *frame,
-                                   mano_script_state_t *state) {
+                                   const mano_frame_t *frame,
+                                   const mano_script_state_t *state) {
     mano_script_document_t *script =
         mano_script_editor_host_current_script(host);
 

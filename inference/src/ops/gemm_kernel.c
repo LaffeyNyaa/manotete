@@ -15,7 +15,7 @@
 // kept exactly as the reference has them.
 
 // One Q4_K super-block as stored in the file.
-typedef struct mano_gemm_q4_k_block {
+typedef struct {
     uint16_t d;
     uint16_t dmin;
     unsigned char scales[MANO_Q4_K_SCALE_BYTES];
@@ -23,7 +23,7 @@ typedef struct mano_gemm_q4_k_block {
 } mano_gemm_q4_k_block_t;
 
 // One Q6_K super-block as stored in the file.
-typedef struct mano_gemm_q6_k_block {
+typedef struct {
     unsigned char ql[MANO_QUANT_GROUP_SIZE / 2U];
     unsigned char qh[MANO_QUANT_GROUP_SIZE / 4U];
     int8_t scales[MANO_QUANT_GROUP_SIZE / 16U];
@@ -31,24 +31,24 @@ typedef struct mano_gemm_q6_k_block {
 } mano_gemm_q6_k_block_t;
 
 // Q8_K quantized activations shared by the K-quant dot kernels.
-typedef struct mano_gemm_q8_k_block {
+typedef struct {
     float d;
     int8_t qs[MANO_QUANT_GROUP_SIZE];
     int16_t bsums[MANO_QUANT_GROUP_SIZE / 16U];
 } mano_gemm_q8_k_block_t;
 
-typedef struct mano_gemm_inputs {
+typedef struct {
     const float *x;
     const float *w;
 } mano_gemm_inputs_t;
 
-typedef struct mano_gemm_shape {
+typedef struct {
     int seq;
     int in_dim;
     int row_count;
 } mano_gemm_shape_t;
 
-typedef struct mano_gemm_dot_targets {
+typedef struct {
     float *acc;
     float *acc_min;
 } mano_gemm_dot_targets_t;

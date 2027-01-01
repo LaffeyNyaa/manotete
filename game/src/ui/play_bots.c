@@ -64,9 +64,11 @@ static mano_rect_t play_bots_button_box(mano_frame_t *frame, mano_point_t at,
                                   });
 }
 
-void mano_play_view_draw_bots_list(mano_play_view_t *view, mano_game_t *game,
-                                   mano_frame_t *frame, mano_rect_t list_box,
-                                   bool ready, float opacity) {
+void mano_play_view_draw_bots_list(mano_play_view_t *view,
+                                   const mano_game_t *game,
+                                   const mano_frame_t *frame,
+                                   mano_rect_t list_box, bool ready,
+                                   float opacity) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     mano_session_t *session = mano_game_session(game);
 
@@ -188,10 +190,12 @@ void mano_play_view_draw_bots_list(mano_play_view_t *view, mano_game_t *game,
     }
 }
 
-void mano_play_view_draw_bots_buttons(mano_play_view_t *view, mano_game_t *game,
-                                      mano_frame_t *frame, mano_rect_t list_box,
-                                      float buttons_y, bool ready,
-                                      float opacity, mano_bot_info_t *bot) {
+void mano_play_view_draw_bots_buttons(mano_play_view_t *view,
+                                      const mano_game_t *game,
+                                      const mano_frame_t *frame,
+                                      mano_rect_t list_box, float buttons_y,
+                                      bool ready, float opacity,
+                                      const mano_bot_info_t *bot) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     mano_session_t *session = mano_game_session(game);
 
@@ -254,7 +258,7 @@ void mano_play_view_draw_bots_buttons(mano_play_view_t *view, mano_game_t *game,
 }
 
 void mano_play_view_draw_bots_footer(mano_play_view_t *view,
-                                     mano_frame_t *frame,
+                                     const mano_frame_t *frame,
                                      const mano_bot_info_t *bot,
                                      mano_rect_t footer, float opacity,
                                      bool ready) {
@@ -357,8 +361,9 @@ static mano_bots_body_boxes_t play_bots_boxes_for(mano_rect_t body) {
     return boxes;
 }
 
-void mano_play_view_draw_bots_window(mano_play_view_t *view, mano_game_t *game,
-                                     mano_frame_t *frame, bool open) {
+void mano_play_view_draw_bots_window(mano_play_view_t *view,
+                                     const mano_game_t *game,
+                                     const mano_frame_t *frame, bool open) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const float opacity = mano_fade_alpha(&state->bots);
     const bool ready = open && mano_fade_revealed(&state->bots);

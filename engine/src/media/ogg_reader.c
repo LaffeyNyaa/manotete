@@ -20,7 +20,7 @@
 typedef void (*ogg_reader_consumer)(const float *left, const float *right,
                                     size_t count, void *user);
 
-typedef struct ogg_reader_stream {
+typedef struct {
     int rate;
     size_t frames;
 } ogg_reader_stream;
@@ -98,7 +98,7 @@ static mano_status_t ogg_reader_read_stereo(const char *path, size_t path_size,
     return MANO_OK;
 }
 
-typedef struct ogg_reader_buffer {
+typedef struct {
     float *samples;
     size_t count;
     size_t capacity;
@@ -232,7 +232,7 @@ mano_stereo_clip_result_t mano_ogg_reader_decode_stereo(const char *path,
     return result;
 }
 
-typedef struct ogg_reader_loudness {
+typedef struct {
     double sum;
     size_t count;
 } ogg_reader_loudness;

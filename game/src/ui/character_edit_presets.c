@@ -20,8 +20,8 @@
 
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-void mano_character_edit_set_presets_message(mano_game_t *game, const char *key,
-                                             size_t key_size) {
+void mano_character_edit_set_presets_message(const mano_game_t *game,
+                                             const char *key, size_t key_size) {
     const char *message = mano_locale_tr(mano_locale_instance(), key, key_size);
 
     mano_screen_store_text(
@@ -30,7 +30,7 @@ void mano_character_edit_set_presets_message(mano_game_t *game, const char *key,
         message != NULL ? strlen(message) : 0U);
 }
 
-void mano_character_edit_reset_preset_editors(mano_frame_t *frame) {
+void mano_character_edit_reset_preset_editors(const mano_frame_t *frame) {
     mano_scroll_widget_text_reset(mano_frame_scrolling(frame),
                                   mano_widget_key("preset-name", 11U));
 
@@ -39,7 +39,7 @@ void mano_character_edit_reset_preset_editors(mano_frame_t *frame) {
 }
 
 void mano_character_edit_draw_presets_field(
-    mano_game_t *game, mano_frame_t *frame, mano_rect_t content,
+    const mano_game_t *game, const mano_frame_t *frame, mano_rect_t content,
     const mano_character_edit_metrics_t *metrics) {
     const char *label = TR("presetsField");
 
@@ -83,7 +83,7 @@ static void stop_preview(mano_game_t *game) {
     }
 }
 
-void mano_character_edit_close_presets_modal(mano_game_t *game) {
+void mano_character_edit_close_presets_modal(const mano_game_t *game) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
 
     if (!editor->presets_modal_open) {
@@ -109,7 +109,7 @@ void mano_character_edit_close_presets_modal(mano_game_t *game) {
     editor->presets_modal_open = false;
 }
 
-void mano_character_edit_confirm_presets_modal(mano_game_t *game) {
+void mano_character_edit_confirm_presets_modal(const mano_game_t *game) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
     mano_character_t *entry = mano_game_current_character(game);
 

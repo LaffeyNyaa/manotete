@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/protocol_room_types.h"
 #include "manotete/game/net/protocol_wire_types.h"
 
@@ -25,10 +26,10 @@ mano_protocol_wire_encode_room_state(const mano_message_room_state_t *room,
 /// @param packet Borrowed packet bytes.
 /// @param packet_size Byte count of `packet`.
 /// @param room Receives the decoded snapshot on success.
-/// @return True when the packet was well formed.
-bool mano_protocol_wire_decode_room_state(const uint8_t *packet,
-                                          size_t packet_size,
-                                          mano_message_room_state_t *room);
+/// @return OK when the packet was well formed.
+mano_status_t
+mano_protocol_wire_decode_room_state(const uint8_t *packet, size_t packet_size,
+                                     mano_message_room_state_t *room);
 
 /// Appends up to `MANO_CATALOG_BATCH_LIMIT` catalog rows as one batch packet.
 /// @return OK, or ERR_ALLOC / ERR_INVALID on failure.
@@ -38,9 +39,10 @@ mano_status_t mano_protocol_wire_encode_catalog_batch(
 
 /// Reads one catalog batch into `entries`, replacing them; a refused packet
 /// leaves `entries` empty.
-bool mano_protocol_wire_decode_catalog_batch(
-    const uint8_t *packet, size_t packet_size,
-    mano_catalog_entry_list_t *entries);
+mano_status_t
+mano_protocol_wire_decode_catalog_batch(const uint8_t *packet,
+                                        size_t packet_size,
+                                        mano_catalog_entry_list_t *entries);
 
 /// Appends the room's open scene cooldowns as one batch packet.
 mano_status_t mano_protocol_wire_encode_cooldown_batch(
@@ -48,9 +50,8 @@ mano_status_t mano_protocol_wire_encode_cooldown_batch(
     mano_byte_list_t *packet);
 
 /// Reads one cooldown batch into `cooldowns`, replacing them.
-bool mano_protocol_wire_decode_cooldown_batch(const uint8_t *packet,
-                                              size_t packet_size,
-                                              mano_cooldown_list_t *cooldowns);
+mano_status_t mano_protocol_wire_decode_cooldown_batch(
+    const uint8_t *packet, size_t packet_size, mano_cooldown_list_t *cooldowns);
 
 /// Packs one full or pending item list: the header followed by one fixed
 /// record per item, with the header's count set to `count`.
@@ -61,10 +62,10 @@ mano_protocol_wire_encode_item_list(const mano_message_item_list_t *header,
 
 /// Reads one item list, refusing a count above `MANO_ITEM_MAX_ITEMS`, a short
 /// packet or an out-of-bounds record.
-bool mano_protocol_wire_decode_item_list(const uint8_t *packet,
-                                         size_t packet_size,
-                                         mano_message_item_list_t *header,
-                                         mano_item_record_list_t *records);
+mano_status_t
+mano_protocol_wire_decode_item_list(const uint8_t *packet, size_t packet_size,
+                                    mano_message_item_list_t *header,
+                                    mano_item_record_list_t *records);
 
 /// Reserves `needed` bytes in `list`; the caller frees `list->items`.
 mano_status_t mano_byte_list_reserve(mano_byte_list_t *list, size_t needed);

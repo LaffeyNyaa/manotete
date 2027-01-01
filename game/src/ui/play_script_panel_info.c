@@ -73,7 +73,7 @@ const char *mano_play_view_script_counts(mano_play_view_t *view,
 }
 
 float mano_play_view_draw_script_details_lines(
-    mano_play_view_t *view, mano_frame_t *frame,
+    mano_play_view_t *view, const mano_frame_t *frame,
     const mano_play_script_entry_t *selected, const char *playing,
     size_t playing_size, mano_rect_t details, mano_play_details_lines_t lines) {
     (void)view;
@@ -170,8 +170,8 @@ float mano_play_view_draw_script_details_lines(
 }
 
 void mano_play_view_draw_script_teleport(mano_play_view_t *view,
-                                         mano_frame_t *frame, mano_rect_t det,
-                                         float top, bool ready,
+                                         const mano_frame_t *frame,
+                                         mano_rect_t det, float top, bool ready,
                                          const char *playing,
                                          size_t playing_size, float opacity) {
     (void)view;
@@ -227,8 +227,8 @@ void mano_play_view_draw_script_teleport(mano_play_view_t *view,
 }
 
 void mano_play_view_draw_script_action_button(
-    mano_play_view_t *view, mano_frame_t *frame,
-    mano_play_room_driver_t *driver, mano_rect_t action_box,
+    mano_play_view_t *view, const mano_frame_t *frame,
+    const mano_play_room_driver_t *driver, mano_rect_t action_box,
     const mano_play_script_entry_t *selected, const char *playing,
     size_t playing_size, bool ready, float opacity) {
     mano_play_view_state_t *state = mano_play_view_state(view);
@@ -276,8 +276,8 @@ void mano_play_view_draw_script_action_button(
 }
 
 void mano_play_view_draw_script_details_pane(
-    mano_play_view_t *view, mano_frame_t *frame,
-    mano_play_room_driver_t *driver, mano_rect_t pane,
+    mano_play_view_t *view, const mano_frame_t *frame,
+    const mano_play_room_driver_t *driver, mano_rect_t pane,
     const mano_play_script_entry_t *selected, const char *playing,
     size_t playing_size, bool ready, float opacity) {
     mano_play_pane_face(frame, pane, opacity);

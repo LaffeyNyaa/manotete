@@ -1,4 +1,4 @@
-#include "manotete/game/ui/voice_job_runner.h"
+﻿#include "manotete/game/ui/voice_job_runner.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -126,8 +126,8 @@ static void mano_voice_job_discard(void *context) {
     mano_voice_call_destroy(context);
 }
 
-void mano_voice_job_runner_submit(mano_game_t *game,
-                                  mano_online_voices_modal_t *voices,
+void mano_voice_job_runner_submit(const mano_game_t *game,
+                                  const mano_online_voices_modal_t *voices,
                                   mano_voice_call_t call,
                                   const char *failure_key,
                                   size_t failure_key_size) {

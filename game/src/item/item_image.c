@@ -30,13 +30,18 @@ static bool is_webp_file(const char *path, size_t path_size) {
 
 // The engine media image API is reached only here, so a rename there changes
 // one function.
-static bool normalize_image(const char *source, size_t source_size,
-                            const char *output, size_t output_size) {
+static mano_status_t normalize_image(const char *source, size_t source_size,
+                                     const char *output, size_t output_size) {
     mano_image_t *image = NULL;
 
-    if (mano_image_load(source, source_size, &image) != MANO_OK ||
-        image == NULL) {
-        return false;
+    const mano_status_t loaded = mano_image_load(source, source_size, &image);
+
+    if (loaded != MANO_OK) {
+        return loaded;
+    }
+
+    if (image == NULL) {
+        return MANO_ERR_STATE;
     }
 
     const int width = mano_image_width(image);
@@ -47,14 +52,22 @@ static bool normalize_image(const char *source, size_t source_size,
         edge = MAX_WEBP_EDGE;
     }
 
-    bool ready = false;
+    mano_status_t status = MANO_ERR_RANGE;
 
     while (edge > 0) {
         // Each retry scales a fresh copy, so the original stays intact for the
         // next, smaller attempt.
         mano_image_t *scaled = NULL;
 
-        if (mano_image_clone(image, &scaled) != MANO_OK || scaled == NULL) {
+        const mano_status_t cloned = mano_image_clone(image, &scaled);
+
+        if (cloned != MANO_OK) {
+            status = cloned;
+            break;
+        }
+
+        if (scaled == NULL) {
+            status = MANO_ERR_STATE;
             break;
         }
 
@@ -70,22 +83,30 @@ static bool normalize_image(const char *source, size_t source_size,
         mano_image_destroy(scaled);
 
         if (saved_status != MANO_OK) {
+            status = saved_status;
             break;
         }
 
         uint64_t size = 0U;
 
-        if (mano_file_io_size(output, output_size, &size) != MANO_OK) {
+        const mano_status_t sized =
+            mano_file_io_size(output, output_size, &size);
+
+        if (sized != MANO_OK) {
+            status = sized;
             break;
         }
 
         if (size > 0U && size <= (uint64_t)MANO_ITEM_IMAGE_LIMIT) {
-            ready = true;
+            status = MANO_OK;
             break;
         }
 
         if (edge <= 1) {
+            // Even the smallest scale overshoots the limit; leave no partial
+            // output behind and report the size as out of range.
             (void)mano_file_io_remove(output, output_size);
+            status = MANO_ERR_RANGE;
             break;
         }
 
@@ -97,13 +118,15 @@ static bool normalize_image(const char *source, size_t source_size,
     }
 
     mano_image_destroy(image);
-    return ready;
+    return status;
 }
 
-bool mano_item_prepare_image(const char *source_path, size_t source_size,
-                             const char *output_path, size_t output_size) {
+mano_status_t mano_item_prepare_image(const char *source_path,
+                                      size_t source_size,
+                                      const char *output_path,
+                                      size_t output_size) {
     if (source_path == NULL || output_path == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     uint64_t source_bytes = 0U;
@@ -113,13 +136,13 @@ bool mano_item_prepare_image(const char *source_path, size_t source_size,
         is_webp_file(source_path, source_size)) {
         if (source_size == output_size &&
             memcmp(source_path, output_path, source_size) == 0) {
-            return true;
+            return MANO_OK;
         }
 
         const mano_file_path_pair_t pair = {source_path, source_size,
                                             output_path, output_size};
 
-        return mano_file_io_copy_stream(&pair) == MANO_OK;
+        return mano_file_io_copy_stream(&pair);
     }
 
     return normalize_image(source_path, source_size, output_path, output_size);

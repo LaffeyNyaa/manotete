@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/frame.h"
@@ -49,7 +50,8 @@ void mano_lobby_host_draw_loading(const mano_lobby_host_t *host) {
     const char *title =
         mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
 
-    if (mano_screen_page_header(frame, title, strlen(title), true, 1.0F) &&
+    if (mano_screen_page_header(frame, title, strlen(title), true, 1.0F) ==
+            MANO_OK &&
         !leaving) {
         mano_game_set_screen(game, MANO_SCREEN_MENU);
     }

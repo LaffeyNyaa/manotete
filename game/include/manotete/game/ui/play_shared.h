@@ -90,44 +90,45 @@ void mano_play_fade_reset(mano_fade_t *fade);
 mano_rect_t mano_play_overlay_body(const mano_frame_t *frame);
 
 /// Width a button needs for `label`, with the standard padding and border.
-float mano_play_button_width(mano_frame_t *frame, const char *label,
+float mano_play_button_width(const mano_frame_t *frame, const char *label,
                              size_t size);
 
 /// Draws one line of text, returning the height it occupied.
-float mano_play_label(mano_frame_t *frame, mano_rect_t box, const char *text,
-                      size_t size, int font_size, mano_color_t tint,
-                      mano_text_align_t align);
+float mano_play_label(const mano_frame_t *frame, mano_rect_t box,
+                      const char *text, size_t size, int font_size,
+                      mano_color_t tint, mano_text_align_t align);
 
 /// Draws one single line shortened with an ellipsis to fit `box`.
-float mano_play_label_elided(mano_frame_t *frame, mano_rect_t box,
+float mano_play_label_elided(const mano_frame_t *frame, mano_rect_t box,
                              const char *text, size_t size, int font_size,
                              mano_color_t tint, mano_text_align_t align);
 
 /// Draws the 1dp black offset copy behind text over uncontrolled footage.
-void mano_play_text_shadow(mano_frame_t *frame, const char *text, size_t size,
-                           mano_rect_t box, const mano_text_style_t *style,
-                           float alpha);
+void mano_play_text_shadow(const mano_frame_t *frame, const char *text,
+                           size_t size, mano_rect_t box,
+                           const mano_text_style_t *style, float alpha);
 
 /// Paints the inset fill and border shared by framed panes.
-void mano_play_pane_face(mano_frame_t *frame, mano_rect_t pane, float opacity);
+void mano_play_pane_face(const mano_frame_t *frame, mano_rect_t pane,
+                         float opacity);
 
 /// Draws one selectable list row and reports its press.
-bool mano_play_row_face(mano_frame_t *frame, mano_widget_id_t id,
+bool mano_play_row_face(const mano_frame_t *frame, mano_widget_id_t id,
                         mano_rect_t box, bool enabled, bool selected,
                         float opacity);
 
 /// Draws an empty-state message and returns the bottom edge of its text.
-float mano_play_empty_state(mano_frame_t *frame, mano_rect_t body,
+float mano_play_empty_state(const mano_frame_t *frame, mano_rect_t body,
                             const char *text, size_t size, float opacity);
 
 /// Resets a closed scroll region only once its fade has left the screen.
-void mano_play_scroll_reset_when_hidden(mano_frame_t *frame,
+void mano_play_scroll_reset_when_hidden(const mano_frame_t *frame,
                                         const mano_fade_t *fade, bool open,
                                         mano_widget_id_t id);
 
 /// Shortens `text` to fit `width`, returning a caller-owned NUL-terminated
 /// block through `out` on OK.
-mano_status_t mano_play_elided(mano_frame_t *frame, const char *text,
+mano_status_t mano_play_elided(const mano_frame_t *frame, const char *text,
                                size_t size, int font_size, float width,
                                char **out);
 
@@ -166,24 +167,24 @@ mano_play_modal_list_layout_t
 mano_play_modal_list_layout(mano_play_modal_layout_input_t input);
 
 /// Resolves a stage image relative to the active game's asset cache.
-bool mano_play_resolve_stage_image(mano_game_t *game, const char *path,
+bool mano_play_resolve_stage_image(const mano_game_t *game, const char *path,
                                    size_t path_size,
                                    mano_play_stage_image_t *out);
 
 /// Draws a stage background covering the viewport and keeping its ratio.
-void mano_play_draw_stage_background(mano_frame_t *frame,
+void mano_play_draw_stage_background(const mano_frame_t *frame,
                                      mano_play_stage_image_t background);
 
 /// Draws the conversation pane of the computer players window: replies on the
 /// left, heard lines on the right, and tool and observed lines centered.
-void mano_play_draw_conversation(mano_frame_t *frame,
+void mano_play_draw_conversation(const mano_frame_t *frame,
                                  const mano_bot_info_t *bot,
-                                 mano_bot_window_view_t *view, mano_rect_t pane,
-                                 bool ready, float opacity,
-                                 struct mano_play_room_driver *driver);
+                                 const mano_bot_window_view_t *view,
+                                 mano_rect_t pane, bool ready, float opacity,
+                                 const struct mano_play_room_driver *driver);
 
 /// Draws the empty conversation pane shown when no computer player exists.
-void mano_play_draw_conversation_empty(mano_frame_t *frame, mano_rect_t pane,
-                                       float opacity);
+void mano_play_draw_conversation_empty(const mano_frame_t *frame,
+                                       mano_rect_t pane, float opacity);
 
 #endif // MANO_GAME_UI_PLAY_SHARED_H

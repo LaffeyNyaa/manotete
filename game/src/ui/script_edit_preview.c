@@ -35,7 +35,7 @@ mano_script_edit_total_lines(const mano_script_document_t *script) {
 }
 
 void mano_script_edit_preview_start_stage_fade(
-    mano_script_state_t *state, mano_script_edit_stage_fade_from_t from,
+    const mano_script_state_t *state, mano_script_edit_stage_fade_from_t from,
     const char *background, size_t background_size) {
     if (state == NULL) {
         return;
@@ -267,7 +267,7 @@ void mano_script_editor_host_draw_script_preview_black(
 }
 
 void mano_script_editor_host_update_preview_black(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     float delta) {
     if (host == NULL || state == NULL) {
         return;

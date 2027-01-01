@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room_types.h"
 
@@ -23,7 +24,7 @@ void mano_session_load_map_music(mano_session_t *session, const char *text,
 void mano_session_load_map_musics(mano_session_t *session, const char *text,
                                   size_t size);
 
-/// @return True when the map and every required scene image are available.
-bool mano_session_map_load(mano_session_t *session);
+/// @return OK when the map and every required scene image are available.
+mano_status_t mano_session_map_load(mano_session_t *session);
 
 #endif // MANO_GAME_NET_SESSION_LOAD_MAP_H

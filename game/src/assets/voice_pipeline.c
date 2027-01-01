@@ -16,7 +16,7 @@ static bool runtime_cancelled(void *user) {
 }
 
 void mano_asset_voice_pipeline_emit_status(
-    mano_asset_voice_runtime_t *runtime,
+    const mano_asset_voice_runtime_t *runtime,
     const mano_asset_voice_request_t *request,
     mano_asset_voice_status_t status) {
     const mano_asset_voice_status_event_t event = {
@@ -31,8 +31,8 @@ void mano_asset_voice_pipeline_emit_status(
 }
 
 void mano_asset_voice_pipeline_record_failure(
-    mano_asset_voice_runtime_t *runtime, const char *path, size_t path_size,
-    const char *reason) {
+    const mano_asset_voice_runtime_t *runtime, const char *path,
+    size_t path_size, const char *reason) {
     bool recorded = false;
 
     mano_asset_voice_runtime_lock(runtime);
@@ -48,9 +48,8 @@ void mano_asset_voice_pipeline_record_failure(
     }
 }
 
-mano_text_result_t
-mano_asset_voice_pipeline_ensure_cloned(mano_asset_voice_runtime_t *runtime,
-                                        const char *path) {
+mano_text_result_t mano_asset_voice_pipeline_ensure_cloned(
+    const mano_asset_voice_runtime_t *runtime, const char *path) {
     char error[256] = {0};
 
     const mano_text_result_t voice_id = mano_asset_online_voice_ensure(
@@ -73,7 +72,7 @@ mano_asset_voice_pipeline_ensure_cloned(mano_asset_voice_runtime_t *runtime,
 }
 
 void mano_asset_voice_pipeline_run_request(
-    mano_asset_voice_runtime_t *runtime, mano_bridge_t *model,
+    const mano_asset_voice_runtime_t *runtime, const mano_bridge_t *model,
     const mano_asset_voice_request_t *request) {
     uint32_t sample_rate = 0U;
     bool speak = true;

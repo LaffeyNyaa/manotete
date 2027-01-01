@@ -15,7 +15,7 @@ static const char HEX_DIGITS[] = "0123456789abcdef";
 
 // A writer over a caller-provided block that grows by doubling; the block is
 // handed to the caller on success and released on failure.
-typedef struct json_writer {
+typedef struct {
     char *data;
     size_t size;
     size_t capacity;
@@ -53,6 +53,10 @@ static bool writer_reserve(json_writer *writer, size_t extra) {
     writer->capacity = capacity;
     return true;
 }
+
+// writer_reserve stays bool because it is a sticky-failure guard: it reports
+// whether the writer still has capacity, and the writer's own `status` field
+// already carries the error.
 
 static void writer_put(json_writer *writer, const char *data, size_t size) {
     if (!writer_reserve(writer, size)) {

@@ -62,38 +62,40 @@ uint64_t mano_zip_reader_size(const mano_zip_reader_t *reader) {
     return reader == NULL ? 0U : reader->size;
 }
 
-bool mano_zip_reader_seek(mano_zip_reader_t *reader, uint64_t position) {
+mano_status_t mano_zip_reader_seek(mano_zip_reader_t *reader,
+                                   uint64_t position) {
     if (reader == NULL || position > reader->size) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     if (!stream_seek(reader->stream, position)) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     reader->cursor = position;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_zip_reader_read(mano_zip_reader_t *reader, void *data, size_t size) {
+mano_status_t mano_zip_reader_read(mano_zip_reader_t *reader, void *data,
+                                   size_t size) {
     if (reader == NULL || (data == NULL && size != 0U)) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if ((uint64_t)size > reader->size - reader->cursor) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     if (size == 0U) {
-        return true;
+        return MANO_OK;
     }
 
     SDL_ClearError();
 
     if (SDL_ReadIO(reader->stream, data, size) != size) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     reader->cursor += (uint64_t)size;
-    return true;
+    return MANO_OK;
 }

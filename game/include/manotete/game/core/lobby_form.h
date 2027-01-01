@@ -1,4 +1,4 @@
-#ifndef MANO_GAME_CORE_LOBBY_FORM_H
+﻿#ifndef MANO_GAME_CORE_LOBBY_FORM_H
 #define MANO_GAME_CORE_LOBBY_FORM_H
 
 #include <stdbool.h>
@@ -24,7 +24,7 @@ void mano_lobby_form_destroy(mano_lobby_form_t *form);
 /// @param characters Characters currently in the store.
 /// @param roles Prepared role list to append to.
 /// @return True on success, false on allocation failure.
-bool mano_lobby_form_assign_lobby_roles(const mano_lobby_role_list_t *saved,
+bool mano_lobby_form_assign_lobby_roles(mano_lobby_role_list_t *saved,
                                         const mano_character_t *characters,
                                         size_t character_count,
                                         mano_lobby_host_role_list_t *roles);
@@ -33,7 +33,7 @@ bool mano_lobby_form_assign_lobby_roles(const mano_lobby_role_list_t *saved,
 /// folder id changed; true when anything referenced the old id.
 bool mano_lobby_form_remap_lobby_character(
     mano_lobby_form_t *form, const char *old_id, size_t old_id_size,
-    const char *new_id, size_t new_id_size, mano_settings_t *saved);
+    const char *new_id, size_t new_id_size, const mano_settings_t *saved);
 
 /// Copies the saved new-game options into the lobby form.
 void mano_lobby_form_fill_from_settings(mano_lobby_form_t *form,

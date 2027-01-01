@@ -84,13 +84,15 @@ void mano_text_edit_buffer_drop_idle_selection(mano_widget_state_t *state,
     }
 }
 
-bool mano_text_edit_buffer_text_insert(mano_text_buffer_t *text, size_t *caret,
-                                       size_t *anchor, const char *inserted,
-                                       size_t inserted_size, size_t max_length,
-                                       mano_text_charset_t charset) {
+mano_status_t mano_text_edit_buffer_text_insert(mano_text_buffer_t *text,
+                                                size_t *caret, size_t *anchor,
+                                                const char *inserted,
+                                                size_t inserted_size,
+                                                size_t max_length,
+                                                mano_text_charset_t charset) {
     if (text == NULL || caret == NULL || anchor == NULL ||
         (inserted == NULL && inserted_size != 0U)) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     char *filtered = NULL;
@@ -100,12 +102,12 @@ bool mano_text_edit_buffer_text_insert(mano_text_buffer_t *text, size_t *caret,
                                           &filtered, &accepted_size);
 
     if (accepted == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     if (accepted_size == 0U) {
         free(filtered);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t size = clamp_size(text->size, text->capacity);
@@ -117,14 +119,14 @@ bool mano_text_edit_buffer_text_insert(mano_text_buffer_t *text, size_t *caret,
 
     if (max_length != 0U && remaining + accepted_size > max_length) {
         free(filtered);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t next_size = remaining + accepted_size;
 
     if (!reserve_text(text, next_size + 1U)) {
         free(filtered);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     if (end < size) {
@@ -139,7 +141,7 @@ bool mano_text_edit_buffer_text_insert(mano_text_buffer_t *text, size_t *caret,
     *anchor = *caret;
 
     free(filtered);
-    return true;
+    return MANO_OK;
 }
 
 bool mano_text_edit_buffer_erase_selected_text(mano_text_buffer_t *text,
@@ -219,10 +221,11 @@ bool mano_text_edit_buffer_erase_next_codepoint(mano_text_buffer_t *text,
     return true;
 }
 
-bool mano_text_edit_buffer_copy_selection(const char *text, size_t size,
-                                          size_t caret, size_t anchor) {
+mano_status_t mano_text_edit_buffer_copy_selection(const char *text,
+                                                   size_t size, size_t caret,
+                                                   size_t anchor) {
     if (text == NULL || caret == anchor) {
-        return false;
+        return MANO_ERR_NOT_FOUND;
     }
 
     const mano_text_selection_t span = mano_selection_span(caret, anchor);
@@ -230,13 +233,13 @@ bool mano_text_edit_buffer_copy_selection(const char *text, size_t size,
     const size_t end = clamp_size(span.end, size);
 
     if (begin == end) {
-        return false;
+        return MANO_ERR_NOT_FOUND;
     }
 
     char *copied = (char *)malloc((end - begin) + 1U);
 
     if (copied == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     memcpy(copied, text + begin, end - begin);
@@ -244,7 +247,7 @@ bool mano_text_edit_buffer_copy_selection(const char *text, size_t size,
     SDL_SetClipboardText(copied);
     free(copied);
 
-    return true;
+    return MANO_OK;
 }
 
 mano_text_result_t mano_text_edit_buffer_clipboard_text(void) {

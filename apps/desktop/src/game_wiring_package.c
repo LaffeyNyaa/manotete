@@ -21,7 +21,7 @@
 #include "manotete/apps/game_wiring.h"
 #include "manotete/apps/game_wiring_state.h"
 
-typedef struct export_snapshot {
+typedef struct {
     bool is_map;
     mano_map_t map_data;
     mano_character_t character_data;
@@ -162,17 +162,20 @@ static mano_status_t hook_package_export(void *user, void *snapshot,
     return take_error(out_error, result.error);
 }
 
-static bool decode_script(const char *json, size_t json_size,
-                          mano_script_document_t *out) {
+static mano_status_t decode_script(const char *json, size_t json_size,
+                                   mano_script_document_t *out) {
     mano_json_t *root = NULL;
 
     if (mano_json_parse(json, json_size, &root) != MANO_OK) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
-    const bool ok = mano_script_package_document_from_json(root, out);
+    const mano_status_t status =
+        mano_script_package_document_from_json(root, out) ? MANO_OK
+                                                          : MANO_ERR_PARSE;
+
     mano_json_destroy(root);
-    return ok;
+    return status;
 }
 
 static mano_status_t hook_stage_script_import(void *user, const char *path,
@@ -219,7 +222,7 @@ static mano_status_t hook_export_script(void *user, const char *document_json,
     mano_script_document_t script;
     (void)mano_script_document_init(&script);
 
-    if (!decode_script(document_json, json_size, &script)) {
+    if (decode_script(document_json, json_size, &script) != MANO_OK) {
         mano_script_document_destroy(&script);
         return MANO_ERR_PARSE;
     }
@@ -275,7 +278,7 @@ static void hook_add_script_document(void *user, const char *document_json,
     mano_script_document_t script;
     (void)mano_script_document_init(&script);
 
-    if (!decode_script(document_json, json_size, &script)) {
+    if (decode_script(document_json, json_size, &script) != MANO_OK) {
         mano_script_document_destroy(&script);
         return;
     }

@@ -4,7 +4,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 
-void mano_draw_text_shadow(mano_frame_t *frame, const char *text,
+void mano_draw_text_shadow(const mano_frame_t *frame, const char *text,
                            size_t text_size, mano_rect_t box,
                            const mano_text_style_t *style, float alpha) {
     if (style == NULL) {

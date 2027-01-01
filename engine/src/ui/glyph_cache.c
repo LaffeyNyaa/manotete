@@ -325,7 +325,7 @@ mano_text_glyph_t *mano_glyph_cache_store_baked(mano_text_engine_state_t *state,
 
     mano_atlas_slot_t slot;
 
-    if (!mano_text_atlas_reserve(state->atlas, extent, &slot)) {
+    if (mano_text_atlas_reserve(state->atlas, extent, &slot) != MANO_OK) {
         // Only a glyph that could fit a fresh page is worth retrying; one
         // larger than a page would fail the same way on every rebuild.
         state->atlas_full = true;

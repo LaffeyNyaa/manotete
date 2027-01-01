@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 /// What a launch does before any window exists.
-typedef enum mano_launch_mode {
+typedef enum {
     MANO_LAUNCH_MODE_WINDOWED = 0,
     MANO_LAUNCH_MODE_IMPORT,
     MANO_LAUNCH_MODE_MAP
@@ -15,7 +15,7 @@ typedef enum mano_launch_mode {
 /// `clear_cache` asks the windowed launch to clear the regenerable startup
 /// caches before the first compile and font bake. `argument` is owned by the
 /// caller and released with `mano_command_line_clear`.
-typedef struct mano_command_line {
+typedef struct {
     mano_launch_mode_t mode;
     char *argument;
     bool clear_cache;

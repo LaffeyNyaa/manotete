@@ -5,12 +5,12 @@
 
 /// One-pole low-pass state of a voice heard through a wall; every utterance
 /// keeps its own so one voice's filter tail never leaks into another's.
-typedef struct mano_wall_filter {
+typedef struct {
     float state;
 } mano_wall_filter_t;
 
 /// Which reverb unit one voice frame is sent to.
-typedef enum mano_reverb_send {
+typedef enum {
     MANO_REVERB_SEND_DRY = 0,
     MANO_REVERB_SEND_WALL,
 
@@ -23,7 +23,7 @@ typedef enum mano_reverb_send {
 
 /// The two channels of one voice frame the reverb adds its wet output to;
 /// bundled because two adjacent same-typed outputs invite swapping.
-typedef struct mano_stereo_frame {
+typedef struct {
     float *left;
     float *right;
 } mano_stereo_frame_t;

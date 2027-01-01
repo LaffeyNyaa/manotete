@@ -39,7 +39,7 @@
 #define MENU_BODY ((MENU_PADDING * 2.0F) + (MENU_BORDER * 2.0F))
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-void mano_map_edit_draw_floor_dropdown(mano_frame_t *frame,
+void mano_map_edit_draw_floor_dropdown(const mano_frame_t *frame,
                                        mano_map_editor_state_t *editor,
                                        mano_map_state_t *view,
                                        const mano_map_layout_t *layout,
@@ -174,7 +174,7 @@ void mano_map_edit_draw_floor_dropdown(mano_frame_t *frame,
     free(options);
 }
 
-void mano_map_edit_draw_coordinates(mano_frame_t *frame,
+void mano_map_edit_draw_coordinates(const mano_frame_t *frame,
                                     const mano_map_layout_t *layout,
                                     const mano_map_editor_state_t *editor,
                                     float unit, bool assets_ready) {
@@ -219,9 +219,10 @@ void mano_map_edit_draw_coordinates(mano_frame_t *frame,
     free(rendered.text);
 }
 
-void mano_map_edit_draw_context_menu(mano_game_t *game, mano_frame_t *frame,
+void mano_map_edit_draw_context_menu(const mano_game_t *game,
+                                     const mano_frame_t *frame,
                                      mano_map_editor_state_t *editor,
-                                     mano_map_state_t *view,
+                                     const mano_map_state_t *view,
                                      mano_map_t *map_data,
                                      const mano_map_layout_t *layout) {
     if (!editor->context_menu_open && !mano_fade_visible(&view->context_menu)) {
@@ -314,7 +315,8 @@ void mano_map_edit_draw_context_menu(mano_game_t *game, mano_frame_t *frame,
     mano_input_block_destroy(guard);
 }
 
-void mano_map_edit_draw_modals(mano_game_t *game, mano_frame_t *frame,
+void mano_map_edit_draw_modals(const mano_game_t *game,
+                               const mano_frame_t *frame,
                                mano_map_state_t *view) {
     if (mano_fade_visible(&view->music_modal)) {
         mano_map_music_draw_modal(game, frame, view);

@@ -2,8 +2,9 @@
 
 #include "manotete/game/ui/screen.h"
 
-float mano_advance_thumbnail_reveal(mano_frame_t *frame, mano_fade_t *value,
-                                    bool ready, bool hold_black) {
+float mano_advance_thumbnail_reveal(const mano_frame_t *frame,
+                                    const mano_fade_t *value, bool ready,
+                                    bool hold_black) {
     if (hold_black && !ready) {
         mano_fade_reset(value);
     } else {

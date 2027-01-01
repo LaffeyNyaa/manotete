@@ -65,22 +65,22 @@ typedef struct mano_map mano_map_t;
 extern const char mano_map_music_preview_owner;
 
 /// Stops the preview and clears the preview index.
-void mano_map_music_stop_preview(mano_game_t *game);
+void mano_map_music_stop_preview(const mano_game_t *game);
 
 /// Toggles playback of `index`, stopping any previous preview.
-void mano_map_music_toggle_preview(mano_game_t *game, size_t index);
+void mano_map_music_toggle_preview(const mano_game_t *game, size_t index);
 
 /// Deletes a track, dropping its file and saving the map.
-void mano_map_music_delete_track(mano_game_t *game, size_t index);
+void mano_map_music_delete_track(const mano_game_t *game, size_t index);
 
 /// Flips the global-play flag of a track and saves the map.
-void mano_map_music_toggle_global(mano_game_t *game, size_t index);
+void mano_map_music_toggle_global(const mano_game_t *game, size_t index);
 
 /// Stops a preview whose audio stream failed.
-void mano_map_music_sync_preview(mano_game_t *game);
+void mano_map_music_sync_preview(const mano_game_t *game);
 
 /// Draws a two-state button for the preview and delete controls.
-bool mano_map_music_color_button(mano_frame_t *frame, mano_widget_id_t id,
+bool mano_map_music_color_button(const mano_frame_t *frame, mano_widget_id_t id,
                                  mano_rect_t box, const char *text,
                                  size_t text_size, bool engaged, float opacity);
 
@@ -92,12 +92,12 @@ mano_map_music_modal_layout_t mano_map_music_measure_modal(size_t count);
 
 /// Draws the column heads and the scrolling track rows.
 void mano_map_music_draw_header_and_rows(
-    mano_frame_t *frame, mano_game_t *game, const mano_map_t *map_data,
-    mano_rect_t content, const mano_map_music_modal_layout_t *layout,
-    float opacity);
+    const mano_frame_t *frame, const mano_game_t *game,
+    const mano_map_t *map_data, mano_rect_t content,
+    const mano_map_music_modal_layout_t *layout, float opacity);
 
 /// Draws one track row with its global checkbox, preview and delete buttons.
-void mano_map_music_draw_row(mano_frame_t *frame, mano_game_t *game,
+void mano_map_music_draw_row(const mano_frame_t *frame, const mano_game_t *game,
                              const mano_map_t *map_data, size_t index,
                              mano_rect_t row, float opacity);
 

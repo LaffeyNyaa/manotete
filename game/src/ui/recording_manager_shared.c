@@ -92,7 +92,7 @@ mano_recording_manager_thumbnail_path(const mano_recording_info_t *entry) {
 }
 
 void mano_recording_manager_reset_scroll(
-    mano_frame_t *frame, mano_recording_manager_state_t *state) {
+    const mano_frame_t *frame, mano_recording_manager_state_t *state) {
     mano_scroll_widget_reset(
         mano_frame_scrolling(frame),
         mano_widget_key("recording-list", sizeof("recording-list") - 1U));
@@ -101,7 +101,7 @@ void mano_recording_manager_reset_scroll(
 }
 
 void mano_recording_manager_reveal_selection(
-    mano_frame_t *frame, mano_recording_manager_state_t *state,
+    const mano_frame_t *frame, const mano_recording_manager_state_t *state,
     mano_rect_t viewport, float content_height) {
     const float step =
         MANO_RECORDING_LIST_ROW_HEIGHT + MANO_RECORDING_LIST_ROW_GAP;

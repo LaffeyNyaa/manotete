@@ -1,4 +1,4 @@
-#ifndef MANO_GAME_CORE_GAME_STATE_H
+﻿#ifndef MANO_GAME_CORE_GAME_STATE_H
 #define MANO_GAME_CORE_GAME_STATE_H
 
 #include <stdbool.h>
@@ -114,7 +114,7 @@ void mano_game_session_configure_voice(mano_session_config_t *config,
                                        const char *missing_tts_key,
                                        const char *missing_mt_key);
 
-void mano_game_session_configure_bots(mano_session_config_t *config,
+void mano_game_session_configure_bots(const mano_session_config_t *config,
                                       const mano_settings_t *saved);
 
 void mano_game_set_transient_text(char *out, size_t capacity, const char *text,

@@ -16,7 +16,7 @@
 
 /// One complete server-sent event. Both texts are owned by the event and
 /// released when it is cleared with `mano_sse_event_destroy`.
-typedef struct mano_sse_event {
+typedef struct {
     /// Event name from the `event:` field; empty when the stream sent none.
     char *event;
 
@@ -28,7 +28,7 @@ typedef struct mano_sse_event {
 /// A growable run of completed events, reused across feeds so one stream does
 /// not reallocate per chunk. `items` is allocated by the callee and released by
 /// the caller with `mano_sse_events_destroy`.
-typedef struct mano_sse_events {
+typedef struct {
     mano_sse_event_t *items;
     size_t count;
     size_t capacity;

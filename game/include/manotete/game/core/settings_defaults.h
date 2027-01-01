@@ -19,7 +19,7 @@ typedef struct mano_settings_provider_reset {
 /// @param allowed Borrowed provider ids this build serves.
 /// @param allowed_count Number of entries in `allowed`.
 /// @param reset Setting name and fallback for this id.
-void mano_settings_reset_unknown_provider(char *provider, size_t capacity,
+void mano_settings_reset_unknown_provider(const char *provider, size_t capacity,
                                           const char *const *allowed,
                                           size_t allowed_count,
                                           mano_settings_provider_reset_t reset);
@@ -36,15 +36,15 @@ void mano_settings_fill_lobby_defaults(mano_settings_t *target);
 /// Reads one optional integer, keeping the current value when the key is
 /// missing or its stored type moved.
 void mano_settings_load_int(const mano_json_t *root, const char *key,
-                            int *target);
+                            const int *target);
 
 /// Reads one optional volume.
 void mano_settings_load_float(const mano_json_t *root, const char *key,
-                              float *target);
+                              const float *target);
 
 /// Reads one optional switch.
 void mano_settings_load_bool(const mano_json_t *root, const char *key,
-                             bool *target);
+                             const bool *target);
 
 /// Reads one optional text field, keeping the current value when the key is
 /// missing or its stored type moved.

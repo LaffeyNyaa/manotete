@@ -235,10 +235,11 @@ static mano_status_t write_local_entry(mano_zip_container_writer_t *container,
     put16(header, 28U, 0U);
 
     const bool written =
-        mano_zip_writer_write(container->writer, header, sizeof(header)) &&
-        mano_zip_writer_write(container->writer, name, name_size) &&
-        (payload_size == 0U ||
-         mano_zip_writer_write(container->writer, payload, payload_size));
+        mano_zip_writer_write(container->writer, header, sizeof(header)) ==
+            MANO_OK &&
+        mano_zip_writer_write(container->writer, name, name_size) == MANO_OK &&
+        (payload_size == 0U || mano_zip_writer_write(container->writer, payload,
+                                                     payload_size) == MANO_OK);
 
     free(payload);
 
@@ -358,7 +359,7 @@ static mano_status_t write_end_record(mano_zip_container_writer_t *container,
     put32(end, ECDH_CDIR_OFS_OFS, (uint32_t)directory_offset);
     put16(end, ECDH_COMMENT_LEN_OFS, 0U);
 
-    return mano_zip_writer_write(container->writer, end, sizeof(end))
+    return mano_zip_writer_write(container->writer, end, sizeof(end)) == MANO_OK
                ? MANO_OK
                : MANO_ERR_IO;
 }
@@ -386,8 +387,8 @@ mano_zip_container_writer_finish(mano_zip_container_writer_t *container) {
     }
 
     if (container->directory_size > 0U &&
-        !mano_zip_writer_write(container->writer, container->directory,
-                               container->directory_size)) {
+        mano_zip_writer_write(container->writer, container->directory,
+                              container->directory_size) != MANO_OK) {
         return MANO_ERR_IO;
     }
 
@@ -397,7 +398,7 @@ mano_zip_container_writer_finish(mano_zip_container_writer_t *container) {
         return status;
     }
 
-    if (!mano_zip_writer_finish(container->writer)) {
+    if (mano_zip_writer_finish(container->writer) != MANO_OK) {
         return MANO_ERR_IO;
     }
 

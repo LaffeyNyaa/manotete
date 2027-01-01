@@ -22,7 +22,7 @@ static mano_text_style_t summary_style(void) {
                                 MANO_FONT_FACE_BODY);
 }
 
-void mano_role_select_page_draw_summary(mano_frame_t *frame,
+void mano_role_select_page_draw_summary(const mano_frame_t *frame,
                                         const char *room_name,
                                         const char *map_name, unsigned present,
                                         unsigned limit, mano_point_t at) {
@@ -62,8 +62,8 @@ void mano_role_select_page_draw_summary(mano_frame_t *frame,
 }
 
 void mano_role_select_page_draw_grid(
-    mano_game_t *game, mano_frame_t *frame, mano_role_grid_cache_t *cache,
-    const mano_playable_role_list_t *roles,
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_role_grid_cache_t *cache, const mano_playable_role_list_t *roles,
     const mano_role_select_boxes_t *boxes,
     const mano_role_select_actions_t *actions) {
     const mano_rect_t scroll = boxes->scroll;
@@ -127,7 +127,7 @@ void mano_role_select_page_draw_grid(
 }
 
 void mano_role_select_page_draw_observer_button(
-    mano_game_t *game, mano_frame_t *frame,
+    const mano_game_t *game, const mano_frame_t *frame,
     const mano_role_select_boxes_t *boxes,
     const mano_role_select_actions_t *actions, bool leaving) {
     const char *label =
@@ -163,8 +163,9 @@ void mano_role_select_page_draw_observer_button(
     }
 }
 
-void mano_role_select_page_draw_cards(mano_game_t *game, mano_frame_t *frame,
-                                      mano_role_grid_cache_t *cache,
+void mano_role_select_page_draw_cards(const mano_game_t *game,
+                                      const mano_frame_t *frame,
+                                      const mano_role_grid_cache_t *cache,
                                       const mano_playable_role_list_t *roles,
                                       const mano_role_select_boxes_t *boxes,
                                       const mano_role_select_actions_t *actions,

@@ -15,9 +15,9 @@ mano_text_result_t mano_package_archive_temporary_path(const char *prefix,
                                                        size_t prefix_size);
 
 /// Reads one file into `entries` under `name`.
-bool mano_package_archive_add_file_entry(mano_archive_entry_list_t *entries,
-                                         const char *name, size_t name_size,
-                                         const char *path, size_t path_size);
+bool mano_package_archive_add_file_entry(
+    const mano_archive_entry_list_t *entries, const char *name,
+    size_t name_size, const char *path, size_t path_size);
 
 /// Reads the recording name out of an import manifest; false when the text is
 /// not a manifest this build understands. `name` is allocated with malloc.
@@ -28,7 +28,7 @@ bool mano_package_archive_parse_import_manifest(const char *text, size_t size,
 /// carries, staging a content URI under `temporary` first.
 /// @param entries Receives a fresh owned list on success.
 bool mano_package_archive_read_import_entries(
-    const char *source, size_t source_size, mano_temp_file_t *temporary,
+    const char *source, size_t source_size, const mano_temp_file_t *temporary,
     mano_archive_entry_list_t **entries, mano_package_entry_result_t *result);
 
 /// Extracts an archive into a fresh, uniquely named directory under `root` and
@@ -41,7 +41,7 @@ bool mano_package_archive_extract_import(
 /// Recursively adds every file and directory of `directory` to `entries`, with
 /// names relative to `base` and directory entries ending in `/`.
 bool mano_package_archive_add_directory_entries(
-    mano_archive_entry_list_t *entries, const char *directory,
+    const mano_archive_entry_list_t *entries, const char *directory,
     size_t directory_size, const char *base, size_t base_size);
 
 /// Releases the owned texts of `result` and resets it.

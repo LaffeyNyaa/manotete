@@ -1,4 +1,4 @@
-#include "manotete/game/recording/capture_journal_characters.h"
+﻿#include "manotete/game/recording/capture_journal_characters.h"
 
 #include <stdlib.h>
 #include <string.h>

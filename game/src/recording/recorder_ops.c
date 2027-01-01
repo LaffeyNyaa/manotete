@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/recording/manifest.h"
@@ -78,7 +79,7 @@ void mano_recorder_ops_recover_recordings(const char *root, size_t root_size) {
         bool incompatible =
             !manifest_ok &&
             mano_manifest_format_version(directory.text, strlen(directory.text),
-                                         &version) &&
+                                         &version) == MANO_OK &&
             !mano_format_version_supported(version);
 
         bool done = false;

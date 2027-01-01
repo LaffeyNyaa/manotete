@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/online/chat.h"
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/net_collections.h"
@@ -97,9 +98,10 @@ void mano_bot_message_list_destroy(mano_bot_message_list_t *list) {
     list->capacity = 0U;
 }
 
-static bool message_list_reserve(mano_bot_message_list_t *list, size_t needed) {
+static mano_status_t message_list_reserve(mano_bot_message_list_t *list,
+                                          size_t needed) {
     if (needed <= list->capacity) {
-        return true;
+        return MANO_OK;
     }
 
     size_t next = list->capacity == 0U ? 8U : list->capacity;
@@ -112,12 +114,12 @@ static bool message_list_reserve(mano_bot_message_list_t *list, size_t needed) {
         realloc(list->items, next * sizeof(*list->items));
 
     if (grown == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     list->items = grown;
     list->capacity = next;
-    return true;
+    return MANO_OK;
 }
 
 static const char *role_name(mano_bot_role_t role) {
@@ -139,12 +141,13 @@ const char *mano_bot_role_text(uint8_t role) {
     return role_name((mano_bot_role_t)role);
 }
 
-bool mano_bot_message_list_push(mano_bot_message_list_t *list,
-                                mano_bot_role_t role, const char *content,
-                                size_t content_size, const char *tool_call_id,
-                                size_t tool_call_id_size) {
-    if (list == NULL || !message_list_reserve(list, list->count + 1U)) {
-        return false;
+mano_status_t
+mano_bot_message_list_push(mano_bot_message_list_t *list, mano_bot_role_t role,
+                           const char *content, size_t content_size,
+                           const char *tool_call_id, size_t tool_call_id_size) {
+    if (list == NULL ||
+        message_list_reserve(list, list->count + 1U) != MANO_OK) {
+        return MANO_ERR_ALLOC;
     }
 
     char *content_copy = mano_net_str_dup(content != NULL ? content : "",
@@ -157,28 +160,28 @@ bool mano_bot_message_list_push(mano_bot_message_list_t *list,
     if (content_copy == NULL || (tool_call_id != NULL && id_copy == NULL)) {
         free(content_copy);
         free(id_copy);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     list->items[list->count++] =
         (mano_bot_message_t){(uint8_t)role, content_copy, id_copy, {0}};
 
-    return true;
+    return MANO_OK;
 }
 
-bool mano_bot_message_list_push_calls(mano_bot_message_list_t *list,
-                                      const char *content, size_t content_size,
-                                      const mano_chat_tool_call_t *calls,
-                                      size_t call_count) {
-    if (list == NULL || !message_list_reserve(list, list->count + 1U)) {
-        return false;
+mano_status_t mano_bot_message_list_push_calls(
+    mano_bot_message_list_t *list, const char *content, size_t content_size,
+    const mano_chat_tool_call_t *calls, size_t call_count) {
+    if (list == NULL ||
+        message_list_reserve(list, list->count + 1U) != MANO_OK) {
+        return MANO_ERR_ALLOC;
     }
 
     char *content_copy = mano_net_str_dup(content != NULL ? content : "",
                                           content != NULL ? content_size : 0U);
 
     if (content_copy == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     mano_bot_message_t message = {
@@ -189,7 +192,7 @@ bool mano_bot_message_list_push_calls(mano_bot_message_list_t *list,
 
         if (message.tool_calls.items == NULL) {
             free(content_copy);
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         message.tool_calls.capacity = call_count;
@@ -206,7 +209,7 @@ bool mano_bot_message_list_push_calls(mano_bot_message_list_t *list,
                         : 0U) != MANO_OK) {
                 message.tool_calls.count = index;
                 destroy_message(&message);
-                return false;
+                return MANO_ERR_ALLOC;
             }
 
             message.tool_calls.count = index + 1U;
@@ -214,5 +217,5 @@ bool mano_bot_message_list_push_calls(mano_bot_message_list_t *list,
     }
 
     list->items[list->count++] = message;
-    return true;
+    return MANO_OK;
 }

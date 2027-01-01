@@ -15,7 +15,7 @@ typedef struct mano_store mano_store_t;
 /// @param characters True when the rename cascades to character references;
 /// false cascades to map references.
 /// @return True when the operation succeeded; false on refusal or failure.
-bool mano_rename_transaction_save_script_renames(mano_store_t *data,
+bool mano_rename_transaction_save_script_renames(const mano_store_t *data,
                                                  const mano_id_pair_t *rename,
                                                  bool characters);
 
@@ -23,7 +23,7 @@ bool mano_rename_transaction_save_script_renames(mano_store_t *data,
 /// failed rename leaves no half-applied script state.
 /// @param data Store holding the in-memory library and its documents.
 /// @param scripts Pre-edit script snapshots used to restore state.
-void mano_rename_transaction_restore_scripts(mano_store_t *data,
+void mano_rename_transaction_restore_scripts(const mano_store_t *data,
                                              const mano_script_list_t *scripts);
 
 #endif // MANO_GAME_DATA_RENAME_TRANSACTION_H

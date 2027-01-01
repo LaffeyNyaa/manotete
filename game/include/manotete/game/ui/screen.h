@@ -46,12 +46,12 @@ mano_rect_t mano_screen_header_action_box(const mano_frame_t *frame,
 
 /// @return The width a button needs for `label` of `label_size` bytes; the
 /// script editor passes its narrower padding.
-float mano_screen_button_width(mano_frame_t *frame, const char *label,
+float mano_screen_button_width(const mano_frame_t *frame, const char *label,
                                size_t label_size,
                                mano_button_metrics_t metrics);
 
 /// @return The button box at `at` sized for `label` of `label_size` bytes.
-mano_rect_t mano_screen_button_box(mano_frame_t *frame, mano_point_t at,
+mano_rect_t mano_screen_button_box(const mano_frame_t *frame, mano_point_t at,
                                    const char *label, size_t label_size,
                                    mano_button_metrics_t metrics);
 
@@ -76,54 +76,57 @@ bool mano_screen_escape_pressed(const mano_frame_t *frame);
 bool mano_screen_enter_pressed(const mano_frame_t *frame);
 
 /// Consumes Escape or Android Back for the topmost layer handling it.
-bool mano_screen_consume_escape(mano_frame_t *frame);
+bool mano_screen_consume_escape(const mano_frame_t *frame);
 
 /// Consumes Return or Keypad Enter for the topmost layer handling it.
-bool mano_screen_consume_enter(mano_frame_t *frame);
+bool mano_screen_consume_enter(const mano_frame_t *frame);
 
 /// Advances `value` by one frame's delta time when it has not settled.
-void mano_screen_advance_fade(mano_frame_t *frame, mano_fade_t *value);
+void mano_screen_advance_fade(const mano_frame_t *frame,
+                              const mano_fade_t *value);
 
 /// Draws a page panel's fill and border, shared by every list and edit page.
-void mano_screen_page_panel(mano_frame_t *frame, mano_rect_t box);
+void mano_screen_page_panel(const mano_frame_t *frame, mano_rect_t box);
 
 /// Draws a right-aligned header action and reports whether it was pressed.
-bool mano_screen_draw_header_action(mano_frame_t *frame, mano_widget_id_t id,
-                                    const char *label, size_t label_size);
+bool mano_screen_draw_header_action(const mano_frame_t *frame,
+                                    mano_widget_id_t id, const char *label,
+                                    size_t label_size);
 
 /// Draws the back button and title row; Escape goes through the same path once
 /// the screen below has not consumed it.
 /// @return True when the back button or Escape was pressed.
-bool mano_screen_page_header(mano_frame_t *frame, const char *title,
+bool mano_screen_page_header(const mano_frame_t *frame, const char *title,
                              size_t title_size, bool back_enabled, float alpha);
 
 /// Draws one line of text and returns the height it used.
-float mano_screen_label(mano_frame_t *frame, mano_rect_t box, const char *text,
-                        size_t text_size, int size, mano_color_t tint,
-                        mano_text_align_t align);
+float mano_screen_label(const mano_frame_t *frame, mano_rect_t box,
+                        const char *text, size_t text_size, int size,
+                        mano_color_t tint, mano_text_align_t align);
 
 /// Draws one line of text shortened to `box`'s width, so a message longer than
 /// its row ends in an ellipsis instead of painting over the next control.
-float mano_screen_label_elided(mano_frame_t *frame, mano_rect_t box,
+float mano_screen_label_elided(const mano_frame_t *frame, mano_rect_t box,
                                const char *text, size_t text_size, int size,
                                mano_color_t tint, mano_text_align_t align);
 
 /// Draws a small secondary caption, shifted by `shift` dp, shortened with a
 /// trailing ellipsis when it overflows `box`.
-void mano_screen_field_label(mano_frame_t *frame, mano_rect_t box,
+void mano_screen_field_label(const mano_frame_t *frame, mano_rect_t box,
                              const char *text, size_t text_size, float alpha,
                              float shift);
 
 /// Draws an image scaled to cover `box`, clipped by it.
-void mano_screen_draw_image(mano_frame_t *frame, const mano_image_t *asset,
-                            mano_rect_t box, mano_image_style_t style);
+void mano_screen_draw_image(const mano_frame_t *frame,
+                            const mano_image_t *asset, mano_rect_t box,
+                            mano_image_style_t style);
 
 /// Draws a single-line text field backed by `text` and reports what it
 /// consumed. The buffer stays authoritative so network values reach the field
 /// on the next frame it draws.
 mano_text_input_result_t
-mano_screen_text_field(mano_frame_t *frame, mano_widget_id_t id,
-                       mano_rect_t box, mano_text_buffer_t *text,
+mano_screen_text_field(const mano_frame_t *frame, mano_widget_id_t id,
+                       mano_rect_t box, const mano_text_buffer_t *text,
                        size_t max_length, float opacity,
                        mano_text_charset_t charset);
 
@@ -131,8 +134,8 @@ mano_screen_text_field(mano_frame_t *frame, mano_widget_id_t id,
 /// `tint`, such as a character's theme color; focus, caret, selection and
 /// scrolling match `mano_screen_text_field`.
 mano_text_input_result_t
-mano_screen_text_field_tinted(mano_frame_t *frame, mano_widget_id_t id,
-                              mano_rect_t box, mano_text_buffer_t *text,
+mano_screen_text_field_tinted(const mano_frame_t *frame, mano_widget_id_t id,
+                              mano_rect_t box, const mano_text_buffer_t *text,
                               size_t max_length, float opacity,
                               mano_text_charset_t charset, mano_color_t tint);
 

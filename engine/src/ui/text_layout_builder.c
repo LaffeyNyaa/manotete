@@ -14,14 +14,14 @@
 #include "manotete/engine/ui/text_rasterizer.h"
 #include "manotete/engine/ui/text_unicode.h"
 
-typedef struct mano_layout_unit {
+typedef struct {
     size_t offset;
     size_t length;
     float advance;
     mano_layout_unit_kind_t kind;
 } mano_layout_unit_t;
 
-typedef struct mano_layout_builder {
+typedef struct {
     mano_text_engine_state_t *state;
     const mano_text_style_t *style;
     const char *text;

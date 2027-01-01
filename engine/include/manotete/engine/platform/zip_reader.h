@@ -7,6 +7,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
+
 /// Bounded random-access reader over one ZIP stream, guarding every offset
 /// against the stream size. The stream is borrowed: opening and closing it
 /// stays with the caller.
@@ -28,12 +30,16 @@ bool mano_zip_reader_valid(const mano_zip_reader_t *reader);
 uint64_t mano_zip_reader_size(const mano_zip_reader_t *reader);
 
 /// Moves the cursor to `position`.
-/// @return True when `position` lies inside the stream and the seek succeeds.
-bool mano_zip_reader_seek(mano_zip_reader_t *reader, uint64_t position);
+/// @return OK, ERR_RANGE when `position` lies outside the stream, or ERR_IO
+/// when the seek fails.
+mano_status_t mano_zip_reader_seek(mano_zip_reader_t *reader,
+                                   uint64_t position);
 
 /// Reads exactly `size` bytes at the cursor and advances it.
 /// @param data Receives `size` bytes; may be NULL only when `size` is zero.
-/// @return True when that many bytes lie before the end and the read succeeds.
-bool mano_zip_reader_read(mano_zip_reader_t *reader, void *data, size_t size);
+/// @return OK, ERR_RANGE when fewer than `size` bytes lie before the end, or
+/// ERR_IO when the read fails.
+mano_status_t mano_zip_reader_read(mano_zip_reader_t *reader, void *data,
+                                   size_t size);
 
 #endif // MANO_ENGINE_PLATFORM_ZIP_READER_H

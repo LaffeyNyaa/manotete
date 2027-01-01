@@ -8,7 +8,7 @@
 static const int MANO_ATLAS_GLYPH_PADDING = 1;
 static const int MANO_ATLAS_MAXIMUM_PAGES = 8;
 
-typedef struct mano_atlas_page {
+typedef struct {
     mano_texture_id_t texture;
     int cursor_x;
     int cursor_y;
@@ -127,11 +127,11 @@ bool mano_text_atlas_holds(mano_texel_extent_t extent) {
            extent.height + padding <= MANO_TEXT_ATLAS_PAGE_SIZE;
 }
 
-bool mano_text_atlas_reserve(mano_text_atlas_t *atlas,
-                             mano_texel_extent_t extent,
-                             mano_atlas_slot_t *slot) {
+mano_status_t mano_text_atlas_reserve(mano_text_atlas_t *atlas,
+                                      mano_texel_extent_t extent,
+                                      mano_atlas_slot_t *slot) {
     if (atlas == NULL || slot == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const int padding = MANO_ATLAS_GLYPH_PADDING;
@@ -139,7 +139,7 @@ bool mano_text_atlas_reserve(mano_text_atlas_t *atlas,
     const int needed_height = extent.height + (padding * 2);
 
     if (!mano_text_atlas_holds(extent)) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     for (size_t index = 0; index < atlas->page_count; ++index) {
@@ -161,17 +161,17 @@ bool mano_text_atlas_reserve(mano_text_atlas_t *atlas,
             }
 
             slot->page = (int)index;
-            return true;
+            return MANO_OK;
         }
     }
 
     if ((int)atlas->page_count >= MANO_ATLAS_MAXIMUM_PAGES) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     // An atlas that cannot grow is the same "full" answer as a refused page.
     if (!open_page(atlas)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     mano_atlas_page_t *created = &atlas->pages[atlas->page_count - 1U];
@@ -181,7 +181,7 @@ bool mano_text_atlas_reserve(mano_text_atlas_t *atlas,
     created->cursor_x = needed_width;
     created->shelf_height = needed_height;
     slot->page = (int)atlas->page_count - 1;
-    return true;
+    return MANO_OK;
 }
 
 void mano_text_atlas_upload(mano_text_atlas_t *atlas, mano_atlas_slot_t slot,

@@ -22,7 +22,7 @@ typedef struct mano_migration_transaction mano_migration_transaction_t;
 /// @param out Receives the claimed name, which the caller frees; untouched on
 /// failure.
 /// @return OK, ERR_INVALID, or ERR_ALLOC.
-mano_status_t mano_migration_renamer_unique_name(mano_asset_list_t *taken,
+mano_status_t mano_migration_renamer_unique_name(const mano_asset_list_t *taken,
                                                  const char *base,
                                                  size_t base_size, char **out);
 
@@ -61,7 +61,7 @@ bool mano_migration_renamer_script_name_changed(
 /// @param desired Desired names, one per entity, same count as `ids`.
 /// @return True when every folder moved; false after rolling back.
 bool mano_migration_renamer_stage_folder_moves(
-    mano_store_t *data, mano_migration_transaction_t *journal,
+    const mano_store_t *data, const mano_migration_transaction_t *journal,
     const char *category, size_t category_size, const mano_asset_list_t *ids,
     const mano_asset_list_t *desired);
 
@@ -71,8 +71,8 @@ bool mano_migration_renamer_stage_folder_moves(
 /// @param desired Borrowed desired name.
 /// @param desired_size Byte count of `desired`.
 /// @return True when its document was written.
-bool mano_migration_renamer_rename_character(mano_store_t *data,
-                                             mano_character_t *item,
+bool mano_migration_renamer_rename_character(const mano_store_t *data,
+                                             const mano_character_t *item,
                                              const char *desired,
                                              size_t desired_size);
 
@@ -82,7 +82,8 @@ bool mano_migration_renamer_rename_character(mano_store_t *data,
 /// @param desired Borrowed desired name.
 /// @param desired_size Byte count of `desired`.
 /// @return True when its document was written.
-bool mano_migration_renamer_rename_map(mano_store_t *data, mano_map_t *item,
+bool mano_migration_renamer_rename_map(const mano_store_t *data,
+                                       const mano_map_t *item,
                                        const char *desired,
                                        size_t desired_size);
 
@@ -95,8 +96,8 @@ bool mano_migration_renamer_rename_map(mano_store_t *data, mano_map_t *item,
 /// @param characters Character id renames to follow; may be NULL.
 /// @param maps Map id renames to follow; may be NULL.
 /// @return True when the operation succeeded; false on refusal or failure.
-bool mano_migration_renamer_rename_script(mano_store_t *data,
-                                          mano_script_document_t *item,
+bool mano_migration_renamer_rename_script(const mano_store_t *data,
+                                          const mano_script_document_t *item,
                                           const char *desired,
                                           size_t desired_size,
                                           const mano_id_pair_list_t *characters,

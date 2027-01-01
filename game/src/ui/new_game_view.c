@@ -29,7 +29,8 @@
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state_join.h"
 
-bool mano_new_game_view_handle_escape(mano_frame_t *frame, mano_game_t *game,
+bool mano_new_game_view_handle_escape(const mano_frame_t *frame,
+                                      const mano_game_t *game,
                                       mano_new_game_state_t *state) {
     if (!mano_screen_consume_escape(frame)) {
         return false;
@@ -93,8 +94,9 @@ bool mano_new_game_view_handle_escape(mano_frame_t *frame, mano_game_t *game,
     return true;
 }
 
-void mano_new_game_view_draw_page(mano_frame_t *frame, mano_game_t *game,
-                                  mano_new_game_state_t *state,
+void mano_new_game_view_draw_page(const mano_frame_t *frame,
+                                  const mano_game_t *game,
+                                  const mano_new_game_state_t *state,
                                   const mano_voice_row_state_t *rows,
                                   mano_new_game_page_flags_t flags) {
     (void)state;
@@ -185,7 +187,7 @@ void mano_new_game_view_draw_page(mano_frame_t *frame, mano_game_t *game,
     mano_input_block_destroy(block);
 }
 
-void mano_new_game_view_draw(mano_game_t *game) {
+void mano_new_game_view_draw(const mano_game_t *game) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
 
     mano_draw_list_fill(

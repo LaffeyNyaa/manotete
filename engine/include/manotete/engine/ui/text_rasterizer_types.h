@@ -10,7 +10,7 @@
 /// One glyph rasterized at the bake size: its distance field texels plus its
 /// metrics, all in em so any dp size can be laid out from them. `texels` is
 /// `malloc`ed with `texel_size` bytes and owned by whoever holds the glyph.
-typedef struct mano_baked_glyph {
+typedef struct {
     mano_font_face_t face;
     uint32_t codepoint;
     bool visible;
@@ -28,7 +28,7 @@ typedef struct mano_baked_glyph {
 /// What one slot of a baked-glyph table holds: nothing yet, a glyph, or the
 /// tombstone an erased key leaves so a later probe of the same cluster still
 /// reaches its own glyph.
-typedef enum mano_baked_glyph_slot_state {
+typedef enum {
     MANO_BAKED_GLYPH_SLOT_EMPTY = 0,
     MANO_BAKED_GLYPH_SLOT_FILLED,
     MANO_BAKED_GLYPH_SLOT_TOMBSTONE
@@ -36,7 +36,7 @@ typedef enum mano_baked_glyph_slot_state {
 
 /// One slot of a baked-glyph table: a packed face-and-code-point key and the
 /// glyph it names.
-typedef struct mano_baked_glyph_entry {
+typedef struct {
     uint64_t key;
     mano_baked_glyph_slot_state_t state;
     mano_baked_glyph_t glyph;
@@ -46,7 +46,7 @@ typedef struct mano_baked_glyph_entry {
 /// at startup and filled in by every fresh bake until the save. `items` is
 /// `malloc`ed with `capacity` slots and owned by the table; `count` counts the
 /// filled ones.
-typedef struct mano_baked_glyph_table {
+typedef struct {
     mano_baked_glyph_entry_t *items;
     size_t capacity;
     size_t count;

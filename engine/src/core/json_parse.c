@@ -12,7 +12,7 @@
 static const size_t MAX_DEPTH = 256U;
 
 // The parser's cursor over the document plus the reason it stopped.
-typedef struct json_reader {
+typedef struct {
     const char *text;
     size_t size;
     size_t cursor;
@@ -114,9 +114,9 @@ static bool copy_utf8(json_reader *reader, char *text, size_t *length) {
 
 // A `\uXXXX` escape, including the surrogate pair a code point past U+FFFF
 // needs.
-static bool parse_escape(json_reader *reader, uint32_t *code) {
+static mano_status_t parse_escape(json_reader *reader, uint32_t *code) {
     if (reader->size - reader->cursor < 4U) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     uint32_t value = 0U;
@@ -132,7 +132,7 @@ static bool parse_escape(json_reader *reader, uint32_t *code) {
         } else if (digit >= 'A' && digit <= 'F') {
             nibble = (uint32_t)(digit - 'A') + 10U;
         } else {
-            return false;
+            return MANO_ERR_PARSE;
         }
 
         value = (value << 4U) | nibble;
@@ -140,13 +140,14 @@ static bool parse_escape(json_reader *reader, uint32_t *code) {
 
     reader->cursor += 4U;
     *code = value;
-    return true;
+    return MANO_OK;
 }
 
-static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
+static mano_status_t parse_string(json_reader *reader, char **out,
+                                  size_t *out_size) {
     if (peek(reader) != '"') {
         reader->status = MANO_ERR_PARSE;
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     reader->cursor += 1U;
@@ -157,14 +158,14 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
 
     if (text == NULL) {
         reader->status = MANO_ERR_ALLOC;
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     for (;;) {
         if (at_end(reader)) {
             reader->status = MANO_ERR_PARSE;
             free(text);
-            return false;
+            return MANO_ERR_PARSE;
         }
 
         const char character = reader->text[reader->cursor];
@@ -180,7 +181,7 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
             if (at_end(reader)) {
                 reader->status = MANO_ERR_PARSE;
                 free(text);
-                return false;
+                return MANO_ERR_PARSE;
             }
 
             const char marker = reader->text[reader->cursor];
@@ -216,10 +217,10 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
                 escaped = '\t';
                 break;
             case 'u':
-                if (!parse_escape(reader, &code)) {
+                if (parse_escape(reader, &code) != MANO_OK) {
                     reader->status = MANO_ERR_PARSE;
                     free(text);
-                    return false;
+                    return MANO_ERR_PARSE;
                 }
 
                 // A high surrogate pairs with the low one that follows it;
@@ -233,10 +234,10 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
                         reader->text[reader->cursor + 1U] == 'u') {
                         reader->cursor += 2U;
 
-                        if (!parse_escape(reader, &low)) {
+                        if (parse_escape(reader, &low) != MANO_OK) {
                             reader->status = MANO_ERR_PARSE;
                             free(text);
-                            return false;
+                            return MANO_ERR_PARSE;
                         }
                     }
 
@@ -258,7 +259,7 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
             default:
                 reader->status = MANO_ERR_PARSE;
                 free(text);
-                return false;
+                return MANO_ERR_PARSE;
             }
 
             if (!reserve_string(reader, &text, &capacity, length, 1U)) {
@@ -273,7 +274,7 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
         if ((unsigned char)character < 0x20U) {
             reader->status = MANO_ERR_PARSE;
             free(text);
-            return false;
+            return MANO_ERR_PARSE;
         }
 
         if (!reserve_string(reader, &text, &capacity, length, 4U)) {
@@ -294,7 +295,7 @@ static bool parse_string(json_reader *reader, char **out, size_t *out_size) {
         *out_size = length;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 static mano_json_t *parse_value(json_reader *reader, size_t depth);
@@ -374,7 +375,7 @@ static mano_json_t *parse_object(json_reader *reader, size_t depth) {
 
         skip_space(reader);
 
-        if (!parse_string(reader, &key, &key_size)) {
+        if (parse_string(reader, &key, &key_size) != MANO_OK) {
             mano_json_destroy(object);
             return NULL;
         }
@@ -485,7 +486,7 @@ static mano_json_t *parse_value(json_reader *reader, size_t depth) {
         char *text = NULL;
         size_t size = 0U;
 
-        if (!parse_string(reader, &text, &size)) {
+        if (parse_string(reader, &text, &size) != MANO_OK) {
             return NULL;
         }
 

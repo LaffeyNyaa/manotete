@@ -547,7 +547,7 @@ mano_status_t mano_storage_json_parse_character(const char *directory,
                                                 size_t directory_size,
                                                 const char *id, size_t id_size,
                                                 mano_character_t *out,
-                                                bool *changed) {
+                                                const bool *changed) {
     mano_json_t *document = NULL;
 
     const mano_status_t status = mano_storage_json_read_document(
@@ -566,7 +566,7 @@ mano_status_t mano_storage_json_parse_character(const char *directory,
 mano_status_t mano_storage_json_parse_map(const char *directory,
                                           size_t directory_size, const char *id,
                                           size_t id_size, mano_map_t *out,
-                                          bool *changed) {
+                                          const bool *changed) {
     mano_json_t *document = NULL;
 
     const mano_status_t status =
@@ -763,11 +763,11 @@ static void load_library(mano_store_t *data, const char *folder,
     free(directory.text);
 }
 
-void mano_storage_io_load_characters(mano_store_t *data) {
+void mano_storage_io_load_characters(const mano_store_t *data) {
     load_library(data, "characters", sizeof("characters") - 1U,
                  MANO_LOAD_CHARACTERS);
 }
 
-void mano_storage_io_load_maps(mano_store_t *data) {
+void mano_storage_io_load_maps(const mano_store_t *data) {
     load_library(data, "maps", sizeof("maps") - 1U, MANO_LOAD_MAPS);
 }

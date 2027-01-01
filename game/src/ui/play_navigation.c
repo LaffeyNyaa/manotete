@@ -45,7 +45,7 @@ static void play_leave(mano_game_t *game) {
     mano_game_set_screen(game, MANO_SCREEN_MENU);
 }
 
-void mano_play_navigation_clear_text_focus(mano_frame_t *frame) {
+void mano_play_navigation_clear_text_focus(const mano_frame_t *frame) {
     mano_focus_state_set_focus_id(mano_frame_focus(frame), 0);
     mano_focus_state_clear_text_focus(mano_frame_focus(frame));
 }
@@ -67,8 +67,8 @@ bool mano_play_navigation_overlay_visible(const mano_game_t *game) {
                                 mano_fade_visible(&overlays->error));
 }
 
-void mano_play_navigation_open_return_confirmation(mano_game_t *game,
-                                                   mano_frame_t *frame) {
+void mano_play_navigation_open_return_confirmation(const mano_game_t *game,
+                                                   const mano_frame_t *frame) {
     if (mano_game_active_play_room_const(game) == NULL) {
         return;
     }
@@ -78,8 +78,8 @@ void mano_play_navigation_open_return_confirmation(mano_game_t *game,
     mano_play_navigation_clear_text_focus(frame);
 }
 
-void mano_play_navigation_draw_return_confirmation(mano_game_t *game,
-                                                   mano_frame_t *frame,
+void mano_play_navigation_draw_return_confirmation(const mano_game_t *game,
+                                                   const mano_frame_t *frame,
                                                    bool interactive) {
     bool *open = mano_game_return_menu_confirm_open(game);
     float *alpha = mano_game_return_menu_confirm_alpha(game);
@@ -128,8 +128,8 @@ void mano_play_navigation_draw_return_confirmation(mano_game_t *game,
     }
 }
 
-void mano_play_navigation_handle_keys(mano_game_t *game, mano_frame_t *frame,
-                                      bool blocked) {
+void mano_play_navigation_handle_keys(const mano_game_t *game,
+                                      const mano_frame_t *frame, bool blocked) {
     bool *open = mano_game_return_menu_confirm_open(game);
     float *alpha = mano_game_return_menu_confirm_alpha(game);
     const bool confirmation_visible = *open || *alpha > 0.0F;

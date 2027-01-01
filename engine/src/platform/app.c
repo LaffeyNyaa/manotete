@@ -41,7 +41,7 @@ struct mano_app {
 };
 
 #ifdef _WIN32
-typedef struct icon_side {
+typedef struct {
     int width;
     int height;
 } icon_side;
@@ -217,7 +217,7 @@ static unsigned int drm_vendor(const char *name) {
     return vendor;
 }
 
-typedef struct drm_scan {
+typedef struct {
     int card_count;
     int amd_count;
     bool nvidia;

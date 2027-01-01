@@ -169,7 +169,7 @@ static const char *music_label(const mano_map_t *map_data,
     return TR("musicGlobal");
 }
 
-void mano_scene_edit_page_sync_fields(mano_scene_state_t *view,
+void mano_scene_edit_page_sync_fields(const mano_scene_state_t *view,
                                       const mano_scene_t *item) {
     const char *name = item->name != NULL ? item->name : "";
     (void)mano_ui_text_set(&view->name, name, strlen(name));
@@ -179,8 +179,8 @@ void mano_scene_edit_page_sync_fields(mano_scene_state_t *view,
     set_fixed(&view->yaw, (double)(item->yaw * 180.0F / SCENE_PI), 1U);
 }
 
-void mano_scene_edit_page_apply_position(mano_game_t *game,
-                                         mano_map_t *map_data,
+void mano_scene_edit_page_apply_position(const mano_game_t *game,
+                                         const mano_map_t *map_data,
                                          mano_scene_t *item, size_t axis,
                                          const char *text, size_t text_size) {
     char buffer[64];
@@ -203,7 +203,8 @@ void mano_scene_edit_page_apply_position(mano_game_t *game,
     mano_game_map_editor(game)->has_floor_y = false;
 }
 
-void mano_scene_edit_page_apply_yaw(mano_game_t *game, mano_map_t *map_data,
+void mano_scene_edit_page_apply_yaw(const mano_game_t *game,
+                                    const mano_map_t *map_data,
                                     mano_scene_t *item, const char *text,
                                     size_t text_size) {
     char buffer[64];
@@ -275,8 +276,9 @@ mano_scene_edit_page_cached_music_labels(mano_scene_state_t *view,
     return &view->music_labels;
 }
 
-void mano_scene_edit_page_draw_preview(mano_game_t *game, mano_frame_t *frame,
-                                       mano_scene_state_t *view,
+void mano_scene_edit_page_draw_preview(const mano_game_t *game,
+                                       const mano_frame_t *frame,
+                                       const mano_scene_state_t *view,
                                        mano_rect_t box,
                                        const mano_scene_t *item) {
     const mano_corners_t radius =
@@ -397,9 +399,10 @@ static void on_music_pick(int index, void *user) {
     }
 }
 
-void mano_scene_edit_page_draw_music_row(mano_game_t *game, mano_frame_t *frame,
-                                         mano_scene_state_t *view,
-                                         mano_map_t *map_data,
+void mano_scene_edit_page_draw_music_row(const mano_game_t *game,
+                                         const mano_frame_t *frame,
+                                         const mano_scene_state_t *view,
+                                         const mano_map_t *map_data,
                                          mano_scene_t *item, mano_rect_t area,
                                          float top,
                                          mano_panel_block_t *covered) {
@@ -463,8 +466,9 @@ void mano_scene_edit_page_draw_music_row(mano_game_t *game, mano_frame_t *frame,
     free(options);
 }
 
-void mano_scene_edit_page_draw_echo_row(mano_game_t *game, mano_frame_t *frame,
-                                        mano_map_t *map_data,
+void mano_scene_edit_page_draw_echo_row(const mano_game_t *game,
+                                        const mano_frame_t *frame,
+                                        const mano_map_t *map_data,
                                         mano_scene_t *item, mano_rect_t area,
                                         float top) {
     const char *label = TR("sceneIndoorEcho");
@@ -498,11 +502,12 @@ void mano_scene_edit_page_draw_echo_row(mano_game_t *game, mano_frame_t *frame,
                                             item->indoor_echo);
 }
 
-void mano_scene_edit_page_draw_name_row(mano_game_t *game, mano_frame_t *frame,
-                                        mano_scene_state_t *view,
+void mano_scene_edit_page_draw_name_row(const mano_game_t *game,
+                                        const mano_frame_t *frame,
+                                        const mano_scene_state_t *view,
                                         mano_scene_t *item,
-                                        mano_map_t *map_data, mano_rect_t area,
-                                        float top) {
+                                        const mano_map_t *map_data,
+                                        mano_rect_t area, float top) {
     const char *label = TR("sceneName");
 
     const mano_row_boxes_t row = mano_form_field_row_begin(
@@ -542,8 +547,8 @@ void mano_scene_edit_page_draw_name_row(mano_game_t *game, mano_frame_t *frame,
 }
 
 void mano_scene_edit_page_draw_image_section(
-    mano_game_t *game, mano_frame_t *frame, mano_scene_state_t *view,
-    const mano_scene_t *item, mano_rect_t area,
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_scene_state_t *view, const mano_scene_t *item, mano_rect_t area,
     const mano_scene_edit_panel_boxes_t *layout, float origin,
     const mano_scene_edit_form_rows_t *rows, float content_w) {
     const char *image = TR("sceneImage");
@@ -584,8 +589,9 @@ void mano_scene_edit_page_draw_image_section(
 }
 
 void mano_scene_edit_page_draw_position_rows(
-    mano_game_t *game, mano_frame_t *frame, mano_scene_state_t *view,
-    mano_scene_t *item, mano_map_t *map_data, mano_rect_t area, float origin,
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_scene_state_t *view, mano_scene_t *item,
+    const mano_map_t *map_data, mano_rect_t area, float origin,
     const mano_scene_edit_form_rows_t *rows) {
     const char *position = TR("scenePosition");
 
@@ -672,8 +678,9 @@ void mano_scene_edit_page_draw_position_rows(
 }
 
 void mano_scene_edit_page_sync_scene_switch(
-    mano_game_t *game, mano_frame_t *frame, mano_scene_state_t *view,
-    const mano_map_editor_state_t *editor, mano_scene_t *item) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    mano_scene_state_t *view, const mano_map_editor_state_t *editor,
+    mano_scene_t *item) {
     const bool changed = view->synced_scene != editor->scene_index;
 
     if (changed) {
@@ -695,8 +702,8 @@ void mano_scene_edit_page_sync_scene_switch(
     }
 }
 
-void mano_scene_edit_page_handle_scene_escape(mano_game_t *game,
-                                              mano_frame_t *frame,
+void mano_scene_edit_page_handle_scene_escape(const mano_game_t *game,
+                                              const mano_frame_t *frame,
                                               mano_map_editor_state_t *editor,
                                               mano_scene_state_t *view,
                                               bool blocking) {

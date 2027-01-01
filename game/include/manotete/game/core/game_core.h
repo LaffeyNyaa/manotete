@@ -12,16 +12,17 @@
 
 /// Internal setters used by `game_core.c` while `struct mano_game` stays
 /// private to `game.c`.
-void mano_game_set_app(mano_game_t *game, mano_app_t *value);
+void mano_game_set_app(mano_game_t *game, const mano_app_t *value);
 
-void mano_game_set_gpu(mano_game_t *game, mano_renderer_t *value);
-void mano_game_set_ui(mano_game_t *game, mano_context_t *value);
-void mano_game_set_audio(mano_game_t *game, mano_audio_t *value);
-void mano_game_set_assets(mano_game_t *game, mano_asset_cache_t *value);
-void mano_game_set_tasks(mano_game_t *game, mano_task_pool_t *value);
-void mano_game_set_online_tasks(mano_game_t *game, mano_task_pool_t *value);
+void mano_game_set_gpu(mano_game_t *game, const mano_renderer_t *value);
+void mano_game_set_ui(mano_game_t *game, const mano_context_t *value);
+void mano_game_set_audio(mano_game_t *game, const mano_audio_t *value);
+void mano_game_set_assets(mano_game_t *game, const mano_asset_cache_t *value);
+void mano_game_set_tasks(mano_game_t *game, const mano_task_pool_t *value);
+void mano_game_set_online_tasks(mano_game_t *game,
+                                const mano_task_pool_t *value);
 void mano_game_set_version(mano_game_t *game, const char *version);
-void mano_game_set_recover_root(mano_game_t *game, char *value);
+void mano_game_set_recover_root(mano_game_t *game, const char *value);
 char *mano_game_take_recover_root(mano_game_t *game);
 
 /// Internal frame orchestration for `mano_game_t`; declared here so `game.c`

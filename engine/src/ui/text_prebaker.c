@@ -10,7 +10,7 @@
 #include "manotete/engine/ui/glyph_key.h"
 #include "manotete/engine/ui/text_rasterizer.h"
 
-typedef struct mano_prebaker_request {
+typedef struct {
     mano_font_face_t face;
     uint32_t codepoint;
 } mano_prebaker_request_t;
@@ -58,11 +58,12 @@ static size_t queued_lower_bound(const mano_text_prebaker_t *prebaker,
     return low;
 }
 
-static bool queued_insert(mano_text_prebaker_t *prebaker, uint64_t key) {
+static mano_status_t queued_insert(mano_text_prebaker_t *prebaker,
+                                   uint64_t key) {
     const size_t at = queued_lower_bound(prebaker, key);
 
     if (at < prebaker->queued_count && prebaker->queued[at] == key) {
-        return false;
+        return MANO_OK;
     }
 
     if (prebaker->queued_count >= prebaker->queued_capacity) {
@@ -74,7 +75,7 @@ static bool queued_insert(mano_text_prebaker_t *prebaker, uint64_t key) {
             (uint64_t *)realloc(prebaker->queued, grown * sizeof(uint64_t));
 
         if (block == NULL) {
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         prebaker->queued = block;
@@ -89,7 +90,7 @@ static bool queued_insert(mano_text_prebaker_t *prebaker, uint64_t key) {
     prebaker->queued[at] = key;
     prebaker->queued_count += 1U;
 
-    return true;
+    return MANO_OK;
 }
 
 static void queued_remove(mano_text_prebaker_t *prebaker, uint64_t key) {
@@ -325,7 +326,7 @@ void mano_text_prebaker_request(mano_text_prebaker_t *prebaker,
 
     (void)mtx_lock(&prebaker->lock);
 
-    if (queued_insert(prebaker, mano_glyph_key(face, codepoint))) {
+    if (queued_insert(prebaker, mano_glyph_key(face, codepoint)) == MANO_OK) {
         const mano_prebaker_request_t request = {face, codepoint};
 
         if (!push_request(prebaker, request)) {

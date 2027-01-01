@@ -25,7 +25,7 @@ static const int32_t penalty_last_n = 64;
 static const uint32_t sampler_seed = 42U;
 static const size_t arena_bytes = (size_t)48U * 1024U * 1024U;
 
-typedef struct mano_model_weight_entry {
+typedef struct {
     const char *suffix;
     size_t suffix_size;
     mano_packed_weight_t **weight;

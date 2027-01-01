@@ -19,13 +19,14 @@ typedef struct mano_about_document_header_text {
 } mano_about_document_header_text_t;
 
 /// Draws the license rows and the version readout below them.
-void mano_about_page_draw_license_list(mano_frame_t *frame,
+void mano_about_page_draw_license_list(const mano_frame_t *frame,
                                        mano_about_state_t *state,
                                        mano_rect_t area, const char *version,
                                        size_t version_size);
 
 /// Draws the selected document and routes the fade between two documents.
-void mano_about_page_draw_document(mano_frame_t *frame,
-                                   mano_about_state_t *state, mano_rect_t area);
+void mano_about_page_draw_document(const mano_frame_t *frame,
+                                   const mano_about_state_t *state,
+                                   mano_rect_t area);
 
 #endif // MANO_GAME_UI_ABOUT_PAGE_H

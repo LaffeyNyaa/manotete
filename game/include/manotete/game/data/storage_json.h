@@ -66,7 +66,7 @@ mano_status_t mano_storage_json_parse_character(const char *directory,
                                                 size_t directory_size,
                                                 const char *id, size_t id_size,
                                                 mano_character_t *out,
-                                                bool *changed);
+                                                const bool *changed);
 
 /// Parses `<directory>/map.json` and reports whether paths were repaired.
 /// @param directory Borrowed directory path.
@@ -79,6 +79,6 @@ mano_status_t mano_storage_json_parse_character(const char *directory,
 mano_status_t mano_storage_json_parse_map(const char *directory,
                                           size_t directory_size, const char *id,
                                           size_t id_size, mano_map_t *out,
-                                          bool *changed);
+                                          const bool *changed);
 
 #endif // MANO_GAME_DATA_STORAGE_JSON_H

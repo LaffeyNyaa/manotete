@@ -38,7 +38,7 @@ static bool visit_script_folder(const char *name, size_t name_size,
     return true;
 }
 
-void mano_storage_io_load_scripts(mano_store_t *data) {
+void mano_storage_io_load_scripts(const mano_store_t *data) {
     if (data == NULL) {
         return;
     }

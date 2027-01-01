@@ -73,7 +73,7 @@ mano_store_t *mano_game_data(const mano_game_t *game) {
     return game == NULL ? NULL : game->data;
 }
 
-void mano_game_set_data(mano_game_t *game, mano_store_t *store) {
+void mano_game_set_data(mano_game_t *game, const mano_store_t *store) {
     if (game != NULL) {
         game->data = store;
     }
@@ -96,15 +96,15 @@ mano_play_music_director_t *mano_game_music(const mano_game_t *game) {
     return game == NULL ? NULL : game->music;
 }
 
-void mano_game_set_music_arbitrator(mano_game_t *game,
-                                    mano_play_music_arbitrator_t *arbitrator) {
+void mano_game_set_music_arbitrator(
+    mano_game_t *game, const mano_play_music_arbitrator_t *arbitrator) {
     if (game != NULL) {
         game->music_arbitrator = arbitrator;
     }
 }
 
 void mano_game_set_music_director(mano_game_t *game,
-                                  mano_play_music_director_t *director) {
+                                  const mano_play_music_director_t *director) {
     if (game != NULL) {
         game->music = director;
     }
@@ -180,33 +180,35 @@ mano_lobby_host_t *mano_game_lobby_ui(mano_game_t *game) {
     return game == NULL ? NULL : game->lobby_ui;
 }
 
-void mano_game_set_screens_ui(mano_game_t *game, mano_screen_host_t *host) {
+void mano_game_set_screens_ui(mano_game_t *game,
+                              const mano_screen_host_t *host) {
     if (game != NULL) {
         game->screens_ui = host;
     }
 }
 
-void mano_game_set_editors_ui(mano_game_t *game, mano_editor_host_t *host) {
+void mano_game_set_editors_ui(mano_game_t *game,
+                              const mano_editor_host_t *host) {
     if (game != NULL) {
         game->editors_ui = host;
     }
 }
 
 void mano_game_set_script_ui(mano_game_t *game,
-                             mano_script_editor_host_t *host) {
+                             const mano_script_editor_host_t *host) {
     if (game != NULL) {
         game->script_ui = host;
     }
 }
 
 void mano_game_set_script_work_ui(mano_game_t *game,
-                                  mano_script_work_host_t *host) {
+                                  const mano_script_work_host_t *host) {
     if (game != NULL) {
         game->script_work_ui = host;
     }
 }
 
-void mano_game_set_lobby_ui(mano_game_t *game, mano_lobby_host_t *host) {
+void mano_game_set_lobby_ui(mano_game_t *game, const mano_lobby_host_t *host) {
     if (game != NULL) {
         game->lobby_ui = host;
     }
@@ -298,7 +300,8 @@ mano_script_state_t *mano_game_script_view(const mano_game_t *game) {
     return game == NULL ? NULL : game->script_view;
 }
 
-void mano_game_set_script_view(mano_game_t *game, mano_script_state_t *view) {
+void mano_game_set_script_view(mano_game_t *game,
+                               const mano_script_state_t *view) {
     if (game != NULL) {
         game->script_view = view;
     }
@@ -308,7 +311,7 @@ mano_play_view_t *mano_game_play_view(const mano_game_t *game) {
     return game == NULL ? NULL : game->play_view;
 }
 
-void mano_game_set_play_view(mano_game_t *game, mano_play_view_t *view) {
+void mano_game_set_play_view(mano_game_t *game, const mano_play_view_t *view) {
     if (game != NULL) {
         game->play_view = view;
     }
@@ -454,43 +457,44 @@ mano_texture_id_t *mano_game_github_icon(mano_game_t *game) {
 }
 
 // Internal setters shared with game_core.c.
-void mano_game_set_app(mano_game_t *game, mano_app_t *value) {
+void mano_game_set_app(mano_game_t *game, const mano_app_t *value) {
     if (game != NULL) {
         game->app = value;
     }
 }
 
-void mano_game_set_gpu(mano_game_t *game, mano_renderer_t *value) {
+void mano_game_set_gpu(mano_game_t *game, const mano_renderer_t *value) {
     if (game != NULL) {
         game->gpu = value;
     }
 }
 
-void mano_game_set_ui(mano_game_t *game, mano_context_t *value) {
+void mano_game_set_ui(mano_game_t *game, const mano_context_t *value) {
     if (game != NULL) {
         game->ui = value;
     }
 }
 
-void mano_game_set_audio(mano_game_t *game, mano_audio_t *value) {
+void mano_game_set_audio(mano_game_t *game, const mano_audio_t *value) {
     if (game != NULL) {
         game->audio = value;
     }
 }
 
-void mano_game_set_assets(mano_game_t *game, mano_asset_cache_t *value) {
+void mano_game_set_assets(mano_game_t *game, const mano_asset_cache_t *value) {
     if (game != NULL) {
         game->assets = value;
     }
 }
 
-void mano_game_set_tasks(mano_game_t *game, mano_task_pool_t *value) {
+void mano_game_set_tasks(mano_game_t *game, const mano_task_pool_t *value) {
     if (game != NULL) {
         game->tasks = value;
     }
 }
 
-void mano_game_set_online_tasks(mano_game_t *game, mano_task_pool_t *value) {
+void mano_game_set_online_tasks(mano_game_t *game,
+                                const mano_task_pool_t *value) {
     if (game != NULL) {
         game->online_tasks = value;
     }
@@ -503,7 +507,7 @@ void mano_game_set_version(mano_game_t *game, const char *version) {
     }
 }
 
-void mano_game_set_recover_root(mano_game_t *game, char *value) {
+void mano_game_set_recover_root(mano_game_t *game, const char *value) {
     if (game != NULL) {
         free(game->recover_root);
         game->recover_root = value;

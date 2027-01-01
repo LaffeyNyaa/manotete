@@ -1,4 +1,4 @@
-#include "manotete/game/ui/settings_page.h"
+﻿#include "manotete/game/ui/settings_page.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -139,7 +139,7 @@ mano_settings_list_items(const mano_text_list_t *list) {
     return (const char *const *)list->items;
 }
 
-static mano_frame_t *mano_settings_frame(mano_game_t *game) {
+static mano_frame_t *mano_settings_frame(const mano_game_t *game) {
     return mano_context_frame(mano_game_ui(game));
 }
 
@@ -176,7 +176,7 @@ bool mano_settings_page_settled(const mano_settings_state_t *state) {
     return !state->has_pending_tab && state->tab_fade >= 1.0F;
 }
 
-static void mano_settings_draw_tabs(mano_game_t *game,
+static void mano_settings_draw_tabs(const mano_game_t *game,
                                     mano_settings_state_t *state,
                                     bool enabled) {
     mano_frame_t *frame = mano_settings_frame(game);
@@ -214,7 +214,7 @@ static void mano_settings_draw_tabs(mano_game_t *game,
         mano_widget_key("settings-page", sizeof("settings-page") - 1U));
 }
 
-static void mano_settings_advance_tab_fade(mano_frame_t *frame,
+static void mano_settings_advance_tab_fade(const mano_frame_t *frame,
                                            mano_settings_state_t *state) {
     const float step =
         mano_frame_metrics_dt(mano_frame_metrics_of(frame)) * 9.0F;
@@ -244,10 +244,10 @@ static void mano_settings_display_pick(int index, void *user) {
     mano_game_save_settings(game);
 }
 
-static void mano_settings_draw_video(mano_game_t *game,
+static void mano_settings_draw_video(const mano_game_t *game,
                                      mano_settings_state_t *state,
                                      mano_rect_t content,
-                                     mano_panel_block_t *panels) {
+                                     const mano_panel_block_t *panels) {
     mano_frame_t *frame = mano_settings_frame(game);
 
     const struct mano_settings_labels *cache = mano_settings_labels_refresh();
@@ -303,7 +303,8 @@ static mano_text_result_t mano_settings_volume_label(const char *key,
                               localized == NULL ? "" : localized, percent);
 }
 
-static void mano_settings_draw_audio(mano_game_t *game, mano_rect_t content) {
+static void mano_settings_draw_audio(const mano_game_t *game,
+                                     mano_rect_t content) {
     mano_frame_t *frame = mano_settings_frame(game);
     mano_settings_t *settings = mano_game_settings(game);
 
@@ -409,7 +410,8 @@ static void mano_settings_language_chosen(int index, void *user) {
     *mano_game_language_changed(pick->game) = true;
 }
 
-static mano_text_buffer_t *mano_settings_nickname_text(mano_game_t *game) {
+static mano_text_buffer_t *
+mano_settings_nickname_text(const mano_game_t *game) {
     static mano_text_buffer_t *text = NULL;
     static char *bound_nickname = NULL;
 
@@ -437,7 +439,7 @@ static mano_text_buffer_t *mano_settings_nickname_text(mano_game_t *game) {
 static void mano_settings_draw_game(mano_game_t *game,
                                     mano_settings_state_t *state,
                                     mano_rect_t content,
-                                    mano_panel_block_t *panels) {
+                                    const mano_panel_block_t *panels) {
     mano_frame_t *frame = mano_settings_frame(game);
     const mano_locale_t *locale = mano_locale_instance();
     const struct mano_settings_labels *cache = mano_settings_labels_refresh();
@@ -562,8 +564,8 @@ static void mano_settings_draw_game(mano_game_t *game,
     mano_dropdown_field_draw(frame, &language_spec);
 }
 
-void mano_settings_page_draw(mano_game_t *game, mano_settings_state_t *state,
-                             bool settled) {
+void mano_settings_page_draw(const mano_game_t *game,
+                             mano_settings_state_t *state, bool settled) {
     mano_frame_t *frame = mano_settings_frame(game);
 
     mano_settings_advance_tab_fade(frame, state);

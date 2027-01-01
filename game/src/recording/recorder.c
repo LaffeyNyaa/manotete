@@ -1,4 +1,4 @@
-#include "manotete/game/recording/recorder.h"
+﻿#include "manotete/game/recording/recorder.h"
 
 #include <stdatomic.h>
 #include <stdio.h>

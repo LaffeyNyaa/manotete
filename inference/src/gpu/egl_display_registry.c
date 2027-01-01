@@ -8,30 +8,30 @@
 
 #include <EGL/egl.h>
 
-struct egl_display_user {
+typedef struct {
     EGLDisplay display;
     int users;
-};
+} egl_display_user_t;
 
 struct mano_infer_egl_display_registry {
     mtx_t mutex;
-    struct egl_display_user *entries;
+    egl_display_user_t *entries;
     size_t count;
     size_t capacity;
 };
 
-struct egl_registry_holder {
+typedef struct {
     once_flag once;
     struct mano_infer_egl_display_registry *registry;
-};
+} egl_registry_holder_t;
 
-static struct egl_registry_holder *egl_registry_holder(void) {
-    static struct egl_registry_holder holder = {ONCE_FLAG_INIT, NULL};
+static egl_registry_holder_t *egl_registry_holder(void) {
+    static egl_registry_holder_t holder = {ONCE_FLAG_INIT, NULL};
     return &holder;
 }
 
 static void init_registry(void) {
-    struct egl_registry_holder *holder = egl_registry_holder();
+    egl_registry_holder_t *holder = egl_registry_holder();
     struct mano_infer_egl_display_registry *registry =
         calloc(1U, sizeof(*registry));
 
@@ -46,15 +46,15 @@ static void init_registry(void) {
 
 mano_infer_egl_display_registry_t *
 mano_infer_egl_display_registry_instance(void) {
-    struct egl_registry_holder *holder = egl_registry_holder();
+    egl_registry_holder_t *holder = egl_registry_holder();
     call_once(&holder->once, init_registry);
     return holder->registry;
 }
 
-bool mano_infer_egl_display_registry_acquire(
+mano_status_t mano_infer_egl_display_registry_acquire(
     mano_infer_egl_display_registry_t *registry, EGLDisplay display) {
     if (registry == NULL || display == EGL_NO_DISPLAY) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     (void)mtx_lock(&registry->mutex);
@@ -63,41 +63,41 @@ bool mano_infer_egl_display_registry_acquire(
         if (registry->entries[i].display == display) {
             ++registry->entries[i].users;
             (void)mtx_unlock(&registry->mutex);
-            return true;
+            return MANO_OK;
         }
     }
 
     if (eglInitialize(display, NULL, NULL) == EGL_FALSE) {
         (void)mtx_unlock(&registry->mutex);
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    bool ok = true;
+    mano_status_t status = MANO_OK;
 
     if (registry->count == registry->capacity) {
         const size_t next =
             registry->capacity == 0U ? 4U : registry->capacity * 2U;
 
-        struct egl_display_user *grown =
+        egl_display_user_t *grown =
             realloc(registry->entries, next * sizeof(*grown));
 
         if (grown == NULL) {
             (void)eglTerminate(display);
-            ok = false;
+            status = MANO_ERR_ALLOC;
         } else {
             registry->entries = grown;
             registry->capacity = next;
         }
     }
 
-    if (ok) {
+    if (status == MANO_OK) {
         registry->entries[registry->count].display = display;
         registry->entries[registry->count].users = 1;
         ++registry->count;
     }
 
     (void)mtx_unlock(&registry->mutex);
-    return ok;
+    return status;
 }
 
 void mano_infer_egl_display_registry_release(

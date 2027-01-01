@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/// Message identifiers carried as the ENet packet type.
+/// Message identifiers carried as the transport packet type.
 typedef enum mano_msg {
     MANO_MSG_UNKNOWN = 0,
     MANO_MSG_HELLO,

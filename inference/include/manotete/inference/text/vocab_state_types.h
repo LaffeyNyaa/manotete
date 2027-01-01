@@ -18,7 +18,7 @@
 
 /// One vocabulary row: the owned NUL-terminated token text, its byte length,
 /// score and attribute bits.
-typedef struct mano_text_token_data {
+typedef struct {
     char *text;
     size_t text_size;
     float score;
@@ -26,28 +26,28 @@ typedef struct mano_text_token_data {
 } mano_text_token_data_t;
 
 /// One open-addressing slot in the token text hash table.
-typedef struct mano_text_vocab_entry {
+typedef struct {
     uint64_t hash;
     uint32_t id;
 } mano_text_vocab_entry_t;
 
 /// One merge rule slot: FNV-1a hash of both sides plus a NUL, the offset of
 /// the rule in the merge arena, and its rank.
-typedef struct mano_text_merge_entry {
+typedef struct {
     uint64_t hash;
     uint32_t text_offset;
     int32_t rank;
 } mano_text_merge_entry_t;
 
 /// A growable list of token ids, shared by the BPE encoder and tokenizer.
-typedef struct mano_text_id_list {
+typedef struct {
     uint32_t *items;
     size_t count;
     size_t capacity;
 } mano_text_id_list_t;
 
 /// A growable list of raw bytes, used while decoding token pieces.
-typedef struct mano_text_byte_list {
+typedef struct {
     char *items;
     size_t count;
     size_t capacity;

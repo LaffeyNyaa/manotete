@@ -13,7 +13,7 @@
 typedef struct mano_gguf_value mano_gguf_value_t;
 
 /// A metadata value's type tag, in the order the file format numbers them.
-typedef enum mano_gguf_type {
+typedef enum {
     MANO_GGUF_TYPE_UINT8 = 0,
     MANO_GGUF_TYPE_INT8,
     MANO_GGUF_TYPE_UINT16,
@@ -30,7 +30,7 @@ typedef enum mano_gguf_type {
 } mano_gguf_type_t;
 
 /// The tensor storage types, using the GGML type ids found in GGUF files.
-typedef enum mano_ggml_type {
+typedef enum {
     MANO_GGML_TYPE_F32 = 0,
     MANO_GGML_TYPE_F16 = 1,
     MANO_GGML_TYPE_Q4_0 = 2,
@@ -61,7 +61,7 @@ typedef enum mano_ggml_type {
 
 /// One tensor of the file's directory: the payload stays in the file until it
 /// is read, and `offset` is relative to the first payload byte.
-typedef struct mano_gguf_tensor {
+typedef struct {
     char *name;
     size_t name_size;
     uint32_t dim_count;
@@ -73,7 +73,7 @@ typedef struct mano_gguf_tensor {
 } mano_gguf_tensor_t;
 
 /// How one tensor storage type packs its elements into blocks.
-typedef struct mano_ggml_type_info {
+typedef struct {
     uint64_t block_elements;
     uint64_t block_bytes;
 } mano_ggml_type_info_t;

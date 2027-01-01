@@ -4,6 +4,8 @@
 #include <string.h>
 #include <threads.h>
 
+#include "manotete/engine/core/status.h"
+
 struct mano_voice_completion_queue {
     mtx_t mutex;
     mano_voice_completion_list_t completions;

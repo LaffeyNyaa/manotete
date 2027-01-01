@@ -10,7 +10,7 @@ typedef struct mano_game mano_game_t;
 
 /// Draws the hint line under the add-server address field, or the error when
 /// present.
-void mano_server_address_dialog_draw_add_error(mano_frame_t *frame,
+void mano_server_address_dialog_draw_add_error(const mano_frame_t *frame,
                                                const mano_join_state_t *view,
                                                mano_rect_t box, float opacity);
 
@@ -18,7 +18,7 @@ void mano_server_address_dialog_draw_add_error(mano_frame_t *frame,
 /// recording the rejection on `view`.
 /// @return The server edit outcome.
 mano_server_edit_t
-mano_server_address_dialog_submit_address(mano_game_t *game,
+mano_server_address_dialog_submit_address(const mano_game_t *game,
                                           mano_join_state_t *view);
 
 #endif // MANO_GAME_UI_SERVER_ADDRESS_DIALOG_H

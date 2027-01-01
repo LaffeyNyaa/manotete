@@ -24,11 +24,11 @@
 
 #define MANO_INFER_D3D11_STAGING_GRANULARITY (1U << 16U)
 
-struct mano_infer_d3d11_buffer {
+typedef struct {
     ID3D11Buffer *buffer;
     ID3D11UnorderedAccessView *uav;
     ID3D11ShaderResourceView *srv;
-};
+} mano_infer_d3d11_buffer_t;
 
 struct mano_infer_d3d11_backend {
     ID3D11Device *device;
@@ -83,7 +83,8 @@ static bool d3d11_snapshot_adapter(struct mano_infer_d3d11_backend *d3d) {
     return d3d->adapter_total != 0U;
 }
 
-static bool d3d11_create_context(struct mano_infer_d3d11_backend *d3d) {
+static mano_status_t
+d3d11_create_context(struct mano_infer_d3d11_backend *d3d) {
     static const D3D_FEATURE_LEVEL requested[] = {D3D_FEATURE_LEVEL_11_1};
     const UINT count = (UINT)(sizeof(requested) / sizeof(requested[0]));
     D3D_FEATURE_LEVEL granted = D3D_FEATURE_LEVEL_9_1;
@@ -120,7 +121,7 @@ static bool d3d11_create_context(struct mano_infer_d3d11_backend *d3d) {
     }
 
     if (d3d->device == NULL || d3d->context == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     (void)d3d11_snapshot_adapter(d3d);
@@ -136,15 +137,15 @@ static bool d3d11_create_context(struct mano_infer_d3d11_backend *d3d) {
                                                  &d3d->params))) {
         MANO_INFER_D3D11_RELEASE(d3d->context);
         MANO_INFER_D3D11_RELEASE(d3d->device);
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool d3d11_make_uav(struct mano_infer_d3d11_backend *d3d,
-                           ID3D11Buffer *resource, UINT num_elements,
-                           ID3D11UnorderedAccessView **out) {
+static mano_status_t d3d11_make_uav(struct mano_infer_d3d11_backend *d3d,
+                                    ID3D11Buffer *resource, UINT num_elements,
+                                    ID3D11UnorderedAccessView **out) {
     D3D11_UNORDERED_ACCESS_VIEW_DESC view;
     memset(&view, 0, sizeof(view));
     view.Format = DXGI_FORMAT_R32_TYPELESS;
@@ -154,12 +155,14 @@ static bool d3d11_make_uav(struct mano_infer_d3d11_backend *d3d,
     view.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
 
     return SUCCEEDED(d3d->device->lpVtbl->CreateUnorderedAccessView(
-        d3d->device, (ID3D11Resource *)resource, &view, out));
+               d3d->device, (ID3D11Resource *)resource, &view, out))
+               ? MANO_OK
+               : MANO_ERR_STATE;
 }
 
-static bool d3d11_make_srv(struct mano_infer_d3d11_backend *d3d,
-                           ID3D11Buffer *resource, UINT num_elements,
-                           ID3D11ShaderResourceView **out) {
+static mano_status_t d3d11_make_srv(struct mano_infer_d3d11_backend *d3d,
+                                    ID3D11Buffer *resource, UINT num_elements,
+                                    ID3D11ShaderResourceView **out) {
     D3D11_SHADER_RESOURCE_VIEW_DESC view;
     memset(&view, 0, sizeof(view));
     view.Format = DXGI_FORMAT_R32_TYPELESS;
@@ -169,13 +172,15 @@ static bool d3d11_make_srv(struct mano_infer_d3d11_backend *d3d,
     view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
 
     return SUCCEEDED(d3d->device->lpVtbl->CreateShaderResourceView(
-        d3d->device, (ID3D11Resource *)resource, &view, out));
+               d3d->device, (ID3D11Resource *)resource, &view, out))
+               ? MANO_OK
+               : MANO_ERR_STATE;
 }
 
-static bool d3d11_ensure_staging(struct mano_infer_d3d11_backend *d3d,
-                                 size_t bytes) {
+static mano_status_t d3d11_ensure_staging(struct mano_infer_d3d11_backend *d3d,
+                                          size_t bytes) {
     if (d3d->staging != NULL && d3d->staging_bytes >= bytes) {
-        return true;
+        return MANO_OK;
     }
 
     MANO_INFER_D3D11_RELEASE(d3d->staging);
@@ -192,31 +197,34 @@ static bool d3d11_ensure_staging(struct mano_infer_d3d11_backend *d3d,
 
     if (FAILED(d3d->device->lpVtbl->CreateBuffer(d3d->device, &desc, NULL,
                                                  &d3d->staging))) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     d3d->staging_bytes = rounded;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_infer_d3d11_backend_create(mano_infer_backend_state_t *state) {
+mano_status_t
+mano_infer_d3d11_backend_create(mano_infer_backend_state_t *state) {
     if (state == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     struct mano_infer_d3d11_backend *d3d = calloc(1U, sizeof(*d3d));
 
     if (d3d == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
-    if (!d3d11_create_context(d3d)) {
+    const mano_status_t status = d3d11_create_context(d3d);
+
+    if (status != MANO_OK) {
         free(d3d);
-        return false;
+        return status;
     }
 
     state->platform = d3d;
-    return true;
+    return MANO_OK;
 }
 
 void mano_infer_d3d11_backend_destroy(mano_infer_backend_state_t *state) {
@@ -238,22 +246,23 @@ void mano_infer_d3d11_backend_destroy(mano_infer_backend_state_t *state) {
     state->platform = NULL;
 }
 
-bool mano_infer_d3d11_backend_buffer_create(mano_infer_backend_state_t *state,
-                                            mano_infer_buffer_t *record) {
+mano_status_t
+mano_infer_d3d11_backend_buffer_create(mano_infer_backend_state_t *state,
+                                       mano_infer_buffer_t *record) {
     if (state == NULL || record == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     struct mano_infer_d3d11_backend *d3d = state->platform;
 
     if (!d3d11_device_alive(d3d)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    struct mano_infer_d3d11_buffer *buffer = calloc(1U, sizeof(*buffer));
+    mano_infer_d3d11_buffer_t *buffer = calloc(1U, sizeof(*buffer));
 
     if (buffer == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     D3D11_BUFFER_DESC desc;
@@ -266,24 +275,27 @@ bool mano_infer_d3d11_backend_buffer_create(mano_infer_backend_state_t *state,
 
     desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
 
-    const bool ok =
-        SUCCEEDED(d3d->device->lpVtbl->CreateBuffer(d3d->device, &desc, NULL,
-                                                    &buffer->buffer)) &&
-        (record->weight ? d3d11_make_srv(d3d, buffer->buffer,
-                                         desc.ByteWidth / 4U, &buffer->srv)
-                        : d3d11_make_uav(d3d, buffer->buffer,
-                                         desc.ByteWidth / 4U, &buffer->uav));
+    mano_status_t status = MANO_ERR_STATE;
 
-    if (!ok) {
+    if (SUCCEEDED(d3d->device->lpVtbl->CreateBuffer(d3d->device, &desc, NULL,
+                                                    &buffer->buffer))) {
+        status = record->weight
+                     ? d3d11_make_srv(d3d, buffer->buffer, desc.ByteWidth / 4U,
+                                      &buffer->srv)
+                     : d3d11_make_uav(d3d, buffer->buffer, desc.ByteWidth / 4U,
+                                      &buffer->uav);
+    }
+
+    if (status != MANO_OK) {
         MANO_INFER_D3D11_RELEASE(buffer->uav);
         MANO_INFER_D3D11_RELEASE(buffer->srv);
         MANO_INFER_D3D11_RELEASE(buffer->buffer);
         free(buffer);
-        return false;
+        return status;
     }
 
     record->backend = buffer;
-    return true;
+    return MANO_OK;
 }
 
 void mano_infer_d3d11_backend_buffer_destroy(mano_infer_backend_state_t *state,
@@ -294,7 +306,7 @@ void mano_infer_d3d11_backend_buffer_destroy(mano_infer_backend_state_t *state,
         return;
     }
 
-    struct mano_infer_d3d11_buffer *buffer = record->backend;
+    mano_infer_d3d11_buffer_t *buffer = record->backend;
 
     if (buffer == NULL) {
         return;
@@ -307,26 +319,29 @@ void mano_infer_d3d11_backend_buffer_destroy(mano_infer_backend_state_t *state,
     record->backend = NULL;
 }
 
-bool mano_infer_d3d11_backend_buffer_upload(mano_infer_backend_state_t *state,
-                                            const mano_infer_buffer_t *record,
-                                            const uint8_t *data, size_t size,
-                                            size_t offset) {
+mano_status_t mano_infer_d3d11_backend_buffer_upload(
+    mano_infer_backend_state_t *state, const mano_infer_buffer_t *record,
+    const uint8_t *data, size_t size, size_t offset) {
     if (state == NULL || record == NULL || data == NULL || size == 0U) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     struct mano_infer_d3d11_backend *d3d = state->platform;
-    const struct mano_infer_d3d11_buffer *buffer = record->backend;
+    const mano_infer_d3d11_buffer_t *buffer = record->backend;
 
-    if (!d3d11_device_alive(d3d) || buffer == NULL || buffer->buffer == NULL) {
-        return false;
+    if (!d3d11_device_alive(d3d)) {
+        return MANO_ERR_STATE;
+    }
+
+    if (buffer == NULL || buffer->buffer == NULL) {
+        return MANO_ERR_INVALID;
     }
 
     D3D11_BUFFER_DESC current;
     buffer->buffer->lpVtbl->GetDesc(buffer->buffer, &current);
 
     if (offset > current.ByteWidth || size > current.ByteWidth - offset) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     if (offset == 0U && size == record->bytes) {
@@ -334,7 +349,7 @@ bool mano_infer_d3d11_backend_buffer_upload(mano_infer_backend_state_t *state,
             d3d->context, (ID3D11Resource *)buffer->buffer, 0U, NULL, data, 0U,
             0U);
 
-        return d3d11_device_alive(d3d);
+        return d3d11_device_alive(d3d) ? MANO_OK : MANO_ERR_STATE;
     }
 
     D3D11_BOX box;
@@ -348,33 +363,36 @@ bool mano_infer_d3d11_backend_buffer_upload(mano_infer_backend_state_t *state,
     d3d->context->lpVtbl->UpdateSubresource(
         d3d->context, (ID3D11Resource *)buffer->buffer, 0U, &box, data, 0U, 0U);
 
-    return d3d11_device_alive(d3d);
+    return d3d11_device_alive(d3d) ? MANO_OK : MANO_ERR_STATE;
 }
 
-bool mano_infer_d3d11_backend_buffer_download(mano_infer_backend_state_t *state,
-                                              const mano_infer_buffer_t *record,
-                                              uint8_t *data, size_t size,
-                                              size_t offset) {
+mano_status_t mano_infer_d3d11_backend_buffer_download(
+    mano_infer_backend_state_t *state, const mano_infer_buffer_t *record,
+    uint8_t *data, size_t size, size_t offset) {
     if (state == NULL || record == NULL || data == NULL || size == 0U) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     struct mano_infer_d3d11_backend *d3d = state->platform;
-    const struct mano_infer_d3d11_buffer *buffer = record->backend;
+    const mano_infer_d3d11_buffer_t *buffer = record->backend;
 
-    if (!d3d11_device_alive(d3d) || buffer == NULL || buffer->buffer == NULL) {
-        return false;
+    if (!d3d11_device_alive(d3d)) {
+        return MANO_ERR_STATE;
+    }
+
+    if (buffer == NULL || buffer->buffer == NULL) {
+        return MANO_ERR_INVALID;
     }
 
     D3D11_BUFFER_DESC current;
     buffer->buffer->lpVtbl->GetDesc(buffer->buffer, &current);
 
     if (offset > current.ByteWidth || size > current.ByteWidth - offset) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
-    if (!d3d11_ensure_staging(d3d, size)) {
-        return false;
+    if (d3d11_ensure_staging(d3d, size) != MANO_OK) {
+        return MANO_ERR_STATE;
     }
 
     D3D11_BOX copy_box;
@@ -398,7 +416,7 @@ bool mano_infer_d3d11_backend_buffer_download(mano_infer_backend_state_t *state,
                                          (ID3D11Resource *)d3d->staging, 0U,
                                          D3D11_MAP_READ, 0U, &mapped)) ||
         mapped.pData == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     memcpy(data, mapped.pData, size);
@@ -406,31 +424,32 @@ bool mano_infer_d3d11_backend_buffer_download(mano_infer_backend_state_t *state,
     d3d->context->lpVtbl->Unmap(d3d->context, (ID3D11Resource *)d3d->staging,
                                 0U);
 
-    return true;
+    return MANO_OK;
 }
 
-bool mano_infer_d3d11_backend_kernel_compile(mano_infer_backend_state_t *state,
-                                             const void *code, size_t size,
-                                             void **out_kernel) {
+mano_status_t
+mano_infer_d3d11_backend_kernel_compile(mano_infer_backend_state_t *state,
+                                        const void *code, size_t size,
+                                        void **out_kernel) {
     if (state == NULL || code == NULL || out_kernel == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     struct mano_infer_d3d11_backend *d3d = state->platform;
 
     if (!d3d11_device_alive(d3d)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     ID3D11ComputeShader *shader = NULL;
 
     if (FAILED(d3d->device->lpVtbl->CreateComputeShader(d3d->device, code, size,
                                                         NULL, &shader))) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     *out_kernel = shader;
-    return true;
+    return MANO_OK;
 }
 
 void mano_infer_d3d11_backend_kernel_destroy(mano_infer_backend_state_t *state,
@@ -445,12 +464,10 @@ void mano_infer_d3d11_backend_kernel_destroy(mano_infer_backend_state_t *state,
     (void)shader->lpVtbl->Release(shader);
 }
 
-bool mano_infer_d3d11_backend_dispatch(mano_infer_backend_state_t *state,
-                                       void *kernel, uint32_t gx, uint32_t gy,
-                                       uint32_t gz,
-                                       const mano_param_block_t *params,
-                                       const mano_infer_binding_ref_t *bindings,
-                                       size_t binding_count) {
+mano_status_t mano_infer_d3d11_backend_dispatch(
+    mano_infer_backend_state_t *state, void *kernel, uint32_t gx, uint32_t gy,
+    uint32_t gz, const mano_param_block_t *params,
+    const mano_infer_binding_ref_t *bindings, size_t binding_count) {
     ID3D11UnorderedAccessView *null_uavs[8] = {0};
     ID3D11ShaderResourceView *null_srvs[8] = {0};
 
@@ -459,13 +476,13 @@ bool mano_infer_d3d11_backend_dispatch(mano_infer_backend_state_t *state,
                                  0xFFFFFFFFU, 0xFFFFFFFFU};
 
     if (state == NULL || kernel == NULL || params == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     struct mano_infer_d3d11_backend *d3d = state->platform;
 
     if (!d3d11_device_alive(d3d)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     D3D11_MAPPED_SUBRESOURCE mapped;
@@ -475,7 +492,7 @@ bool mano_infer_d3d11_backend_dispatch(mano_infer_backend_state_t *state,
             d3d->context, (ID3D11Resource *)d3d->params, 0U,
             D3D11_MAP_WRITE_DISCARD, 0U, &mapped)) ||
         mapped.pData == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     memcpy(mapped.pData, params, sizeof(*params));
@@ -487,8 +504,7 @@ bool mano_infer_d3d11_backend_dispatch(mano_infer_backend_state_t *state,
                                                &d3d->params);
 
     for (size_t i = 0U; i < binding_count; ++i) {
-        const struct mano_infer_d3d11_buffer *buffer =
-            bindings[i].buffer->backend;
+        const mano_infer_d3d11_buffer_t *buffer = bindings[i].buffer->backend;
 
         if (bindings[i].buffer->weight) {
             d3d->context->lpVtbl->CSSetShaderResources(
@@ -511,7 +527,7 @@ bool mano_infer_d3d11_backend_dispatch(mano_infer_backend_state_t *state,
 
     d3d->context->lpVtbl->CSSetShaderResources(d3d->context, 0U, 8U, null_srvs);
     d3d->context->lpVtbl->CSSetShader(d3d->context, NULL, NULL, 0U);
-    return true;
+    return MANO_OK;
 }
 
 bool mano_infer_d3d11_backend_device_lost(

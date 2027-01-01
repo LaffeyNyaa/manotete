@@ -23,7 +23,7 @@
 /// One visual row of a laid-out text run. `text` is `malloc`ed, NUL-terminated
 /// and owned by the layout; `start` is the source code point index where the
 /// row began.
-typedef struct mano_text_row {
+typedef struct {
     char *text;
     size_t size;
     float width;
@@ -33,7 +33,7 @@ typedef struct mano_text_row {
 /// The rows a text run wraps into, plus its widest row and total height in dp.
 /// The `items` block is `malloc`ed with `capacity` rows and owned by the
 /// layout.
-typedef struct mano_text_layout {
+typedef struct {
     mano_text_row_t *items;
     size_t count;
     size_t capacity;
@@ -43,7 +43,7 @@ typedef struct mano_text_layout {
 
 /// A caret position in the laid-out text: the visual row and the byte column
 /// inside that row's text, which is what caret_offset/caret_index read.
-typedef struct mano_text_row_position {
+typedef struct {
     size_t row;
     size_t column;
 } mano_text_row_position_t;
@@ -51,14 +51,14 @@ typedef struct mano_text_row_position {
 /// The painted row band a click or a caret maps through: the first row's top
 /// and the step between rows travel as one value, so neither can be swapped
 /// for the other or for a raw y coordinate.
-typedef struct mano_text_row_grid {
+typedef struct {
     float first_top;
     float row_step;
 } mano_text_row_grid_t;
 
 /// The caret's visual spot: its row, the byte column inside that row's text,
 /// and the horizontal and vertical offsets the paint uses for both.
-typedef struct mano_text_caret_spot {
+typedef struct {
     size_t row;
     size_t column;
     float x;
@@ -67,7 +67,7 @@ typedef struct mano_text_caret_spot {
 
 /// One cached layout with the clock reading of its last use and the number of
 /// callers currently borrowing its rows.
-typedef struct mano_layout_cache_entry {
+typedef struct {
     uint64_t key;
     uint64_t used;
     unsigned borrow;
@@ -75,7 +75,7 @@ typedef struct mano_layout_cache_entry {
 } mano_layout_cache_entry_t;
 
 /// One cached glyph with the clock reading of its last use.
-typedef struct mano_glyph_cache_entry {
+typedef struct {
     uint64_t key;
     uint64_t used;
     mano_text_glyph_t glyph;

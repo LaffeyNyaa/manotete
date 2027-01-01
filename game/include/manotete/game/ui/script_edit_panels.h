@@ -34,15 +34,16 @@ mano_rect_t mano_script_edit_editor_right_column(const mano_frame_t *frame);
 mano_rect_t mano_script_edit_editor_stage(const mano_frame_t *frame);
 
 /// Closes every dropdown except `keep`; returns true when any closed.
-bool mano_script_edit_close_dropdowns(mano_script_state_t *state,
+bool mano_script_edit_close_dropdowns(const mano_script_state_t *state,
                                       const bool *keep);
 
 /// Returns both side columns to the top of their content.
-void mano_script_edit_reset_column_scroll(mano_script_state_t *state,
-                                          mano_frame_t *frame);
+void mano_script_edit_reset_column_scroll(const mano_script_state_t *state,
+                                          const mano_frame_t *frame);
 
 /// Draws the chrome around the stage, fading it in and out with the pointer.
-void mano_script_edit_draw_panels(mano_game_t *game, mano_script_state_t *state,
-                                  mano_frame_t *frame);
+void mano_script_edit_draw_panels(const mano_game_t *game,
+                                  const mano_script_state_t *state,
+                                  const mano_frame_t *frame);
 
 #endif // MANO_GAME_UI_SCRIPT_EDIT_PANELS_H

@@ -267,10 +267,10 @@ mano_expression_t *mano_character_expression_add(mano_character_t *character,
     return &character->expressions.items[character->expressions.count - 1U];
 }
 
-bool mano_character_expression_remove(mano_character_t *character,
-                                      size_t index) {
+mano_status_t mano_character_expression_remove(mano_character_t *character,
+                                               size_t index) {
     if (character == NULL || index >= character->expressions.count) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     expression_destroy(&character->expressions.items[index]);
@@ -279,7 +279,7 @@ bool mano_character_expression_remove(mano_character_t *character,
                         &character->expressions.count, index,
                         sizeof(mano_expression_t));
 
-    return true;
+    return MANO_OK;
 }
 
 void mano_character_expression_move(mano_character_t *character, size_t from,
@@ -325,9 +325,10 @@ mano_story_term_t *mano_character_term_add(mano_character_t *character) {
     return &character->terms.items[character->terms.count - 1U];
 }
 
-bool mano_character_term_remove(mano_character_t *character, size_t index) {
+mano_status_t mano_character_term_remove(mano_character_t *character,
+                                         size_t index) {
     if (character == NULL || index >= character->terms.count) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     term_destroy(&character->terms.items[index]);
@@ -335,7 +336,7 @@ bool mano_character_term_remove(mano_character_t *character, size_t index) {
     mano_list_remove_at(character->terms.items, &character->terms.count, index,
                         sizeof(mano_story_term_t));
 
-    return true;
+    return MANO_OK;
 }
 
 mano_preset_t *mano_character_preset_add(mano_character_t *character) {
@@ -356,9 +357,10 @@ mano_preset_t *mano_character_preset_add(mano_character_t *character) {
     return &character->presets.items[character->presets.count - 1U];
 }
 
-bool mano_character_preset_remove(mano_character_t *character, size_t index) {
+mano_status_t mano_character_preset_remove(mano_character_t *character,
+                                           size_t index) {
     if (character == NULL || index >= character->presets.count) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     preset_destroy(&character->presets.items[index]);
@@ -366,7 +368,7 @@ bool mano_character_preset_remove(mano_character_t *character, size_t index) {
     mano_list_remove_at(character->presets.items, &character->presets.count,
                         index, sizeof(mano_preset_t));
 
-    return true;
+    return MANO_OK;
 }
 
 mano_expression_t *mano_character_expression_at(mano_character_t *character,

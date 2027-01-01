@@ -25,7 +25,8 @@
 #include "manotete/game/ui/ui_text.h"
 #include "manotete/game/video/export_job.h"
 
-mano_text_result_t mano_script_export_dialog_default_path(mano_game_t *game) {
+mano_text_result_t
+mano_script_export_dialog_default_path(const mano_game_t *game) {
     const mano_text_result_t root = mano_paths_pref_directory();
 
     if (root.status != MANO_OK || root.text == NULL) {
@@ -104,8 +105,8 @@ bool mano_script_export_settings_open(const mano_game_t *game) {
         &mano_script_state_video_export_const(state)->settings);
 }
 
-void mano_script_export_dialog_open(mano_game_t *game,
-                                    mano_script_state_t *state) {
+void mano_script_export_dialog_open(const mano_game_t *game,
+                                    const mano_script_state_t *state) {
     if (state == NULL || !mano_video_export_job_supported()) {
         return;
     }
@@ -156,7 +157,8 @@ void mano_script_export_dialog_open(mano_game_t *game,
     session->settings_open = true;
 }
 
-void mano_script_export_dialog_dismiss_settings(mano_script_state_t *state) {
+void mano_script_export_dialog_dismiss_settings(
+    const mano_script_state_t *state) {
     if (state == NULL) {
         return;
     }
@@ -170,10 +172,12 @@ void mano_script_export_dialog_dismiss_settings(mano_script_state_t *state) {
     session->overwrite_pending = false;
 }
 
-void mano_script_export_dismiss_overwrite(mano_game_t *game) { (void)game; }
+void mano_script_export_dismiss_overwrite(const mano_game_t *game) {
+    (void)game;
+}
 
-void mano_script_export_dialog_draw_settings(mano_game_t *game,
-                                             mano_script_state_t *state) {
+void mano_script_export_dialog_draw_settings(const mano_game_t *game,
+                                             const mano_script_state_t *state) {
     if (state == NULL) {
         return;
     }
@@ -230,7 +234,7 @@ void mano_script_export_dialog_draw_settings(mano_game_t *game,
     mano_script_export_dialog_draw_overwrite_prompt(game, session, frame);
 }
 
-void mano_script_export_progress_dialog_update(mano_game_t *game) {
+void mano_script_export_progress_dialog_update(const mano_game_t *game) {
     mano_script_state_t *state = mano_game_script_view(game);
 
     if (state == NULL) {

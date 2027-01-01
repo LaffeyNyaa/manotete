@@ -5,7 +5,7 @@
 
 /// The driver texture limit plus the pixel size a capture target is created
 /// for; the limit caps the backend's own ceiling.
-typedef struct mano_gl_capture_request {
+typedef struct {
     int max_texture_size;
     int width;
     int height;

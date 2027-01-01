@@ -344,18 +344,18 @@ void mano_renderer_draw_ui_prepare(mano_renderer_t *renderer,
     bind_fallback_crossfade(renderer);
 }
 
-bool mano_renderer_capture_begin(mano_renderer_t *renderer,
-                                 mano_pixel_size_t surface) {
+mano_status_t mano_renderer_capture_begin(mano_renderer_t *renderer,
+                                          mano_pixel_size_t surface) {
     if (!backend_ready(renderer)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     return renderer->ops->capture_begin(renderer->backend, surface);
 }
 
-bool mano_renderer_capture_frame_begin(mano_renderer_t *renderer) {
+mano_status_t mano_renderer_capture_frame_begin(mano_renderer_t *renderer) {
     if (!backend_ready(renderer)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     return renderer->ops->capture_frame_begin(renderer->backend);
@@ -393,11 +393,13 @@ void mano_renderer_capture_end(mano_renderer_t *renderer) {
     renderer->ops->capture_end(renderer->backend);
 }
 
-bool mano_renderer_draw_ui_upload(mano_renderer_t *renderer,
-                                  const void *vertices, size_t vertex_bytes,
-                                  const void *indices, size_t index_bytes) {
+mano_status_t mano_renderer_draw_ui_upload(mano_renderer_t *renderer,
+                                           const void *vertices,
+                                           size_t vertex_bytes,
+                                           const void *indices,
+                                           size_t index_bytes) {
     if (!backend_ready(renderer)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     return renderer->ops->upload_stream(renderer->backend, vertices,

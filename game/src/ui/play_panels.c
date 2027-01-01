@@ -107,8 +107,9 @@ void mano_play_view_draw_panel(mano_play_view_t *view, mano_game_t *game,
     mano_input_block_destroy(guard);
 }
 
-void mano_play_view_draw_portrait(mano_play_view_t *view, mano_game_t *game,
-                                  mano_frame_t *frame,
+void mano_play_view_draw_portrait(mano_play_view_t *view,
+                                  const mano_game_t *game,
+                                  const mano_frame_t *frame,
                                   const mano_play_player_t *player,
                                   mano_rect_t content, float opacity) {
     (void)view;
@@ -303,7 +304,7 @@ void mano_play_view_draw_characters(mano_play_view_t *view, mano_game_t *game,
 }
 
 void mano_play_view_reset_hidden_modals(mano_play_view_t *view,
-                                        mano_play_room_t *room) {
+                                        const mano_play_room_t *room) {
     mano_play_view_state_t *state = mano_play_view_state(view);
 
     if (!state->admin_open) {
@@ -338,8 +339,9 @@ void mano_play_view_reset_hidden_modals(mano_play_view_t *view,
     }
 }
 
-void mano_play_view_draw_admin_layer(mano_play_view_t *view, mano_game_t *game,
-                                     mano_frame_t *frame,
+void mano_play_view_draw_admin_layer(mano_play_view_t *view,
+                                     const mano_game_t *game,
+                                     const mano_frame_t *frame,
                                      mano_play_panel_flags_t flags) {
     mano_play_view_state_t *state = mano_play_view_state(view);
 
@@ -389,7 +391,7 @@ void mano_play_view_reset_login_state(mano_play_view_t *view,
 }
 
 void mano_play_view_reset_hidden_scrolls(mano_play_view_t *view,
-                                         mano_frame_t *frame) {
+                                         const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
 
     const mano_play_overlay_entry_t regions[] = {
@@ -654,8 +656,9 @@ static void play_draw_modal_layer(mano_play_view_t *view, mano_game_t *game,
     }
 }
 
-void mano_play_view_draw_play_panels(mano_play_view_t *view, mano_game_t *game,
-                                     mano_frame_t *frame) {
+void mano_play_view_draw_play_panels(mano_play_view_t *view,
+                                     const mano_game_t *game,
+                                     const mano_frame_t *frame) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 

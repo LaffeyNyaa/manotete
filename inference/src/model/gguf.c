@@ -182,7 +182,9 @@ static mano_status_t kvs_read(mano_gguf_reader_t *reader, mano_gguf_t *gguf,
 
         mano_gguf_type_t type = MANO_GGUF_TYPE_UINT8;
 
-        if (!mano_gguf_reader_type(reader, &type)) {
+        mano_gguf_reader_type(reader, &type);
+
+        if (reader->status != MANO_OK) {
             return reader->status;
         }
 

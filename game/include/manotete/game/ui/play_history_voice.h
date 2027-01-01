@@ -12,14 +12,14 @@ typedef struct mano_play_history_paint mano_play_history_paint_t;
 typedef struct mano_play_history_layout_entry mano_play_history_layout_entry_t;
 
 /// Paints one history row's voice button and reports the press.
-bool mano_play_history_voice_draw(mano_frame_t *frame, mano_rect_t body,
+bool mano_play_history_voice_draw(const mano_frame_t *frame, mano_rect_t body,
                                   mano_widget_id_t id, mano_rect_t box,
                                   const char *label, size_t label_size,
                                   bool enabled, float opacity);
 
 /// Draws the disabled control of a restored line whose voice is gone.
 void mano_play_history_voice_draw_restored(
-    mano_frame_t *frame, mano_rect_t body,
+    const mano_frame_t *frame, mano_rect_t body,
     const mano_play_history_paint_t *paint,
     const mano_play_history_line_t *entry,
     const mano_play_history_layout_entry_t *measured, float y);

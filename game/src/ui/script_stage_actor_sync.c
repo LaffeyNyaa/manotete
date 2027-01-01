@@ -83,10 +83,9 @@ void mano_script_stage_draw_targets_destroy(
     targets->capacity = 0;
 }
 
-mano_status_t
-mano_script_stage_collect_targets(mano_game_t *game, mano_script_state_t *state,
-                                  const mano_script_line_t *line,
-                                  mano_script_stage_draw_target_list_t *out) {
+mano_status_t mano_script_stage_collect_targets(
+    const mano_game_t *game, const mano_script_state_t *state,
+    const mano_script_line_t *line, mano_script_stage_draw_target_list_t *out) {
     (void)state;
 
     if (out == NULL) {
@@ -228,7 +227,7 @@ static bool mano_script_stage_targets_has_slot(
 }
 
 void mano_script_stage_reconcile_actors(
-    mano_script_stage_actors_t *actors,
+    const mano_script_stage_actors_t *actors,
     const mano_script_stage_draw_target_list_t *targets) {
     if (actors == NULL || targets == NULL) {
         return;

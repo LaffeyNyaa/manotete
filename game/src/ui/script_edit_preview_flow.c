@@ -7,8 +7,8 @@
 #include "manotete/game/core/text_list.h"
 #include "manotete/game/ui/script_editor_host.h"
 
-void mano_script_edit_preview_begin_closing(mano_game_t *game,
-                                            mano_script_state_t *state) {
+void mano_script_edit_preview_begin_closing(const mano_game_t *game,
+                                            const mano_script_state_t *state) {
     mano_preview_black_t *black = mano_script_state_black(state);
 
     if (black->closing) {
@@ -30,8 +30,8 @@ void mano_script_edit_preview_begin_closing(mano_game_t *game,
     }
 }
 
-void mano_script_edit_preview_finish_content(mano_game_t *game,
-                                             mano_script_state_t *state) {
+void mano_script_edit_preview_finish_content(const mano_game_t *game,
+                                             const mano_script_state_t *state) {
     mano_script_editor_host_stop_voice_preview(mano_game_script_ui(game),
                                                state);
 

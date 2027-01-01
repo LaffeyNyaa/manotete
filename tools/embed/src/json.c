@@ -5,19 +5,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef enum mano_embed_json_value_kind {
+typedef enum {
     MANO_EMBED_JSON_VALUE_STRING,
     MANO_EMBED_JSON_VALUE_OTHER
 } mano_embed_json_value_kind_t;
 
-typedef struct mano_embed_json_entry_span {
+typedef struct {
     size_t key_offset;
     size_t value_offset;
     size_t value_size;
     mano_embed_json_value_kind_t kind;
 } mano_embed_json_entry_span_t;
 
-typedef struct mano_embed_json_parser {
+typedef struct {
     const char *cursor;
     const char *end;
     char *buffer;

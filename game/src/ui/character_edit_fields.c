@@ -134,8 +134,8 @@ static void on_renamed(const char *old_id, size_t old_id_size, void *user) {
         ctx->entry->name != NULL ? strlen(ctx->entry->name) : 0U);
 }
 
-void mano_character_edit_commit_name(mano_game_t *game,
-                                     mano_character_state_t *view,
+void mano_character_edit_commit_name(const mano_game_t *game,
+                                     const mano_character_state_t *view,
                                      mano_character_t *entry) {
     struct {
         mano_game_t *game;
@@ -168,7 +168,7 @@ void mano_character_edit_commit_name(mano_game_t *game,
     (void)mano_form_commit_rename_field(game, &commit);
 }
 
-void mano_character_edit_tint_input_text(mano_frame_t *frame,
+void mano_character_edit_tint_input_text(const mano_frame_t *frame,
                                          mano_widget_id_t id, mano_rect_t box) {
     (void)id;
     (void)box;
@@ -244,9 +244,12 @@ static void on_gender_pick(int index, void *user) {
     (void)mano_store_character_save(mano_game_data(ctx->game), ctx->entry);
 }
 
-void mano_character_edit_draw_gender_dropdown(
-    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t control, mano_panel_block_t *covered) {
+void mano_character_edit_draw_gender_dropdown(const mano_game_t *game,
+                                              const mano_frame_t *frame,
+                                              mano_character_state_t *view,
+                                              mano_character_t *entry,
+                                              mano_rect_t control,
+                                              mano_panel_block_t *covered) {
     mano_character_edit_sync_option_labels(view);
     const char **options = option_pointers(&view->gender_options);
 
@@ -300,9 +303,12 @@ static void on_tts_pick(int index, void *user) {
     (void)mano_store_character_save(mano_game_data(ctx->game), ctx->entry);
 }
 
-void mano_character_edit_draw_tts_dropdown(
-    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t control, mano_panel_block_t *covered) {
+void mano_character_edit_draw_tts_dropdown(const mano_game_t *game,
+                                           const mano_frame_t *frame,
+                                           mano_character_state_t *view,
+                                           mano_character_t *entry,
+                                           mano_rect_t control,
+                                           mano_panel_block_t *covered) {
     mano_character_edit_sync_option_labels(view);
     const char **options = option_pointers(&view->tts_options);
 
@@ -341,9 +347,10 @@ void mano_character_edit_draw_tts_dropdown(
 }
 
 void mano_character_edit_draw_name_and_color(
-    mano_game_t *game, mano_frame_t *frame, mano_character_state_t *view,
-    mano_character_t *entry, mano_rect_t name_control,
-    mano_rect_t color_control, const mano_character_edit_metrics_t *metrics) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_character_state_t *view, mano_character_t *entry,
+    mano_rect_t name_control, mano_rect_t color_control,
+    const mano_character_edit_metrics_t *metrics) {
     (void)metrics;
 
     const mano_color_t theme = {entry->color[0], entry->color[1],

@@ -21,6 +21,6 @@ bool mano_replay_list_reserve(void **items, size_t *capacity, size_t needed,
                               size_t element_size);
 
 /// Releases a play character's owned fields and resets it.
-void mano_replay_play_character_destroy(mano_play_character_t *character);
+void mano_replay_play_character_destroy(const mano_play_character_t *character);
 
 #endif // MANO_GAME_RECORDING_REPLAY_STATE_HELPERS_H

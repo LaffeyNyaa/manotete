@@ -38,7 +38,7 @@ void mano_play_music_arbitrator_release(
 /// Fades the audible track out when `candidate` owns it, then clears the token;
 /// another owner's track keeps playing.
 void mano_play_music_arbitrator_release_music(
-    mano_play_music_arbitrator_t *arbitrator, mano_audio_t *audio,
+    mano_play_music_arbitrator_t *arbitrator, const mano_audio_t *audio,
     const void *candidate);
 
 #endif // MANO_GAME_PLAY_MUSIC_ARBITRATOR_H

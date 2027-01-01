@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file.h"
@@ -270,8 +271,8 @@ void mano_server_bots_remove(mano_server_bots_t *controller,
                 const mano_server_peer_t *peer =
                     &controller->data->peers.items[peer_index];
 
-                if (peer->admin && peer->entered && peer->enet_peer != NULL) {
-                    (void)mano_server_packet_enqueue(peer->enet_peer,
+                if (peer->admin && peer->entered && peer->net_peer != NULL) {
+                    (void)mano_server_packet_enqueue(peer->net_peer,
                                                      MANO_MSG_BOT_STATE, &wire,
                                                      sizeof(wire), true);
                 }
@@ -338,14 +339,14 @@ static void send_add_result(mano_server_data_t *data, uint32_t peer_id, bool ok,
                             uint8_t reason) {
     const mano_server_peer_t *peer = mano_server_peer_by_id(data, peer_id);
 
-    if (peer == NULL || peer->enet_peer == NULL) {
+    if (peer == NULL || peer->net_peer == NULL) {
         return;
     }
 
     const mano_message_bot_result_t result = {
         .ok = ok ? 1U : 0U, .reason = reason, .padding = {0U, 0U}};
 
-    (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_BOT_RESULT,
+    (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_BOT_RESULT,
                                      &result, sizeof(result), true);
 }
 

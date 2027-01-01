@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/gpu/renderer_types.h"
 
@@ -33,11 +34,10 @@ void mano_d3d11_capture_surface_destroy(mano_d3d11_capture_surface_t *surface);
 /// Allocates the offscreen RGBA8 color, stencil and readback resources for
 /// `size`, replacing any previous ones. An active surface is unbound from
 /// `context` first.
-/// @return False when the device rejects any resource.
-bool mano_d3d11_capture_surface_begin(mano_d3d11_capture_surface_t *surface,
-                                      ID3D11Device *device,
-                                      ID3D11DeviceContext *context,
-                                      mano_pixel_size_t size);
+/// @return OK, or ERR_STATE when the device rejects any resource.
+mano_status_t mano_d3d11_capture_surface_begin(
+    mano_d3d11_capture_surface_t *surface, ID3D11Device *device,
+    ID3D11DeviceContext *context, mano_pixel_size_t size);
 
 /// Releases the offscreen resources after unbinding them from `context`; an
 /// inactive surface is untouched.
@@ -73,9 +73,9 @@ bool mano_d3d11_capture_surface_frame_bound(
 
 /// Marks the frames drawn next as capture frames, so the output resolves its
 /// render target to this surface.
-/// @return False when no capture target exists.
-bool mano_d3d11_capture_surface_frame_begin(
-    mano_d3d11_capture_surface_t *surface);
+/// @return OK, or ERR_STATE when no capture target exists.
+mano_status_t
+mano_d3d11_capture_surface_frame_begin(mano_d3d11_capture_surface_t *surface);
 
 /// Closes the offscreen frame opened by `frame_begin`; safe to call
 /// repeatedly.

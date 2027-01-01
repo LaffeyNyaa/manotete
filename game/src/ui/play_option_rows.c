@@ -78,8 +78,8 @@ static const char *play_character_label(const mano_play_player_t *player,
     return player->info.character_name;
 }
 
-void mano_play_option_rows_build_move(const mano_play_room_t *room,
-                                      mano_play_menu_option_list_t *rows) {
+void mano_play_option_rows_build_move(
+    const mano_play_room_t *room, const mano_play_menu_option_list_t *rows) {
     int32_t scene = 0;
 
     if (mano_play_room_current_scene(room, &scene) &&
@@ -110,8 +110,8 @@ void mano_play_option_rows_build_move(const mano_play_room_t *room,
     }
 }
 
-void mano_play_option_rows_build_stand(const mano_play_room_t *room,
-                                       mano_play_menu_option_list_t *rows) {
+void mano_play_option_rows_build_stand(
+    const mano_play_room_t *room, const mano_play_menu_option_list_t *rows) {
     const mano_play_player_t *self = mano_play_room_self_const(room);
 
     if (self == NULL) {
@@ -160,7 +160,7 @@ void mano_play_option_rows_build_stand(const mano_play_room_t *room,
 }
 
 void mano_play_option_rows_build_expression(
-    const mano_play_room_t *room, mano_play_menu_option_list_t *rows) {
+    const mano_play_room_t *room, const mano_play_menu_option_list_t *rows) {
     const mano_play_player_t *self = mano_play_room_self_const(room);
 
     if (self == NULL || self->character.expressions.count == 0U) {
@@ -184,8 +184,8 @@ void mano_play_option_rows_build_expression(
     }
 }
 
-void mano_play_option_rows_build_preset(const mano_play_room_t *room,
-                                        mano_play_menu_option_list_t *rows) {
+void mano_play_option_rows_build_preset(
+    const mano_play_room_t *room, const mano_play_menu_option_list_t *rows) {
     const mano_play_player_t *self = mano_play_room_self_const(room);
 
     if (self == NULL) {
@@ -204,8 +204,8 @@ void mano_play_option_rows_build_preset(const mano_play_room_t *room,
     }
 }
 
-void mano_play_option_rows_build_teleport(const mano_play_room_t *room,
-                                          mano_play_menu_option_list_t *rows) {
+void mano_play_option_rows_build_teleport(
+    const mano_play_room_t *room, const mano_play_menu_option_list_t *rows) {
     for (size_t index = 0U; index < room->players.count; ++index) {
         const mano_play_player_t *player = &room->players.items[index];
 
@@ -243,8 +243,8 @@ void mano_play_option_rows_build_teleport(const mano_play_room_t *room,
     }
 }
 
-void mano_play_option_rows_build_tone(const mano_play_view_t *view,
-                                      mano_play_menu_option_list_t *rows) {
+void mano_play_option_rows_build_tone(
+    const mano_play_view_t *view, const mano_play_menu_option_list_t *rows) {
     const mano_tts_tone_t tone = mano_play_view_state_const(view)->tone;
 
     for (int index = 0; index < (int)MANO_TTS_TONE_COUNT; ++index) {

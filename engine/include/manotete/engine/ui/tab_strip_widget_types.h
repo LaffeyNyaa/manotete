@@ -5,7 +5,7 @@
 
 /// One tab of a strip: its borrowed label and that label's byte length, so a
 /// caller never pairs two parallel arrays by hand.
-typedef struct mano_tab_label {
+typedef struct {
     const char *text;
     size_t size;
 } mano_tab_label_t;

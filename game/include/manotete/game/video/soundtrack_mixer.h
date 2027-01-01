@@ -36,12 +36,12 @@ mano_status_t mano_video_soundtrack_mixer_start_due_lines(
 /// Adds the current voice's interpolated sample to the frame's levels.
 void mano_video_soundtrack_mixer_mix_voice(mano_video_soundtrack_mixer_t *mixer,
                                            const mano_voice_gains_t *gains,
-                                           mano_voice_reverb_t *reverb,
-                                           mano_stereo_frame_t *levels);
+                                           const mano_voice_reverb_t *reverb,
+                                           const mano_stereo_frame_t *levels);
 
 /// Adds the looping music track's frame to the levels.
 void mano_video_soundtrack_mixer_mix_music(mano_video_soundtrack_mixer_t *mixer,
-                                           mano_stereo_frame_t *levels);
+                                           const mano_stereo_frame_t *levels);
 
 /// @return Samples mixed so far, one per output frame.
 size_t

@@ -6,7 +6,7 @@
 /// `failure` suffix because C shares one namespace between type names and
 /// function names, and `mano_encoder_error` names the
 /// accessor that reads it.
-typedef enum mano_encoder_failure {
+typedef enum {
     MANO_ENCODER_FAILURE_NONE = 0,
     MANO_ENCODER_FAILURE_UNSUPPORTED,
     MANO_ENCODER_FAILURE_OPEN_FAILED,
@@ -20,7 +20,7 @@ typedef enum mano_encoder_failure {
 /// Android content URI; it is UTF-8, NUL-terminated and borrowed, because the
 /// caller keeps it alive for the duration of `open` only and the encoder
 /// copies what it needs after.
-typedef struct mano_encoder_config {
+typedef struct {
     const char *path;
     int width;
     int height;

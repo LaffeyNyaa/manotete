@@ -13,6 +13,6 @@ mano_status_t mano_video_export_job_make_pcm_path(char **out);
 /// state's export plan.
 mano_status_t
 mano_video_export_job_snapshot_plan(mano_video_export_job_state_t *state,
-                                    mano_game_t *game);
+                                    const mano_game_t *game);
 
 #endif // MANO_GAME_VIDEO_EXPORT_SNAPSHOT_H

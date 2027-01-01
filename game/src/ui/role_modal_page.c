@@ -133,8 +133,8 @@ find_character(const mano_character_list_t *characters, const char *id) {
     return NULL;
 }
 
-bool mano_role_modal_page_draw_row(mano_frame_t *frame,
-                                   mano_lobby_state_t *lobby,
+bool mano_role_modal_page_draw_row(const mano_frame_t *frame,
+                                   const mano_lobby_state_t *lobby,
                                    const mano_character_list_t *characters,
                                    const mano_role_row_layout_t *layout,
                                    size_t index) {
@@ -223,9 +223,9 @@ bool mano_role_modal_page_draw_row(mano_frame_t *frame,
         drop_box, "\xC3\x97", 2, &drop_style);
 }
 
-void mano_role_modal_page_draw_header(mano_frame_t *frame,
-                                      mano_lobby_state_t *lobby,
-                                      mano_role_modal_state_t *state,
+void mano_role_modal_page_draw_header(const mano_frame_t *frame,
+                                      const mano_lobby_state_t *lobby,
+                                      const mano_role_modal_state_t *state,
                                       const mano_character_list_t *characters,
                                       mano_rect_t content, float header_top,
                                       float name_width, float opacity) {
@@ -310,7 +310,7 @@ void mano_role_modal_page_draw_header(mano_frame_t *frame,
 }
 
 void mano_role_modal_page_draw_add_popup(
-    mano_frame_t *frame, mano_lobby_state_t *lobby,
+    const mano_frame_t *frame, const mano_lobby_state_t *lobby,
     mano_role_modal_state_t *state, const mano_character_list_t *characters,
     float opacity, bool ready) {
     if (characters == NULL || characters->count == 0) {

@@ -7,7 +7,7 @@
 /// `mano_file_failure_t`, the two texts are NUL-terminated
 /// buffers owned by the record and outlive the queue call that produced it, so
 /// the caller releases them with `free`.
-typedef struct mano_file_failure_record {
+typedef struct {
     mano_file_operation_t operation;
     char *path;
     char *detail;

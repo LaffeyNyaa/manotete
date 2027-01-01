@@ -21,23 +21,24 @@ mano_rect_t mano_drag_list_box(const mano_reorder_list_view_t *view,
 size_t mano_drag_list_slot(const mano_reorder_list_view_t *view, size_t index);
 
 /// Starts dragging the slot `index` that the pointer pressed at `at`.
-void mano_drag_list_begin(mano_reorder_list_view_t *view, size_t index,
+void mano_drag_list_begin(const mano_reorder_list_view_t *view, size_t index,
                           mano_point_t at, mano_rect_t slot);
 
 /// Starts a touch drag: the slot centers under the finger instead of keeping
 /// the press offset.
-void mano_drag_list_begin_touch(mano_reorder_list_view_t *view, size_t index,
-                                mano_rect_t slot);
+void mano_drag_list_begin_touch(const mano_reorder_list_view_t *view,
+                                size_t index, mano_rect_t slot);
 
 /// Marks `slot` as the place the pointer hovers while dragging.
-void mano_drag_list_hover(mano_reorder_list_view_t *view, size_t slot);
+void mano_drag_list_hover(const mano_reorder_list_view_t *view, size_t slot);
 
 /// Advances drawn boxes toward their new slots; `cells[slot]` is one slot box.
-void mano_drag_list_animate(mano_reorder_list_view_t *view, float delta,
+void mano_drag_list_animate(const mano_reorder_list_view_t *view, float delta,
                             const mano_rect_t *cells, size_t count);
 
 /// Ends the drag; reports the slot that was clicked when nothing moved. A touch
 /// drag never reports the original click.
-bool mano_drag_list_end(mano_reorder_list_view_t *view, size_t *clicked);
+bool mano_drag_list_end(const mano_reorder_list_view_t *view,
+                        const size_t *clicked);
 
 #endif // MANO_GAME_UI_DRAG_LIST_H

@@ -1,13 +1,15 @@
 #include "manotete/game/net/server_packet_io.h"
 
-#include <stdlib.h>
 #include <string.h>
 
-#include <SDL3/SDL.h>
-#include <enet/enet.h>
-
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/network/stack.h"
+#include "manotete/game/net/net_util.h"
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/server_private.h"
+
+#define MANO_SERVER_RELIABLE_CHANNEL 0U
+#define MANO_SERVER_LOSSY_CHANNEL 1U
 
 mano_byte_list_t *mano_server_packet_room_buffer(mano_server_state_t *state) {
     return mano_server_private_room_buffer(state);
@@ -23,25 +25,15 @@ mano_server_packet_download_buffer(mano_server_state_t *state) {
     return mano_server_private_download_buffer(state);
 }
 
-bool mano_server_packet_enqueue(void *enet_peer, uint32_t type,
-                                const void *data, size_t size, bool reliable) {
-    if (enet_peer == NULL || type >= MANO_MSG_COUNT) {
-        return false;
+mano_status_t mano_server_packet_enqueue(mano_net_peer_t *net_peer,
+                                         uint32_t type, const void *data,
+                                         size_t size, bool reliable) {
+    if (net_peer == NULL || type >= MANO_MSG_COUNT) {
+        return MANO_ERR_INVALID;
     }
 
-    ENetPacket *packet = enet_packet_create(
-        data, size, reliable ? ENET_PACKET_FLAG_RELIABLE : 0U);
-
-    if (packet == NULL) {
-        return false;
-    }
-
-    packet->userData = (void *)(uintptr_t)type;
-
-    if (enet_peer_send((ENetPeer *)enet_peer, reliable ? 0U : 1U, packet) < 0) {
-        enet_packet_destroy(packet);
-        return false;
-    }
-
-    return true;
+    return mano_net_peer_send(net_peer, type, data, size,
+                              reliable ? MANO_SERVER_RELIABLE_CHANNEL
+                                       : MANO_SERVER_LOSSY_CHANNEL,
+                              reliable, mano_net_ticks());
 }

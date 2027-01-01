@@ -88,10 +88,11 @@ static bool mano_import_valid_prefix_id(const char *id, size_t size) {
 }
 
 bool mano_package_import_io_rewrite_imported_paths(
-    mano_script_document_t *imported, mano_package_payload_list_t *payloads,
-    const char *old_id, size_t old_id_size, const char *destination,
-    size_t destination_size, const char *old_map_id, size_t old_map_id_size,
-    const char *new_map_id, size_t new_map_id_size) {
+    const mano_script_document_t *imported,
+    const mano_package_payload_list_t *payloads, const char *old_id,
+    size_t old_id_size, const char *destination, size_t destination_size,
+    const char *old_map_id, size_t old_map_id_size, const char *new_map_id,
+    size_t new_map_id_size) {
     // Both ids become path prefixes below, so a packaged id that is itself a
     // path could steer the rewrite outside the script folder.
     if (!mano_import_valid_prefix_id(old_id, old_id_size) ||
@@ -271,9 +272,10 @@ bool mano_package_import_io_rewrite_imported_paths(
 }
 
 bool mano_package_import_io_adopt_import_names(
-    mano_script_document_t *imported, mano_package_payload_list_t *payloads,
-    const char *destination, size_t destination_size, const char *old_map_id,
-    size_t old_map_id_size, const char *new_map_id, size_t new_map_id_size) {
+    const mano_script_document_t *imported,
+    const mano_package_payload_list_t *payloads, const char *destination,
+    size_t destination_size, const char *old_map_id, size_t old_map_id_size,
+    const char *new_map_id, size_t new_map_id_size) {
     if (imported == NULL || destination == NULL) {
         return false;
     }
@@ -312,7 +314,7 @@ bool mano_package_import_io_adopt_import_names(
 }
 
 void mano_package_import_io_rewrite_snapshot_payloads(
-    mano_package_payload_list_t *payloads, const char *destination,
+    const mano_package_payload_list_t *payloads, const char *destination,
     size_t destination_size, const char *old_id, size_t old_id_size) {
     if (payloads == NULL || destination == NULL) {
         return;

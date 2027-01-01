@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/gpu/gl_api_types.h"
 
 /// Allocates the OpenGL resources a capture surface is made of: the RGBA8
@@ -24,10 +25,12 @@ void mano_gl_capture_resources_log_create_failed(int pixel_width,
 /// @param pixel_width Texture width in pixels; must be positive.
 /// @param pixel_height Texture height in pixels; must be positive.
 /// @param texture Receives the texture name on success; untouched on failure.
-/// @return False when the driver reports no texture or an upload error.
-bool mano_gl_capture_resources_create_texture(const mano_gl_api_t *api,
-                                              int pixel_width, int pixel_height,
-                                              uint32_t *texture);
+/// @return OK, or ERR_STATE when the driver reports no texture or an upload
+/// error.
+mano_status_t mano_gl_capture_resources_create_texture(const mano_gl_api_t *api,
+                                                       int pixel_width,
+                                                       int pixel_height,
+                                                       uint32_t *texture);
 
 /// Creates the surface's framebuffer and attaches `texture` as the colour
 /// attachment, leaving it unbound.
@@ -37,11 +40,13 @@ bool mano_gl_capture_resources_create_texture(const mano_gl_api_t *api,
 /// @param pixel_height Height reported with an incomplete target.
 /// @param framebuffer Receives the framebuffer name on success; untouched on
 /// failure.
-/// @return False when the driver reports no framebuffer or an incomplete one.
-bool mano_gl_capture_resources_create_target(const mano_gl_api_t *api,
-                                             uint32_t texture, int pixel_width,
-                                             int pixel_height,
-                                             uint32_t *framebuffer);
+/// @return OK, or ERR_STATE when the driver reports no framebuffer or an
+/// incomplete one.
+mano_status_t mano_gl_capture_resources_create_target(const mano_gl_api_t *api,
+                                                      uint32_t texture,
+                                                      int pixel_width,
+                                                      int pixel_height,
+                                                      uint32_t *framebuffer);
 
 #endif // defined(!_WIN32)
 

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/net_collections.h"
@@ -247,8 +248,8 @@ void mano_session_bot_offer_character(mano_session_t *session) {
     const size_t id_size = strlen(ctx->bot_offer_pending);
     const mano_character_t *character = NULL;
 
-    if (!mano_library_character(ctx->game, ctx->bot_offer_pending, id_size,
-                                &character) ||
+    if (mano_library_character(ctx->game, ctx->bot_offer_pending, id_size,
+                               &character) != MANO_OK ||
         character == NULL) {
         mano_net_str_clear(&ctx->bot_offer_pending);
         return;

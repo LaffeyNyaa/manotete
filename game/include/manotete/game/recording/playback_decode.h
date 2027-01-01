@@ -25,14 +25,14 @@ mano_voice_decode_sink_cache(const mano_voice_decode_sink_t *sink);
 
 /// Queues one decode on `workers`; false when the pool cannot queue it.
 bool mano_playback_decode_submit(mano_voice_decode_sink_t *sink,
-                                 mano_task_pool_t *workers, size_t event,
+                                 const mano_task_pool_t *workers, size_t event,
                                  uint64_t epoch, const char *path,
                                  size_t path_size, bool for_seek,
                                  uint64_t offset_ms, bool history,
                                  uint32_t utterance);
 
 /// Removes every finished decode from `sink` at once, replacing `out`.
-void mano_playback_decode_take_results(mano_voice_decode_sink_t *sink,
+void mano_playback_decode_take_results(const mano_voice_decode_sink_t *sink,
                                        mano_voice_decode_result_list_t *out);
 
 /// Puts decodes the caller did not consume back into `sink`.

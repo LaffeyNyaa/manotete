@@ -15,7 +15,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_modal.h"
 
-static void mano_script_edit_destroy_line(mano_script_line_t *item) {
+static void mano_script_edit_destroy_line(const mano_script_line_t *item) {
     mano_text_release(&item->text);
     mano_text_release(&item->speaker);
     mano_text_release(&item->spoken_text);
@@ -31,7 +31,8 @@ static void mano_script_edit_destroy_line(mano_script_line_t *item) {
     memset(item, 0, sizeof(*item));
 }
 
-static void mano_script_edit_destroy_scene(mano_script_scene_entry_t *item) {
+static void
+mano_script_edit_destroy_scene(const mano_script_scene_entry_t *item) {
     mano_text_release(&item->name);
 
     for (size_t i = 0; i < item->lines.count; ++i) {
@@ -509,7 +510,7 @@ void mano_script_editor_host_open_delete(const mano_script_editor_host_t *host,
     mano_fade_sync(mano_script_state_delete_modal(state), true);
 }
 
-void mano_script_edit_panel_sync_line_text(mano_script_state_t *state,
+void mano_script_edit_panel_sync_line_text(const mano_script_state_t *state,
                                            const mano_script_line_t *line) {
     if (mano_script_state_has_text_scene(state) &&
         mano_script_state_has_text_line(state) &&

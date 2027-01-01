@@ -36,7 +36,8 @@ static const char *file_name(const char *path, size_t size, size_t *name_size) {
     return path + slash;
 }
 
-float mano_preset_voice_row_label_share(mano_frame_t *frame, mano_rect_t pane) {
+float mano_preset_voice_row_label_share(const mano_frame_t *frame,
+                                        mano_rect_t pane) {
     const mano_text_style_t style =
         mano_make_text_style(MANO_THEME_SMALL_SIZE, mano_theme_secondary,
                              MANO_TEXT_ALIGN_LEFT, 0.0F, MANO_FONT_FACE_BODY);
@@ -68,8 +69,8 @@ float mano_preset_voice_row_label_share(mano_frame_t *frame, mano_rect_t pane) {
 }
 
 mano_preset_voice_boxes_t
-mano_preset_voice_row_measure_boxes(mano_frame_t *frame, mano_rect_t control,
-                                    float voice_top) {
+mano_preset_voice_row_measure_boxes(const mano_frame_t *frame,
+                                    mano_rect_t control, float voice_top) {
     const char *import_key =
         mano_locale_tr(mano_locale_instance(), "commonImport", 12);
 
@@ -142,7 +143,7 @@ mano_preset_voice_row_measure_boxes(mano_frame_t *frame, mano_rect_t control,
     return boxes;
 }
 
-void mano_preset_voice_row_draw_display(mano_frame_t *frame,
+void mano_preset_voice_row_draw_display(const mano_frame_t *frame,
                                         mano_rect_t display_box,
                                         const char *voice, size_t voice_size,
                                         float alpha) {
@@ -177,8 +178,8 @@ void mano_preset_voice_row_draw_display(mano_frame_t *frame,
 }
 
 void mano_preset_voice_row_draw_buttons(
-    mano_frame_t *frame, const mano_preset_voice_boxes_t *boxes, bool has_voice,
-    bool previewing, float alpha, bool ready,
+    const mano_frame_t *frame, const mano_preset_voice_boxes_t *boxes,
+    bool has_voice, bool previewing, float alpha, bool ready,
     const mano_preset_voice_actions_t *actions) {
     const char *play_key = previewing ? "presetsVoiceStop" : "presetsVoicePlay";
 

@@ -8,7 +8,7 @@
 
 /// One half-open code point range per pretokenization chunk. `starts` and
 /// `ends` advance together, so push is the only way to add a chunk.
-typedef struct mano_text_chunk_list {
+typedef struct {
     uint64_t *starts;
     uint64_t *ends;
     size_t count;

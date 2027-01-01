@@ -128,7 +128,7 @@ static bool play_items_location_values_push(mano_items_admin_state_t *state,
 }
 
 void mano_play_items_admin_snapshot_image_sequence(
-    mano_items_admin_state_t *state, mano_game_t *game) {
+    mano_items_admin_state_t *state, const mano_game_t *game) {
     const mano_play_driver_t *active = mano_game_active_play_driver_const(game);
 
     const mano_play_room_driver_t *driver =
@@ -141,7 +141,7 @@ void mano_play_items_admin_snapshot_image_sequence(
 }
 
 void mano_play_items_admin_build_location_options(
-    mano_items_admin_state_t *state, mano_game_t *game,
+    mano_items_admin_state_t *state, const mano_game_t *game,
     const mano_item_definition_t *existing) {
     mano_text_list_clear(&state->location_labels);
     play_items_location_values_clear(state);
@@ -307,8 +307,8 @@ void mano_play_items_admin_build_location_options(
     }
 }
 
-void mano_play_items_admin_draw_image_row(mano_game_t *game,
-                                          mano_frame_t *frame,
+void mano_play_items_admin_draw_image_row(const mano_game_t *game,
+                                          const mano_frame_t *frame,
                                           mano_items_admin_state_t *state,
                                           const mano_play_room_driver_t *driver,
                                           mano_row_boxes_t row, bool ready,
@@ -573,7 +573,7 @@ void mano_play_items_admin_reset_editor(mano_items_admin_state_t *state) {
 }
 
 void mano_play_items_admin_open_add(mano_items_admin_state_t *state,
-                                    mano_game_t *game) {
+                                    const mano_game_t *game) {
     mano_play_items_admin_reset_editor(state);
     mano_play_items_admin_snapshot_image_sequence(state, game);
     mano_play_items_admin_build_location_options(state, game, NULL);
@@ -581,7 +581,7 @@ void mano_play_items_admin_open_add(mano_items_admin_state_t *state,
 }
 
 void mano_play_items_admin_open_edit(mano_items_admin_state_t *state,
-                                     mano_game_t *game,
+                                     const mano_game_t *game,
                                      const mano_item_definition_t *entry) {
     mano_play_items_admin_reset_editor(state);
     state->editing = true;
@@ -621,8 +621,9 @@ static void play_items_editor_noop_pick(int index, void *user) {
     (void)user;
 }
 
-void mano_play_view_draw_items_editor(mano_play_view_t *view, mano_game_t *game,
-                                      mano_frame_t *frame, bool open) {
+void mano_play_view_draw_items_editor(mano_play_view_t *view,
+                                      const mano_game_t *game,
+                                      const mano_frame_t *frame, bool open) {
     mano_play_view_state_t *play_state = mano_play_view_state(view);
     mano_items_admin_state_t *editor = &play_state->items_admin;
     const float opacity = mano_fade_alpha(&editor->editor);

@@ -30,8 +30,8 @@ void mano_script_work_host_draw_progress(const mano_script_work_host_t *host);
 
 /// Draws the voice panel of the script editor's right column.
 void mano_script_work_host_draw_right_column(
-    const mano_script_work_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, float alpha);
+    const mano_script_work_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, float alpha);
 
 void mano_script_work_host_draw_settings(const mano_script_work_host_t *host);
 

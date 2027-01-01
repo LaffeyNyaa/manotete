@@ -86,8 +86,8 @@ static void walk_reset_line(mano_video_export_timeline_walk_t *walk) {
         typing_frames(mano_utf8_count(text, strlen(text)), walk->frame_rate);
 }
 
-static bool walk_step_fade(mano_video_export_timeline_walk_t *walk,
-                           bool has_scene, int scene) {
+static mano_status_t walk_step_fade(mano_video_export_timeline_walk_t *walk,
+                                    bool has_scene, int scene) {
     if (walk->fade == MANO_VIDEO_FADE_NONE && walk->has_shown_scene &&
         (!has_scene || scene != walk->shown_scene)) {
         walk->fade = MANO_VIDEO_FADE_IN;
@@ -118,12 +118,12 @@ static bool walk_step_fade(mano_video_export_timeline_walk_t *walk,
     }
 
     if (walk->fade != MANO_VIDEO_FADE_NONE) {
-        return true;
+        return MANO_OK;
     }
 
     walk->has_shown_scene = has_scene;
     walk->shown_scene = scene;
-    return false;
+    return MANO_ERR_INVALID;
 }
 
 static void walk_begin_line(mano_video_export_timeline_walk_t *walk) {
@@ -245,7 +245,7 @@ int mano_video_export_timeline_walk_run(
             walk_reset_line(walk);
         }
 
-        if (walk_step_fade(walk, has_scene, scene)) {
+        if (walk_step_fade(walk, has_scene, scene) == MANO_OK) {
             ++walk->frame;
             continue;
         }

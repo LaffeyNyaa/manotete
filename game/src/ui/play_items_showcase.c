@@ -137,8 +137,8 @@ static mano_rect_t play_showcase_box(mano_frame_t *frame, float actions_top) {
 }
 
 void mano_play_view_draw_items_showcase(mano_play_view_t *view,
-                                        mano_game_t *game,
-                                        mano_frame_t *frame) {
+                                        const mano_game_t *game,
+                                        const mano_frame_t *frame) {
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 
     if (room == NULL || !room->item_display.active) {

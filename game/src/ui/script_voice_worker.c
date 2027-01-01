@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_voice_worker.h"
+﻿#include "manotete/game/ui/script_voice_worker.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -47,7 +47,8 @@ static bool mano_script_voice_cancelled(void *user) {
 }
 
 bool mano_script_voice_worker_encode_speech(mano_script_voice_job_t *job,
-                                            int16_t *pcm, size_t sample_count,
+                                            const int16_t *pcm,
+                                            size_t sample_count,
                                             int sample_rate) {
     if (pcm == NULL || sample_count == 0 || sample_rate <= 0) {
         return mano_script_voice_worker_fail(job,

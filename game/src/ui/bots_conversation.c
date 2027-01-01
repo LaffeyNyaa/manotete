@@ -106,8 +106,8 @@ static float appear_age(const mano_bot_window_view_t *view, uint32_t ordinal) {
     return MANO_BOTS_CONVERSATION_APPEAR_SECONDS;
 }
 
-void mano_bots_conversation_draw_empty(mano_frame_t *frame, mano_rect_t pane,
-                                       float opacity) {
+void mano_bots_conversation_draw_empty(const mano_frame_t *frame,
+                                       mano_rect_t pane, float opacity) {
     const mano_panel_look_t look = {
         .face = mano_theme_panel,
         .line = mano_theme_border,
@@ -400,11 +400,11 @@ static void draw_row(mano_frame_t *frame, const mano_bot_row_layout_t *row,
         &style);
 }
 
-void mano_bots_conversation_draw(mano_frame_t *frame,
+void mano_bots_conversation_draw(const mano_frame_t *frame,
                                  const mano_bot_info_t *bot,
-                                 mano_bot_window_view_t *view, mano_rect_t pane,
-                                 bool ready, float opacity,
-                                 mano_play_room_driver_t *driver) {
+                                 const mano_bot_window_view_t *view,
+                                 mano_rect_t pane, bool ready, float opacity,
+                                 const mano_play_room_driver_t *driver) {
     const mano_panel_look_t look = {
         .face = mano_theme_panel,
         .line = mano_theme_border,

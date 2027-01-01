@@ -135,21 +135,21 @@ mano_status_t mano_file_io_modified(const char *path, size_t path_size,
 }
 
 // One growing byte block filled a chunk at a time from an open stream.
-typedef struct read_buffer {
+typedef struct {
     unsigned char *data;
     size_t size;
     size_t capacity;
 } read_buffer;
 
-static bool read_buffer_append(read_buffer *buffer, const uint8_t *chunk,
-                               size_t count) {
+static mano_status_t read_buffer_append(read_buffer *buffer,
+                                        const uint8_t *chunk, size_t count) {
     if (buffer->capacity - buffer->size < count) {
         size_t capacity =
             buffer->capacity == 0U ? FILE_IO_CHUNK_BYTES : buffer->capacity;
 
         while (capacity - buffer->size < count) {
             if (capacity > SIZE_MAX / 2U) {
-                return false;
+                return MANO_ERR_RANGE;
             }
 
             capacity *= 2U;
@@ -158,7 +158,7 @@ static bool read_buffer_append(read_buffer *buffer, const uint8_t *chunk,
         unsigned char *grown = realloc(buffer->data, capacity);
 
         if (grown == NULL) {
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         buffer->data = grown;
@@ -167,7 +167,7 @@ static bool read_buffer_append(read_buffer *buffer, const uint8_t *chunk,
 
     memcpy(buffer->data + buffer->size, chunk, count);
     buffer->size += count;
-    return true;
+    return MANO_OK;
 }
 
 // @return The block read, never NULL on success (an empty file yields one
@@ -206,8 +206,11 @@ static unsigned char *read_all(const char *path, size_t path_size, size_t limit,
         SDL_ClearError();
         const size_t count = SDL_ReadIO(stream, chunk, want);
 
-        if (count > 0U && !read_buffer_append(&buffer, chunk, count)) {
-            *status = MANO_ERR_ALLOC;
+        const mano_status_t appended =
+            count > 0U ? read_buffer_append(&buffer, chunk, count) : MANO_OK;
+
+        if (appended != MANO_OK) {
+            *status = appended;
             break;
         }
 
@@ -222,7 +225,7 @@ static unsigned char *read_all(const char *path, size_t path_size, size_t limit,
         remaining -= count;
     }
 
-    if (!mano_file_api_close(stream) && *status == MANO_OK) {
+    if (mano_file_api_close(stream) != MANO_OK && *status == MANO_OK) {
         *status = MANO_ERR_IO;
     }
 
@@ -291,7 +294,7 @@ mano_status_t mano_file_io_read_range(const char *path, size_t path_size,
 
     mano_status_t status = MANO_OK;
 
-    if (!mano_file_api_seek(stream, offset)) {
+    if (mano_file_api_seek(stream, offset) != MANO_OK) {
         status = MANO_ERR_IO;
     } else {
         SDL_ClearError();
@@ -304,7 +307,7 @@ mano_status_t mano_file_io_read_range(const char *path, size_t path_size,
         }
     }
 
-    if (!mano_file_api_close(stream) && status == MANO_OK) {
+    if (mano_file_api_close(stream) != MANO_OK && status == MANO_OK) {
         status = MANO_ERR_IO;
     }
 
@@ -459,7 +462,7 @@ mano_status_t mano_file_io_copy(const mano_file_path_pair_t *paths) {
 
     SDL_ClearError();
 
-    if (!mano_file_api_close(output) && status == MANO_OK) {
+    if (mano_file_api_close(output) != MANO_OK && status == MANO_OK) {
         status = MANO_ERR_IO;
     }
 
@@ -503,7 +506,7 @@ mano_status_t mano_file_io_rename(const mano_file_path_pair_t *paths) {
 
 // One entry of a tree being removed: its path is joined onto the base
 // directory, then the child is removed or walked before the base goes away.
-typedef struct tree_remove_state {
+typedef struct {
     const char *base;
     size_t base_size;
     bool quiet;
@@ -542,6 +545,9 @@ static bool remove_tree_entry(const char *name, size_t name_size,
 
     return true;
 }
+
+// The callback keeps bool because it is a control-flow hook for the tree
+// walk, but its failure reason is recorded in `state->failed`.
 
 static mano_status_t remove_tree_path(const char *path, size_t path_size,
                                       bool quiet) {

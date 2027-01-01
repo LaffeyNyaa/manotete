@@ -27,7 +27,7 @@ bool mano_server_dialogs_open(const mano_join_state_t *view) {
 }
 
 void mano_lobby_host_draw_server_rows(const mano_lobby_host_t *host,
-                                      mano_frame_t *frame,
+                                      const mano_frame_t *frame,
                                       mano_rect_t list_area, float opacity,
                                       bool interactive) {
     mano_game_t *game = mano_lobby_host_owner(host);

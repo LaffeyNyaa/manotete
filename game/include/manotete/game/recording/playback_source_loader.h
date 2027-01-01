@@ -15,7 +15,7 @@
 /// @return True when the manifest is readable and its protocol version is not
 /// newer than this build's.
 bool mano_playback_source_loader_read_manifest(
-    const char *directory, size_t directory_size, mano_manifest_t *loaded,
+    const char *directory, size_t directory_size, const mano_manifest_t *loaded,
     mano_replay_derive_result_t *result);
 
 /// @return True when the source is ready to derive a room from; takes ownership

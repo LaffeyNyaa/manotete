@@ -90,8 +90,9 @@ play_layout_kick_modal(mano_frame_t *frame, const mano_play_room_t *room) {
     };
 }
 
-void mano_play_view_draw_login_modal(mano_play_view_t *view, mano_game_t *game,
-                                     mano_frame_t *frame, bool open,
+void mano_play_view_draw_login_modal(mano_play_view_t *view,
+                                     const mano_game_t *game,
+                                     const mano_frame_t *frame, bool open,
                                      bool focus_input) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const bool ready = open && mano_fade_revealed(&state->admin_login);
@@ -191,8 +192,8 @@ void mano_play_view_draw_login_modal(mano_play_view_t *view, mano_game_t *game,
 }
 
 void mano_play_view_draw_broadcast_modal(mano_play_view_t *view,
-                                         mano_game_t *game, mano_frame_t *frame,
-                                         bool open) {
+                                         const mano_game_t *game,
+                                         const mano_frame_t *frame, bool open) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const bool ready = open && mano_fade_revealed(&state->broadcast);
     const char *title = mano_play_tr("adminBroadcastTitle");
@@ -411,8 +412,9 @@ static void play_draw_kick_footer(mano_play_view_t *view, mano_frame_t *frame,
     }
 }
 
-void mano_play_view_draw_kick_modal(mano_play_view_t *view, mano_game_t *game,
-                                    mano_frame_t *frame, bool open) {
+void mano_play_view_draw_kick_modal(mano_play_view_t *view,
+                                    const mano_game_t *game,
+                                    const mano_frame_t *frame, bool open) {
     mano_play_view_state_t *state = mano_play_view_state(view);
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 

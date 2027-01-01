@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/server_bots.h"
 
 /// Validates and clips one candidate utterance for `bot`.
@@ -12,9 +13,9 @@
 char *mano_bot_speakable_text(const char *wanted, size_t wanted_size,
                               const mano_server_bot_t *bot);
 
-/// @return True when `bot` can speak synthesized voice in the room.
-bool mano_bot_speech_synthesized(const mano_server_bot_t *bot,
-                                 const mano_server_data_t *data);
+/// @return OK when `bot` can speak synthesized voice in the room.
+mano_status_t mano_bot_speech_synthesized(const mano_server_bot_t *bot,
+                                          const mano_server_data_t *data);
 
 /// Resolves `bot`'s outstanding voice waits against `data`'s streams.
 void mano_bot_resolve_voice_waits(mano_server_bot_t *bot,

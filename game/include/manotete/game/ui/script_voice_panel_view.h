@@ -56,18 +56,19 @@ mano_script_voice_panel_view_speaker_language(const mano_game_t *game,
 
 /// Draws both online rows, which share one config button width.
 void mano_script_voice_panel_view_draw_online_rows(
-    mano_frame_t *frame, mano_game_t *game, float alpha,
-    mano_script_state_t *state, mano_rect_t content, float top);
+    const mano_frame_t *frame, const mano_game_t *game, float alpha,
+    const mano_script_state_t *state, mano_rect_t content, float top);
 
 /// Draws the tone row, its label and its dropdown.
 void mano_script_voice_panel_view_draw_tone_row(
-    mano_game_t *game, mano_frame_t *frame, mano_rect_t view,
-    mano_script_state_t *state, mano_script_line_t *line, mano_rect_t content,
-    float top, float alpha);
+    const mano_game_t *game, const mano_frame_t *frame, mano_rect_t view,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    mano_rect_t content, float top, float alpha);
 
 /// Draws the four generation buttons and the voice actions under them.
 void mano_script_voice_panel_view_draw_voice_buttons(
-    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
-    mano_script_line_t *line, mano_rect_t content, float top, float alpha);
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    mano_rect_t content, float top, float alpha);
 
 #endif // MANO_GAME_UI_SCRIPT_VOICE_PANEL_VIEW_H

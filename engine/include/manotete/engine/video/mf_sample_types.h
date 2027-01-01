@@ -9,7 +9,7 @@
 
 /// Timing and sink-stream details of one Media Foundation sample. `start` and
 /// `duration` are 100 ns ticks.
-typedef struct mano_mf_sample_request {
+typedef struct {
     DWORD stream;
     DWORD byte_count;
     int64_t start;

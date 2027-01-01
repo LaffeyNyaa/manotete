@@ -19,7 +19,7 @@
 
 #define MANO_VOICE_MIXER_CHANNELS 2U
 
-typedef struct voice_mixer_utterance {
+typedef struct {
     uint32_t id;
     float *samples;
     size_t sample_count;
@@ -36,7 +36,7 @@ typedef struct voice_mixer_utterance {
     bool dry;
 } voice_mixer_utterance;
 
-typedef struct voice_mixer_channel {
+typedef struct {
     uint32_t speaker;
     const void *owner;
     voice_mixer_utterance *utterances;

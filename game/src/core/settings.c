@@ -1,4 +1,4 @@
-#include "manotete/game/core/settings.h"
+﻿#include "manotete/game/core/settings.h"
 
 #include <stdbool.h>
 #include <stddef.h>

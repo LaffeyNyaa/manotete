@@ -5,7 +5,7 @@
 
 /// One option of a dropdown panel: its borrowed text and that text's byte
 /// length, so a caller never pairs two parallel arrays by hand.
-typedef struct mano_dropdown_option {
+typedef struct {
     const char *text;
     size_t size;
 } mano_dropdown_option_t;

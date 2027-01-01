@@ -44,9 +44,9 @@ mano_expression_t *mano_character_expression_add(mano_character_t *character,
 /// Removes the expression at `index` and releases its texts.
 /// @param character Character to shrink; may be NULL.
 /// @param index Expression position.
-/// @return True when `index` named an expression.
-bool mano_character_expression_remove(mano_character_t *character,
-                                      size_t index);
+/// @return OK when `index` named an expression.
+mano_status_t mano_character_expression_remove(mano_character_t *character,
+                                               size_t index);
 
 /// Moves the expression at `from` to `to`; out-of-range or equal indices are
 /// ignored.
@@ -65,8 +65,9 @@ mano_story_term_t *mano_character_term_add(mano_character_t *character);
 /// Removes the term at `index` and releases its texts.
 /// @param character Character to shrink; may be NULL.
 /// @param index Term position.
-/// @return True when `index` named a term.
-bool mano_character_term_remove(mano_character_t *character, size_t index);
+/// @return OK when `index` named a term.
+mano_status_t mano_character_term_remove(mano_character_t *character,
+                                         size_t index);
 
 /// Appends an empty canned preset.
 /// @param character Character to extend; may be NULL.
@@ -77,8 +78,9 @@ mano_preset_t *mano_character_preset_add(mano_character_t *character);
 /// Removes the preset at `index` and releases its texts.
 /// @param character Character to shrink; may be NULL.
 /// @param index Preset position.
-/// @return True when `index` named a preset.
-bool mano_character_preset_remove(mano_character_t *character, size_t index);
+/// @return OK when `index` named a preset.
+mano_status_t mano_character_preset_remove(mano_character_t *character,
+                                           size_t index);
 
 /// @param character Character to read; may be NULL.
 /// @param index Expression position.

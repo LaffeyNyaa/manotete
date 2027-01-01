@@ -11,7 +11,7 @@
 #define mano_strdup strdup
 #endif
 
-typedef struct json_parser_t {
+typedef struct {
     const char *start;
     const char *cursor;
     char *error;
@@ -31,7 +31,7 @@ static void skip_space(json_parser_t *parser) {
     }
 }
 
-static bool fail(json_parser_t *parser, const char *message) {
+static mano_status_t fail(json_parser_t *parser, const char *message) {
     if (parser->error == NULL) {
         char formatted[128];
 
@@ -41,10 +41,10 @@ static bool fail(json_parser_t *parser, const char *message) {
         parser->error = mano_strdup(formatted);
     }
 
-    return false;
+    return MANO_ERROR_JSON;
 }
 
-static bool parse_string(json_parser_t *parser) {
+static mano_status_t parse_string(json_parser_t *parser) {
     if (*parser->cursor != '"') {
         return fail(parser, "Expecting string");
     }
@@ -91,10 +91,10 @@ static bool parse_string(json_parser_t *parser) {
     }
 
     parser->cursor++;
-    return true;
+    return MANO_OK;
 }
 
-static bool parse_number(json_parser_t *parser) {
+static mano_status_t parse_number(json_parser_t *parser) {
     if (*parser->cursor == '-') {
         parser->cursor++;
     }
@@ -139,29 +139,30 @@ static bool parse_number(json_parser_t *parser) {
         }
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool parse_value(json_parser_t *parser);
+static mano_status_t parse_value(json_parser_t *parser);
 
-static bool parse_container(json_parser_t *parser, char open, char close) {
+static mano_status_t parse_container(json_parser_t *parser, char open,
+                                     char close) {
     parser->cursor++;
     skip_space(parser);
 
     if (*parser->cursor == close) {
         parser->cursor++;
-        return true;
+        return MANO_OK;
     }
 
     for (;;) {
         skip_space(parser);
 
         if (open == '{') {
-            if (!parse_string(parser)) {
-                return false;
+            if (parse_string(parser) != MANO_OK) {
+                return MANO_ERROR_JSON;
             }
-        } else if (!parse_value(parser)) {
-            return false;
+        } else if (parse_value(parser) != MANO_OK) {
+            return MANO_ERROR_JSON;
         }
 
         skip_space(parser);
@@ -181,7 +182,7 @@ static bool parse_container(json_parser_t *parser, char open, char close) {
     }
 }
 
-static bool parse_value(json_parser_t *parser) {
+static mano_status_t parse_value(json_parser_t *parser) {
     skip_space(parser);
     char lead = parser->cursor[0];
 
@@ -199,17 +200,17 @@ static bool parse_value(json_parser_t *parser) {
 
     if (strncmp(parser->cursor, "true", 4) == 0) {
         parser->cursor += 4;
-        return true;
+        return MANO_OK;
     }
 
     if (strncmp(parser->cursor, "false", 5) == 0) {
         parser->cursor += 5;
-        return true;
+        return MANO_OK;
     }
 
     if (strncmp(parser->cursor, "null", 4) == 0) {
         parser->cursor += 4;
-        return true;
+        return MANO_OK;
     }
 
     if (lead == '-' || is_digit_char(lead)) {
@@ -233,7 +234,7 @@ mano_status_t mano_json_validate(const char *text, char **error) {
         parser.cursor += 3;
     }
 
-    if (!parse_value(&parser)) {
+    if (parse_value(&parser) != MANO_OK) {
         *error = parser.error ? parser.error : mano_strdup("invalid JSON");
         return MANO_ERROR_JSON;
     }

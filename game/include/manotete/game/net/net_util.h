@@ -11,13 +11,13 @@
 /// Shared plain C helpers for the net module's borrowed text, hashes and
 /// per-use `{ items, count, capacity }` lists.
 
-/// @return True when `left` and `right` are equal over `size` bytes; NULL is
+/// @return OK when `left` and `right` are equal over `size` bytes; NULL is
 /// only equal with `size == 0`.
-bool mano_net_bytes_equal(const uint8_t *left, const uint8_t *right,
-                          size_t size);
+mano_status_t mano_net_bytes_equal(const uint8_t *left, const uint8_t *right,
+                                   size_t size);
 
-/// @return True when the two `MANO_HASH_SIZE` digests match.
-bool mano_net_hash_equal(const uint8_t *left, const uint8_t *right);
+/// @return OK when the two `MANO_HASH_SIZE` digests match.
+mano_status_t mano_net_hash_equal(const uint8_t *left, const uint8_t *right);
 
 /// @return True when `text` is empty or NULL.
 bool mano_net_text_empty(const char *text, size_t size);
@@ -41,9 +41,9 @@ mano_status_t mano_net_text_clone(const char *text, size_t size, char **out);
 /// @return OK and a lowercase hex rendering of `hash`, which the caller frees.
 mano_text_result_t mano_net_hash_hex(const uint8_t *hash);
 
-/// @return True when `hex` is a `MANO_HASH_HEX_SIZE - 1` character lowercase
+/// @return OK when `hex` is a `MANO_HASH_HEX_SIZE - 1` character lowercase
 /// or uppercase hex digest and `out` receives its `MANO_HASH_SIZE` bytes.
-bool mano_net_hash_from_hex(const char *hex, uint8_t *out);
+mano_status_t mano_net_hash_from_hex(const char *hex, uint8_t *out);
 
 /// Copies at most `capacity - 1` bytes of `text` into `field`, terminating it
 /// and never splitting a UTF-8 code point.

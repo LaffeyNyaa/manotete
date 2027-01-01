@@ -10,7 +10,7 @@ typedef struct mano_settings_state mano_settings_state_t;
 bool mano_settings_page_settled(const mano_settings_state_t *state);
 
 /// Draws the tab strip, the scrolling page body and the visible tab.
-void mano_settings_page_draw(mano_game_t *game, mano_settings_state_t *state,
-                             bool settled);
+void mano_settings_page_draw(const mano_game_t *game,
+                             mano_settings_state_t *state, bool settled);
 
 #endif // MANO_GAME_UI_SETTINGS_PAGE_H

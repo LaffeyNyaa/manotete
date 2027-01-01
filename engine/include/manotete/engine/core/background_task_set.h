@@ -8,7 +8,7 @@
 /// One callback and the context it receives. `run` is required; `context` is
 /// borrowed for the whole lifetime of the job and is never dereferenced by
 /// the set itself.
-typedef struct mano_background_task {
+typedef struct {
     void (*run)(void *context);
     void *context;
 } mano_background_task_t;

@@ -82,9 +82,12 @@ static void draw_delete_all_confirm(mano_frame_t *frame,
     }
 }
 
-void mano_online_voices_window_draw_popup(
-    mano_frame_t *frame, mano_game_t *game, mano_online_api_state_t *state,
-    const char *screen, size_t screen_size, float list_max_height) {
+void mano_online_voices_window_draw_popup(const mano_frame_t *frame,
+                                          const mano_game_t *game,
+                                          const mano_online_api_state_t *state,
+                                          const char *screen,
+                                          size_t screen_size,
+                                          float list_max_height) {
     (void)game;
     (void)screen;
     (void)screen_size;

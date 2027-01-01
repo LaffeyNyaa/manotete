@@ -12,7 +12,7 @@
 /// the functions below, hand the block out with
 /// `mano_online_text_buffer_take`, and release whatever is left with
 /// `mano_online_text_buffer_destroy`.
-typedef struct mano_online_text_buffer {
+typedef struct {
     /// Block holding the bytes; NULL while it has none. Always terminated when
     /// non-NULL.
     char *data;

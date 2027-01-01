@@ -132,7 +132,7 @@ mano_about_embedded_documents_text(mano_about_embedded_documents_t *documents,
 
 const char *mano_about_embedded_documents_license_text(const char *file,
                                                        size_t file_size,
-                                                       size_t *size) {
+                                                       const size_t *size) {
     return mano_about_embedded_documents_text(
         mano_about_embedded_documents_instance(), file, file_size, size);
 }

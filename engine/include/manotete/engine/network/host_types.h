@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /// Kinds of events reported by `mano_host_poll`.
-typedef enum mano_event_kind {
+typedef enum {
     MANO_EVENT_CONNECTED = 0,
     MANO_EVENT_DISCONNECTED,
     MANO_EVENT_RECEIVE,
@@ -23,7 +23,7 @@ typedef void (*mano_event_fn_t)(mano_event_kind_t kind, uint32_t peer,
 /// What a server binds. Both halves are bare integers, so handed over
 /// separately a swap would silently cap the room at the port number rather than
 /// refuse to start.
-typedef struct mano_listen_limits {
+typedef struct {
     uint16_t port;
     size_t max_clients;
 } mano_listen_limits_t;
@@ -31,7 +31,7 @@ typedef struct mano_listen_limits {
 /// Whom a message addresses and which message it is. Peer ids and message types
 /// share one width, and a swapped pair is still a well-formed packet that no
 /// peer ever recognizes.
-typedef struct mano_message_target {
+typedef struct {
     uint32_t peer;
     uint32_t type;
 } mano_message_target_t;
@@ -42,7 +42,7 @@ typedef struct mano_message_target {
 /// are named by every caller: walking the entire backlog is a decision a bulk
 /// sender must not inherit, so an unbounded default would hide the one call
 /// that wants the exact sum.
-typedef struct mano_queue_probe {
+typedef struct {
     uint32_t peer;
     size_t cap;
 } mano_queue_probe_t;

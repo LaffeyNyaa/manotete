@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/online/chat.h"
 #include "manotete/engine/online/chat_client.h"
@@ -115,16 +116,16 @@ static void job_run(void *context) {
     atomic_store_explicit(&job->pending->done, true, memory_order_release);
 }
 
-static bool copy_messages(bot_call_job_t *job,
-                          const mano_bot_message_list_t *messages) {
+static mano_status_t copy_messages(bot_call_job_t *job,
+                                   const mano_bot_message_list_t *messages) {
     if (messages->count == 0U) {
-        return true;
+        return MANO_OK;
     }
 
     job->messages = calloc(messages->count, sizeof(*job->messages));
 
     if (job->messages == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     for (size_t index = 0U; index < messages->count; ++index) {
@@ -146,20 +147,21 @@ static bool copy_messages(bot_call_job_t *job,
     }
 
     job->message_count = messages->count;
-    return true;
+    return MANO_OK;
 }
 
-static bool copy_compression_messages(bot_call_job_t *job,
-                                      const mano_bot_message_list_t *messages) {
+static mano_status_t
+copy_compression_messages(bot_call_job_t *job,
+                          const mano_bot_message_list_t *messages) {
     if (messages->count == 0U) {
-        return true;
+        return MANO_OK;
     }
 
     mano_chat_message_t *transcript =
         calloc(messages->count, sizeof(*transcript));
 
     if (transcript == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     for (size_t index = 0U; index < messages->count; ++index) {
@@ -186,14 +188,14 @@ static bool copy_compression_messages(bot_call_job_t *job,
     free(transcript);
 
     if (count == 0U) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     job->messages = calloc(count, sizeof(*job->messages));
 
     if (job->messages == NULL) {
         free((void *)out[1].content);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     for (size_t index = 0U; index < count; ++index) {
@@ -201,13 +203,13 @@ static bool copy_compression_messages(bot_call_job_t *job,
     }
 
     job->message_count = count;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_bot_start_call(mano_server_bots_t *controller,
-                         mano_server_bot_t *bot) {
+mano_status_t mano_bot_start_call(mano_server_bots_t *controller,
+                                  mano_server_bot_t *bot) {
     if (controller == NULL || bot == NULL || bot->call_running) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const char *provider = NULL;
@@ -216,7 +218,7 @@ bool mano_bot_start_call(mano_server_bots_t *controller,
     mano_server_bots_private_credentials(controller, &provider, &model, &key);
 
     if (provider == NULL || model == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (bot->messages.count == 0U) {
@@ -226,15 +228,15 @@ bool mano_bot_start_call(mano_server_bots_t *controller,
     const bool compression = bot->compress_next;
     bot->compress_next = false;
 
-    if (!compression && !mano_bot_note_situation(controller, bot)) {
-        return false;
+    if (!compression && mano_bot_note_situation(controller, bot) != MANO_OK) {
+        return MANO_ERR_INVALID;
     }
 
     mano_bot_fold_entries(bot);
     bot->pending = calloc(1U, sizeof(*bot->pending));
 
     if (bot->pending == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     atomic_init(&bot->pending->refs, 2);
@@ -245,7 +247,7 @@ bool mano_bot_start_call(mano_server_bots_t *controller,
     if (job == NULL) {
         mano_bot_call_result_destroy(bot->pending);
         bot->pending = NULL;
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     job->pending = bot->pending;
@@ -259,7 +261,7 @@ bool mano_bot_start_call(mano_server_bots_t *controller,
         release_job_pending(job);
         destroy_job(job);
         bot->pending = NULL;
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const size_t provider_size = strlen(job->provider);
@@ -284,7 +286,7 @@ bool mano_bot_start_call(mano_server_bots_t *controller,
         release_job_pending(job);
         destroy_job(job);
         bot->pending = NULL;
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (!compression) {
@@ -294,7 +296,7 @@ bool mano_bot_start_call(mano_server_bots_t *controller,
             release_job_pending(job);
             destroy_job(job);
             bot->pending = NULL;
-            return false;
+            return MANO_ERR_INVALID;
         }
     }
 
@@ -307,26 +309,26 @@ bool mano_bot_start_call(mano_server_bots_t *controller,
         release_job_pending(job);
         destroy_job(job);
         bot->pending = NULL;
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     bot->call_running = true;
     bot->call_started_ticks = mano_net_ticks();
     bot->status = MANO_BOT_STATUS_THINKING;
-    return true;
+    return MANO_OK;
 }
 
 static void destroy_action(mano_bot_action_t *action) {
     mano_bot_action_destroy(action);
 }
 
-static bool build_map(const mano_play_map_t *source, mano_map_t *map) {
+static mano_status_t build_map(const mano_play_map_t *source, mano_map_t *map) {
     if (mano_map_init(map) != MANO_OK) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (source == NULL) {
-        return true;
+        return MANO_OK;
     }
 
     for (size_t index = 0U; index < source->scenes.count; ++index) {
@@ -342,7 +344,7 @@ static bool build_map(const mano_play_map_t *source, mano_map_t *map) {
 
         if (added < 0) {
             mano_map_destroy(map);
-            return false;
+            return MANO_ERR_INVALID;
         }
     }
 
@@ -358,7 +360,7 @@ static bool build_map(const mano_play_map_t *source, mano_map_t *map) {
         }
     }
 
-    return true;
+    return MANO_OK;
 }
 
 static void apply_transcript_reply(mano_server_bot_t *bot,

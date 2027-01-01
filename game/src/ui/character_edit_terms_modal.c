@@ -27,8 +27,9 @@
 #define SIDE_BUTTON_EXTRA 8.0F
 #define TR(key) mano_locale_tr(mano_locale_instance(), key, sizeof(key) - 1U)
 
-mano_terms_layout_t mano_character_edit_terms_modal_measure(mano_frame_t *frame,
-                                                            size_t count) {
+mano_terms_layout_t
+mano_character_edit_terms_modal_measure(const mano_frame_t *frame,
+                                        size_t count) {
     mano_terms_layout_t metrics = {0};
     metrics.empty = count == 0U;
     metrics.has_notice = metrics.empty || count >= MANO_TERM_CAPACITY;
@@ -88,7 +89,7 @@ mano_terms_layout_t mano_character_edit_terms_modal_measure(mano_frame_t *frame,
 }
 
 void mano_character_edit_terms_modal_draw_header(
-    mano_frame_t *frame, mano_rect_t content,
+    const mano_frame_t *frame, mano_rect_t content,
     const mano_terms_layout_t *metrics, float alpha, bool at_capacity,
     mano_character_t *entry) {
     const mano_rect_t list_box = {
@@ -142,7 +143,7 @@ void mano_character_edit_terms_modal_draw_header(
 }
 
 void mano_character_edit_terms_modal_draw_rows(
-    mano_frame_t *frame, mano_game_t *game, mano_character_t *entry,
+    const mano_frame_t *frame, const mano_game_t *game, mano_character_t *entry,
     mano_rect_t list_box, const mano_terms_layout_t *metrics, float alpha) {
     const size_t count = mano_character_term_count(entry);
     const mano_widget_id_t scroll_id = mano_widget_key("terms-scroll", 12U);
@@ -197,7 +198,7 @@ void mano_character_edit_terms_modal_draw_rows(
 }
 
 void mano_character_edit_terms_modal_draw_notice(
-    mano_frame_t *frame, mano_rect_t list_box,
+    const mano_frame_t *frame, mano_rect_t list_box,
     const mano_terms_layout_t *metrics, float alpha) {
     if (!metrics->has_notice) {
         return;
@@ -215,7 +216,7 @@ void mano_character_edit_terms_modal_draw_notice(
 }
 
 void mano_character_edit_terms_modal_draw_footer(
-    mano_frame_t *frame, mano_game_t *game, mano_rect_t content,
+    const mano_frame_t *frame, const mano_game_t *game, mano_rect_t content,
     const mano_modal_list_layout_t *layout, float alpha, bool ready) {
     const float footer_top = content.y + layout->footer_top;
     const char *confirm = TR("commonOk");
@@ -254,8 +255,8 @@ void mano_character_edit_terms_modal_draw_footer(
 }
 
 bool mano_character_edit_terms_modal_draw_term_row(
-    mano_frame_t *frame, mano_character_t *entry, size_t index, mano_rect_t row,
-    const mano_term_row_metrics_t *metrics) {
+    const mano_frame_t *frame, mano_character_t *entry, size_t index,
+    mano_rect_t row, const mano_term_row_metrics_t *metrics) {
     mano_widget_state_t *band =
         mano_frame_state(frame, mano_widget_key_index("term-row", 8U, index));
 

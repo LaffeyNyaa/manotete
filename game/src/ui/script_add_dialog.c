@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_add_dialog.h"
+﻿#include "manotete/game/ui/script_add_dialog.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +34,7 @@ static int mano_script_add_choice_index(const mano_play_view_state_t *view) {
 }
 
 void mano_script_add_dialog_refresh_library_options(
-    mano_play_view_state_t *view, mano_session_t *session) {
+    const mano_play_view_state_t *view, const mano_session_t *session) {
     mano_play_script_panel_state_t *panel = &view->script_panel;
 
     if (panel->library_options.count == 0 && session != NULL) {
@@ -78,8 +78,8 @@ static void mano_script_add_on_pick(int index, void *user) {
                                strlen(choice));
 }
 
-void mano_script_add_dialog_draw_library_row(mano_frame_t *frame,
-                                             mano_play_view_state_t *view,
+void mano_script_add_dialog_draw_library_row(const mano_frame_t *frame,
+                                             const mano_play_view_state_t *view,
                                              mano_rect_t dropdown_row,
                                              bool ready, float opacity) {
     mano_play_script_panel_state_t *panel = &view->script_panel;
@@ -128,9 +128,9 @@ void mano_script_add_dialog_draw_library_row(mano_frame_t *frame,
     }
 }
 
-void mano_script_add_dialog_apply_add_result(mano_frame_t *frame,
-                                             mano_play_view_state_t *view,
-                                             mano_session_t *session,
+void mano_script_add_dialog_apply_add_result(const mano_frame_t *frame,
+                                             const mano_play_view_state_t *view,
+                                             const mano_session_t *session,
                                              mano_dialog_action_t action,
                                              bool ready, bool addable) {
     const bool confirmed =

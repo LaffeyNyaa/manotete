@@ -11,8 +11,8 @@
 #include "manotete/game/ui/script_props_column.h"
 
 void mano_script_editor_host_draw_left_column(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, float alpha) {
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, float alpha) {
     mano_game_t *game = mano_script_editor_host_owner(host);
     const mano_rect_t panel = mano_script_edit_editor_left_column(frame);
 

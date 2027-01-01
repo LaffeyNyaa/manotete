@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
+
 char *mano_net_str_dup(const char *text, size_t size) {
     if (text == NULL) {
         size = 0U;

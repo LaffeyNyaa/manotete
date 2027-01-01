@@ -15,7 +15,7 @@
 #include "manotete/inference/translate/model_state.h"
 #include "manotete/inference/translate/model_state_types.h"
 
-typedef struct mano_model_scratch {
+typedef struct {
     float *x;
     float *normed;
     float *q_raw;
@@ -34,7 +34,7 @@ typedef struct mano_model_scratch {
     float *delta;
 } mano_model_scratch_t;
 
-typedef struct mano_model_block_inputs {
+typedef struct {
     const mano_model_scratch_t *scratch;
     const int32_t *positions;
     uint32_t rows;

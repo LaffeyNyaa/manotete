@@ -12,7 +12,7 @@
 // Process-wide startup lives behind one gate, so concurrent first opens still
 // call MFStartup exactly once. The flag is the C form of the original
 // `mf_foundation::impl` state.
-typedef struct mano_mf_startup {
+typedef struct {
     once_flag once;
     bool initialized;
 } mano_mf_startup_t;

@@ -1,4 +1,4 @@
-#include <stdatomic.h>
+﻿#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -30,8 +30,8 @@ static char *mano_import_relative(const char *category, const char *id,
     return result.status == MANO_OK ? result.text : NULL;
 }
 
-static void mano_import_apply_result(mano_import_flow_t *flow,
-                                     mano_import_job_t *job,
+static void mano_import_apply_result(const mano_import_flow_t *flow,
+                                     const mano_import_job_t *job,
                                      const mano_import_owner_t *out) {
     mano_game_t *owner = flow->owner;
 
@@ -182,8 +182,8 @@ static void mano_import_apply_result(mano_import_flow_t *flow,
     }
 }
 
-static void mano_import_save_owner(mano_import_flow_t *flow,
-                                   mano_import_job_t *job,
+static void mano_import_save_owner(const mano_import_flow_t *flow,
+                                   const mano_import_job_t *job,
                                    const mano_import_owner_t *out) {
     mano_game_t *owner = flow->owner;
     mano_store_t *store = mano_game_data(owner);
@@ -210,15 +210,15 @@ static void mano_import_save_owner(mano_import_flow_t *flow,
     }
 }
 
-static bool mano_import_resolve_owner(mano_import_flow_t *flow,
-                                      mano_import_job_t *job,
+static bool mano_import_resolve_owner(const mano_import_flow_t *flow,
+                                      const mano_import_job_t *job,
                                       mano_import_owner_t *out) {
     const mano_import_kind_entry_t *entry = mano_import_entry_for(job->kind);
     return entry != NULL && entry->resolve_owner(flow, job, out);
 }
 
-static void mano_import_apply(mano_import_flow_t *flow,
-                              mano_import_job_t *job) {
+static void mano_import_apply(const mano_import_flow_t *flow,
+                              const mano_import_job_t *job) {
     mano_import_owner_t out = {NULL,  NULL,  NULL,  NULL,  NULL,  NULL,
                                false, false, false, false, false, false};
 
@@ -235,11 +235,11 @@ static void mano_import_apply(mano_import_flow_t *flow,
     mano_import_save_owner(flow, job, &out);
 }
 
-static bool mano_import_resolve_target(mano_import_flow_t *flow,
-                                       mano_import_job_t *job,
+static bool mano_import_resolve_target(const mano_import_flow_t *flow,
+                                       const mano_import_job_t *job,
                                        mano_dialog_kind_t kind,
                                        const char *path, size_t path_size,
-                                       mano_import_target_spec_t *spec) {
+                                       const mano_import_target_spec_t *spec) {
     const mano_import_kind_entry_t *entry = mano_import_entry_for(kind);
 
     return entry != NULL &&

@@ -105,7 +105,7 @@ mano_request_json_request(mano_provider_target_t target, const char *api_key,
     return result;
 }
 
-typedef struct exchange_context {
+typedef struct {
     mano_cancelled_fn_t cancelled;
     void *user;
     mano_online_text_buffer_t response;

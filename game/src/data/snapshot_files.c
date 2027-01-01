@@ -265,8 +265,8 @@ mano_snapshot_files_find_character_const(const mano_character_list_t *items,
 }
 
 mano_character_t *
-mano_snapshot_files_find_character(mano_character_list_t *items, const char *id,
-                                   size_t id_size) {
+mano_snapshot_files_find_character(const mano_character_list_t *items,
+                                   const char *id, size_t id_size) {
     if (items == NULL || id == NULL) {
         return NULL;
     }

@@ -89,7 +89,7 @@ char *
 mano_asset_copy_builder_add_map_asset(const struct mano_asset_index *index,
                                       const char *map_id, size_t map_id_size,
                                       const char *source, size_t source_size,
-                                      mano_asset_copy_list_t *copies) {
+                                      const mano_asset_copy_list_t *copies) {
     if (source == NULL || source_size == 0U) {
         return NULL;
     }

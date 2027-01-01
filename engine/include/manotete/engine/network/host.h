@@ -9,22 +9,20 @@
 #include "manotete/engine/network/host_types.h"
 
 /// Reliable UDP networking between the lobby server and clients. Peers are
-/// tuned for the room's bulk resource sync: ENet's window is raised and its
-/// RTT-driven throttle frozen, and the socket buffers are enlarged, because the
-/// game services the hosts once per frame and the default 64 KiB window would
-/// otherwise cap file transfers at a few MB/s. The handle is opaque and owns
-/// its ENet host; a process holds at most one host per instance and services it
-/// from one thread.
+/// tuned for the room's bulk resource sync: the reliable window is large and
+/// the socket buffers are enlarged, because the game services the hosts once
+/// per frame and a small window would otherwise cap file transfers at a few
+/// MB/s. The handle is opaque and owns its transport; a process holds at most
+/// one host per instance and services it from one thread.
 typedef struct mano_host mano_host_t;
 
-/// Creates a host that has not bound or connected anything yet, and takes a
-/// reference on the process-wide ENet library.
-/// @return The new handle, or NULL when memory runs out or ENet cannot be
-/// initialized.
+/// Creates a host that has not bound or connected anything yet.
+/// @return The new handle, or NULL when memory runs out.
 mano_host_t *mano_host_create(void);
 
-/// Destroys the ENet host, releases the handle and drops its ENet library
-/// reference; NULL is a no-op.
+/// Destroys the transport host, releases the handle and drops its socket
+/// library reference. The caller must not keep polling afterwards.
+/// NULL is a no-op.
 void mano_host_destroy(mano_host_t *host);
 
 /// Starts a server that accepts up to `limits.max_clients` peers on
@@ -39,7 +37,7 @@ mano_status_t mano_host_listen(mano_host_t *host, mano_listen_limits_t limits,
 /// Starts connecting this host to the server at `remote_address`, resolved by
 /// name or dotted quad, on `port`.
 /// @param remote_address Address text of `remote_address_size` bytes, which is
-/// copied once because ENet wants a NUL-terminated name.
+/// copied once because resolution wants a NUL-terminated name.
 /// @param connecting Receives true when the connection was started; an empty
 /// address, a zero port or a host that already has a socket leaves it false.
 /// @return OK with `connecting` filled, ERR_INVALID for a NULL host or out
@@ -50,8 +48,8 @@ mano_status_t mano_host_connect(mano_host_t *host, const char *remote_address,
                                 size_t remote_address_size, uint16_t port,
                                 bool *connecting);
 
-/// Services every queued ENet event, reports each one to `on_event` and then
-/// flushes the host. `on_event` may be NULL to drop the events; `user` is
+/// Services every queued transport event, reports each one to `on_event` and
+/// then flushes the host. `on_event` may be NULL to drop the events; `user` is
 /// passed back unchanged to it.
 void mano_host_poll(mano_host_t *host, mano_event_fn_t on_event, void *user);
 
@@ -69,8 +67,8 @@ mano_status_t mano_host_send(mano_host_t *host, mano_message_target_t target,
 
 /// Bytes the probed peer still holds in its outgoing queues, including reliable
 /// data already sent but not yet acknowledged. A bulk sender uses it to stop
-/// queueing faster than the peer drains, because ENet's window only bounds data
-/// in flight, not the queued commands behind it.
+/// queueing faster than the peer drains, because the window only bounds data
+/// in flight, not the queued fragments behind it.
 /// @return Bytes queued for `probe.peer`, up to `probe.cap`; 0 for a NULL host
 /// or an unknown peer.
 size_t mano_host_queued_bytes(const mano_host_t *host,

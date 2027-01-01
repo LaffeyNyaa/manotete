@@ -11,9 +11,11 @@
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaMuxer.h>
 
+#include "manotete/engine/core/status.h"
+
 // One copied packet, stored by value; the packet owns its bytes pointer, so the
 // list releases each entry before clearing.
-typedef struct pending_packet {
+typedef struct {
     bool video;
     int64_t presentation_time;
     uint32_t flags;
@@ -24,7 +26,7 @@ typedef struct pending_packet {
 // The growable list the encoder feeds before the muxer starts. It is declared
 // here rather than shared: one holder exists, and its growth policy is part of
 // this file.
-typedef struct pending_packet_list {
+typedef struct {
     pending_packet *items;
     size_t count;
     size_t capacity;
@@ -38,27 +40,27 @@ struct mano_pending_samples {
 
 // Doubling keeps the cost of a held packet amortized constant; the floor of
 // eight covers the few packets a codec emits before its first track appears.
-static bool reserve_one(pending_packet_list *list) {
+static mano_status_t reserve_one(pending_packet_list *list) {
     if (list->count < list->capacity) {
-        return true;
+        return MANO_OK;
     }
 
     size_t capacity = list->capacity == 0U ? 8U : list->capacity * 2U;
 
     if (capacity <= list->capacity ||
         capacity > SIZE_MAX / sizeof(pending_packet)) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     pending_packet *grown = realloc(list->items, capacity * sizeof(*grown));
 
     if (grown == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     list->items = grown;
     list->capacity = capacity;
-    return true;
+    return MANO_OK;
 }
 
 static void release_list(pending_packet_list *list) {
@@ -92,24 +94,22 @@ void mano_pending_samples_set_limit(mano_pending_samples_t *samples,
     }
 }
 
-bool mano_pending_samples_append(mano_pending_samples_t *samples, bool video,
-                                 const AMediaCodecBufferInfo *info,
-                                 const uint8_t *data) {
-    if (samples == NULL || info == NULL || info->size < 0) {
-        return false;
+mano_status_t mano_pending_samples_append(mano_pending_samples_t *samples,
+                                          bool video,
+                                          const AMediaCodecBufferInfo *info,
+                                          const uint8_t *data) {
+    if (samples == NULL || info == NULL || info->size < 0 ||
+        (size_t)info->size > 0U && data == NULL) {
+        return MANO_ERR_INVALID;
     }
 
     const size_t size = (size_t)info->size;
-
-    if (size > 0U && data == NULL) {
-        return false;
-    }
 
     // The subtraction form cannot wrap when a huge packet arrives: `bytes`
     // never passes `limit`, so anything above the remaining room is refused.
     if (samples->bytes > samples->limit ||
         size > samples->limit - samples->bytes) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     pending_packet packet = {0};
@@ -123,29 +123,29 @@ bool mano_pending_samples_append(mano_pending_samples_t *samples, bool video,
         packet.bytes = malloc(size);
 
         if (packet.bytes == NULL) {
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         memcpy(packet.bytes, data, size);
     }
 
-    if (!reserve_one(&samples->packets)) {
+    if (reserve_one(&samples->packets) != MANO_OK) {
         free(packet.bytes);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     samples->packets.items[samples->packets.count] = packet;
     ++samples->packets.count;
 
     samples->bytes += size;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_pending_samples_flush(mano_pending_samples_t *samples,
-                                AMediaMuxer *muxer,
-                                mano_pending_tracks_t tracks) {
+mano_status_t mano_pending_samples_flush(mano_pending_samples_t *samples,
+                                         AMediaMuxer *muxer,
+                                         mano_pending_tracks_t tracks) {
     if (samples == NULL || muxer == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     for (size_t index = 0U; index < samples->packets.count; ++index) {
@@ -166,13 +166,13 @@ bool mano_pending_samples_flush(mano_pending_samples_t *samples,
 
         if (AMediaMuxer_writeSampleData(muxer, (size_t)track, packet->bytes,
                                         &info) != AMEDIA_OK) {
-            return false;
+            return MANO_ERR_IO;
         }
     }
 
     release_list(&samples->packets);
     samples->bytes = 0U;
-    return true;
+    return MANO_OK;
 }
 
 #else

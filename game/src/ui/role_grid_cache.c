@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/game.h"
@@ -165,7 +166,7 @@ mano_role_grid_cache_refresh_cards(mano_role_grid_cache_t *cache,
 
         card.disabled = role->taken;
 
-        if (!mano_card_view_list_push(&cache->cards, &card)) {
+        if (mano_card_view_list_push(&cache->cards, &card) != MANO_OK) {
             break;
         }
     }

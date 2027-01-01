@@ -47,7 +47,7 @@ struct mano_launcher {
     bool migrated;
 };
 
-typedef struct mano_launcher_session {
+typedef struct {
     mano_game_t *game;
     mano_game_wiring_t *wiring;
 } mano_launcher_session_t;

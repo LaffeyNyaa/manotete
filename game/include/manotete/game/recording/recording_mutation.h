@@ -15,7 +15,7 @@ bool mano_recording_mutation_fail_job(mano_mutation_job_t *job,
                                       size_t fallback_key_size);
 
 /// Fills `job.error` with the localized text of `text_key`; returns false.
-bool mano_recording_mutation_fail_key(mano_mutation_job_t *job,
+bool mano_recording_mutation_fail_key(const mano_mutation_job_t *job,
                                       const char *text_key,
                                       size_t text_key_size);
 
@@ -27,11 +27,11 @@ bool mano_recording_mutation_discard(const char *root, size_t root_size,
 /// Renames the job's recording folder and updates its manifest name, staging a
 /// case-only rename through a temporary sibling first.
 bool mano_recording_mutation_rename(const char *root, size_t root_size,
-                                    mano_mutation_job_t *job);
+                                    const mano_mutation_job_t *job);
 
 /// Imports the job's package archive into the library root and prunes the
 /// library back to its limits.
 bool mano_recording_mutation_import(const char *root, size_t root_size,
-                                    mano_mutation_job_t *job);
+                                    const mano_mutation_job_t *job);
 
 #endif // MANO_GAME_RECORDING_RECORDING_MUTATION_H

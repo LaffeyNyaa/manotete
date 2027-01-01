@@ -8,21 +8,21 @@
 
 /// Borrowed mono float samples and their rate; bundling them keeps a frame
 /// count from being passed where a sample rate belongs.
-typedef struct mano_mono_pcm {
+typedef struct {
     const float *samples;
     size_t sample_count;
     int sample_rate;
 } mano_mono_pcm_t;
 
 /// Left and right channel gains for one voice source.
-typedef struct mano_voice_gains {
+typedef struct {
     float left;
     float right;
 } mano_voice_gains_t;
 
 /// Where a listener stands and which way it faces. `context` is an opaque
 /// token the mixer never reads, only hands back to the voice rule.
-typedef struct mano_voice_listener {
+typedef struct {
     float position[3];
     float yaw;
     uint64_t context;
@@ -30,14 +30,14 @@ typedef struct mano_voice_listener {
 
 /// Where one voice source stands, beside the same opaque token a listener
 /// carries.
-typedef struct mano_voice_pose {
+typedef struct {
     float position[3];
     uint64_t context;
 } mano_voice_pose_t;
 
 /// What one voice should sound like to one listener: its stereo gains and the
 /// reverberation unit it is sent to.
-typedef struct mano_voice_acoustics {
+typedef struct {
     mano_voice_gains_t gains;
     mano_reverb_send_t send;
 } mano_voice_acoustics_t;
@@ -51,7 +51,7 @@ typedef mano_voice_acoustics_t (*mano_voice_rule_fn_t)(
 
 /// One installed voice rule; a NULL `function` falls back to a centered voice
 /// at the listener sent dry.
-typedef struct mano_voice_rule {
+typedef struct {
     mano_voice_rule_fn_t function;
     void *user;
 } mano_voice_rule_t;

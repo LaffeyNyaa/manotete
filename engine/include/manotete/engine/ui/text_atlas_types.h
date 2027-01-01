@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 /// One glyph inside the distance-field atlas with its metrics in em.
-typedef struct mano_text_glyph {
+typedef struct {
     int page;
     float u0;
     float v0;
@@ -20,7 +20,7 @@ typedef struct mano_text_glyph {
 
 /// Where a reserved glyph landed on an atlas page; packed so a caller cannot
 /// mix the three plain integers up.
-typedef struct mano_atlas_slot {
+typedef struct {
     int page;
     int x;
     int y;
@@ -28,7 +28,7 @@ typedef struct mano_atlas_slot {
 
 /// The size of one glyph image in texels; packed so a width can never land in
 /// the height slot.
-typedef struct mano_texel_extent {
+typedef struct {
     int width;
     int height;
 } mano_texel_extent_t;

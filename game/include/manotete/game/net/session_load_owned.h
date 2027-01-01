@@ -8,12 +8,14 @@
 #include "manotete/game/net/session.h"
 
 /// Registers a local resource, replacing a previous row for the same digest.
-/// @return True when added or refreshed, false on invalid path or allocation.
-bool mano_session_owned_add(mano_session_t *session,
-                            const uint8_t hash[MANO_HASH_SIZE], uint32_t size,
-                            uint8_t kind, uint32_t owner, const char *rel,
-                            size_t rel_size, const char *path,
-                            size_t path_size);
+/// @return OK when added or refreshed, ERR_INVALID on an invalid argument,
+/// ERR_STATE without a session context or ERR_ALLOC on allocation failure.
+mano_status_t mano_session_owned_add(mano_session_t *session,
+                                     const uint8_t hash[MANO_HASH_SIZE],
+                                     uint32_t size, uint8_t kind,
+                                     uint32_t owner, const char *rel,
+                                     size_t rel_size, const char *path,
+                                     size_t path_size);
 
 /// @return Index of the owned row carrying `hash`, or -1.
 int mano_session_owned_find_hash(const mano_session_t *session,

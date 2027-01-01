@@ -84,7 +84,7 @@ void mano_script_edit_stage_flow_sync_preview_target(
 }
 
 void mano_script_edit_stage_flow_begin_stage_fade_if_changed(
-    mano_script_state_t *state, bool preview,
+    const mano_script_state_t *state, bool preview,
     const mano_script_edit_stage_target_t *target, const char *background) {
     if (state == NULL || target == NULL) {
         return;
@@ -138,8 +138,9 @@ void mano_script_edit_stage_flow_begin_stage_fade_if_changed(
         strlen(mano_script_state_stage_background(state)));
 }
 
-static void mano_script_edit_advance_export_fade(mano_script_state_t *state,
-                                                 bool fading_in) {
+static void
+mano_script_edit_advance_export_fade(const mano_script_state_t *state,
+                                     bool fading_in) {
     mano_stage_fade_t *fade = mano_script_state_stage_fade(state);
 
     const int limit = mano_script_edit_pacing_frames(
@@ -170,8 +171,8 @@ static void mano_script_edit_advance_export_fade(mano_script_state_t *state,
     }
 }
 
-void mano_script_edit_stage_flow_advance_stage_fade(mano_script_state_t *state,
-                                                    float dt) {
+void mano_script_edit_stage_flow_advance_stage_fade(
+    const mano_script_state_t *state, float dt) {
     if (state == NULL) {
         return;
     }
@@ -208,7 +209,7 @@ void mano_script_edit_stage_flow_advance_stage_fade(mano_script_state_t *state,
 }
 
 void mano_script_edit_stage_flow_commit_shown_stage(
-    mano_script_state_t *state, bool preview,
+    const mano_script_state_t *state, bool preview,
     const mano_script_edit_stage_target_t *target, const char *background) {
     if (state == NULL || target == NULL) {
         return;
@@ -236,8 +237,8 @@ void mano_script_edit_stage_flow_commit_shown_stage(
 }
 
 void mano_script_edit_stage_flow_reset_dialogue_scroll(
-    mano_frame_t *frame, mano_script_state_t *state, bool fade_active,
-    const mano_script_edit_stage_target_t *target) {
+    const mano_frame_t *frame, const mano_script_state_t *state,
+    bool fade_active, const mano_script_edit_stage_target_t *target) {
     if (fade_active || state == NULL || target == NULL) {
         return;
     }
@@ -262,7 +263,8 @@ void mano_script_edit_stage_flow_reset_dialogue_scroll(
 }
 
 static void mano_script_edit_advance_preview_typing(
-    mano_script_state_t *state, const mano_script_edit_stage_target_t *target) {
+    const mano_script_state_t *state,
+    const mano_script_edit_stage_target_t *target) {
     if (!mano_script_state_export_mode(state)) {
         return;
     }
@@ -288,8 +290,9 @@ static void mano_script_edit_advance_preview_typing(
 }
 
 void mano_script_edit_stage_flow_run_preview_flow(
-    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
-    const mano_map_t *map, const mano_script_edit_stage_target_t *target) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_map_t *map,
+    const mano_script_edit_stage_target_t *target) {
     if (state == NULL || target == NULL) {
         return;
     }

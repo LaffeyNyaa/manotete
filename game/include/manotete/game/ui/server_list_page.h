@@ -33,31 +33,32 @@ typedef struct mano_game mano_game_t;
 #define MANO_SERVER_LIST_DOUBLE_CLICK_WINDOW 0.35F
 
 /// Re-probes every saved server from the current settings.
-void mano_server_list_page_refresh(mano_game_t *game);
+void mano_server_list_page_refresh(const mano_game_t *game);
 
 /// Clears the address field and opens the add dialog.
 void mano_server_list_page_open_add_dialog(mano_join_state_t *view);
 
 /// Opens the confirmation that deletes the selected server.
-void mano_server_list_page_open_delete_dialog(mano_game_t *game,
+void mano_server_list_page_open_delete_dialog(const mano_game_t *game,
                                               mano_join_state_t *view);
 
 /// Joins the selected server unless its protocol is incompatible.
-void mano_server_list_page_join_selected(mano_game_t *game,
+void mano_server_list_page_join_selected(const mano_game_t *game,
                                          const mano_join_state_t *view);
 
 /// Draws the four toolbar actions in one equal-width band above the list.
-void mano_server_list_page_draw_toolbar(mano_game_t *game, mano_rect_t area,
-                                        float opacity, bool interactive);
+void mano_server_list_page_draw_toolbar(const mano_game_t *game,
+                                        mano_rect_t area, float opacity,
+                                        bool interactive);
 
 /// Paints one server row and reports whether it was pressed.
-bool mano_server_list_page_row_pressed(mano_frame_t *frame, mano_widget_id_t id,
-                                       mano_rect_t box,
+bool mano_server_list_page_row_pressed(const mano_frame_t *frame,
+                                       mano_widget_id_t id, mano_rect_t box,
                                        const mano_server_row_labels_t *labels,
                                        bool selected, bool incompatible,
                                        float opacity);
 
 /// Removes the saved server at `index` and saves the settings.
-void mano_server_list_page_remove_server(mano_game_t *game, size_t index);
+void mano_server_list_page_remove_server(const mano_game_t *game, size_t index);
 
 #endif // MANO_GAME_UI_SERVER_LIST_PAGE_H

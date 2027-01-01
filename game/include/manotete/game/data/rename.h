@@ -12,7 +12,7 @@ typedef struct mano_store mano_store_t;
 /// @param name_size Byte count of `name`.
 /// @return Empty string on success, else a borrowed localized error key valid
 /// while the store lives.
-const char *mano_rename_character(mano_store_t *store, size_t index,
+const char *mano_rename_character(const mano_store_t *store, size_t index,
                                   const char *name, size_t name_size);
 
 /// Renames a map, cascading the id change into its scripts.
@@ -21,8 +21,8 @@ const char *mano_rename_character(mano_store_t *store, size_t index,
 /// @param name Borrowed desired name.
 /// @param name_size Byte count of `name`.
 /// @return Empty string on success, else a borrowed localized error key.
-const char *mano_rename_map(mano_store_t *store, size_t index, const char *name,
-                            size_t name_size);
+const char *mano_rename_map(const mano_store_t *store, size_t index,
+                            const char *name, size_t name_size);
 
 /// Renames a script.
 /// @param store Store to edit; must not be NULL.
@@ -30,7 +30,7 @@ const char *mano_rename_map(mano_store_t *store, size_t index, const char *name,
 /// @param name Borrowed desired name.
 /// @param name_size Byte count of `name`.
 /// @return Empty string on success, else a borrowed localized error key.
-const char *mano_rename_script(mano_store_t *store, size_t index,
+const char *mano_rename_script(const mano_store_t *store, size_t index,
                                const char *name, size_t name_size);
 
 #endif // MANO_GAME_DATA_RENAME_H

@@ -5,7 +5,7 @@
 
 /// Bundled so a row span's element count and row offset can never be swapped at
 /// a call.
-typedef struct mano_weight_row_span {
+typedef struct {
     uint64_t row_elems;
     uint64_t row_offset;
 } mano_weight_row_span_t;

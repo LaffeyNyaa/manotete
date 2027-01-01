@@ -1,4 +1,4 @@
-#include "manotete/game/editor/import_flow.h"
+﻿#include "manotete/game/editor/import_flow.h"
 
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -30,7 +30,7 @@ void mano_import_spec_destroy(mano_import_target_spec_t *spec) {
     spec->prefix = NULL;
 }
 
-void mano_import_show_error(mano_game_t *owner, const char *reason) {
+void mano_import_show_error(const mano_game_t *owner, const char *reason) {
     const mano_locale_t *locale = mano_locale_instance();
     const char *title_key = mano_i18n_embedded_key_errImportFailed;
 

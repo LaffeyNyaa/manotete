@@ -47,7 +47,8 @@ mano_script_export_overall_progress(const mano_video_export_job_t *job) {
 }
 
 void mano_script_export_progress_dialog_draw_bar(
-    mano_frame_t *frame, mano_rect_t box, mano_script_export_bar_fade_t fade) {
+    const mano_frame_t *frame, mano_rect_t box,
+    mano_script_export_bar_fade_t fade) {
     const float amount = mano_scalar_clamp_unit(fade.fraction);
 
     const mano_text_result_t percent =
@@ -78,7 +79,7 @@ void mano_script_export_progress_dialog_draw_bar(
 
 mano_script_export_progress_state_t
 mano_script_export_progress_dialog_sync(mano_video_export_session_t *session,
-                                        mano_frame_t *frame) {
+                                        const mano_frame_t *frame) {
     const mano_video_export_phase_t phase =
         mano_video_export_job_phase(session->job);
 
@@ -107,7 +108,7 @@ mano_script_export_progress_dialog_sync(mano_video_export_session_t *session,
 }
 
 void mano_script_export_progress_dialog_sync_title(
-    mano_video_export_session_t *session, mano_video_export_phase_t phase,
+    const mano_video_export_session_t *session, mano_video_export_phase_t phase,
     bool terminal) {
     const char *title = mano_script_tr("videoExporting");
 
@@ -137,7 +138,7 @@ void mano_script_export_progress_dialog_sync_title(
 }
 
 void mano_script_export_progress_dialog_draw_cancel(
-    mano_frame_t *frame, mano_video_export_session_t *session,
+    const mano_frame_t *frame, mano_video_export_session_t *session,
     mano_rect_t footer, float opacity, bool terminal) {
     const float cancel_gap = 8.0F;
     const float cancel_width = (footer.w - cancel_gap) * 0.5F;

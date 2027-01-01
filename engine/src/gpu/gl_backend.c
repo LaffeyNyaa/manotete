@@ -71,7 +71,7 @@ static const mano_vertex_t WARMUP_VERTICES[4] = {
 static const uint32_t WARMUP_INDICES[6] = {0U, 1U, 2U, 0U, 2U, 3U};
 
 // The GL backend state; `backend.c` only ever holds a `void *` to it.
-typedef struct mano_gl_backend {
+typedef struct {
     mano_gl_api_t api;
     SDL_Window *window;
 
@@ -279,16 +279,16 @@ static bool compile_programs(mano_gl_backend_t *backend) {
     return true;
 }
 
-static bool cache_load(mano_gl_backend_t *backend) {
+static mano_status_t cache_load(mano_gl_backend_t *backend) {
     if (backend->cache == NULL) {
-        return false;
+        return MANO_ERR_NOT_FOUND;
     }
 
     const mano_gl_program_cache_load_result_t result =
         mano_gl_program_cache_load(backend->cache, &backend->api);
 
     if (result.status != MANO_OK || result.program == 0U) {
-        return false;
+        return result.status == MANO_OK ? MANO_ERR_STATE : result.status;
     }
 
     backend->shader_program = result.program;
@@ -296,7 +296,7 @@ static bool cache_load(mano_gl_backend_t *backend) {
     mano_log_message(MANO_LOG_LEVEL_INFO,
                      mano_i18n_embedded_key_logShaderCacheLoaded);
 
-    return true;
+    return MANO_OK;
 }
 
 static void use_frame(mano_gl_backend_t *backend, mano_pixel_size_t surface) {
@@ -438,7 +438,7 @@ static bool backend_initialize(void *state, SDL_Window *window, bool vsync,
 
     free(directory.text);
 
-    if (!mano_gl_function_loader_load(&backend->api)) {
+    if (mano_gl_function_loader_load(&backend->api) != MANO_OK) {
         return false;
     }
 
@@ -459,7 +459,7 @@ static bool backend_initialize(void *state, SDL_Window *window, bool vsync,
         return false;
     }
 
-    const bool loaded = cache_load(backend);
+    const bool loaded = cache_load(backend) == MANO_OK;
 
     if (!loaded && !compile_programs(backend)) {
         return false;
@@ -532,14 +532,14 @@ static void backend_texture_destroy(void *state, uintptr_t handle) {
     backend->api.delete_textures(1, &texture);
 }
 
-static bool backend_texture_update(void *state, uintptr_t handle,
-                                   mano_texture_format_t format,
-                                   mano_texture_rect_t region,
-                                   const uint8_t *pixels) {
+static mano_status_t backend_texture_update(void *state, uintptr_t handle,
+                                            mano_texture_format_t format,
+                                            mano_texture_rect_t region,
+                                            const uint8_t *pixels) {
     mano_gl_backend_t *backend = (mano_gl_backend_t *)state;
 
     if (backend == NULL || handle == 0U || pixels == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_gl_api_t *api = &backend->api;
@@ -559,10 +559,10 @@ static bool backend_texture_update(void *state, uintptr_t handle,
 
     if (error != MANO_GL_NO_ERROR) {
         log_update_failed((int)region.width, (int)region.height, error);
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 static void backend_begin_frame(void *state, mano_pixel_size_t surface) {
@@ -590,7 +590,7 @@ static bool backend_capture_begin(void *state, mano_pixel_size_t surface) {
     mano_gl_backend_t *backend = (mano_gl_backend_t *)state;
 
     if (backend == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     const mano_gl_capture_request_t request = {
@@ -603,19 +603,19 @@ static bool backend_capture_begin(void *state, mano_pixel_size_t surface) {
                                          request);
 }
 
-static bool backend_capture_frame_begin(void *state) {
+static mano_status_t backend_capture_frame_begin(void *state) {
     mano_gl_backend_t *backend = (mano_gl_backend_t *)state;
 
     if (backend == NULL || !mano_gl_capture_surface_active(backend->capture) ||
         mano_gl_capture_surface_framebuffer(backend->capture) == 0U) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
-    mano_gl_capture_surface_frame_begin(backend->capture);
+    (void)mano_gl_capture_surface_frame_begin(backend->capture);
 
     use_frame(backend, mano_gl_capture_surface_size(backend->capture));
     clear_surface(backend);
-    return true;
+    return MANO_OK;
 }
 
 static void backend_capture_frame_end(void *state) {
@@ -651,13 +651,14 @@ static void backend_capture_end(void *state) {
     mano_gl_capture_surface_release(backend->capture, &backend->api);
 }
 
-static bool backend_upload_stream(void *state, const void *vertices,
-                                  size_t vertex_bytes, const void *indices,
-                                  size_t index_bytes) {
+static mano_status_t backend_upload_stream(void *state, const void *vertices,
+                                           size_t vertex_bytes,
+                                           const void *indices,
+                                           size_t index_bytes) {
     mano_gl_backend_t *backend = (mano_gl_backend_t *)state;
 
     if (backend == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     mano_gl_api_t *api = &backend->api;
@@ -672,7 +673,7 @@ static bool backend_upload_stream(void *state, const void *vertices,
     api->buffer_data(MANO_GL_ELEMENT_ARRAY_BUFFER, (ptrdiff_t)index_bytes,
                      indices, MANO_GL_STREAM_DRAW);
 
-    return true;
+    return MANO_OK;
 }
 
 static void backend_use_pipeline(void *state, mano_pipeline_t kind,
@@ -846,9 +847,9 @@ static void backend_warmup_step(void *state, uint32_t step) {
     backend_draw(state, 0U, 6U);
 }
 
-static bool backend_cache_load(void *state) {
+static mano_status_t backend_cache_load(void *state) {
     mano_gl_backend_t *backend = (mano_gl_backend_t *)state;
-    return backend != NULL && cache_load(backend);
+    return backend == NULL ? MANO_ERR_INVALID : cache_load(backend);
 }
 
 static void backend_cache_store(void *state) {

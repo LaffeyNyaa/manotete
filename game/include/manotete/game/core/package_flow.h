@@ -94,13 +94,13 @@ mano_package_flow_script_job(mano_package_flow_t *flow);
 
 /// Transfers ownership of a heap-allocated job to the flow.
 void mano_package_flow_set_import_job(mano_package_flow_t *flow,
-                                      mano_package_import_job_t *job);
+                                      const mano_package_import_job_t *job);
 
 void mano_package_flow_set_export_job(mano_package_flow_t *flow,
-                                      mano_package_export_job_t *job);
+                                      const mano_package_export_job_t *job);
 
 void mano_package_flow_set_script_job(mano_package_flow_t *flow,
-                                      mano_script_package_job_t *job);
+                                      const mano_script_package_job_t *job);
 
 void mano_package_flow_reset_import_job(mano_package_flow_t *flow);
 void mano_package_flow_reset_export_job(mano_package_flow_t *flow);

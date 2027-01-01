@@ -6,7 +6,7 @@
 
 /// The value kind one JSON node holds. A number is always stored as a double,
 /// so a caller never depends on how the document spelled it.
-typedef enum mano_json_kind {
+typedef enum {
     MANO_JSON_NULL = 0,
     MANO_JSON_BOOL,
     MANO_JSON_NUMBER,

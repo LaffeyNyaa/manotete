@@ -84,7 +84,7 @@ void mano_lobby_join_panel_reset_view(mano_join_state_t *view) {
     view->click_index = 0U;
 }
 
-void mano_lobby_join_panel_draw_connecting(mano_frame_t *frame,
+void mano_lobby_join_panel_draw_connecting(const mano_frame_t *frame,
                                            mano_rect_t content, float opacity) {
     const char *text =
         mano_locale_tr(mano_locale_instance(), "netConnecting", 13);
@@ -99,9 +99,9 @@ void mano_lobby_join_panel_draw_connecting(mano_frame_t *frame,
                       MANO_TEXT_ALIGN_CENTER);
 }
 
-void mano_lobby_join_panel_draw_failed(mano_game_t *game,
+void mano_lobby_join_panel_draw_failed(const mano_game_t *game,
                                        mano_join_state_t *view,
-                                       mano_session_t *current,
+                                       const mano_session_t *current,
                                        mano_rect_t content, float opacity) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
     const mano_session_context_t *context = mano_session_context(current);
@@ -299,7 +299,7 @@ static void draw_preview(mano_game_t *game, mano_join_state_t *view,
     }
 }
 
-void mano_lobby_join_panel_advance_view(mano_game_t *game,
+void mano_lobby_join_panel_advance_view(const mano_game_t *game,
                                         mano_join_state_t *view, int wanted,
                                         float delta) {
     if (mano_game_session(game) == NULL &&
@@ -330,9 +330,9 @@ void mano_lobby_join_panel_advance_view(mano_game_t *game,
     }
 }
 
-void mano_lobby_join_panel_draw_joined_panel(mano_game_t *game,
-                                             mano_join_state_t *view,
-                                             mano_frame_t *frame,
+void mano_lobby_join_panel_draw_joined_panel(const mano_game_t *game,
+                                             const mano_join_state_t *view,
+                                             const mano_frame_t *frame,
                                              mano_lobby_join_variant_t shown,
                                              float opacity) {
     mano_session_t *current = mano_game_session(game);
@@ -358,9 +358,9 @@ void mano_lobby_join_panel_draw_joined_panel(mano_game_t *game,
     }
 }
 
-void mano_lobby_join_panel_draw_server_dialogs(mano_game_t *game,
-                                               mano_frame_t *frame,
-                                               mano_join_state_t *view) {
+void mano_lobby_join_panel_draw_server_dialogs(const mano_game_t *game,
+                                               const mano_frame_t *frame,
+                                               const mano_join_state_t *view) {
     const mano_focus_state_t *focus = mano_frame_focus(frame);
     const bool interactive = !mano_focus_state_blocked(focus);
 

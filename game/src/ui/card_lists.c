@@ -55,16 +55,16 @@ const mano_card_list_spec_t *mano_card_lists_map_spec(void) {
     return &spec;
 }
 
-void mano_card_lists_draw_character_list(mano_game_t *game,
-                                         mano_card_list_page_t *view) {
+void mano_card_lists_draw_character_list(const mano_game_t *game,
+                                         const mano_card_list_page_t *view) {
     mano_card_list_spec_t spec = *mano_card_lists_character_spec();
     spec.import_id = mano_widget_key("char-import", sizeof("char-import") - 1U);
     spec.scroll_id = mano_widget_key("char-list-scroll", 16);
     mano_card_list_page_draw(game, view, &spec);
 }
 
-void mano_card_lists_draw_map_list(mano_game_t *game,
-                                   mano_card_list_page_t *view) {
+void mano_card_lists_draw_map_list(const mano_game_t *game,
+                                   const mano_card_list_page_t *view) {
     mano_card_list_spec_t spec = *mano_card_lists_map_spec();
     spec.import_id = mano_widget_key("map-import", sizeof("map-import") - 1U);
     spec.scroll_id = mano_widget_key("map-list-scroll", 15);

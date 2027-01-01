@@ -2,14 +2,14 @@
 #define MANO_ENGINE_CORE_LOG_TYPES_H
 
 /// Severity of one engine log record.
-typedef enum mano_log_level {
+typedef enum {
     MANO_LOG_LEVEL_INFO = 0,
     MANO_LOG_LEVEL_WARNING,
     MANO_LOG_LEVEL_ERROR,
 } mano_log_level_t;
 
 /// One record's wall-clock time, split into the fields the log head prints.
-typedef struct mano_log_calendar {
+typedef struct {
     int year;
     int month;
     int day;

@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text_result_types.h"
 #include "manotete/engine/gpu/renderer_types.h"
 
@@ -86,14 +87,15 @@ void mano_renderer_draw_ui_prepare(mano_renderer_t *renderer,
 /// frames bracketed by `capture_frame_begin` and `capture_frame_end` go
 /// offscreen, because the visible window must keep animating for the whole
 /// duration of an export.
-/// @return True when the capture target was allocated.
-bool mano_renderer_capture_begin(mano_renderer_t *renderer,
-                                 mano_pixel_size_t surface);
+/// @return OK, or ERR_STATE when no backend is ready or the target cannot be
+/// allocated.
+mano_status_t mano_renderer_capture_begin(mano_renderer_t *renderer,
+                                          mano_pixel_size_t surface);
 
 /// Binds and clears the capture target for one offscreen frame; the following
 /// draws and `draw_ui_prepare` target it until `capture_frame_end`.
-/// @return False when no capture target exists.
-bool mano_renderer_capture_frame_begin(mano_renderer_t *renderer);
+/// @return OK, or ERR_STATE when no backend or capture target is ready.
+mano_status_t mano_renderer_capture_frame_begin(mano_renderer_t *renderer);
 
 /// Closes the offscreen frame opened by `capture_frame_begin`, so the
 /// following frames render to the window again; cheap and safe to call
@@ -114,10 +116,13 @@ mano_bytes_result_t mano_renderer_capture_read(mano_renderer_t *renderer,
 void mano_renderer_capture_end(mano_renderer_t *renderer);
 
 /// Uploads interleaved vertex and index stream data for one frame.
-/// @return False when the stream cannot be uploaded.
-bool mano_renderer_draw_ui_upload(mano_renderer_t *renderer,
-                                  const void *vertices, size_t vertex_bytes,
-                                  const void *indices, size_t index_bytes);
+/// @return OK, or ERR_STATE when the backend is not ready or the upload
+/// cannot be allocated.
+mano_status_t mano_renderer_draw_ui_upload(mano_renderer_t *renderer,
+                                           const void *vertices,
+                                           size_t vertex_bytes,
+                                           const void *indices,
+                                           size_t index_bytes);
 
 /// Selects the pipeline and its screen size for the following draws.
 void mano_renderer_draw_ui_pipeline(mano_renderer_t *renderer,

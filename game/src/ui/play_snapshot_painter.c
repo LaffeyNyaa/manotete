@@ -77,7 +77,8 @@ static void play_draw_sprite(mano_frame_t *frame, mano_play_stage_image_t image,
                          image.texture, box, style, image.width / image.height);
 }
 
-void mano_play_snapshot_painter_draw(mano_game_t *game, mano_frame_t *frame,
+void mano_play_snapshot_painter_draw(const mano_game_t *game,
+                                     const mano_frame_t *frame,
                                      const mano_play_stage_snapshot_t *snapshot,
                                      float opacity) {
     if (snapshot == NULL) {

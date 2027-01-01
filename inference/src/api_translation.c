@@ -14,16 +14,15 @@ static size_t bounded_strlen(const char *text, size_t limit) {
     return end != NULL ? (size_t)(end - text) : limit;
 }
 
-MANO_API bool mano_translate(struct mano_inference *inference, const char *text,
-                             const char *target_language,
-                             const struct mano_term *terms, size_t term_count,
-                             mano_cancelled_fn_t cancelled,
-                             void *cancelled_userdata, char **out_text) {
+MANO_API mano_status_t mano_translate(
+    struct mano_inference *inference, const char *text,
+    const char *target_language, const mano_term_t *terms, size_t term_count,
+    mano_cancelled_fn_t cancelled, void *cancelled_userdata, char **out_text) {
     if (out_text == NULL) {
         mano_log_sink_record(mano_log_sink_instance(), MANO_LOG_LEVEL_WARNING,
                              MANO_LOG_STAGE_TRANSLATION_REQUEST_INVALID);
 
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     *out_text = NULL;
@@ -34,24 +33,24 @@ MANO_API bool mano_translate(struct mano_inference *inference, const char *text,
         mano_log_sink_record(mano_log_sink_instance(), MANO_LOG_LEVEL_WARNING,
                              MANO_LOG_STAGE_TRANSLATION_REQUEST_INVALID);
 
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     if (mano_inference_device_lost(inference)) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     mano_term_view_t *term_views = NULL;
 
     if (term_count != 0U) {
         if (term_count > SIZE_MAX / sizeof *term_views) {
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         term_views = malloc(term_count * sizeof *term_views);
 
         if (term_views == NULL) {
-            return false;
+            return MANO_ERR_ALLOC;
         }
 
         for (size_t i = 0U; i < term_count; ++i) {
@@ -103,14 +102,14 @@ MANO_API bool mano_translate(struct mano_inference *inference, const char *text,
                                  MANO_LOG_STAGE_TRANSLATION_FAILED);
         }
 
-        return false;
+        return result.status == MANO_OK ? MANO_ERR_STATE : result.status;
     }
 
     const size_t size = strlen(result.text);
 
     if (size == SIZE_MAX) {
         free(result.text);
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     // The C ABI hands this buffer out for mano_free to release.
@@ -118,11 +117,11 @@ MANO_API bool mano_translate(struct mano_inference *inference, const char *text,
 
     if (output == NULL) {
         free(result.text);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     memcpy(output, result.text, size + 1U);
     free(result.text);
     *out_text = output;
-    return true;
+    return MANO_OK;
 }

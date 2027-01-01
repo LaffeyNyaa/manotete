@@ -72,12 +72,11 @@ void mano_d3d11_capture_surface_release(mano_d3d11_capture_surface_t *surface) {
     surface->drawn = false;
 }
 
-bool mano_d3d11_capture_surface_begin(mano_d3d11_capture_surface_t *surface,
-                                      ID3D11Device *device,
-                                      ID3D11DeviceContext *context,
-                                      mano_pixel_size_t size) {
+mano_status_t mano_d3d11_capture_surface_begin(
+    mano_d3d11_capture_surface_t *surface, ID3D11Device *device,
+    ID3D11DeviceContext *context, mano_pixel_size_t size) {
     if (surface == NULL || device == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     // An active surface is still bound to the output's render target list, so
@@ -90,19 +89,19 @@ bool mano_d3d11_capture_surface_begin(mano_d3d11_capture_surface_t *surface,
     surface->width = size.width;
     surface->height = size.height;
 
-    if (!mano_d3d11_capture_resources_create_color(
-            device, size, &surface->color, &surface->target) ||
-        !mano_d3d11_capture_resources_create_depth_stencil(
+    if (mano_d3d11_capture_resources_create_color(
+            device, size, &surface->color, &surface->target) != MANO_OK ||
+        mano_d3d11_capture_resources_create_depth_stencil(
             device, size, &surface->depth_stencil_texture,
-            &surface->depth_stencil_view) ||
-        !mano_d3d11_capture_resources_create_staging(device, size,
-                                                     &surface->staging)) {
+            &surface->depth_stencil_view) != MANO_OK ||
+        mano_d3d11_capture_resources_create_staging(
+            device, size, &surface->staging) != MANO_OK) {
         mano_d3d11_capture_surface_release(surface);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     surface->active = true;
-    return true;
+    return MANO_OK;
 }
 
 void mano_d3d11_capture_surface_end(mano_d3d11_capture_surface_t *surface,
@@ -197,14 +196,14 @@ bool mano_d3d11_capture_surface_frame_bound(
     return surface != NULL && surface->frame_bound;
 }
 
-bool mano_d3d11_capture_surface_frame_begin(
-    mano_d3d11_capture_surface_t *surface) {
+mano_status_t
+mano_d3d11_capture_surface_frame_begin(mano_d3d11_capture_surface_t *surface) {
     if (surface == NULL || !surface->active || surface->target == NULL) {
-        return false;
+        return MANO_ERR_STATE;
     }
 
     surface->frame_bound = true;
-    return true;
+    return MANO_OK;
 }
 
 void mano_d3d11_capture_surface_frame_end(

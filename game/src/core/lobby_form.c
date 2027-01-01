@@ -1,4 +1,4 @@
-#include "manotete/game/core/lobby_form.h"
+﻿#include "manotete/game/core/lobby_form.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -171,7 +171,7 @@ void mano_lobby_form_destroy(mano_lobby_form_t *form) {
     free(form);
 }
 
-bool mano_lobby_form_assign_lobby_roles(const mano_lobby_role_list_t *saved,
+bool mano_lobby_form_assign_lobby_roles(mano_lobby_role_list_t *saved,
                                         const mano_character_t *characters,
                                         size_t character_count,
                                         mano_lobby_host_role_list_t *roles) {
@@ -230,7 +230,7 @@ bool mano_lobby_form_assign_lobby_roles(const mano_lobby_role_list_t *saved,
 
 bool mano_lobby_form_remap_lobby_character(
     mano_lobby_form_t *form, const char *old_id, size_t old_id_size,
-    const char *new_id, size_t new_id_size, mano_settings_t *saved) {
+    const char *new_id, size_t new_id_size, const mano_settings_t *saved) {
     bool changed = false;
     size_t index;
 

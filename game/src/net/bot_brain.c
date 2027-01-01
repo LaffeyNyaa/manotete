@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/online/chat.h"
 #include "manotete/game/net/bot_brain_tone.h"
@@ -314,8 +315,9 @@ char *mano_bot_heard_text(const char *speaker, size_t speaker_size,
     return bot_text_take(&out);
 }
 
-static bool push_tool(mano_chat_tool_t *tools, size_t *count, const char *name,
-                      const char *description, const char *parameters_json) {
+static mano_status_t push_tool(mano_chat_tool_t *tools, size_t *count,
+                               const char *name, const char *description,
+                               const char *parameters_json) {
     const size_t name_size = strlen(name);
     const size_t description_size = strlen(description);
     const size_t parameters_size = strlen(parameters_json);
@@ -328,7 +330,7 @@ static bool push_tool(mano_chat_tool_t *tools, size_t *count, const char *name,
         free(name_copy);
         free(description_copy);
         free(parameters_copy);
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     tools[*count] =
@@ -337,7 +339,7 @@ static bool push_tool(mano_chat_tool_t *tools, size_t *count, const char *name,
                            description_size, parameters_copy, parameters_size};
 
     ++(*count);
-    return true;
+    return MANO_OK;
 }
 
 void mano_bot_tools_destroy(mano_chat_tool_t *tools, size_t count) {
@@ -371,22 +373,22 @@ mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
     size_t count = 0U;
 
     if (can_move &&
-        !push_tool(
+        push_tool(
             tools, &count, "move_to_adjacent_scene",
             "Walk from the scene you are in to a scene adjacent to it. The "
             "adjacent scenes are listed in your current situation.",
             "{\"type\":\"object\",\"properties\":{\"scene\":{\"type\":"
             "\"string\",\"description\":\"The name of the adjacent scene to "
-            "walk to\"}},\"required\":[\"scene\"]}")) {
+            "walk to\"}},\"required\":[\"scene\"]}") != MANO_OK) {
         goto fail;
     }
 
-    if (!push_tool(tools, &count, "query_path_to_scene",
-                   "List the scenes to walk through, in order, to reach any "
-                   "scene of the map.",
-                   "{\"type\":\"object\",\"properties\":{\"scene\":{\"type\":"
-                   "\"string\",\"description\":\"The name of the scene to "
-                   "find a path to\"}},\"required\":[\"scene\"]}")) {
+    if (push_tool(tools, &count, "query_path_to_scene",
+                  "List the scenes to walk through, in order, to reach any "
+                  "scene of the map.",
+                  "{\"type\":\"object\",\"properties\":{\"scene\":{\"type\":"
+                  "\"string\",\"description\":\"The name of the scene to "
+                  "find a path to\"}},\"required\":[\"scene\"]}") != MANO_OK) {
         goto fail;
     }
 
@@ -403,7 +405,7 @@ mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
         bot_text_cstr(&description, joined);
         free(joined);
 
-        const bool ok = push_tool(
+        const mano_status_t ok = push_tool(
             tools, &count, "switch_expression", description.data,
             "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":"
             "\"string\",\"description\":\"The name of the expression to "
@@ -411,7 +413,7 @@ mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
 
         free(description.data);
 
-        if (!ok) {
+        if (ok != MANO_OK) {
             goto fail;
         }
     }
@@ -431,7 +433,7 @@ mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
         bot_text_cstr(&description, joined);
         free(joined);
 
-        const bool ok = push_tool(
+        const mano_status_t ok = push_tool(
             tools, &count, "speak_preset", description.data,
             "{\"type\":\"object\",\"properties\":{\"preset\":{\"type\":"
             "\"string\",\"description\":\"The name of the preset line to "
@@ -439,7 +441,7 @@ mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
 
         free(description.data);
 
-        if (!ok) {
+        if (ok != MANO_OK) {
             goto fail;
         }
     }
@@ -457,7 +459,7 @@ mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
         bot_text_cstr(&description, tokens);
         free(tokens);
 
-        const bool ok = push_tool(
+        const mano_status_t ok = push_tool(
             tools, &count, "set_delivery_tone", description.data,
             "{\"type\":\"object\",\"properties\":{\"tone\":{\"type\":"
             "\"string\",\"enum\":[\"happy\",\"sad\",\"angry\",\"gentle\","
@@ -466,12 +468,12 @@ mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
 
         free(description.data);
 
-        if (!ok) {
+        if (ok != MANO_OK) {
             goto fail;
         }
     }
 
-    if (!push_tool(
+    if (push_tool(
             tools, &count, "set_memo",
             "Keep one note to yourself that every later round reads back, even "
             "after your conversation was summarized away; nobody but you ever "
@@ -482,41 +484,41 @@ mano_chat_tool_t *mano_bot_tools(bool can_move, const char *const *expressions,
             "it short. Omit the text to clear the note.",
             "{\"type\":\"object\",\"properties\":{\"memo\":{\"type\":"
             "\"string\",\"description\":\"The whole note to keep from now on; "
-            "empty or omitted clears it\"}}}") ||
-        !push_tool(tools, &count, "search_item",
-                   "Search the scene you are in for an item lying on its floor "
-                   "and pick one up if you find it. The items on the floor "
-                   "here are listed in your current situation.",
-                   "{\"type\":\"object\",\"properties\":{}}") ||
-        !push_tool(tools, &count, "show_item",
-                   "Show one item you hold to everyone in the current scene. "
-                   "The items you hold are listed in your current situation "
-                   "with their numeric ids.",
-                   "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":"
-                   "\"integer\",\"description\":\"The numeric id of the item, "
-                   "as shown after # in your item list\"}},\"required\":["
-                   "\"item\"]}") ||
-        !push_tool(tools, &count, "give_item",
-                   "Give one item you hold to another character in the current "
-                   "scene. The items you hold and the characters present are "
-                   "listed in your current situation.",
-                   "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":"
-                   "\"integer\",\"description\":\"The numeric id of the item, "
-                   "as shown after # in your item list\"},\"target\":{\"type\":"
-                   "\"string\",\"description\":\"The character name of the "
-                   "person to give the item to\"}},\"required\":[\"item\","
-                   "\"target\"]}") ||
-        !push_tool(tools, &count, "drop_item",
-                   "Drop one item you hold on the floor of the current scene, "
-                   "where anyone there can pick it up.",
-                   "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":"
-                   "\"integer\",\"description\":\"The numeric id of the item, "
-                   "as shown after # in your item list\"}},\"required\":["
-                   "\"item\"]}") ||
-        !push_tool(tools, &count, "do_nothing",
-                   "Stay in the scene, keep the current expression and say "
-                   "nothing.",
-                   "{\"type\":\"object\",\"properties\":{}}")) {
+            "empty or omitted clears it\"}}}") != MANO_OK ||
+        push_tool(tools, &count, "search_item",
+                  "Search the scene you are in for an item lying on its floor "
+                  "and pick one up if you find it. The items on the floor "
+                  "here are listed in your current situation.",
+                  "{\"type\":\"object\",\"properties\":{}}") != MANO_OK ||
+        push_tool(tools, &count, "show_item",
+                  "Show one item you hold to everyone in the current scene. "
+                  "The items you hold are listed in your current situation "
+                  "with their numeric ids.",
+                  "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":"
+                  "\"integer\",\"description\":\"The numeric id of the item, "
+                  "as shown after # in your item list\"}},\"required\":["
+                  "\"item\"]}") != MANO_OK ||
+        push_tool(tools, &count, "give_item",
+                  "Give one item you hold to another character in the current "
+                  "scene. The items you hold and the characters present are "
+                  "listed in your current situation.",
+                  "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":"
+                  "\"integer\",\"description\":\"The numeric id of the item, "
+                  "as shown after # in your item list\"},\"target\":{\"type\":"
+                  "\"string\",\"description\":\"The character name of the "
+                  "person to give the item to\"}},\"required\":[\"item\","
+                  "\"target\"]}") != MANO_OK ||
+        push_tool(tools, &count, "drop_item",
+                  "Drop one item you hold on the floor of the current scene, "
+                  "where anyone there can pick it up.",
+                  "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":"
+                  "\"integer\",\"description\":\"The numeric id of the item, "
+                  "as shown after # in your item list\"}},\"required\":["
+                  "\"item\"]}") != MANO_OK ||
+        push_tool(tools, &count, "do_nothing",
+                  "Stay in the scene, keep the current expression and say "
+                  "nothing.",
+                  "{\"type\":\"object\",\"properties\":{}}") != MANO_OK) {
         goto fail;
     }
 

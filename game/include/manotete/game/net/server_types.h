@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/network/stack.h"
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/item/item_types.h"
 #include "manotete/game/net/accept_wait.h"
@@ -281,8 +282,8 @@ typedef struct mano_item_give_request {
 } mano_item_give_request_t;
 
 /// One connected peer as the host tracks it, from the first silent socket to a
-/// participating player. `enet_peer` is borrowed from ENet for the connection's
-/// lifetime.
+/// participating player. `net_peer` is borrowed from the reliable UDP stack
+/// for the connection's lifetime.
 typedef struct mano_server_peer {
     uint32_t id;
     bool hello;
@@ -321,7 +322,7 @@ typedef struct mano_server_peer {
     uint64_t upload_ticks;
     uint64_t upload_progress_ticks;
     uint8_t pending_hash[MANO_HASH_SIZE];
-    void *enet_peer;
+    mano_net_peer_t *net_peer;
 } mano_server_peer_t;
 
 typedef struct mano_server_peer_list {

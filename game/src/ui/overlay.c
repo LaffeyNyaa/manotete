@@ -1,4 +1,4 @@
-#include "manotete/game/ui/overlay.h"
+﻿#include "manotete/game/ui/overlay.h"
 
 #include <stdlib.h>
 
@@ -62,7 +62,8 @@ static void mano_overlay_draw_popup_layer(void *userdata) {
     free(job);
 }
 
-static bool mano_overlay_queue_popup(mano_frame_t *frame, mano_game_t *game,
+static bool mano_overlay_queue_popup(const mano_frame_t *frame,
+                                     mano_game_t *game,
                                      mano_overlay_state_t *state,
                                      bool interactive, bool progress) {
     mano_overlay_popup_job_t *job = malloc(sizeof(*job));

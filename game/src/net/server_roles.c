@@ -58,11 +58,11 @@ void mano_server_roles_broadcast(mano_server_state_t *state) {
     for (size_t index = 0U; index < data->peers.count; ++index) {
         const mano_server_peer_t *peer = &data->peers.items[index];
 
-        if (!peer->hello || !peer->entered || peer->enet_peer == NULL) {
+        if (!peer->hello || !peer->entered || peer->net_peer == NULL) {
             continue;
         }
 
-        (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_ROLES,
+        (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_ROLES,
                                          &payload, sizeof(payload), true);
     }
 }
@@ -82,7 +82,7 @@ void mano_server_history_send(mano_server_state_t *state, uint32_t peer_id,
     const mano_server_peer_t *peer =
         mano_server_peer_by_id((mano_server_data_t *)data, peer_id);
 
-    if (role == NULL || peer == NULL || peer->enet_peer == NULL) {
+    if (role == NULL || peer == NULL || peer->net_peer == NULL) {
         return;
     }
 
@@ -101,7 +101,7 @@ void mano_server_history_send(mano_server_state_t *state, uint32_t peer_id,
         out.bot = line->bot ? 1U : 0U;
         out.voiced = line->voiced ? 1U : 0U;
 
-        (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_ROLE_HISTORY,
+        (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_ROLE_HISTORY,
                                          &out, sizeof(out), true);
     }
 }

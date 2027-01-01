@@ -6,7 +6,7 @@
 /// One Fish speech request: the key, model, text and speaker reference id,
 /// bundled because four adjacent texts let a model land in the voice slot.
 /// Every text is borrowed for the duration of the call.
-typedef struct mano_fishaudio_speech {
+typedef struct {
     const char *api_key;
     size_t api_key_size;
     const char *model;

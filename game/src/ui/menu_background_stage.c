@@ -5,7 +5,8 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/surface_painter.h"
 
-void mano_menu_background_draw_stage_mask(mano_frame_t *frame, float alpha) {
+void mano_menu_background_draw_stage_mask(const mano_frame_t *frame,
+                                          float alpha) {
     if (alpha <= 0.0F) {
         return;
     }

@@ -1,4 +1,4 @@
-#include "manotete/game/ui/card_list_page.h"
+﻿#include "manotete/game/ui/card_list_page.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -373,7 +373,7 @@ size_t mano_card_list_page_create_map_card(mano_game_t *game) {
     return index;
 }
 
-void mano_card_list_page_draw_loading(mano_frame_t *frame,
+void mano_card_list_page_draw_loading(const mano_frame_t *frame,
                                       const mano_page_boxes_t *boxes) {
     const char *label =
         mano_locale_tr(mano_locale_instance(), "loadingTitle", 12);
@@ -394,8 +394,8 @@ void mano_card_list_page_draw_loading(mano_frame_t *frame,
                       mano_theme_secondary, MANO_TEXT_ALIGN_CENTER);
 }
 
-bool mano_card_list_page_update_modal_fades(mano_game_t *game,
-                                            mano_frame_t *frame,
+bool mano_card_list_page_update_modal_fades(const mano_game_t *game,
+                                            const mano_frame_t *frame,
                                             mano_card_list_page_t *view) {
     const mano_package_modal_t active =
         mano_package_flow_active_modal(mano_game_packages(game));
@@ -421,8 +421,8 @@ bool mano_card_list_page_update_modal_fades(mano_game_t *game,
 }
 
 void mano_card_list_page_update_delete_modal(
-    mano_game_t *game, mano_frame_t *frame, mano_card_list_page_t *view,
-    const mano_card_view_list_t *cards) {
+    const mano_game_t *game, const mano_frame_t *frame,
+    mano_card_list_page_t *view, const mano_card_view_list_t *cards) {
     if (!mano_fade_visible(&view->delete_modal)) {
         return;
     }
@@ -450,8 +450,8 @@ void mano_card_list_page_update_delete_modal(
     }
 }
 
-void mano_card_list_page_update_package_modals(mano_game_t *game,
-                                               mano_frame_t *frame,
+void mano_card_list_page_update_package_modals(const mano_game_t *game,
+                                               const mano_frame_t *frame,
                                                mano_card_list_page_t *view) {
     const mano_package_modal_t active =
         mano_package_flow_active_modal(mano_game_packages(game));
@@ -544,7 +544,8 @@ void mano_card_list_page_update_package_modals(mano_game_t *game,
     }
 }
 
-void mano_card_list_page_draw_chrome(mano_game_t *game, mano_frame_t *frame,
+void mano_card_list_page_draw_chrome(const mano_game_t *game,
+                                     const mano_frame_t *frame,
                                      const mano_page_boxes_t *boxes,
                                      const mano_card_list_spec_t *spec) {
     const char *title = mano_locale_tr(mano_locale_instance(), spec->title_key,
@@ -569,7 +570,8 @@ void mano_card_list_page_draw_chrome(mano_game_t *game, mano_frame_t *frame,
     mano_screen_page_panel(frame, boxes->panel);
 }
 
-void mano_card_list_page_draw_grid(mano_game_t *game, mano_frame_t *frame,
+void mano_card_list_page_draw_grid(const mano_game_t *game,
+                                   const mano_frame_t *frame,
                                    const mano_page_boxes_t *boxes,
                                    const mano_card_list_spec_t *spec,
                                    const mano_card_view_list_t *cards,
@@ -693,7 +695,8 @@ void mano_card_list_page_draw_grid(mano_game_t *game, mano_frame_t *frame,
                                 boxes->scroll, scroll_view, 1.0F);
 }
 
-void mano_card_list_page_draw(mano_game_t *game, mano_card_list_page_t *view,
+void mano_card_list_page_draw(const mano_game_t *game,
+                              mano_card_list_page_t *view,
                               const mano_card_list_spec_t *spec) {
     if (view == NULL || spec == NULL) {
         return;

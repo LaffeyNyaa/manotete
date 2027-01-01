@@ -6,7 +6,7 @@
 #ifdef _WIN32
 
 /// The DXGI interfaces the Windows backend resolves by IID.
-typedef enum mano_infer_dxgi_interface {
+typedef enum {
     MANO_INFER_DXGI_DEVICE = 0,
     MANO_INFER_DXGI_ADAPTER1,
     MANO_INFER_DXGI_FACTORY1,

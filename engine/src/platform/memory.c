@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
+
 #if defined(__linux__) || defined(__ANDROID__)
 static const char STATUS_PATH[] = "/proc/self/status";
 
@@ -12,12 +14,12 @@ static const size_t STATUS_LINE_CAPACITY = 256U;
 #endif
 
 // One `/proc/self/status` field, in kibibytes, converted to bytes.
-static bool status_bytes(const char *field, size_t *out) {
+static mano_status_t status_bytes(const char *field, size_t *out) {
 #if defined(__linux__) || defined(__ANDROID__)
     FILE *status = fopen(STATUS_PATH, "r");
 
     if (status == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     const size_t field_length = strlen(field);
@@ -54,29 +56,29 @@ static bool status_bytes(const char *field, size_t *out) {
     (void)fclose(status);
 
     if (!found) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     *out = bytes;
-    return true;
+    return MANO_OK;
 #else
     (void)field;
     (void)out;
-    return false;
+    return MANO_ERR_UNSUPPORTED;
 #endif
 }
 
-bool mano_memory_resident_bytes(size_t *out) {
+mano_status_t mano_memory_resident_bytes(size_t *out) {
     if (out == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     return status_bytes("VmRSS:", out);
 }
 
-bool mano_memory_peak_resident_bytes(size_t *out) {
+mano_status_t mano_memory_peak_resident_bytes(size_t *out) {
     if (out == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     return status_bytes("VmHWM:", out);

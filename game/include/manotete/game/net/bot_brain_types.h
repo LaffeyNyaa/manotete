@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/online/chat_types.h"
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/data/tone.h"
@@ -183,16 +184,15 @@ void mano_bot_message_list_destroy(mano_bot_message_list_t *list);
 
 /// Appends a copy of one message; `tool_call_id` may be NULL.
 /// @return Whether the message was appended.
-bool mano_bot_message_list_push(mano_bot_message_list_t *list,
-                                mano_bot_role_t role, const char *content,
-                                size_t content_size, const char *tool_call_id,
-                                size_t tool_call_id_size);
+mano_status_t
+mano_bot_message_list_push(mano_bot_message_list_t *list, mano_bot_role_t role,
+                           const char *content, size_t content_size,
+                           const char *tool_call_id, size_t tool_call_id_size);
 
 /// Appends a copy of one assistant message carrying `calls`.
 /// @return Whether the message was appended.
-bool mano_bot_message_list_push_calls(mano_bot_message_list_t *list,
-                                      const char *content, size_t content_size,
-                                      const mano_chat_tool_call_t *calls,
-                                      size_t call_count);
+mano_status_t mano_bot_message_list_push_calls(
+    mano_bot_message_list_t *list, const char *content, size_t content_size,
+    const mano_chat_tool_call_t *calls, size_t call_count);
 
 #endif // MANO_GAME_NET_BOT_BRAIN_TYPES_H

@@ -51,17 +51,18 @@ static void sink_pcm(const int16_t *samples, size_t sample_count,
                                        sample_count, false);
 }
 
-void mano_asset_voice_stages_mark_settled(mano_asset_voice_runtime_t *runtime,
-                                          const char *path, size_t path_size) {
+void mano_asset_voice_stages_mark_settled(
+    const mano_asset_voice_runtime_t *runtime, const char *path,
+    size_t path_size) {
     mano_asset_voice_runtime_lock(runtime);
     mano_asset_voice_runtime_settled_add(runtime, path, path_size);
     mano_asset_voice_runtime_unlock(runtime);
 }
 
 void mano_asset_voice_stages_push_chunk(
-    mano_asset_voice_runtime_t *runtime,
+    const mano_asset_voice_runtime_t *runtime,
     const mano_asset_voice_request_t *request,
-    mano_voice_loudness_lock_t *loudness, uint32_t sample_rate,
+    const mano_voice_loudness_lock_t *loudness, uint32_t sample_rate,
     int16_t *samples, size_t frame_count, bool last) {
     mano_asset_voice_chunk_t chunk = {
         .speaker = request->speaker,
@@ -99,7 +100,7 @@ void mano_asset_voice_stages_push_chunk(
 }
 
 bool mano_asset_voice_stages_translate(
-    mano_asset_voice_runtime_t *runtime, mano_bridge_t *model,
+    const mano_asset_voice_runtime_t *runtime, const mano_bridge_t *model,
     const mano_asset_voice_request_t *request, char **speech) {
     char *out_text = NULL;
     bool ok = false;

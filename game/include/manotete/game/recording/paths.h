@@ -107,7 +107,7 @@ bool mano_trash_recording(mano_trash_request_t request);
 void mano_sweep_trash(const char *root, size_t root_size);
 
 /// The token this process stamps into its lock file names.
-const char *mano_activity_owner_token(size_t *token_size);
+const char *mano_activity_owner_token(const size_t *token_size);
 
 /// Opens a holder's claim on `directory` without writing anything; the caller
 /// queues `mano_write_activity_lock` and later calls `mano_activity_beat_due`.

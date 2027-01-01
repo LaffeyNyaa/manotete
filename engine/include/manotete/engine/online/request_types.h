@@ -11,7 +11,7 @@
 /// two halves are plain text that used to sit next to each other in every
 /// request builder, where one swap posts a bearer key to another site, so they
 /// travel as one named value instead. Both texts are borrowed.
-typedef struct mano_provider_target {
+typedef struct {
     const char *base_url;
     size_t base_url_size;
     const char *path;
@@ -26,7 +26,7 @@ typedef struct mano_provider_target {
 /// DashScope signals it with a top-level `code`, TokenHub with `error`. `body`
 /// is owned when non-NULL and released with
 /// `mano_request_exchange_destroy`.
-typedef struct mano_request_exchange_result {
+typedef struct {
     mano_status_t status;
     bool completed;
     mano_json_t *body;

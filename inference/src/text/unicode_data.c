@@ -8,12 +8,12 @@
 // Generated Unicode class and lower-case tables, converted verbatim from the
 // C++ backup src/text/unicode_data.cpp; do not hand-edit table values.
 
-typedef struct mano_text_unicode_range {
+typedef struct {
     uint32_t first;
     uint16_t flags;
 } mano_text_unicode_range_t;
 
-typedef struct mano_text_unicode_pair {
+typedef struct {
     uint32_t first;
     uint32_t second;
 } mano_text_unicode_pair_t;

@@ -35,8 +35,9 @@ static bool is_space(char character) {
 // at `*cursor`, skipping leading whitespace; on success `*cursor` advances
 // past the digits. Parsing the meta by hand keeps the file format independent
 // of locale and of a trailing terminator.
-static bool read_number(const char *source, size_t source_size, size_t *cursor,
-                        unsigned base, uint64_t *value) {
+static mano_status_t read_number(const char *source, size_t source_size,
+                                 size_t *cursor, unsigned base,
+                                 uint64_t *value) {
     size_t at = *cursor;
 
     while (at < source_size && is_space(source[at])) {
@@ -44,7 +45,7 @@ static bool read_number(const char *source, size_t source_size, size_t *cursor,
     }
 
     if (at >= source_size) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     uint64_t result = 0U;
@@ -74,12 +75,12 @@ static bool read_number(const char *source, size_t source_size, size_t *cursor,
     }
 
     if (digits == 0U) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     *cursor = at;
     *value = result;
-    return true;
+    return MANO_OK;
 }
 
 uint64_t mano_gl_program_cache_fingerprint(const mano_gl_api_t *api,
@@ -130,7 +131,7 @@ bool mano_gl_program_cache_parse_meta(const char *meta, size_t meta_size,
 
     if (meta == NULL || meta_size < marker_size ||
         memcmp(meta, marker, marker_size) != 0) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     size_t cursor = marker_size;
@@ -138,20 +139,20 @@ bool mano_gl_program_cache_parse_meta(const char *meta, size_t meta_size,
     uint64_t parsed_format = 0U;
     uint64_t parsed_length = 0U;
 
-    if (!read_number(meta, meta_size, &cursor, 16U, &stored) ||
-        !read_number(meta, meta_size, &cursor, 10U, &parsed_format) ||
-        !read_number(meta, meta_size, &cursor, 10U, &parsed_length)) {
-        return false;
+    if (read_number(meta, meta_size, &cursor, 16U, &stored) != MANO_OK ||
+        read_number(meta, meta_size, &cursor, 10U, &parsed_format) != MANO_OK ||
+        read_number(meta, meta_size, &cursor, 10U, &parsed_length) != MANO_OK) {
+        return MANO_ERR_PARSE;
     }
 
     if (stored != identity || parsed_length == 0U ||
         parsed_length > (uint64_t)INT32_MAX) {
-        return false;
+        return MANO_ERR_PARSE;
     }
 
     *format = (uint32_t)parsed_format;
     *length = (int)parsed_length;
-    return true;
+    return MANO_OK;
 }
 
 mano_gl_program_cache_t *mano_gl_program_cache_create(const char *directory,
@@ -195,8 +196,9 @@ static bool cache_enabled(const mano_gl_program_cache_t *cache) {
 }
 
 // Reads `program.meta` and validates it against `identity`.
-static bool read_meta(const mano_gl_program_cache_t *cache, uint64_t identity,
-                      uint32_t *format, int *length) {
+static mano_status_t read_meta(const mano_gl_program_cache_t *cache,
+                               uint64_t identity, uint32_t *format,
+                               int *length) {
     const size_t name_size = sizeof(MANO_GL_PROGRAM_CACHE_META_NAME) - 1U;
 
     const mano_text_result_t path =
@@ -205,7 +207,7 @@ static bool read_meta(const mano_gl_program_cache_t *cache, uint64_t identity,
 
     if (path.status != MANO_OK || path.text == NULL) {
         free(path.text);
-        return false;
+        return MANO_ERR_NOT_FOUND;
     }
 
     const mano_text_result_t meta =
@@ -220,7 +222,7 @@ static bool read_meta(const mano_gl_program_cache_t *cache, uint64_t identity,
 
     free(meta.text);
     free(path.text);
-    return parsed;
+    return parsed ? MANO_OK : MANO_ERR_STATE;
 }
 
 mano_gl_program_cache_load_result_t
@@ -242,7 +244,7 @@ mano_gl_program_cache_load(mano_gl_program_cache_t *cache,
     uint32_t format = 0U;
     int length = 0;
 
-    if (!read_meta(cache, identity, &format, &length)) {
+    if (read_meta(cache, identity, &format, &length) != MANO_OK) {
         result.status = MANO_ERR_STATE;
         return result;
     }

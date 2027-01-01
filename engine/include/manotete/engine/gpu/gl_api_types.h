@@ -9,7 +9,7 @@
 /// One entry per GL function the renderer needs, resolved for the current
 /// context. The table is a plain aggregate: the loader fills it once and every
 /// other GL translation unit only calls through it.
-typedef struct mano_gl_api {
+typedef struct {
     void (*clear)(uint32_t mask);
     void (*clear_color)(float red, float green, float blue, float alpha);
     void (*viewport)(int x, int y, int width, int height);
@@ -110,7 +110,7 @@ typedef struct mano_gl_api {
 /// The two shader sources a program is built from, bundled so a swapped vertex
 /// and fragment pair can never compile into a silently broken program. Both
 /// texts are borrowed for the call only and need not be NUL-terminated.
-typedef struct mano_gl_shader_sources {
+typedef struct {
     const char *vertex_text;
     size_t vertex_size;
     const char *fragment_text;

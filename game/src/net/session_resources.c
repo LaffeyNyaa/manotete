@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/net_collections.h"
@@ -18,21 +19,19 @@
 
 #define MANO_SESSION_OFFERS_PER_FRAME 4U
 
-bool mano_session_resources_enqueue_offer(mano_session_t *session,
-                                          const char *rel, size_t rel_size,
-                                          const char *path, size_t path_size,
-                                          uint8_t kind, uint32_t owner,
-                                          const uint8_t hash[MANO_HASH_SIZE],
-                                          uint32_t size) {
+mano_status_t mano_session_resources_enqueue_offer(
+    mano_session_t *session, const char *rel, size_t rel_size, const char *path,
+    size_t path_size, uint8_t kind, uint32_t owner,
+    const uint8_t hash[MANO_HASH_SIZE], uint32_t size) {
     if (session == NULL || rel == NULL || rel_size == 0U || path == NULL ||
         path_size == 0U || hash == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_session_context_t *ctx = mano_session_context(session);
 
     if (ctx == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     for (size_t index = 0U; index < ctx->offer_done.count; ++index) {
@@ -40,7 +39,7 @@ bool mano_session_resources_enqueue_offer(mano_session_t *session,
 
         if (job->rel != NULL &&
             mano_net_text_equal(job->rel, strlen(job->rel), rel, rel_size)) {
-            return true;
+            return MANO_OK;
         }
     }
 
@@ -56,24 +55,26 @@ bool mano_session_resources_enqueue_offer(mano_session_t *session,
     if (job.rel == NULL || job.path == NULL) {
         free(job.rel);
         free(job.path);
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     MANO_NET_LIST_PUSH(&ctx->offer_done, job);
-    return true;
+    return MANO_OK;
 }
 
-static bool mano_session_resources_offer_file(mano_session_t *session,
-                                              uint32_t owner, const char *rel,
-                                              size_t rel_size, uint8_t kind) {
+static mano_status_t mano_session_resources_offer_file(mano_session_t *session,
+                                                       uint32_t owner,
+                                                       const char *rel,
+                                                       size_t rel_size,
+                                                       uint8_t kind) {
     if (rel == NULL || rel_size == 0U) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const int index = mano_session_owned_find_rel(session, rel, rel_size);
 
     if (index < 0) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_session_context_t *ctx =
@@ -138,7 +139,8 @@ void mano_session_resources_offer_character(mano_session_t *session) {
 
     const mano_character_t *character = NULL;
 
-    if (mano_library_character(ctx->game, ctx->claim.id, id_size, &character) &&
+    if (mano_library_character(ctx->game, ctx->claim.id, id_size, &character) ==
+            MANO_OK &&
         character != NULL) {
         for (size_t index = 0U; index < character->expressions.count; ++index) {
             const mano_expression_t *expr =
@@ -263,7 +265,7 @@ void mano_session_resources_update(mano_session_t *session) {
         }
 
         if (mano_session_client_send(session, MANO_MSG_UPLOAD_OFFER, &offer,
-                                     sizeof(offer))) {
+                                     sizeof(offer)) == MANO_OK) {
             job->ok = true;
             ++ctx->offers_sent;
             ++sent;

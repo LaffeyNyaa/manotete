@@ -29,8 +29,8 @@ void mano_voice_call_destroy(mano_voice_call_t *call);
 /// Queues `call` on the game's online task pool and adds its job to `voices`
 /// only after the task was accepted. A failed submit shows `failure_key` in
 /// the shared error dialog and leaves `voices` untouched.
-void mano_voice_job_runner_submit(mano_game_t *game,
-                                  mano_online_voices_modal_t *voices,
+void mano_voice_job_runner_submit(const mano_game_t *game,
+                                  const mano_online_voices_modal_t *voices,
                                   mano_voice_call_t call,
                                   const char *failure_key,
                                   size_t failure_key_size);

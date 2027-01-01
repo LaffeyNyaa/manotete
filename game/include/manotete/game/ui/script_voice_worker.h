@@ -15,7 +15,8 @@ bool mano_script_voice_worker_fail(mano_script_voice_job_t *job,
 /// Normalizes `pcm` and writes it as an OGG next to its script via a staging
 /// file.
 bool mano_script_voice_worker_encode_speech(mano_script_voice_job_t *job,
-                                            int16_t *pcm, size_t sample_count,
+                                            const int16_t *pcm,
+                                            size_t sample_count,
                                             int sample_rate);
 
 /// Opens or reuses the batch's local translation bridge when needed.

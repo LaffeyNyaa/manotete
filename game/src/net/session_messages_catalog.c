@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/engine/platform/file_io.h"
 #include "manotete/game/net/net_collections.h"
@@ -36,7 +37,7 @@ mano_session_messages_chunk_target(const mano_session_context_t *ctx,
     int missing = -1;
 
     for (size_t index = 0U; index < entries->count; ++index) {
-        if (!mano_net_hash_equal(entries->items[index].hash, hash)) {
+        if (mano_net_hash_equal(entries->items[index].hash, hash) != MANO_OK) {
             continue;
         }
 
@@ -118,7 +119,7 @@ mano_session_messages_resolve_entry(mano_session_t *session,
 
     if (!row->available && ctx->has_thumbnail_hash &&
         ctx->thumbnail_path == NULL &&
-        mano_net_hash_equal(entry->hash, ctx->thumbnail_hash)) {
+        mano_net_hash_equal(entry->hash, ctx->thumbnail_hash) == MANO_OK) {
         char *path = mano_resource_store_cache_file(store, entry->hash,
                                                     entry->rel, rel_size);
 
@@ -138,8 +139,8 @@ void mano_session_apply_catalog_batch(mano_session_t *session, const void *data,
     mano_catalog_entry_list_t batch;
     memset(&batch, 0, sizeof(batch));
 
-    if (!mano_protocol_wire_decode_catalog_batch((const uint8_t *)data, size,
-                                                 &batch)) {
+    if (mano_protocol_wire_decode_catalog_batch((const uint8_t *)data, size,
+                                                &batch) != MANO_OK) {
         return;
     }
 
@@ -336,8 +337,8 @@ void mano_session_apply_resource_part(mano_session_t *session, const void *data,
         .total_size = part->total_size,
     };
 
-    if (!mano_resource_store_begin_download(store, index, part->chunk_count,
-                                            part->total_size)) {
+    if (mano_resource_store_begin_download(store, index, part->chunk_count,
+                                           part->total_size) != MANO_OK) {
         (void)mano_resource_store_reset_download(store, index);
 
         (void)mano_resource_store_begin_download(

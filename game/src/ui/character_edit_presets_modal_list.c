@@ -51,8 +51,8 @@ static void on_remove(void *user, size_t index) {
 }
 
 void mano_character_edit_draw_preset_names(
-    mano_game_t *game, mano_frame_t *frame, mano_character_t *entry,
-    mano_character_state_t *view, mano_rect_t content, float body_bottom,
+    const mano_game_t *game, const mano_frame_t *frame, mano_character_t *entry,
+    const mano_character_state_t *view, mano_rect_t content, float body_bottom,
     bool ready, float alpha, bool *has_pressed, size_t *pressed_index) {
     (void)game;
     *has_pressed = false;

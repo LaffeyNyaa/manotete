@@ -17,14 +17,14 @@ typedef struct mano_renderer mano_renderer_t;
 
 /// The render targets a frame draws through; only the frame and its surface
 /// painter read the draw list and text engine directly.
-typedef struct mano_render_targets {
+typedef struct {
     mano_renderer_t *gpu;
     mano_draw_list_t *draw;
     mano_text_engine_t *text;
 } mano_render_targets_t;
 
 /// Everything a frame resets from the platform input queue.
-typedef struct mano_frame_begin {
+typedef struct {
     mano_metrics_values_t metrics;
     mano_pointer_values_t pointer;
     mano_focus_flags_t focus;

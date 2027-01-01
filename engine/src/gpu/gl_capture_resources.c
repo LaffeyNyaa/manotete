@@ -31,11 +31,12 @@ void mano_gl_capture_resources_log_create_failed(int pixel_width,
     log_create_failed(pixel_width, pixel_height);
 }
 
-bool mano_gl_capture_resources_create_texture(const mano_gl_api_t *api,
-                                              int pixel_width, int pixel_height,
-                                              uint32_t *texture) {
+mano_status_t mano_gl_capture_resources_create_texture(const mano_gl_api_t *api,
+                                                       int pixel_width,
+                                                       int pixel_height,
+                                                       uint32_t *texture) {
     if (api == NULL || texture == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     uint32_t created = 0U;
@@ -44,7 +45,7 @@ bool mano_gl_capture_resources_create_texture(const mano_gl_api_t *api,
 
     if (created == 0U) {
         log_create_failed(pixel_width, pixel_height);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     api->bind_texture(MANO_GL_TEXTURE_2D, created);
@@ -66,22 +67,23 @@ bool mano_gl_capture_resources_create_texture(const mano_gl_api_t *api,
 
     if (error == MANO_GL_NO_ERROR) {
         *texture = created;
-        return true;
+        return MANO_OK;
     }
 
     // The out parameter stays untouched on failure, so the texture generated
     // above would leak unless it is deleted here.
     api->delete_textures(1, &created);
     log_upload_failed(pixel_width, pixel_height, error);
-    return false;
+    return MANO_ERR_STATE;
 }
 
-bool mano_gl_capture_resources_create_target(const mano_gl_api_t *api,
-                                             uint32_t texture, int pixel_width,
-                                             int pixel_height,
-                                             uint32_t *framebuffer) {
+mano_status_t mano_gl_capture_resources_create_target(const mano_gl_api_t *api,
+                                                      uint32_t texture,
+                                                      int pixel_width,
+                                                      int pixel_height,
+                                                      uint32_t *framebuffer) {
     if (api == NULL || framebuffer == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     uint32_t created = 0U;
@@ -90,7 +92,7 @@ bool mano_gl_capture_resources_create_target(const mano_gl_api_t *api,
 
     if (created == 0U) {
         log_create_failed(pixel_width, pixel_height);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     api->bind_framebuffer(MANO_GL_FRAMEBUFFER, created);
@@ -104,14 +106,14 @@ bool mano_gl_capture_resources_create_target(const mano_gl_api_t *api,
 
     if (status == MANO_GL_FRAMEBUFFER_COMPLETE) {
         *framebuffer = created;
-        return true;
+        return MANO_OK;
     }
 
     // As with the texture, the incomplete framebuffer is not handed back, so
     // it is released before reporting the failure.
     api->delete_framebuffers(1, &created);
     log_upload_failed(pixel_width, pixel_height, status);
-    return false;
+    return MANO_ERR_STATE;
 }
 
 #else

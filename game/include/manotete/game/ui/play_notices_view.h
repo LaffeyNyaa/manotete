@@ -7,6 +7,6 @@ typedef struct mano_game mano_game_t;
 
 /// Copies every unread room notice into the view's notice stack.
 void mano_play_notices_view_refresh(mano_play_notices_view_state_t *view,
-                                    mano_game_t *game);
+                                    const mano_game_t *game);
 
 #endif // MANO_GAME_UI_PLAY_NOTICES_VIEW_H

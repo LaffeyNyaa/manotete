@@ -11,7 +11,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 
 void mano_script_editor_host_play_line_music(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     const mano_map_t *map, const mano_script_line_t *line) {
     if (host == NULL || state == NULL || mano_script_state_export_mode(state)) {
         return;
@@ -72,7 +72,7 @@ void mano_script_editor_host_play_line_music(
 }
 
 void mano_script_editor_host_start_preview_line(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     const mano_map_t *map, size_t scene, const mano_script_line_t *line) {
     if (host == NULL || state == NULL) {
         return;

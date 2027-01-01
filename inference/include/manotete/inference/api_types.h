@@ -11,13 +11,13 @@ struct mano_inference;
 /// A phrase and the wording the game prefers instead of it. Both arrays are
 /// NUL-terminated C strings: the layout is pinned for the C ABI, so a reader
 /// takes their length from the terminator and never from a stored count.
-typedef struct mano_term {
+typedef struct {
     char source[256];
     char target[256];
 } mano_term_t;
 
 /// How much a diagnostic record matters to the player.
-typedef enum mano_log_level {
+typedef enum {
     MANO_LOG_LEVEL_INFO = 0,
     MANO_LOG_LEVEL_WARNING,
     MANO_LOG_LEVEL_ERROR
@@ -27,7 +27,7 @@ typedef enum mano_log_level {
 /// prints, together with the values and the text the record carries. The
 /// numeric values are part of the C ABI, so an appended stage keeps every
 /// earlier code's meaning.
-typedef enum mano_log_stage {
+typedef enum {
     MANO_LOG_STAGE_MODEL_PATH_MISSING = 0,
     MANO_LOG_STAGE_GGUF_PARSED,
     MANO_LOG_STAGE_TRANSLATION_LOADING,

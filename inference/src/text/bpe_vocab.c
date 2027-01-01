@@ -8,14 +8,14 @@
 #include "manotete/inference/text/vocab_state.h"
 #include "manotete/inference/text/vocab_state_types.h"
 
-typedef struct mano_text_symbol {
+typedef struct {
     uint64_t start;
     uint64_t end;
     int64_t prev;
     int64_t next;
 } mano_text_symbol_t;
 
-typedef struct mano_text_bigram {
+typedef struct {
     uint32_t left;
     uint32_t right;
     uint64_t start;
@@ -24,7 +24,7 @@ typedef struct mano_text_bigram {
     int32_t rank;
 } mano_text_bigram_t;
 
-typedef struct mano_text_encode_scratch {
+typedef struct {
     char *encoded;
     size_t encoded_length;
     uint64_t *symbol_offsets;

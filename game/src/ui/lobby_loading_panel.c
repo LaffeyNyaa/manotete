@@ -24,8 +24,8 @@ static const char *text_or_empty(const char *text) {
     return text != NULL ? text : "";
 }
 
-void mano_lobby_loading_panel_draw_progress(mano_frame_t *frame,
-                                            mano_session_t *current) {
+void mano_lobby_loading_panel_draw_progress(const mano_frame_t *frame,
+                                            const mano_session_t *current) {
     const mano_session_context_t *context = mano_session_context(current);
     const char *title = text_or_empty(context->loading_title);
     const char *detail = text_or_empty(context->loading_detail);
@@ -128,8 +128,8 @@ void mano_lobby_loading_panel_draw_progress(mano_frame_t *frame,
     }
 }
 
-void mano_lobby_loading_panel_draw_closed(mano_frame_t *frame,
-                                          mano_session_t *current) {
+void mano_lobby_loading_panel_draw_closed(const mano_frame_t *frame,
+                                          const mano_session_t *current) {
     const char *key = mano_session_context(current)->error;
     const char *text = NULL;
 

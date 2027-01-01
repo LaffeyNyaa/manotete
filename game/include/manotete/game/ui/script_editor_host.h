@@ -76,45 +76,47 @@ mano_script_editor_host_current_script(const mano_script_editor_host_t *host);
 /// Draws the speaking-character cards below the props block; `y` is the column
 /// cursor, which the cards advance.
 void mano_script_editor_host_draw_actors(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame, mano_rect_t view,
-                                         mano_script_state_t *state,
+                                         const mano_frame_t *frame,
+                                         mano_rect_t view,
+                                         const mano_script_state_t *state,
                                          float alpha, mano_rect_t content,
                                          float *y);
 
 void mano_script_editor_host_draw_add_actor(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, float alpha,
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, float alpha,
     mano_script_edit_add_actor_place_t place);
 
 void mano_script_editor_host_draw_bars(const mano_script_editor_host_t *host,
-                                       mano_frame_t *frame,
-                                       mano_script_state_t *state, float alpha);
+                                       const mano_frame_t *frame,
+                                       const mano_script_state_t *state,
+                                       float alpha);
 
 void mano_script_editor_host_draw_create(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame,
-                                         mano_script_state_t *state,
+                                         const mano_frame_t *frame,
+                                         const mano_script_state_t *state,
                                          float opacity, bool interactive);
 
 void mano_script_editor_host_draw_delete(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame,
-                                         mano_script_state_t *state,
+                                         const mano_frame_t *frame,
+                                         const mano_script_state_t *state,
                                          bool interactive);
 
 void mano_script_editor_host_draw_left_column(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, float alpha);
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, float alpha);
 
 void mano_script_editor_host_draw_rename(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame,
-                                         mano_script_state_t *state,
+                                         const mano_frame_t *frame,
+                                         const mano_script_state_t *state,
                                          float opacity, bool interactive);
 
 void mano_script_editor_host_draw_script_delete(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
     bool interactive);
 
 void mano_script_editor_host_draw_script_dialogue(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
     const mano_script_line_t *line, const mano_typewriter_t *typer);
 
 void mano_script_editor_host_draw_script_edit(
@@ -130,29 +132,30 @@ void mano_script_editor_host_draw_script_list(
     const mano_script_editor_host_t *host);
 
 void mano_script_editor_host_draw_script_message(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
     bool interactive);
 
 void mano_script_editor_host_draw_script_preview_black(
     const mano_script_editor_host_t *host);
 
 void mano_script_editor_host_draw_stage_background(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, const char *path);
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, const char *path);
 
 void mano_script_editor_host_draw_stage_sprites(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, const mano_script_line_t *line, float opacity);
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    float opacity);
 
 void mano_script_editor_host_draw_top_bar(const mano_script_editor_host_t *host,
-                                          mano_frame_t *frame,
-                                          mano_script_state_t *state,
+                                          const mano_frame_t *frame,
+                                          const mano_script_state_t *state,
                                           float alpha);
 
 void mano_script_editor_host_draw_voice_actions(
-    const mano_script_editor_host_t *host, mano_frame_t *frame,
-    mano_script_state_t *state, float alpha, mano_rect_t content, float top,
-    mano_script_line_t *line);
+    const mano_script_editor_host_t *host, const mano_frame_t *frame,
+    const mano_script_state_t *state, float alpha, mano_rect_t content,
+    float top, const mano_script_line_t *line);
 
 void mano_script_editor_host_end_preview(const mano_script_editor_host_t *host);
 
@@ -173,7 +176,7 @@ void mano_script_editor_host_open_delete(const mano_script_editor_host_t *host,
                                          int target);
 
 void mano_script_editor_host_play_line_music(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     const mano_map_t *map, const mano_script_line_t *line);
 
 void mano_script_editor_host_prefetch(const mano_script_editor_host_t *host,
@@ -186,10 +189,10 @@ bool mano_script_editor_host_ready(const mano_script_editor_host_t *host,
                                    const mano_text_list_t *paths);
 
 void mano_script_editor_host_request_rename(
-    const mano_script_editor_host_t *host, mano_script_state_t *state);
+    const mano_script_editor_host_t *host, const mano_script_state_t *state);
 
 uint64_t mano_script_editor_host_request_voice_preview(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     const char *relative, mano_script_edit_voice_scene_t scene);
 
 void mano_script_editor_host_reset_column_scroll(
@@ -221,28 +224,28 @@ mano_script_scene_entry_t *
 mano_script_editor_host_selected_scene(const mano_script_editor_host_t *host);
 
 void mano_script_editor_host_start_preview_line(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     const mano_map_t *map, size_t scene, const mano_script_line_t *line);
 
 void mano_script_editor_host_stop_voice_preview(
-    const mano_script_editor_host_t *host, mano_script_state_t *state);
+    const mano_script_editor_host_t *host, const mano_script_state_t *state);
 
 void mano_script_editor_host_update_preview_black(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     float delta);
 
 void mano_script_editor_host_update_voice_preview(
-    const mano_script_editor_host_t *host, mano_script_state_t *state,
+    const mano_script_editor_host_t *host, const mano_script_state_t *state,
     float delta);
 
 /// Releases `job` and every block it owns; NULL is a no-op.
 void mano_script_editor_host_destroy_preview_voice_job(
-    mano_script_preview_voice_job_t *job);
+    const mano_script_preview_voice_job_t *job);
 
 /// Stores `job` on `host`, replacing and releasing any previous one.
 void mano_script_editor_host_set_preview_voice_job(
     const mano_script_editor_host_t *host,
-    mano_script_preview_voice_job_t *job);
+    const mano_script_preview_voice_job_t *job);
 
 /// @return The pending job and clears the host's slot, or NULL.
 mano_script_preview_voice_job_t *mano_script_editor_host_take_preview_voice_job(

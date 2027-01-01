@@ -17,7 +17,7 @@ typedef struct mano_script_edit_stage_fade_from {
 
 /// Cross-fades the stage to the next scene while keeping the old frame.
 void mano_script_edit_preview_start_stage_fade(
-    mano_script_state_t *state, mano_script_edit_stage_fade_from_t from,
+    const mano_script_state_t *state, mano_script_edit_stage_fade_from_t from,
     const char *background, size_t background_size);
 
 #endif // MANO_GAME_UI_SCRIPT_EDIT_PREVIEW_H

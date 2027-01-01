@@ -127,73 +127,82 @@ struct mano_infer_gl_api {
     get_stringi_fn get_stringi;
 };
 
-struct gl_api_holder {
+typedef struct {
     once_flag once;
     struct mano_infer_gl_api *api;
-};
+} gl_api_holder_t;
 
-static struct gl_api_holder *gl_api_holder(void) {
-    static struct gl_api_holder holder = {ONCE_FLAG_INIT, NULL};
+static gl_api_holder_t *gl_api_holder(void) {
+    static gl_api_holder_t holder = {ONCE_FLAG_INIT, NULL};
     return &holder;
 }
 
 // EGL hands back a generic function pointer; copying its representation into
 // the typed slot avoids an object/function pointer cast that C17 forbids.
-static bool load_proc(const char *name, void *slot) {
+static mano_status_t load_proc(const char *name, void *slot) {
     void (*generic)(void) = eglGetProcAddress(name);
 
     if (generic == NULL) {
-        return false;
+        return MANO_ERR_NOT_FOUND;
     }
 
     memcpy(slot, &generic, sizeof(generic));
-    return true;
+    return MANO_OK;
 }
 
 #define LOAD_PROC(name, field) load_proc(name, &api->field)
 
-static bool resolve_procs(struct mano_infer_gl_api *api) {
-    return LOAD_PROC("glCreateShader", create_shader) &&
-           LOAD_PROC("glShaderSource", shader_source) &&
-           LOAD_PROC("glCompileShader", compile_shader) &&
-           LOAD_PROC("glGetShaderiv", get_shaderiv) &&
-           LOAD_PROC("glGetShaderInfoLog", get_shader_info_log) &&
-           LOAD_PROC("glDeleteShader", delete_shader) &&
-           LOAD_PROC("glCreateProgram", create_program) &&
-           LOAD_PROC("glAttachShader", attach_shader) &&
-           LOAD_PROC("glLinkProgram", link_program) &&
-           LOAD_PROC("glGetProgramiv", get_programiv) &&
-           LOAD_PROC("glGetProgramInfoLog", get_program_info_log) &&
-           LOAD_PROC("glDeleteProgram", delete_program) &&
-           LOAD_PROC("glGetProgramBinary", get_program_binary) &&
-           LOAD_PROC("glProgramBinary", program_binary) &&
-           LOAD_PROC("glUseProgram", use_program) &&
-           LOAD_PROC("glGenBuffers", gen_buffers) &&
-           LOAD_PROC("glDeleteBuffers", delete_buffers) &&
-           LOAD_PROC("glBindBuffer", bind_buffer) &&
-           LOAD_PROC("glBufferStorage", buffer_storage) &&
-           LOAD_PROC("glBufferSubData", buffer_sub_data) &&
-           LOAD_PROC("glBindBufferBase", bind_buffer_base) &&
-           LOAD_PROC("glDispatchCompute", dispatch_compute) &&
-           LOAD_PROC("glMemoryBarrier", memory_barrier) &&
-           LOAD_PROC("glMapBufferRange", map_buffer_range) &&
-           LOAD_PROC("glUnmapBuffer", unmap_buffer) &&
-           LOAD_PROC("glGenVertexArrays", gen_vertex_arrays) &&
-           LOAD_PROC("glDeleteVertexArrays", delete_vertex_arrays) &&
-           LOAD_PROC("glBindVertexArray", bind_vertex_array) &&
-           LOAD_PROC("glGetError", get_error) &&
-           LOAD_PROC("glGetIntegerv", get_integerv) &&
-           LOAD_PROC("glGetString", get_string) &&
-           LOAD_PROC("glGetStringi", get_stringi);
+static mano_status_t resolve_procs(struct mano_infer_gl_api *api) {
+    mano_status_t status = LOAD_PROC("glCreateShader", create_shader);
+#define RESOLVE_PROC(name, field)                                              \
+    do {                                                                       \
+        if (status == MANO_OK) {                                               \
+            status = LOAD_PROC(name, field);                                   \
+        }                                                                      \
+    } while (false)
+
+    RESOLVE_PROC("glShaderSource", &api->shader_source);
+    RESOLVE_PROC("glCompileShader", &api->compile_shader);
+    RESOLVE_PROC("glGetShaderiv", &api->get_shaderiv);
+    RESOLVE_PROC("glGetShaderInfoLog", &api->get_shader_info_log);
+    RESOLVE_PROC("glDeleteShader", &api->delete_shader);
+    RESOLVE_PROC("glCreateProgram", &api->create_program);
+    RESOLVE_PROC("glAttachShader", &api->attach_shader);
+    RESOLVE_PROC("glLinkProgram", &api->link_program);
+    RESOLVE_PROC("glGetProgramiv", &api->get_programiv);
+    RESOLVE_PROC("glGetProgramInfoLog", &api->get_program_info_log);
+    RESOLVE_PROC("glDeleteProgram", &api->delete_program);
+    RESOLVE_PROC("glGetProgramBinary", &api->get_program_binary);
+    RESOLVE_PROC("glProgramBinary", &api->program_binary);
+    RESOLVE_PROC("glUseProgram", &api->use_program);
+    RESOLVE_PROC("glGenBuffers", &api->gen_buffers);
+    RESOLVE_PROC("glDeleteBuffers", &api->delete_buffers);
+    RESOLVE_PROC("glBindBuffer", &api->bind_buffer);
+    RESOLVE_PROC("glBufferStorage", &api->buffer_storage);
+    RESOLVE_PROC("glBufferSubData", &api->buffer_sub_data);
+    RESOLVE_PROC("glBindBufferBase", &api->bind_buffer_base);
+    RESOLVE_PROC("glDispatchCompute", &api->dispatch_compute);
+    RESOLVE_PROC("glMemoryBarrier", &api->memory_barrier);
+    RESOLVE_PROC("glMapBufferRange", &api->map_buffer_range);
+    RESOLVE_PROC("glUnmapBuffer", &api->unmap_buffer);
+    RESOLVE_PROC("glGenVertexArrays", &api->gen_vertex_arrays);
+    RESOLVE_PROC("glDeleteVertexArrays", &api->delete_vertex_arrays);
+    RESOLVE_PROC("glBindVertexArray", &api->bind_vertex_array);
+    RESOLVE_PROC("glGetError", &api->get_error);
+    RESOLVE_PROC("glGetIntegerv", &api->get_integerv);
+    RESOLVE_PROC("glGetString", &api->get_string);
+    RESOLVE_PROC("glGetStringi", &api->get_stringi);
+
+    return status;
 }
 
 #undef LOAD_PROC
 
 static void init_api(void) {
-    struct gl_api_holder *holder = gl_api_holder();
+    gl_api_holder_t *holder = gl_api_holder();
     struct mano_infer_gl_api *api = calloc(1U, sizeof(*api));
 
-    if (api != NULL && !resolve_procs(api)) {
+    if (api != NULL && resolve_procs(api) != MANO_OK) {
         free(api);
         api = NULL;
     }
@@ -202,14 +211,14 @@ static void init_api(void) {
 }
 
 static struct mano_infer_gl_api *gl_api_instance(void) {
-    struct gl_api_holder *holder = gl_api_holder();
+    gl_api_holder_t *holder = gl_api_holder();
     call_once(&holder->once, init_api);
     return holder->api;
 }
 
-bool mano_infer_gl_api_load_procs(void) {
+mano_status_t mano_infer_gl_api_load_procs(void) {
     call_once(&gl_api_holder()->once, init_api);
-    return gl_api_instance() != NULL;
+    return gl_api_instance() != NULL ? MANO_OK : MANO_ERR_STATE;
 }
 
 mano_infer_gl_uint_t

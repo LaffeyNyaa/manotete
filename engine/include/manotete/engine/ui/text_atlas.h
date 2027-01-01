@@ -34,10 +34,12 @@ void mano_text_atlas_destroy(mano_text_atlas_t *atlas);
 bool mano_text_atlas_holds(mano_texel_extent_t extent);
 
 /// Reserves room for a glyph of this extent, opening a new page when the
-/// current ones are full; false when the atlas is full.
-bool mano_text_atlas_reserve(mano_text_atlas_t *atlas,
-                             mano_texel_extent_t extent,
-                             mano_atlas_slot_t *slot);
+/// current ones are full.
+/// @return OK, ERR_INVALID for a NULL argument or an extent that can never fit
+/// a page, or ERR_STATE when the atlas is full.
+mano_status_t mano_text_atlas_reserve(mano_text_atlas_t *atlas,
+                                      mano_texel_extent_t extent,
+                                      mano_atlas_slot_t *slot);
 
 /// Uploads the glyph texels into the reserved slot; an out-of-range page or
 /// empty texels are ignored.

@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
+
 void mano_text_list_init(mano_text_list_t *list) {
     if (list != NULL) {
         memset(list, 0, sizeof(*list));

@@ -95,7 +95,7 @@ void mano_video_export_job_release_capture(
 }
 
 void mano_video_export_job_end_preview(mano_video_export_job_state_t *state,
-                                       mano_game_t *game) {
+                                       const mano_game_t *game) {
     if (state == NULL || state->preview == NULL ||
         !mano_script_state_preview_active(state->preview)) {
         return;
@@ -113,7 +113,7 @@ void mano_video_export_job_end_preview(mano_video_export_job_state_t *state,
 }
 
 bool mano_video_export_job_teardown(mano_video_export_job_state_t *state,
-                                    mano_game_t *game,
+                                    const mano_game_t *game,
                                     const mano_video_teardown_steps_t *steps) {
     if (state == NULL || steps == NULL) {
         return false;
@@ -148,13 +148,13 @@ bool mano_video_export_job_teardown(mano_video_export_job_state_t *state,
 }
 
 void mano_video_export_job_release_job(mano_video_export_job_state_t *state,
-                                       mano_game_t *game) {
+                                       const mano_game_t *game) {
     const mano_video_teardown_steps_t steps = {.end_preview = true};
     (void)mano_video_export_job_teardown(state, game, &steps);
 }
 
 void mano_video_export_job_fail_job(mano_video_export_job_state_t *state,
-                                    mano_game_t *game,
+                                    const mano_game_t *game,
                                     mano_video_export_error_t cause,
                                     const char *detail) {
     if (state == NULL) {
@@ -192,7 +192,7 @@ void mano_video_export_job_fail_job(mano_video_export_job_state_t *state,
 }
 
 bool mano_video_export_job_cancel_job(mano_video_export_job_state_t *state,
-                                      mano_game_t *game) {
+                                      const mano_game_t *game) {
     if (state == NULL) {
         return false;
     }

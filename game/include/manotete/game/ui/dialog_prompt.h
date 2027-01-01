@@ -10,7 +10,7 @@
 
 /// Height the prompt's centered panel asks for, measured from its wrapped
 /// body text.
-float mano_dialog_prompt_height(mano_frame_t *frame, const char *text,
+float mano_dialog_prompt_height(const mano_frame_t *frame, const char *text,
                                 size_t text_size);
 
 /// Draws one centered prompt dialog: dimmed backdrop, titled panel with the
@@ -26,7 +26,7 @@ float mano_dialog_prompt_height(mano_frame_t *frame, const char *text,
 /// @param prompt Borrowed copy and button layout; NULL is a no-op.
 /// @return Which footer action completed this frame, or NONE.
 mano_dialog_action_t
-mano_dialog_prompt_draw(mano_frame_t *frame, float opacity, bool ready,
+mano_dialog_prompt_draw(const mano_frame_t *frame, float opacity, bool ready,
                         const mano_dialog_prompt_t *prompt);
 
 #endif // MANO_GAME_UI_DIALOG_PROMPT_H

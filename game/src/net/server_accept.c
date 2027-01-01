@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/core/text.h"
 #include "manotete/game/net/accept_wait.h"
 #include "manotete/game/net/net_util.h"
@@ -113,7 +114,7 @@ void mano_server_accept_send_wait(mano_server_state_t *state,
     message.player = view.player;
     message.missing = view.missing;
 
-    (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_WAIT_STATUS,
+    (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_WAIT_STATUS,
                                      &message, sizeof(message), true);
 }
 
@@ -149,7 +150,7 @@ static void mano_send_cooldown(mano_server_state_t *state,
 
     if (mano_protocol_wire_encode_cooldown_batch(&cooldown, 1U, buffer) ==
         MANO_OK) {
-        (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_COOLDOWN,
+        (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_COOLDOWN,
                                          buffer->items, buffer->count, true);
     }
 }
@@ -177,7 +178,7 @@ static bool mano_accept_ready_peer(mano_server_state_t *state, int32_t spawn,
     message.scene = start;
     message.player_id = peer->id;
 
-    (void)mano_server_packet_enqueue(peer->enet_peer, MANO_MSG_ENTER_ACCEPTED,
+    (void)mano_server_packet_enqueue(peer->net_peer, MANO_MSG_ENTER_ACCEPTED,
                                      &message, sizeof(message), true);
 
     peer->ingame = true;

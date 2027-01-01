@@ -12,8 +12,8 @@ typedef struct mano_online_api_state mano_online_api_state_t;
 
 /// Draws the online configuration popup of `dialog` over the page beneath it.
 void mano_online_config_window_draw_popup(
-    mano_frame_t *frame, mano_game_t *game, mano_online_api_state_t *state,
-    mano_online_config_dialog_t dialog, const char *screen, size_t screen_size,
-    float height, bool tts);
+    const mano_frame_t *frame, const mano_game_t *game,
+    const mano_online_api_state_t *state, mano_online_config_dialog_t dialog,
+    const char *screen, size_t screen_size, float height, bool tts);
 
 #endif // MANO_GAME_UI_ONLINE_CONFIG_WINDOW_H

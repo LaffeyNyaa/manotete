@@ -12,9 +12,9 @@ typedef struct mano_map mano_map_t;
 typedef struct mano_map_editor_state mano_map_editor_state_t;
 
 /// Draws the metadata column: name, thumbnail, music, spawn and background.
-void mano_map_edit_draw_meta(mano_game_t *game, mano_frame_t *frame,
-                             mano_map_state_t *view,
-                             mano_map_editor_state_t *editor,
+void mano_map_edit_draw_meta(const mano_game_t *game, const mano_frame_t *frame,
+                             const mano_map_state_t *view,
+                             const mano_map_editor_state_t *editor,
                              const mano_map_layout_t *layout,
                              mano_map_t *map_data, bool assets_ready);
 

@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/item/item_labels.h"
 #include "manotete/game/play/presentation.h"

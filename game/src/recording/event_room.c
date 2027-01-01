@@ -115,7 +115,7 @@ static bool player_from_json(const mano_json_t *value,
 }
 
 bool mano_event_codec_encode_room(const mano_recording_event_t *value,
-                                  mano_json_t *root) {
+                                  const mano_json_t *root) {
     const mano_recording_room_event_t *state = &value->room;
     mano_json_t *players = mano_json_create_array();
 

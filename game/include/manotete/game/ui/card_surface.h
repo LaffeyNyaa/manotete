@@ -29,29 +29,30 @@ mano_card_geometry_t mano_card_geometry_flush(mano_rect_t box, float radius);
 mano_rect_t mano_card_cross_slot(mano_card_geometry_t card);
 
 /// Paints the flat face fill, the corner-clipped image and the optional border.
-void mano_card_surface_draw_face(mano_frame_t *frame,
+void mano_card_surface_draw_face(const mano_frame_t *frame,
                                  const mano_card_geometry_t *card,
                                  const mano_card_face_look_t *look);
 
 /// Paints the hover, press and selection overlays over a card image.
-void mano_card_surface_draw_feedback(mano_frame_t *frame,
+void mano_card_surface_draw_feedback(const mano_frame_t *frame,
                                      const mano_card_geometry_t *card,
                                      const mano_card_feedback_t *feedback);
 
 /// Paints the name bar, its rule and the centered, optionally clipped label.
-void mano_card_surface_draw_bar(mano_frame_t *frame,
+void mano_card_surface_draw_bar(const mano_frame_t *frame,
                                 const mano_card_geometry_t *card,
                                 const mano_card_bar_look_t *bar);
 
 /// Draws the delete cross with the shared danger ladder, faded with the card.
 /// `enabled` stops hover and press from building up on an inert cross.
-void mano_card_surface_draw_cross(mano_frame_t *frame, mano_widget_id_t id,
-                                  mano_widget_state_t *state,
+void mano_card_surface_draw_cross(const mano_frame_t *frame,
+                                  mano_widget_id_t id,
+                                  const mano_widget_state_t *state,
                                   const mano_card_geometry_t *card,
                                   bool enabled, float opacity);
 
 /// Draws the large centered plus mark an add card carries in place of an image.
-void mano_card_surface_draw_plus_mark(mano_frame_t *frame,
+void mano_card_surface_draw_plus_mark(const mano_frame_t *frame,
                                       const mano_card_geometry_t *card,
                                       float opacity);
 

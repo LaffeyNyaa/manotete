@@ -10,7 +10,7 @@
 /// A distance field of one glyph image: the outline sits at the middle byte and
 /// the distance falls to zero `spread` texels away from it on either side.
 /// `texels` is `malloc`ed with `width * height` bytes and owned by the field.
-typedef struct mano_distance_field {
+typedef struct {
     int width;
     int height;
     uint8_t *texels;

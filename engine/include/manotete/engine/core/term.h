@@ -7,7 +7,7 @@
 /// text marked, and the word the reader sees in its place. Both texts are
 /// borrowed from the document the term was loaded from, so a term neither
 /// copies nor owns text and lives only as long as that document.
-typedef struct mano_glossary_term {
+typedef struct {
     const char *source;
     size_t source_size;
     const char *target;

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/engine/ui/draw_list.h"
@@ -42,7 +43,7 @@ void mano_about_state_destroy(mano_about_state_t *state) {
 
 void mano_about_state_set_document_text(mano_about_state_t *state,
                                         const char *text, size_t size) {
-    if (!mano_ui_text_replace(&state->document_text, text, size)) {
+    if (mano_ui_text_replace(&state->document_text, text, size) != MANO_OK) {
         return;
     }
 
@@ -61,7 +62,8 @@ void mano_screen_host_draw_about(const mano_screen_host_t *host) {
 
     const char *title = mano_locale_tr(mano_locale_instance(), "menuAbout", 9);
 
-    if (mano_screen_page_header(frame, title, strlen(title), true, 1.0F)) {
+    if (mano_screen_page_header(frame, title, strlen(title), true, 1.0F) ==
+        MANO_OK) {
         mano_game_set_screen(game, MANO_SCREEN_MENU);
     }
 

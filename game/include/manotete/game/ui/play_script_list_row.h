@@ -17,8 +17,8 @@ typedef struct mano_play_script_row_texts {
 } mano_play_script_row_texts_t;
 
 /// Paints one row and reports its press.
-bool mano_play_script_list_row_draw(mano_frame_t *frame, mano_widget_id_t id,
-                                    mano_rect_t box,
+bool mano_play_script_list_row_draw(const mano_frame_t *frame,
+                                    mano_widget_id_t id, mano_rect_t box,
                                     mano_play_script_row_texts_t texts,
                                     bool enabled, bool selected, float opacity);
 

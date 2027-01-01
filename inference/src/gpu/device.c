@@ -86,67 +86,70 @@ static uint64_t device_fingerprint(struct mano_device *device) {
     return value;
 }
 
-static bool grow_array(void **items, size_t *capacity, size_t required,
-                       size_t element_size) {
+static mano_status_t grow_array(void **items, size_t *capacity, size_t required,
+                                size_t element_size) {
     if (required <= *capacity) {
-        return true;
+        return MANO_OK;
     }
 
     size_t next = *capacity == 0U ? 8U : *capacity;
 
     while (next < required) {
         if (next > SIZE_MAX / 2U) {
-            return false;
+            return MANO_ERR_RANGE;
         }
 
         next *= 2U;
     }
 
     if (next > SIZE_MAX / element_size) {
-        return false;
+        return MANO_ERR_RANGE;
     }
 
     void *grown = realloc(*items, next * element_size);
 
     if (grown == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     *items = grown;
     *capacity = next;
-    return true;
+    return MANO_OK;
 }
 
-static bool ensure_buffers(struct mano_device *device, size_t required) {
+static mano_status_t ensure_buffers(struct mano_device *device,
+                                    size_t required) {
     return grow_array((void **)&device->buffers, &device->buffer_capacity,
                       required, sizeof(*device->buffers));
 }
 
-static bool ensure_arena_slots(struct mano_device *device, size_t required) {
+static mano_status_t ensure_arena_slots(struct mano_device *device,
+                                        size_t required) {
     return grow_array((void **)&device->arena_slots,
                       &device->arena_slot_capacity, required,
                       sizeof(*device->arena_slots));
 }
 
-static bool ensure_kernels(struct mano_device *device, size_t required) {
+static mano_status_t ensure_kernels(struct mano_device *device,
+                                    size_t required) {
     return grow_array((void **)&device->kernels, &device->kernel_capacity,
                       required, sizeof(*device->kernels));
 }
 
-static bool ensure_scratch(struct mano_device *device, size_t bytes) {
+static mano_status_t ensure_scratch(struct mano_device *device, size_t bytes) {
     if (bytes <= device->scratch_capacity) {
-        return true;
+        return MANO_OK;
     }
 
     uint8_t *grown = realloc(device->scratch, bytes);
 
     if (grown == NULL) {
-        return false;
+        return MANO_ERR_ALLOC;
     }
 
     device->scratch = grown;
     device->scratch_capacity = bytes;
-    return true;
+    return MANO_OK;
 }
 
 static void remove_arena_slot(struct mano_device *device, size_t slot) {
@@ -211,7 +214,7 @@ static mano_buffer_id_t buffer_new(struct mano_device *device, size_t bytes,
 
     const bool appended = slot == device->buffer_count;
 
-    if (!ensure_buffers(device, device->buffer_count + 1U)) {
+    if (ensure_buffers(device, device->buffer_count + 1U) != MANO_OK) {
         return 0U;
     }
 
@@ -229,7 +232,8 @@ static mano_buffer_id_t buffer_new(struct mano_device *device, size_t bytes,
     record->alive = true;
     record->owner = owner;
 
-    if (!mano_infer_backend_ops.buffer_create(&device->state, record)) {
+    if (mano_infer_backend_ops.buffer_create(&device->state, record) !=
+        MANO_OK) {
         record->alive = false;
         record->id = 0U;
 
@@ -240,7 +244,8 @@ static mano_buffer_id_t buffer_new(struct mano_device *device, size_t bytes,
         return 0U;
     }
 
-    if (arena && !ensure_arena_slots(device, device->arena_slot_count + 1U)) {
+    if (arena &&
+        ensure_arena_slots(device, device->arena_slot_count + 1U) != MANO_OK) {
         mano_infer_backend_ops.buffer_destroy(&device->state, record);
         record->alive = false;
         record->id = 0U;
@@ -298,12 +303,13 @@ static mano_infer_kernel_t *kernel_get(struct mano_device *device,
     const bool from_cache = backend_kernel != NULL;
 
     if (backend_kernel == NULL &&
-        !mano_infer_backend_ops.kernel_compile(&device->state, shader->data,
-                                               shader->size, &backend_kernel)) {
+        mano_infer_backend_ops.kernel_compile(&device->state, shader->data,
+                                              shader->size,
+                                              &backend_kernel) != MANO_OK) {
         return NULL;
     }
 
-    if (!ensure_kernels(device, device->kernel_count + 1U)) {
+    if (ensure_kernels(device, device->kernel_count + 1U) != MANO_OK) {
         mano_infer_backend_ops.kernel_destroy(&device->state, backend_kernel);
         return NULL;
     }
@@ -330,7 +336,7 @@ mano_device_t *mano_device_create(void) {
     device->cache = mano_infer_kernel_cache_create();
 
     if (device->cache == NULL || mano_infer_backend_ops.create == NULL ||
-        !mano_infer_backend_ops.create(&device->state)) {
+        mano_infer_backend_ops.create(&device->state) != MANO_OK) {
         mano_infer_kernel_cache_destroy(device->cache);
         (void)mtx_destroy(&device->mutex);
         free(device);
@@ -517,20 +523,22 @@ mano_status_t mano_device_buffer_upload(mano_device_t *device,
     }
 
     const uint8_t *bytes = data;
-    bool ok = false;
+    mano_status_t status = MANO_ERR_STATE;
 
     if (size % 4U == 0U) {
-        ok = mano_infer_backend_ops.buffer_upload(&device->state, record, bytes,
-                                                  size, offset);
+        status = mano_infer_backend_ops.buffer_upload(&device->state, record,
+                                                      bytes, size, offset);
     } else {
         const size_t aligned = (size + 3U) & ~(size_t)3U;
 
-        if (ensure_scratch(device, aligned)) {
+        if (ensure_scratch(device, aligned) == MANO_OK) {
             memcpy(device->scratch, bytes, size);
             memset(device->scratch + size, 0, aligned - size);
 
-            ok = mano_infer_backend_ops.buffer_upload(
+            status = mano_infer_backend_ops.buffer_upload(
                 &device->state, record, device->scratch, aligned, offset);
+        } else {
+            status = MANO_ERR_ALLOC;
         }
     }
 
@@ -538,11 +546,15 @@ mano_status_t mano_device_buffer_upload(mano_device_t *device,
     const bool lost = device->lost;
     (void)mtx_unlock(&device->mutex);
 
-    if (!ok) {
-        return lost ? MANO_ERR_STATE : MANO_ERR_IO;
+    if (status == MANO_OK) {
+        return MANO_OK;
     }
 
-    return MANO_OK;
+    if (lost) {
+        return MANO_ERR_STATE;
+    }
+
+    return status == MANO_ERR_ALLOC ? MANO_ERR_ALLOC : MANO_ERR_IO;
 }
 
 mano_status_t mano_device_buffer_download(mano_device_t *device,
@@ -569,16 +581,16 @@ mano_status_t mano_device_buffer_download(mano_device_t *device,
 
     uint8_t *bytes = data;
     const size_t aligned = (size + 3U) & ~(size_t)3U;
-    bool ok = false;
+    mano_status_t status = MANO_ERR_ALLOC;
 
     if (aligned == size) {
-        ok = mano_infer_backend_ops.buffer_download(&device->state, record,
-                                                    bytes, size, offset);
-    } else if (ensure_scratch(device, aligned)) {
-        ok = mano_infer_backend_ops.buffer_download(
+        status = mano_infer_backend_ops.buffer_download(&device->state, record,
+                                                        bytes, size, offset);
+    } else if (ensure_scratch(device, aligned) == MANO_OK) {
+        status = mano_infer_backend_ops.buffer_download(
             &device->state, record, device->scratch, aligned, offset);
 
-        if (ok) {
+        if (status == MANO_OK) {
             memcpy(bytes, device->scratch, size);
         }
     }
@@ -587,11 +599,15 @@ mano_status_t mano_device_buffer_download(mano_device_t *device,
     const bool lost = device->lost;
     (void)mtx_unlock(&device->mutex);
 
-    if (!ok) {
-        return lost ? MANO_ERR_STATE : MANO_ERR_IO;
+    if (status == MANO_OK) {
+        return MANO_OK;
     }
 
-    return MANO_OK;
+    if (lost) {
+        return MANO_ERR_STATE;
+    }
+
+    return status == MANO_ERR_ALLOC ? MANO_ERR_ALLOC : MANO_ERR_IO;
 }
 
 mano_status_t mano_device_arena_alloc(mano_device_t *device, size_t bytes,
@@ -727,13 +743,13 @@ mano_status_t mano_device_dispatch(mano_device_t *device,
         refs[i].buffer = bound;
     }
 
-    const bool ok = mano_infer_backend_ops.dispatch(
+    const mano_status_t status = mano_infer_backend_ops.dispatch(
         &device->state, entry->backend, groups_x, groups_y, groups_z, &params,
         refs, binding_count);
 
     note_failure(device);
     (void)mtx_unlock(&device->mutex);
-    return ok ? MANO_OK : MANO_ERR_STATE;
+    return status == MANO_OK ? MANO_OK : MANO_ERR_STATE;
 }
 
 bool mano_device_shader_cache_pending(const mano_device_t *device) {

@@ -16,13 +16,14 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/data/text.h"
 
-static void mano_editor_drop_texture(mano_game_t *owner, const char *relative) {
+static void mano_editor_drop_texture(const mano_game_t *owner,
+                                     const char *relative) {
     if (relative != NULL && relative[0] != '\0') {
         mano_game_forget_texture(owner, relative);
     }
 }
 
-static void mano_editor_forget_floor(mano_map_floor_memory_t *memory,
+static void mano_editor_forget_floor(const mano_map_floor_memory_t *memory,
                                      const char *map_id) {
     for (size_t index = 0U; index < memory->count; ++index) {
         if (mano_text_equals(memory->items[index].map_id, map_id,
@@ -37,7 +38,7 @@ static void mano_editor_forget_floor(mano_map_floor_memory_t *memory,
     }
 }
 
-static void mano_editor_delete_character(mano_game_t *owner) {
+static void mano_editor_delete_character(const mano_game_t *owner) {
     const size_t index = *mano_game_delete_index(owner);
     mano_store_t *store = mano_game_data(owner);
     const mano_character_list_t *characters = mano_store_characters(store);
@@ -56,7 +57,7 @@ static void mano_editor_delete_character(mano_game_t *owner) {
     mano_game_character_editor(owner)->character_index = 0U;
 }
 
-static void mano_editor_delete_map(mano_game_t *owner) {
+static void mano_editor_delete_map(const mano_game_t *owner) {
     const size_t index = *mano_game_delete_index(owner);
     mano_store_t *store = mano_game_data(owner);
     const mano_map_list_t *maps = mano_store_maps(store);
@@ -79,7 +80,7 @@ static void mano_editor_delete_map(mano_game_t *owner) {
     mano_game_map_editor(owner)->map_index = 0U;
 }
 
-static void mano_editor_delete_expression(mano_game_t *owner) {
+static void mano_editor_delete_expression(const mano_game_t *owner) {
     const size_t index = *mano_game_delete_index(owner);
     mano_store_t *store = mano_game_data(owner);
     mano_character_t *character = mano_game_current_character(owner);
@@ -93,7 +94,7 @@ static void mano_editor_delete_expression(mano_game_t *owner) {
     (void)mano_store_character_save(store, character);
 }
 
-static void mano_editor_delete_scene(mano_game_t *owner) {
+static void mano_editor_delete_scene(const mano_game_t *owner) {
     const size_t index = *mano_game_delete_index(owner);
     mano_store_t *store = mano_game_data(owner);
     mano_map_editor_state_t *editor = mano_game_map_editor(owner);
@@ -144,7 +145,7 @@ static void mano_editor_delete_scene(mano_game_t *owner) {
     editor->has_context_scene_index = false;
 }
 
-void mano_pending_deletion_run(mano_game_t *owner) {
+void mano_pending_deletion_run(const mano_game_t *owner) {
     if (owner == NULL) {
         return;
     }

@@ -6,7 +6,7 @@
 
 /// Everything a chunk normalizer needs besides its lock: the rate the ramp
 /// length is measured at and whether this chunk ends the utterance.
-typedef struct mano_normalize_params {
+typedef struct {
     uint32_t sample_rate;
     bool closing;
 } mano_normalize_params_t;

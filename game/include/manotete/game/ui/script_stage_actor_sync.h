@@ -19,15 +19,14 @@ void mano_script_stage_draw_targets_destroy(
 
 /// The sprites the given line asks for, with each texture resolved and its
 /// pixel size measured on first use.
-mano_status_t
-mano_script_stage_collect_targets(mano_game_t *game, mano_script_state_t *state,
-                                  const mano_script_line_t *line,
-                                  mano_script_stage_draw_target_list_t *out);
+mano_status_t mano_script_stage_collect_targets(
+    const mano_game_t *game, const mano_script_state_t *state,
+    const mano_script_line_t *line, mano_script_stage_draw_target_list_t *out);
 
 /// Applies the targets to the actors, keeping an outgoing picture for its
 /// cross-fade.
 void mano_script_stage_reconcile_actors(
-    mano_script_stage_actors_t *actors,
+    const mano_script_stage_actors_t *actors,
     const mano_script_stage_draw_target_list_t *targets);
 
 /// Advances every actor's fade, slide and expression cross-fade one frame.

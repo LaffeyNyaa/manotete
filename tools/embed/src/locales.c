@@ -15,7 +15,7 @@
 
 #define MANO_EMBED_LOCALES_MIN_ARGUMENTS 6
 
-typedef struct mano_embed_language {
+typedef struct {
     const char *code;
     char *code_owned;
     mano_embed_json_document_t document;

@@ -33,8 +33,8 @@ static float address_dialog_height(void) {
 }
 
 void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
-                                            mano_frame_t *frame, float opacity,
-                                            bool interactive) {
+                                            const mano_frame_t *frame,
+                                            float opacity, bool interactive) {
     mano_game_t *game = mano_lobby_host_owner(host);
     mano_join_state_t *view = mano_game_join_view(game);
     const float height = address_dialog_height();
@@ -151,7 +151,7 @@ void mano_lobby_host_draw_server_add_dialog(const mano_lobby_host_t *host,
 }
 
 void mano_lobby_host_draw_server_delete_dialog(const mano_lobby_host_t *host,
-                                               mano_frame_t *frame,
+                                               const mano_frame_t *frame,
                                                float opacity,
                                                bool interactive) {
     mano_game_t *game = mano_lobby_host_owner(host);

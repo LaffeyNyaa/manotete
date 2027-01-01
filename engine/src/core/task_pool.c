@@ -9,13 +9,13 @@ enum { TASK_POOL_INITIAL_CAPACITY = 8 };
 
 // One queued job: the work and the cleanup that frees whatever the work
 // allocated when nobody polls the result.
-typedef struct task_pool_item {
+typedef struct {
     mano_task_pool_job_t work;
     mano_task_pool_job_t discard;
 } task_pool_item;
 
 // A FIFO ring that grows by doubling.
-typedef struct task_pool_ring {
+typedef struct {
     task_pool_item *items;
     size_t head;
     size_t size;
@@ -24,7 +24,7 @@ typedef struct task_pool_ring {
 
 // Held behind a pointer so a const pool handle can still lock it while
 // reading the counters.
-typedef struct task_pool_sync {
+typedef struct {
     mtx_t mutex;
     cnd_t wake;
 } task_pool_sync;

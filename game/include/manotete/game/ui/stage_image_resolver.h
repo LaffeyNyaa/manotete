@@ -21,8 +21,8 @@ bool mano_stage_image_resolver_resolve(const mano_renderer_t *gpu,
 /// @param path_size Byte length of `path`.
 /// @param image Receives the resolved texture and its pixel size.
 /// @return True when the texture is resident and has a positive size.
-bool mano_stage_image_resolver_resolve_path(mano_game_t *game, const char *path,
-                                            size_t path_size,
+bool mano_stage_image_resolver_resolve_path(const mano_game_t *game,
+                                            const char *path, size_t path_size,
                                             mano_play_stage_image_t *image);
 
 #endif // MANO_GAME_UI_STAGE_IMAGE_RESOLVER_H

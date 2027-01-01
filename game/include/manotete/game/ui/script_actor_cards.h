@@ -51,18 +51,19 @@ float mano_script_actor_card_height(void);
 /// The character labels of the speaker card dropdowns, cached per cast.
 /// @return Borrowed list, valid until the next change of cast or language.
 const mano_text_list_t *
-mano_script_actor_character_options(mano_script_state_t *view,
-                                    mano_game_t *game);
+mano_script_actor_character_options(const mano_script_state_t *view,
+                                    const mano_game_t *game);
 
 /// The position labels the current number of speakers offers.
 const mano_text_list_t *
-mano_script_actor_position_options(mano_script_state_t *view, size_t actors);
+mano_script_actor_position_options(const mano_script_state_t *view,
+                                   size_t actors);
 
 /// Draws one line's speaker cards, advancing the column cursor in `y`.
 void mano_script_actor_draw_speaker_cards(
-    mano_game_t *game, mano_frame_t *frame, mano_script_state_t *state,
-    mano_script_line_t *line, size_t actors,
-    const mano_script_speaker_card_style_t *style, mano_rect_t content,
-    float *y);
+    const mano_game_t *game, const mano_frame_t *frame,
+    const mano_script_state_t *state, const mano_script_line_t *line,
+    size_t actors, const mano_script_speaker_card_style_t *style,
+    mano_rect_t content, float *y);
 
 #endif // MANO_GAME_UI_SCRIPT_ACTOR_CARDS_H

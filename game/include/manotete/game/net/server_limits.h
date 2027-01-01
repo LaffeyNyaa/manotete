@@ -10,7 +10,7 @@
 /// Per-player scene chat cooldown in milliseconds.
 #define MANO_SERVER_CHAT_COOLDOWN_MS 5000ULL
 
-/// Outbound queue window per peer, bounding ENet memory in flight.
+/// Outbound queue window per peer, bounding transport memory in flight.
 #define MANO_SERVER_SEND_WINDOW_BYTES (512U * 1024U)
 
 /// Backlog at which whole-room snapshots pause for a stalled peer.

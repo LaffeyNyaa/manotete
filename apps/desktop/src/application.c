@@ -26,7 +26,7 @@ struct mano_application {
     mano_command_line_parser_t *parser;
 };
 
-static bool begin_startup(void) {
+static void begin_startup(void) {
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 
@@ -66,8 +66,6 @@ static bool begin_startup(void) {
     mano_log_message_args(MANO_LOG_LEVEL_INFO, "logStartup",
                           MANO_PROJECT_VERSION, SDL_GetPlatform(),
                           language_code != NULL ? language_code : "");
-
-    return migrated;
 }
 
 static int finish_process(const mano_application_t *application, int code) {
@@ -106,13 +104,17 @@ void mano_application_destroy(mano_application_t *application) {
 }
 
 int mano_application_run(mano_application_t *application, int argc,
-                         char *argv[]) {
+                         char *const argv[]) {
     if (application == NULL) {
         return MANO_EXIT_CODE_FAILED;
     }
 
     mano_console_host_attach(application->console);
-    const bool migrated = begin_startup();
+    begin_startup();
+
+    bool migrated = false;
+    (void)mano_pref_migration_run(&migrated);
+
     int result = MANO_EXIT_CODE_NOT_STARTED;
     mano_command_line_t args = {MANO_LAUNCH_MODE_WINDOWED, NULL, false};
 

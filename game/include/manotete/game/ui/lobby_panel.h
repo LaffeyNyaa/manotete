@@ -26,7 +26,7 @@ mano_rect_t mano_lobby_panel_box(const mano_frame_t *frame,
                                  mano_lobby_panel_measure_t measure);
 
 /// Draws the panel face and border faded by `opacity`.
-void mano_lobby_panel_draw(mano_frame_t *frame, mano_rect_t panel,
+void mano_lobby_panel_draw(const mano_frame_t *frame, mano_rect_t panel,
                            float opacity);
 
 #endif // MANO_GAME_UI_LOBBY_PANEL_H

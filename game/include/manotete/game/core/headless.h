@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/core/game.h"
 
 /// A room served from the saved new-game options without a local client, so
@@ -27,8 +28,8 @@ bool mano_headless_server_open(mano_headless_server_t *server,
                                const char *map_query, size_t map_query_size);
 
 /// Advances the room by one frame.
-/// @return False once it closed or a quit arrived.
-bool mano_headless_server_tick(mano_headless_server_t *server);
+/// @return An error once it closed or a quit arrived.
+mano_status_t mano_headless_server_tick(mano_headless_server_t *server);
 
 /// @return True when the room stopped on an error instead of a quit request.
 bool mano_headless_server_failed(const mano_headless_server_t *server);

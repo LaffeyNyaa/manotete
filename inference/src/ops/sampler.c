@@ -19,7 +19,7 @@
 #define MT_PERIOD 397U
 #define MT_SEED_MULTIPLIER 1812433253U
 
-typedef struct mano_sampler_candidate {
+typedef struct {
     int32_t id;
     float logit;
     float p;

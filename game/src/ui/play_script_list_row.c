@@ -13,8 +13,8 @@
 
 #define MANO_PLAY_SCRIPT_STATUS_SIZE 15
 
-bool mano_play_script_list_row_draw(mano_frame_t *frame, mano_widget_id_t id,
-                                    mano_rect_t box,
+bool mano_play_script_list_row_draw(const mano_frame_t *frame,
+                                    mano_widget_id_t id, mano_rect_t box,
                                     mano_play_script_row_texts_t texts,
                                     bool enabled, bool selected,
                                     float opacity) {

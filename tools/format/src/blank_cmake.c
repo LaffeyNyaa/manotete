@@ -23,13 +23,9 @@ static const char *const MANO_STATEMENT_BRANCHES[] = {"elseif", "else"};
 #define MANO_CLOSER_COUNT 5U
 #define MANO_BRANCH_COUNT 2U
 
-typedef enum cmake_mask_state_t {
-    CMAKE_CODE,
-    CMAKE_QUOTED,
-    CMAKE_BRACKET
-} cmake_mask_state_t;
+typedef enum { CMAKE_CODE, CMAKE_QUOTED, CMAKE_BRACKET } cmake_mask_state_t;
 
-typedef struct cmake_scope_t {
+typedef struct {
     unsigned char kind;
     size_t start;
     size_t *heads;
@@ -40,7 +36,7 @@ typedef struct cmake_scope_t {
     size_t branch_capacity;
 } cmake_scope_t;
 
-typedef struct cmake_cursor_t {
+typedef struct {
     cmake_scope_t *stack;
     size_t stack_count;
     size_t stack_capacity;
@@ -231,9 +227,9 @@ static int cmake_enter_construct(const char *line, size_t index,
     return CMAKE_CODE;
 }
 
-static mano_status_t mask_cmake_lines(char **lines, size_t count, char **codes,
-                                      bool *frozen, bool *open_ends,
-                                      bool *literal) {
+static mano_status_t mask_cmake_lines(char *const *lines, size_t count,
+                                      char **codes, bool *frozen,
+                                      bool *open_ends, bool *literal) {
     int state = CMAKE_CODE;
     mano_status_t status = MANO_OK;
     mano_blank_line_buffer_t buffer;

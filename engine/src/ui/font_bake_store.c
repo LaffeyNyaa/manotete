@@ -25,19 +25,19 @@ static const char BAKE_DIRECTORY[] = "cache/fonts";
 
 // The four values one bake save carries; heap-allocated so the worker owns
 // every byte it reads and the cache can release its own entries immediately.
-typedef struct mano_bake_save_job {
+typedef struct {
     mano_baked_glyph_table_t entries;
     char *path;
     char *directory;
     uint64_t fingerprint;
 } mano_bake_save_job_t;
 
-typedef struct mano_stale_file {
+typedef struct {
     char *name;
     int64_t modified;
 } mano_stale_file_t;
 
-typedef struct mano_stale_scan {
+typedef struct {
     const char *directory;
     const char *keep_tail;
     mano_stale_file_t *items;

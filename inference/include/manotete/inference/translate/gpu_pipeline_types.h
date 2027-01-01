@@ -12,7 +12,7 @@
 #include "manotete/inference/ops/weights.h"
 
 /// Device buffers and weight formats of one resident transformer layer.
-typedef struct mano_layer_state {
+typedef struct {
     mano_buffer_id_t attn_norm;
     mano_buffer_id_t attn_q;
     mano_buffer_id_t attn_k;
@@ -36,7 +36,7 @@ typedef struct mano_layer_state {
 } mano_layer_state_t;
 
 /// Device residency of one translation model; the device must outlive it.
-typedef struct mano_gpu_state {
+typedef struct {
     mano_device_t *device;
     mano_layer_state_t *layers;
     uint32_t layer_count;
@@ -47,7 +47,7 @@ typedef struct mano_gpu_state {
 } mano_gpu_state_t;
 
 /// Borrowed dimensions and weights of the loaded translation model.
-typedef struct mano_model_view {
+typedef struct {
     uint32_t n_embd;
     uint32_t n_layer;
     uint32_t n_head;
@@ -67,7 +67,7 @@ typedef struct mano_model_view {
 } mano_model_view_t;
 
 /// Carried buffers of a single forward pass.
-typedef struct mano_pass_state {
+typedef struct {
     bool x_on_gpu;
     uint32_t x_current;
     mano_buffer_id_t positions;

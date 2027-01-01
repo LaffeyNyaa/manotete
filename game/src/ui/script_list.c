@@ -17,7 +17,8 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_list_page.h"
 
-static void mano_script_list_draw_rows(mano_game_t *game, mano_frame_t *frame,
+static void mano_script_list_draw_rows(const mano_game_t *game,
+                                       const mano_frame_t *frame,
                                        mano_rect_t content) {
     const mano_script_list_t *scripts =
         mano_store_scripts(mano_game_data(game));
@@ -84,8 +85,8 @@ static void mano_script_list_draw_rows(mano_game_t *game, mano_frame_t *frame,
 }
 
 static void mano_script_list_draw_modals(const mano_script_editor_host_t *host,
-                                         mano_frame_t *frame,
-                                         mano_script_state_t *state) {
+                                         const mano_frame_t *frame,
+                                         const mano_script_state_t *state) {
     const bool blocked = mano_focus_state_blocked(mano_frame_focus(frame));
 
     mano_script_editor_host_draw_delete(

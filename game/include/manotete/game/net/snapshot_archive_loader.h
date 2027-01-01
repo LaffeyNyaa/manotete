@@ -5,14 +5,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/platform/archive_types.h"
 #include "manotete/game/net/protocol_script_types.h"
 #include "manotete/game/net/snapshot_archive_loader_types.h"
 
 /// Reads the script id from `snapshot.json` bytes, checking its path safety.
-/// @return True when the manifest is well formed and `out` receives the id
+/// @return OK when the manifest is well formed and `out` receives the id
 /// (caller frees it).
-bool mano_snapshot_manifest_id(const uint8_t *bytes, size_t size, char **out);
+mano_status_t mano_snapshot_manifest_id(const uint8_t *bytes, size_t size,
+                                        char **out);
 
 /// Validates one `data/` archive entry, checking rel safety, size limits and
 /// duplicates before recording it in `scan`.

@@ -2,21 +2,23 @@
 #include <string.h>
 
 #include "manotete/engine/core/json.h"
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/net_collections.h"
 #include "manotete/game/net/tool_call_applier.h"
 
-static bool json_string_field(const char *arguments, size_t arguments_size,
-                              const char *name, size_t name_size, char **out) {
+static mano_status_t json_string_field(const char *arguments,
+                                       size_t arguments_size, const char *name,
+                                       size_t name_size, char **out) {
     if (arguments == NULL || name == NULL || out == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     mano_json_t *root = NULL;
 
     if (mano_json_parse(arguments, arguments_size, &root) != MANO_OK ||
         root == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     const mano_json_t *field = mano_json_get(root, name, name_size);
@@ -30,11 +32,11 @@ static bool json_string_field(const char *arguments, size_t arguments_size,
     mano_json_destroy(root);
 
     if (copy == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     *out = copy;
-    return true;
+    return MANO_OK;
 }
 
 char *mano_bot_tool_argument(const char *arguments, size_t arguments_size,

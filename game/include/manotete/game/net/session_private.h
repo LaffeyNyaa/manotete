@@ -5,17 +5,21 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
+#include "manotete/engine/network/host.h"
 #include "manotete/game/net/session.h"
 
-/// Borrowed client ENet host owned by `session`, or NULL.
-void *mano_session_private_client_host(mano_session_t *session);
-
-/// Borrowed server ENet peer owned by `session`, or NULL.
-void *mano_session_private_server_peer(mano_session_t *session);
+/// Borrowed client transport host owned by `session`, or NULL.
+mano_host_t *mano_session_private_client_host(mano_session_t *session);
 
 /// Records the ticks of the last received packet and returns the previous one.
 uint64_t mano_session_private_note_receive(mano_session_t *session,
                                            uint64_t ticks);
+
+/// Dispatches one polled client transport event to the session.
+void mano_session_private_client_event(mano_event_kind_t kind, uint32_t peer,
+                                       uint32_t type, const void *data,
+                                       size_t size, void *user);
 
 /// Updates the stage of `session`.
 void mano_session_private_set_stage(mano_session_t *session,
@@ -25,9 +29,11 @@ void mano_session_private_set_stage(mano_session_t *session,
 void mano_session_private_fail(mano_session_t *session, const char *key,
                                size_t key_size);
 
-/// Starts an ENet connection of the session's client host to `host:port`.
-bool mano_session_private_client_connect(mano_session_t *session,
-                                         const char *host, uint16_t port);
+/// Starts a reliable UDP connection of the session's client host to
+/// `host:port`.
+mano_status_t mano_session_private_client_connect(mano_session_t *session,
+                                                  const char *host,
+                                                  uint16_t port);
 
 /// @return Borrowed server aggregate data owned by `session`, or NULL.
 void *mano_session_private_server_data(mano_session_t *session);

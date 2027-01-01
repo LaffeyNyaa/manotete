@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/online/chat_types.h"
 #include "manotete/game/data/model_types.h"
 #include "manotete/game/data/tone.h"

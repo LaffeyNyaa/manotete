@@ -30,6 +30,9 @@ function(mano_configure_target target)
 
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /utf-8 /permissive- /MP)
+        # The codebase intentionally writes to the CRT's FILE* and strn* family;
+        # silencing the deprecation warnings is a project-wide decision.
+        target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
 
         if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
             # MSVC keeps C11 atomics behind this switch; without it C17 defines

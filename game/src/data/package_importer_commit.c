@@ -1,4 +1,4 @@
-#include <stdbool.h>
+﻿#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -113,11 +113,11 @@ static bool make_commit_dirs(const mano_store_t *data,
     return true;
 }
 
-static bool write_staged(const char *temporary_root,
-                         const mano_package_staging_t *plan) {
+static mano_status_t write_staged(const char *temporary_root,
+                                  const mano_package_staging_t *plan) {
     if (mano_file_io_make_dir(temporary_root, strlen(temporary_root)) !=
         MANO_OK) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     for (size_t index = 0U; index < plan->count; ++index) {
@@ -130,13 +130,13 @@ static bool write_staged(const char *temporary_root,
             !write_bytes(path.text, strlen(path.text), plan->items[index].data,
                          plan->items[index].size)) {
             free(path.text);
-            return false;
+            return MANO_ERR_IO;
         }
 
         free(path.text);
     }
 
-    return true;
+    return MANO_OK;
 }
 
 static bool commit_import(const mano_package_commit_dirs_t *dirs) {
@@ -213,14 +213,14 @@ void mano_package_import_staging_destroy(mano_package_staging_t *plan) {
     *plan = (mano_package_staging_t){0};
 }
 
-bool mano_package_import_make_commit_dirs(const mano_store_t *data,
-                                          const mano_package_slot_t *target,
-                                          const char *id,
-                                          mano_package_commit_dirs_t *dirs) {
+bool mano_package_import_make_commit_dirs(
+    const mano_store_t *data, const mano_package_slot_t *target, const char *id,
+    const mano_package_commit_dirs_t *dirs) {
     return make_commit_dirs(data, target, id, dirs);
 }
 
 bool mano_package_import_commit(const mano_package_commit_dirs_t *dirs,
                                 const mano_package_staging_t *plan) {
-    return write_staged(dirs->temporary_root, plan) && commit_import(dirs);
+    return write_staged(dirs->temporary_root, plan) == MANO_OK &&
+           commit_import(dirs);
 }

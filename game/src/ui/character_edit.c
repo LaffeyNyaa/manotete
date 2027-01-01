@@ -236,7 +236,7 @@ static void draw_character_edit_modals(mano_game_t *game, mano_frame_t *frame,
     mano_character_edit_update_dialogs(game, frame, view);
 }
 
-void mano_character_edit_host_draw(mano_game_t *game) {
+void mano_character_edit_host_draw(const mano_game_t *game) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
     mano_character_t *entry = mano_game_current_character(game);

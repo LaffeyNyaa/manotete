@@ -24,11 +24,11 @@ typedef void (*mano_destroy_fn_t)(struct mano_inference *inference);
 typedef void (*mano_free_fn_t)(void *memory);
 
 /// Loads the translation model into a session that released it earlier.
-typedef bool (*mano_load_translation_fn_t)(struct mano_inference *inference,
-                                           const char *model_path,
-                                           int32_t gpu_layers,
-                                           mano_cancelled_fn_t cancelled,
-                                           void *cancelled_user);
+/// The returned status is the module's own 32-bit enumeration, whose members
+/// match the engine's by ABI contract.
+typedef mano_status_t (*mano_load_translation_fn_t)(
+    struct mano_inference *inference, const char *model_path,
+    int32_t gpu_layers, mano_cancelled_fn_t cancelled, void *cancelled_user);
 
 /// Releases the translation model and reclaims only its own buffers.
 typedef void (*mano_unload_translation_fn_t)(struct mano_inference *inference);
@@ -36,12 +36,12 @@ typedef void (*mano_unload_translation_fn_t)(struct mano_inference *inference);
 /// Translates text into the given language, preferring the supplied terms.
 /// Both texts are NUL-terminated; the session hands the result out
 /// NUL-terminated through `out_text`, or sets it to NULL when there is none.
-typedef bool (*mano_translate_fn_t)(struct mano_inference *inference,
-                                    const char *text,
-                                    const char *target_language,
-                                    const mano_term_t *terms, size_t term_count,
-                                    mano_cancelled_fn_t cancelled,
-                                    void *cancelled_user, char **out_text);
+/// The returned status is the module's own 32-bit enumeration, whose members
+/// match the engine's by ABI contract.
+typedef mano_status_t (*mano_translate_fn_t)(
+    struct mano_inference *inference, const char *text,
+    const char *target_language, const mano_term_t *terms, size_t term_count,
+    mano_cancelled_fn_t cancelled, void *cancelled_user, char **out_text);
 
 /// Routes the module's diagnostic records into the engine's log; a NULL
 /// callback silences them.

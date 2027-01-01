@@ -43,7 +43,7 @@ static const char *file_name(const char *path) {
     return slash != NULL ? slash + 1 : path;
 }
 
-void mano_character_edit_open_tone_modal(mano_game_t *game) {
+void mano_character_edit_open_tone_modal(const mano_game_t *game) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
     mano_character_t *entry = mano_game_current_character(game);
 
@@ -61,7 +61,7 @@ void mano_character_edit_open_tone_modal(mano_game_t *game) {
     editor->tone_modal_open = true;
 }
 
-void mano_character_edit_confirm_tone_modal(mano_game_t *game) {
+void mano_character_edit_confirm_tone_modal(const mano_game_t *game) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
 
     if (!editor->tone_modal_open) {
@@ -77,7 +77,7 @@ void mano_character_edit_confirm_tone_modal(mano_game_t *game) {
     editor->tone_modal_open = false;
 }
 
-void mano_character_edit_close_tone_modal(mano_game_t *game) {
+void mano_character_edit_close_tone_modal(const mano_game_t *game) {
     mano_character_editor_state_t *editor = mano_game_character_editor(game);
 
     if (!editor->tone_modal_open) {
@@ -109,7 +109,8 @@ void mano_character_edit_close_tone_modal(mano_game_t *game) {
     editor->tone_modal_open = false;
 }
 
-void mano_character_edit_draw_tone_field(mano_game_t *game, mano_frame_t *frame,
+void mano_character_edit_draw_tone_field(const mano_game_t *game,
+                                         const mano_frame_t *frame,
                                          mano_rect_t content, float top) {
     const char *label = TR("characterTone");
     const size_t label_size = strlen(label);
@@ -146,7 +147,8 @@ void mano_character_edit_draw_tone_field(mano_game_t *game, mano_frame_t *frame,
     }
 }
 
-void mano_character_edit_draw_tone_modal(mano_game_t *game, mano_frame_t *frame,
+void mano_character_edit_draw_tone_modal(const mano_game_t *game,
+                                         const mano_frame_t *frame,
                                          float opacity, bool interactive) {
     mano_character_t *entry = mano_game_current_character(game);
 
@@ -330,8 +332,8 @@ cleanup:
     mano_dialog_window_destroy(shell);
 }
 
-void mano_character_edit_draw_edit_message(mano_game_t *game,
-                                           mano_frame_t *frame,
+void mano_character_edit_draw_edit_message(const mano_game_t *game,
+                                           const mano_frame_t *frame,
                                            mano_rect_t content, float top) {
     const char *message = mano_game_character_editor(game)->message;
 

@@ -24,7 +24,7 @@ static bool set_owned_text(char **slot, const char *text, size_t size) {
     return mano_ui_text_replace(slot, text, size);
 }
 
-void mano_server_address_dialog_draw_add_error(mano_frame_t *frame,
+void mano_server_address_dialog_draw_add_error(const mano_frame_t *frame,
                                                const mano_join_state_t *view,
                                                mano_rect_t box, float opacity) {
     const char *error = view->add_error != NULL ? view->add_error : "";
@@ -43,7 +43,7 @@ void mano_server_address_dialog_draw_add_error(mano_frame_t *frame,
 }
 
 mano_server_edit_t
-mano_server_address_dialog_submit_address(mano_game_t *game,
+mano_server_address_dialog_submit_address(const mano_game_t *game,
                                           mano_join_state_t *view) {
     const char *address =
         view->add_address.data != NULL ? view->add_address.data : "";

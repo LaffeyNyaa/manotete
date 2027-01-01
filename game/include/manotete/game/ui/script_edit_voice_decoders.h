@@ -9,6 +9,6 @@ typedef struct mano_script_state mano_script_state_t;
 /// decodes instead of leaving the thread detached.
 /// @return The decoders of `state`, or NULL when they cannot be allocated.
 mano_background_task_set_t *
-mano_script_edit_voice_decoders_of(mano_script_state_t *state);
+mano_script_edit_voice_decoders_of(const mano_script_state_t *state);
 
 #endif // MANO_GAME_UI_SCRIPT_EDIT_VOICE_DECODERS_H

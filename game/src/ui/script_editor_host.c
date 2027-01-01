@@ -17,7 +17,7 @@ struct mano_script_editor_host {
 };
 
 void mano_script_editor_host_destroy_preview_voice_job(
-    mano_script_preview_voice_job_t *job) {
+    const mano_script_preview_voice_job_t *job) {
     if (job == NULL) {
         return;
     }
@@ -29,7 +29,7 @@ void mano_script_editor_host_destroy_preview_voice_job(
 
 void mano_script_editor_host_set_preview_voice_job(
     const mano_script_editor_host_t *host,
-    mano_script_preview_voice_job_t *job) {
+    const mano_script_preview_voice_job_t *job) {
     if (host == NULL) {
         mano_script_editor_host_destroy_preview_voice_job(job);
         return;

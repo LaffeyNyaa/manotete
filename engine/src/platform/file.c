@@ -75,7 +75,7 @@ mano_status_t mano_file_stream_read_at(mano_file_stream_t *stream,
         return MANO_ERR_RANGE;
     }
 
-    if (!mano_file_api_seek(stream->stream, offset)) {
+    if (mano_file_api_seek(stream->stream, offset) != MANO_OK) {
         return MANO_ERR_IO;
     }
 

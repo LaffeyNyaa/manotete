@@ -6,7 +6,7 @@
 #include "manotete/engine/gpu/renderer_types.h"
 
 /// One live texture's renderer-side identity and its backend view handle.
-typedef struct mano_texture_slot {
+typedef struct {
     mano_texture_id_t id;
     uintptr_t handle;
     int width;

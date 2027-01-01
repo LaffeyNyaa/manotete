@@ -20,20 +20,23 @@ typedef struct mano_scene_field_geometry {
 } mano_scene_field_geometry_t;
 
 /// Advances the preview and adjacent-dialog fades and syncs a scene switch.
-void mano_scene_edit_prepare(mano_game_t *game, mano_frame_t *frame,
-                             mano_scene_state_t *view,
-                             mano_map_editor_state_t *editor, bool *blocking);
+void mano_scene_edit_prepare(const mano_game_t *game, const mano_frame_t *frame,
+                             const mano_scene_state_t *view,
+                             const mano_map_editor_state_t *editor,
+                             bool *blocking);
 
 /// Handles Escape and the page header navigation back to the map editor.
-void mano_scene_edit_navigation(mano_game_t *game, mano_frame_t *frame,
+void mano_scene_edit_navigation(const mano_game_t *game,
+                                const mano_frame_t *frame,
                                 mano_scene_state_t *view,
                                 mano_map_editor_state_t *editor, bool blocking);
 
 /// Draws the form rows of the scene editor inside the scroll region.
-void mano_scene_edit_draw_fields(mano_game_t *game, mano_frame_t *frame,
-                                 mano_scene_state_t *view, mano_map_t *map_data,
-                                 mano_scene_t *item,
+void mano_scene_edit_draw_fields(const mano_game_t *game,
+                                 const mano_frame_t *frame,
+                                 const mano_scene_state_t *view,
+                                 const mano_map_t *map_data, mano_scene_t *item,
                                  const mano_scene_field_geometry_t *geometry,
-                                 mano_panel_block_t *covered);
+                                 const mano_panel_block_t *covered);
 
 #endif // MANO_GAME_UI_SCENE_EDIT_H

@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/protocol_item_types.h"

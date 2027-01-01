@@ -43,11 +43,11 @@ static void log_result_failed(const char *key, HRESULT result) {
     mano_log_message_args(MANO_LOG_LEVEL_ERROR, key, (unsigned int)result);
 }
 
-bool mano_d3d11_capture_resources_create_color(
+mano_status_t mano_d3d11_capture_resources_create_color(
     ID3D11Device *device, mano_pixel_size_t size, ID3D11Texture2D **color,
     ID3D11RenderTargetView **target) {
     if (device == NULL || color == NULL || target == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     D3D11_TEXTURE2D_DESC texture = capture_texture_description(size);
@@ -60,7 +60,7 @@ bool mano_d3d11_capture_resources_create_color(
     if (FAILED(device->lpVtbl->CreateTexture2D(device, &texture, NULL,
                                                &created))) {
         log_texture_failed(size);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     ID3D11RenderTargetView *view = NULL;
@@ -73,19 +73,19 @@ bool mano_d3d11_capture_resources_create_color(
                           result);
 
         MANO_D3D11_RELEASE(created);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     *color = created;
     *target = view;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_d3d11_capture_resources_create_depth_stencil(
+mano_status_t mano_d3d11_capture_resources_create_depth_stencil(
     ID3D11Device *device, mano_pixel_size_t size, ID3D11Texture2D **texture,
     ID3D11DepthStencilView **view) {
     if (device == NULL || texture == NULL || view == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     D3D11_TEXTURE2D_DESC description = capture_texture_description(size);
@@ -100,7 +100,7 @@ bool mano_d3d11_capture_resources_create_depth_stencil(
         mano_log_message(MANO_LOG_LEVEL_ERROR,
                          mano_i18n_embedded_key_logStencilTextureFailed);
 
-        return false;
+        return MANO_ERR_STATE;
     }
 
     // The window frame clears stencil, so the capture target carries the same
@@ -119,19 +119,18 @@ bool mano_d3d11_capture_resources_create_depth_stencil(
                          mano_i18n_embedded_key_logDepthStencilViewFailed);
 
         MANO_D3D11_RELEASE(created);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     *texture = created;
     *view = created_view;
-    return true;
+    return MANO_OK;
 }
 
-bool mano_d3d11_capture_resources_create_staging(ID3D11Device *device,
-                                                 mano_pixel_size_t size,
-                                                 ID3D11Texture2D **staging) {
+mano_status_t mano_d3d11_capture_resources_create_staging(
+    ID3D11Device *device, mano_pixel_size_t size, ID3D11Texture2D **staging) {
     if (device == NULL || staging == NULL) {
-        return false;
+        return MANO_ERR_INVALID;
     }
 
     D3D11_TEXTURE2D_DESC texture = capture_texture_description(size);
@@ -144,11 +143,11 @@ bool mano_d3d11_capture_resources_create_staging(ID3D11Device *device,
     if (FAILED(device->lpVtbl->CreateTexture2D(device, &texture, NULL,
                                                &created))) {
         log_texture_failed(size);
-        return false;
+        return MANO_ERR_STATE;
     }
 
     *staging = created;
-    return true;
+    return MANO_OK;
 }
 
 #else

@@ -20,7 +20,7 @@
 #include "manotete/engine/ui/text_layout.h"
 #include "manotete/engine/ui/widget_common.h"
 
-typedef struct mano_key_context {
+typedef struct {
     mano_text_area_editor_t *editor;
     mano_frame_t *frame;
     mano_surface_painter_t *painter;
@@ -292,7 +292,8 @@ static void key_delete(const mano_key_context_t *ctx) {
 
 static void insert_typed_text(const mano_key_context_t *ctx,
                               const char *incoming, size_t incoming_size) {
-    if (!mano_text_area_editor_insert(ctx->editor, incoming, incoming_size)) {
+    if (mano_text_area_editor_insert(ctx->editor, incoming, incoming_size) !=
+        MANO_OK) {
         return;
     }
 
@@ -309,9 +310,10 @@ static void key_select_all(const mano_key_context_t *ctx) {
 }
 
 static void key_copy_or_cut(const mano_key_context_t *ctx, bool cut) {
-    if (!mano_text_edit_buffer_copy_selection(
+    if (mano_text_edit_buffer_copy_selection(
             ctx->session->text->data, ctx->session->text->size,
-            ctx->session->state->caret, ctx->session->state->anchor)) {
+            ctx->session->state->caret,
+            ctx->session->state->anchor) != MANO_OK) {
         return;
     }
 

@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/gpu/renderer_types.h"
 
 // The COM interfaces are forward-declared for their pointer types; their
@@ -29,11 +30,10 @@ typedef struct ID3D11Texture2D ID3D11Texture2D;
 /// @param size Pixel size of the capture target; both sides must be positive.
 /// @param color Receives the colour texture on success.
 /// @param target Receives the render target view created for `color`.
-/// @return False when the device rejects either resource.
-bool mano_d3d11_capture_resources_create_color(ID3D11Device *device,
-                                               mano_pixel_size_t size,
-                                               ID3D11Texture2D **color,
-                                               ID3D11RenderTargetView **target);
+/// @return OK, or ERR_STATE when the device rejects either resource.
+mano_status_t mano_d3d11_capture_resources_create_color(
+    ID3D11Device *device, mano_pixel_size_t size, ID3D11Texture2D **color,
+    ID3D11RenderTargetView **target);
 
 /// Creates the depth-stencil texture and its view, in the same formats the
 /// window path clears.
@@ -41,8 +41,8 @@ bool mano_d3d11_capture_resources_create_color(ID3D11Device *device,
 /// @param size Pixel size of the capture target; both sides must be positive.
 /// @param texture Receives the depth-stencil texture on success.
 /// @param view Receives the depth-stencil view created for `texture`.
-/// @return False when the device rejects either resource.
-bool mano_d3d11_capture_resources_create_depth_stencil(
+/// @return OK, or ERR_STATE when the device rejects either resource.
+mano_status_t mano_d3d11_capture_resources_create_depth_stencil(
     ID3D11Device *device, mano_pixel_size_t size, ID3D11Texture2D **texture,
     ID3D11DepthStencilView **view);
 
@@ -50,10 +50,9 @@ bool mano_d3d11_capture_resources_create_depth_stencil(
 /// @param device Device the texture is created on; must not be NULL.
 /// @param size Pixel size of the capture target; both sides must be positive.
 /// @param staging Receives the staging texture on success.
-/// @return False when the device rejects the texture.
-bool mano_d3d11_capture_resources_create_staging(ID3D11Device *device,
-                                                 mano_pixel_size_t size,
-                                                 ID3D11Texture2D **staging);
+/// @return OK, or ERR_STATE when the device rejects the texture.
+mano_status_t mano_d3d11_capture_resources_create_staging(
+    ID3D11Device *device, mano_pixel_size_t size, ID3D11Texture2D **staging);
 
 #endif // defined(_WIN32)
 

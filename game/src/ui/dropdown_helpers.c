@@ -1,4 +1,4 @@
-#include "manotete/game/ui/dropdown_helpers.h"
+﻿#include "manotete/game/ui/dropdown_helpers.h"
 
 #include <string.h>
 
@@ -40,20 +40,21 @@ int mano_dropdown_state_index(const mano_dropdown_state_t *state) {
     return state != NULL && state->has_selected ? (int)state->selected : -1;
 }
 
-void mano_dropdown_field_value(mano_frame_t *frame, mano_widget_id_t id,
+void mano_dropdown_field_value(const mano_frame_t *frame, mano_widget_id_t id,
                                mano_rect_t value_box, const char *shown,
-                               size_t shown_size, mano_dropdown_state_t *state,
-                               bool enabled, float opacity) {
+                               size_t shown_size,
+                               const mano_dropdown_state_t *state, bool enabled,
+                               float opacity) {
     mano_dropdown_widget_button(mano_frame_dropdowns(frame), id, value_box,
                                 shown, shown_size, &state->open, enabled,
                                 opacity);
 }
 
-int mano_dropdown_animate(mano_frame_t *frame, mano_widget_id_t id,
+int mano_dropdown_animate(const mano_frame_t *frame, mano_widget_id_t id,
                           mano_rect_t value_box, const char *const *options,
                           size_t count, mano_dropdown_state_t *state,
                           mano_dropdown_before_panel_fn before_panel,
-                          void *user, float opacity) {
+                          const void *user, float opacity) {
     if (count == 0 || options == NULL) {
         return -1;
     }
@@ -104,7 +105,7 @@ int mano_dropdown_animate(mano_frame_t *frame, mano_widget_id_t id,
     return picked;
 }
 
-void mano_dropdown_field_draw(mano_frame_t *frame,
+void mano_dropdown_field_draw(const mano_frame_t *frame,
                               const mano_dropdown_field_spec_t *spec) {
     if (frame == NULL || spec == NULL || spec->state == NULL) {
         return;
@@ -162,7 +163,7 @@ void mano_dropdown_field_draw(mano_frame_t *frame,
     }
 }
 
-void mano_dropdown_field(mano_frame_t *frame, mano_widget_id_t id,
+void mano_dropdown_field(const mano_frame_t *frame, mano_widget_id_t id,
                          mano_rect_t value_box, const char *const *options,
                          size_t count, mano_dropdown_state_t *state,
                          mano_dropdown_pick_fn on_pick, void *pick_user,

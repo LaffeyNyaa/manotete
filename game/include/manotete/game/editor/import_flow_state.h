@@ -18,7 +18,7 @@ struct mano_import_flow {
 /// Helpers shared between target resolution and result application.
 void mano_import_spec_destroy(mano_import_target_spec_t *spec);
 
-void mano_import_show_error(mano_game_t *owner, const char *reason);
+void mano_import_show_error(const mano_game_t *owner, const char *reason);
 const char *mano_import_file_name(const char *path);
 
 const char *mano_import_join_literal(char **out, const char *left,

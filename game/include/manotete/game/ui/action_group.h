@@ -23,7 +23,7 @@ mano_action_group_t mano_action_group_default(void);
 /// Computes the shared button width and fold column count for `count` labels
 /// laid out across `content`.
 mano_action_group_t mano_measure_action_group(
-    mano_frame_t *frame, mano_rect_t content, const char *const *labels,
+    const mano_frame_t *frame, mano_rect_t content, const char *const *labels,
     size_t count, mano_button_metrics_t metrics, float gap, float row_height);
 
 /// @return The vertical space a `group` holding `count` buttons needs folded.

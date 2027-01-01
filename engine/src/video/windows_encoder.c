@@ -30,7 +30,7 @@
 
 static const int64_t ENCODER_TIME_BASE = 10000000;
 
-typedef struct windows_encoder_state {
+typedef struct {
     IMFSinkWriter *writer;
     IMFByteStream *stream;
     DWORD video_stream;
@@ -94,11 +94,13 @@ static void remove_output(const windows_encoder_state *state) {
     }
 }
 
-static bool fail(mano_encoder_t *encoder, mano_encoder_failure_t failure) {
-    return mano_encoder_record_error(encoder, failure);
+static mano_status_t fail(mano_encoder_t *encoder,
+                          mano_encoder_failure_t failure) {
+    mano_encoder_record_error(encoder, failure);
+    return MANO_ERR_IO;
 }
 
-static bool create_video_stream(windows_encoder_state *state) {
+static mano_status_t create_video_stream(windows_encoder_state *state) {
     const mano_mf_video_mode_t mode = {state->width, state->height,
                                        state->frame_rate};
 
@@ -115,9 +117,11 @@ static bool create_video_stream(windows_encoder_state *state) {
         goto cleanup;
     }
 
-    if (!mano_mf_media_type_create_video(output, &MFVideoFormat_H264, mode) ||
-        !mano_mf_media_type_set_uint32(output, &MF_MT_AVG_BITRATE,
-                                       (UINT32)mano_bitrate(profile))) {
+    if (mano_mf_media_type_create_video(output, &MFVideoFormat_H264, mode) !=
+            MANO_OK ||
+        mano_mf_media_type_set_uint32(output, &MF_MT_AVG_BITRATE,
+                                      (UINT32)mano_bitrate(profile)) !=
+            MANO_OK) {
         goto cleanup;
     }
 
@@ -127,7 +131,7 @@ static bool create_video_stream(windows_encoder_state *state) {
         goto cleanup;
     }
 
-    if (!mano_mf_media_type_create_video_input(input, mode)) {
+    if (mano_mf_media_type_create_video_input(input, mode) != MANO_OK) {
         goto cleanup;
     }
 
@@ -144,10 +148,10 @@ cleanup:
     mano_mf_media_type_destroy(input);
 
     mano_mf_media_type_destroy(output);
-    return created;
+    return created ? MANO_OK : MANO_ERR_IO;
 }
 
-static bool create_audio_stream(windows_encoder_state *state) {
+static mano_status_t create_audio_stream(windows_encoder_state *state) {
     mano_mf_media_type_t *const output = mano_mf_media_type_create();
 
     mano_mf_media_type_t *const input = mano_mf_media_type_create();
@@ -158,7 +162,7 @@ static bool create_audio_stream(windows_encoder_state *state) {
         goto cleanup;
     }
 
-    if (!mano_mf_media_type_create_audio_output(output)) {
+    if (mano_mf_media_type_create_audio_output(output) != MANO_OK) {
         goto cleanup;
     }
 
@@ -168,7 +172,7 @@ static bool create_audio_stream(windows_encoder_state *state) {
         goto cleanup;
     }
 
-    if (!mano_mf_media_type_create_audio_input(input)) {
+    if (mano_mf_media_type_create_audio_input(input) != MANO_OK) {
         goto cleanup;
     }
 
@@ -185,16 +189,16 @@ cleanup:
     mano_mf_media_type_destroy(input);
 
     mano_mf_media_type_destroy(output);
-    return created;
+    return created ? MANO_OK : MANO_ERR_IO;
 }
 
-static bool create_output(windows_encoder_state *state) {
+static mano_status_t create_output(windows_encoder_state *state) {
     IMFAttributes *attributes = NULL;
     wchar_t *native = widen_path(state->path);
     bool created = false;
 
     if (native == NULL) {
-        return false;
+        return MANO_ERR_IO;
     }
 
     if (FAILED(MFCreateFile(MF_ACCESSMODE_READWRITE,
@@ -220,7 +224,8 @@ static bool create_output(windows_encoder_state *state) {
         goto cleanup;
     }
 
-    if (!create_video_stream(state) || !create_audio_stream(state)) {
+    if (create_video_stream(state) != MANO_OK ||
+        create_audio_stream(state) != MANO_OK) {
         goto cleanup;
     }
 
@@ -234,7 +239,7 @@ cleanup:
     MANO_MF_COM_RELEASE(attributes);
 
     free(native);
-    return created;
+    return created ? MANO_OK : MANO_ERR_IO;
 }
 
 static void *windows_create(void) {
@@ -255,8 +260,8 @@ static void windows_destroy(void *platform) {
 
 static int64_t windows_time_base(void) { return ENCODER_TIME_BASE; }
 
-static bool windows_do_open(mano_encoder_t *encoder, void *platform,
-                            const mano_encoder_config_t *settings) {
+static mano_status_t windows_do_open(mano_encoder_t *encoder, void *platform,
+                                     const mano_encoder_config_t *settings) {
     windows_encoder_state *state = platform;
 
     state->width = settings->width;
@@ -280,17 +285,18 @@ static bool windows_do_open(mano_encoder_t *encoder, void *platform,
         return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
     }
 
-    if (!create_output(state)) {
+    if (create_output(state) != MANO_OK) {
         release_output(state);
         remove_output(state);
         return fail(encoder, MANO_ENCODER_FAILURE_OPEN_FAILED);
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool windows_do_write_video(mano_encoder_t *encoder, void *platform,
-                                   const mano_frame_request_t *frame) {
+static mano_status_t windows_do_write_video(mano_encoder_t *encoder,
+                                            void *platform,
+                                            const mano_frame_request_t *frame) {
     windows_encoder_state *state = platform;
 
     if (!state->video_ready || state->writer == NULL || frame == NULL ||
@@ -339,7 +345,7 @@ static bool windows_do_write_video(mano_encoder_t *encoder, void *platform,
     const mano_mf_sample_request_t request = {
         state->video_stream, byte_count, frame->timestamp, frame->duration};
 
-    written = mano_mf_sample_write(sample, state->writer, &request);
+    written = mano_mf_sample_write(sample, state->writer, &request) == MANO_OK;
 
 cleanup:
     mano_mf_sample_destroy(sample);
@@ -348,11 +354,12 @@ cleanup:
         return fail(encoder, MANO_ENCODER_FAILURE_VIDEO_FAILED);
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool windows_do_write_audio(mano_encoder_t *encoder, void *platform,
-                                   const int16_t *pcm, size_t frames) {
+static mano_status_t windows_do_write_audio(mano_encoder_t *encoder,
+                                            void *platform, const int16_t *pcm,
+                                            size_t frames) {
     windows_encoder_state *state = platform;
 
     if (!state->audio_ready || state->writer == NULL || pcm == NULL) {
@@ -393,7 +400,7 @@ static bool windows_do_write_audio(mano_encoder_t *encoder, void *platform,
     const mano_mf_sample_request_t request = {state->audio_stream, byte_count,
                                               start, duration};
 
-    written = mano_mf_sample_write(sample, state->writer, &request);
+    written = mano_mf_sample_write(sample, state->writer, &request) == MANO_OK;
 
 cleanup:
     mano_mf_sample_destroy(sample);
@@ -402,10 +409,11 @@ cleanup:
         return fail(encoder, MANO_ENCODER_FAILURE_AUDIO_FAILED);
     }
 
-    return true;
+    return MANO_OK;
 }
 
-static bool windows_do_finish(mano_encoder_t *encoder, void *platform) {
+static mano_status_t windows_do_finish(mano_encoder_t *encoder,
+                                       void *platform) {
     windows_encoder_state *state = platform;
 
     if (state->writer == NULL) {
@@ -424,10 +432,10 @@ static bool windows_do_finish(mano_encoder_t *encoder, void *platform) {
         mano_encoder_error(encoder) != MANO_ENCODER_FAILURE_NONE) {
         (void)fail(encoder, MANO_ENCODER_FAILURE_FINISH_FAILED);
         remove_output(state);
-        return false;
+        return MANO_ERR_IO;
     }
 
-    return true;
+    return MANO_OK;
 }
 
 static void windows_do_cancel(mano_encoder_t *encoder, void *platform) {

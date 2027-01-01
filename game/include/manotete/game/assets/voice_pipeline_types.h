@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/assets/voice_types.h"
 
 #define MANO_ASSET_VOICE_REQUEST_CAPACITY 8U
@@ -34,8 +35,8 @@ void mano_asset_voice_request_init(mano_asset_voice_request_t *request);
 void mano_asset_voice_request_destroy(mano_asset_voice_request_t *request);
 
 /// Copies `submission` into an owned request.
-/// @return True on success, false on allocation failure.
-bool mano_asset_voice_request_from_submission(
+/// @return OK on success, an error on allocation failure.
+mano_status_t mano_asset_voice_request_from_submission(
     mano_asset_voice_request_t *request,
     const mano_asset_voice_submission_t *submission);
 

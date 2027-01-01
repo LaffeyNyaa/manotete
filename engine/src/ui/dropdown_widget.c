@@ -41,17 +41,17 @@ static const float ARROW_WIDTH = 30.0F;
 // covers, so no obscure symbol reaches the atlas.
 static const char DROPDOWN_ARROW[] = "\xE2\x96\xBC";
 
-typedef struct visible_rows {
+typedef struct {
     size_t begin;
     size_t end;
 } visible_rows;
 
-typedef struct dropdown_fade {
+typedef struct {
     float reveal;
     float opacity;
 } dropdown_fade;
 
-typedef struct dropdown_view {
+typedef struct {
     mano_rect_t panel;
     mano_rect_t inner;
     mano_scroll_metrics_t metrics;
@@ -60,14 +60,14 @@ typedef struct dropdown_view {
     float row_width;
 } dropdown_view;
 
-typedef struct dropdown_row_geometry {
+typedef struct {
     mano_rect_t row;
     mano_rect_t visible_row;
     mano_corners_t highlight_radius;
     bool painted;
 } dropdown_row_geometry;
 
-typedef struct dropdown_row_context {
+typedef struct {
     mano_rect_t inner;
     visible_rows rows;
     float offset;

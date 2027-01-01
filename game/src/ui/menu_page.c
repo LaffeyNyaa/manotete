@@ -1,4 +1,4 @@
-#include "manotete/game/ui/menu_page.h"
+﻿#include "manotete/game/ui/menu_page.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -83,7 +83,7 @@ void mano_menu_page_enter_recordings(mano_game_t *game) {
     mano_game_set_screen(game, MANO_SCREEN_RECORDING_MANAGER);
 }
 
-void mano_menu_page_draw_column(mano_game_t *game, mano_widget_id_t id,
+void mano_menu_page_draw_column(const mano_game_t *game, mano_widget_id_t id,
                                 mano_rect_t view,
                                 const mano_menu_page_entry_t *rows,
                                 size_t row_count) {
@@ -165,7 +165,8 @@ static mano_texture_id_t repository_icon(mano_game_t *game) {
     return *icon;
 }
 
-void mano_menu_page_draw_repository_link(mano_game_t *game, const char *version,
+void mano_menu_page_draw_repository_link(const mano_game_t *game,
+                                         const char *version,
                                          size_t version_size,
                                          const mano_text_style_t *style) {
     mano_frame_t *frame = mano_context_frame(mano_game_ui(game));

@@ -14,9 +14,10 @@
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/server_panel.h"
 
-void mano_play_view_draw_server_table(mano_play_view_t *view, mano_game_t *game,
-                                      mano_frame_t *frame, mano_rect_t body,
-                                      float opacity) {
+void mano_play_view_draw_server_table(mano_play_view_t *view,
+                                      const mano_game_t *game,
+                                      const mano_frame_t *frame,
+                                      mano_rect_t body, float opacity) {
     (void)view;
     const mano_play_room_t *room = mano_game_active_play_room_const(game);
 
@@ -128,9 +129,9 @@ void mano_play_view_draw_server(mano_play_view_t *view, mano_game_t *game,
 }
 
 void mano_play_view_draw_admin_entries(
-    mano_play_view_t *view, mano_frame_t *frame, const mano_play_room_t *room,
-    mano_play_room_driver_t *driver, mano_rect_t body,
-    mano_play_admin_column_metrics_t metrics) {
+    mano_play_view_t *view, const mano_frame_t *frame,
+    const mano_play_room_t *room, const mano_play_room_driver_t *driver,
+    mano_rect_t body, mano_play_admin_column_metrics_t metrics) {
     const float next_y = mano_server_panel_draw_common_admin_buttons(
         frame, mano_play_view_state(view), room, body, metrics);
 

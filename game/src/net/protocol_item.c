@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/game/net/wire_writer.h"
 
 static char *copy_wire_text(const char *field, size_t capacity) {

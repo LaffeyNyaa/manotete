@@ -37,7 +37,7 @@ static uint64_t hash_u32(uint64_t hash, uint32_t value) {
     return hash;
 }
 
-uint64_t mano_map_canvas_meta_source_hash(mano_game_t *game,
+uint64_t mano_map_canvas_meta_source_hash(const mano_game_t *game,
                                           const mano_map_t *map_data) {
     uint64_t hash = 2166136261U;
     hash = hash_text(hash, map_data->name);
@@ -139,8 +139,8 @@ static mano_rect_t canvas_box(const mano_canvas_camera_t *camera, float x,
     };
 }
 
-void mano_map_canvas_draw_arrow(mano_frame_t *frame, mano_rect_t box, int step,
-                                mano_color_t tint) {
+void mano_map_canvas_draw_arrow(const mano_frame_t *frame, mano_rect_t box,
+                                int step, mano_color_t tint) {
     const int rows = box.h >= 1.0F ? (int)lroundf(box.h) : 1;
     const float row_height = box.h / (float)rows;
 
@@ -182,7 +182,8 @@ static bool same_segment(const mano_link_segment_t *left,
            left->faint == right->faint;
 }
 
-void mano_map_canvas_sync_lines(mano_frame_t *frame, mano_map_state_t *view,
+void mano_map_canvas_sync_lines(const mano_frame_t *frame,
+                                mano_map_state_t *view,
                                 const mano_link_segment_t *segments,
                                 size_t segment_count) {
     bool *matched = calloc(segment_count, sizeof(*matched));
@@ -255,7 +256,7 @@ void mano_map_canvas_sync_lines(mano_frame_t *frame, mano_map_state_t *view,
     free(matched);
 }
 
-void mano_map_canvas_draw_links(mano_frame_t *frame,
+void mano_map_canvas_draw_links(const mano_frame_t *frame,
                                 const mano_map_state_t *view,
                                 const mano_canvas_camera_t *camera) {
     const mano_color_t solid = mano_color_rgb(0x6F6F7AU, 0x99U);
@@ -294,7 +295,8 @@ void mano_map_canvas_draw_links(mano_frame_t *frame,
     }
 }
 
-void mano_map_canvas_draw_scene_card(mano_game_t *game, mano_frame_t *frame,
+void mano_map_canvas_draw_scene_card(const mano_game_t *game,
+                                     const mano_frame_t *frame,
                                      const mano_scene_t *item,
                                      const mano_link_card_t *place,
                                      const mano_canvas_camera_t *camera,

@@ -10,7 +10,7 @@
 /// into one POD instead of three adjacent arguments. A zero block with `data`
 /// NULL and a zero capacity is a valid empty text; an edit that cannot grow it
 /// fails without touching it.
-typedef struct mano_text_buffer {
+typedef struct {
     char *data;
 
     /// Byte length of the text, excluding the NUL terminator.

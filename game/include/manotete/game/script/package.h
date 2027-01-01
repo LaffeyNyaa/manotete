@@ -53,7 +53,7 @@ mano_script_package_result_t mano_script_package_stage_import(
 /// @param imported_id Receives the owned script id on success.
 /// @return Outcome; the caller releases `error` and `*imported_id`.
 mano_script_package_result_t
-mano_script_package_import(mano_store_t *data, const char *package_path,
+mano_script_package_import(const mano_store_t *data, const char *package_path,
                            size_t package_path_size, char **imported_id);
 
 #endif // MANO_GAME_SCRIPT_PACKAGE_H

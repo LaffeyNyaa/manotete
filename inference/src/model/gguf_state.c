@@ -27,7 +27,7 @@ static const uint64_t SCALAR_SIZES[13] = {
 
 // Indexed by GGML storage type id, in numeric order. A zero block size marks
 // a type without a known block layout, which this build cannot decode.
-typedef struct gguf_type_entry {
+typedef struct {
     uint64_t block_elements;
     uint64_t block_bytes;
 } gguf_type_entry;
@@ -144,20 +144,19 @@ void mano_gguf_reader_text(mano_gguf_reader_t *reader, char **text,
     *size = (size_t)length;
 }
 
-bool mano_gguf_reader_type(mano_gguf_reader_t *reader, mano_gguf_type_t *out) {
+void mano_gguf_reader_type(mano_gguf_reader_t *reader, mano_gguf_type_t *out) {
     const uint32_t raw = mano_gguf_reader_u32(reader);
 
     if (reader->status != MANO_OK) {
-        return false;
+        return;
     }
 
     if (raw > (uint32_t)MANO_GGUF_TYPE_FLOAT64) {
         reader->status = MANO_ERR_PARSE;
-        return false;
+        return;
     }
 
     *out = (mano_gguf_type_t)raw;
-    return true;
 }
 
 void mano_gguf_reader_value_clear(mano_gguf_value_t *value) {
@@ -359,7 +358,9 @@ static void value_read_array(mano_gguf_reader_t *reader, uint32_t depth,
 
     value->type = MANO_GGUF_TYPE_ARRAY;
 
-    if (!mano_gguf_reader_type(reader, &value->element_type)) {
+    mano_gguf_reader_type(reader, &value->element_type);
+
+    if (reader->status != MANO_OK) {
         return;
     }
 

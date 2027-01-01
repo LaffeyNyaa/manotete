@@ -17,10 +17,9 @@ typedef struct mano_playback_audio mano_playback_audio_t;
 
 /// Creates the audio track; `workers` must outlive it, `audio` may be NULL to
 /// disable voice output while decoding and scheduling still work.
-mano_playback_audio_t *mano_playback_audio_create(mano_task_pool_t *workers,
-                                                  mano_audio_t *audio,
-                                                  const char *directory,
-                                                  size_t directory_size);
+mano_playback_audio_t *
+mano_playback_audio_create(const mano_task_pool_t *workers, mano_audio_t *audio,
+                           const char *directory, size_t directory_size);
 
 /// Releases the track and stops the voices it started; NULL is a no-op.
 void mano_playback_audio_destroy(mano_playback_audio_t *audio);

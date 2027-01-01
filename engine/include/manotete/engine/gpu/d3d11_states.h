@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "manotete/engine/core/status.h"
 #include "manotete/engine/gpu/backend_types.h"
 #include "manotete/engine/gpu/renderer_types.h"
 
@@ -31,10 +32,10 @@ void mano_d3d11_states_destroy(mano_d3d11_states_t *states);
 
 /// Creates every render object on `device` and binds the ones the pipeline
 /// needs on `context`; neither is owned here.
-/// @return True when every render object was created.
-bool mano_d3d11_states_initialize(mano_d3d11_states_t *states,
-                                  ID3D11Device *device,
-                                  ID3D11DeviceContext *context);
+/// @return OK, or ERR_STATE when any render object cannot be created.
+mano_status_t mano_d3d11_states_initialize(mano_d3d11_states_t *states,
+                                           ID3D11Device *device,
+                                           ID3D11DeviceContext *context);
 
 /// Binds the framebuffers of the current frame for drawing.
 void mano_d3d11_states_apply_frame(mano_d3d11_states_t *states,
@@ -43,10 +44,12 @@ void mano_d3d11_states_apply_frame(mano_d3d11_states_t *states,
                                    mano_pixel_size_t surface);
 
 /// Uploads interleaved vertex and index stream data for one frame.
-/// @return False when either dynamic buffer cannot be mapped.
-bool mano_d3d11_states_upload_stream(mano_d3d11_states_t *states,
-                                     const void *vertices, size_t vertex_bytes,
-                                     const void *indices, size_t index_bytes);
+/// @return OK, or ERR_STATE when either dynamic buffer cannot be mapped.
+mano_status_t mano_d3d11_states_upload_stream(mano_d3d11_states_t *states,
+                                              const void *vertices,
+                                              size_t vertex_bytes,
+                                              const void *indices,
+                                              size_t index_bytes);
 
 /// Selects the pipeline and its per-frame screen size.
 void mano_d3d11_states_use_pipeline(mano_d3d11_states_t *states,
@@ -88,13 +91,13 @@ uintptr_t mano_d3d11_states_texture_create(mano_d3d11_states_t *states,
 void mano_d3d11_states_texture_destroy(uintptr_t handle);
 
 /// Writes tightly packed pixels into a sub-rectangle of a texture.
-/// @return False when the handle or pixels are invalid or the texture cannot
-/// be resolved from the handle.
-bool mano_d3d11_states_texture_update(mano_d3d11_states_t *states,
-                                      uintptr_t handle,
-                                      mano_texture_format_t format,
-                                      mano_texture_rect_t region,
-                                      const uint8_t *pixels);
+/// @return OK, or ERR_STATE when the handle or pixels are invalid or the
+/// texture cannot be resolved from the handle.
+mano_status_t mano_d3d11_states_texture_update(mano_d3d11_states_t *states,
+                                               uintptr_t handle,
+                                               mano_texture_format_t format,
+                                               mano_texture_rect_t region,
+                                               const uint8_t *pixels);
 
 /// @return How many warm-up steps the states need before the cache is
 /// complete.

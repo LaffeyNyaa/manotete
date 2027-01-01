@@ -39,10 +39,12 @@ mano_font_bake_cache_entries(mano_font_bake_cache_t *cache);
 bool mano_font_bake_cache_wants(const mano_font_bake_cache_t *cache,
                                 uint64_t key);
 
-/// Marks `key` as part of the startup set, so only those glyphs are saved.
-/// @return True when `key` was newly added.
-bool mano_font_bake_cache_mark_wanted(mano_font_bake_cache_t *cache,
-                                      uint64_t key);
+/// Marks `key` as part of the startup set, so only those glyphs are saved; a
+/// key already present is fine.
+/// @return OK, ERR_INVALID for a NULL argument, or ERR_ALLOC when the set
+/// cannot grow.
+mano_status_t mano_font_bake_cache_mark_wanted(mano_font_bake_cache_t *cache,
+                                               uint64_t key);
 
 /// Drops the wanted key set, which the startup save releases.
 void mano_font_bake_cache_clear_wanted(mano_font_bake_cache_t *cache);

@@ -13,7 +13,7 @@
 
 // One program stage to compile: its GL type, the borrowed source text and the
 // label the log names it by.
-typedef struct mano_gl_shader_stage {
+typedef struct {
     uint32_t type;
     const char *source;
     size_t source_size;
